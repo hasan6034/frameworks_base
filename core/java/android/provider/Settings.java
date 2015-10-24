@@ -7702,6 +7702,12 @@ public final class Settings {
         public static final String KEY_QUICK_TAP_ACTION = "key_quick_tap_action";
 
         /**
+         * Whether to show power menu on LockScreen
+         * @hide
+         */
+        public static final String LOCKSCREEN_ENABLE_POWER_MENU = "lockscreen_enable_power_menu";
+
+        /**
          * Suffix appended to a key action setting (one of KEY_ACTION_SETTINGS) to get the
          * setting holding the app opened when that action is "Open app".
          * The value is a flattened ComponentName of a launcher activity.
