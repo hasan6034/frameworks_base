@@ -15226,6 +15226,12 @@ public final class Settings {
         public static final String ADVANCED_REBOOT = "advanced_reboot";
 
         /**
+         * Whether to show advanced reboot on secured lockscreen
+         * @hide
+         */
+        public static final String ADVANCED_REBOOT_SECURED = "advanced_reboot_secured";
+
+        /**
          * Arrangement of the power menu's actions, one of
          * {@code org.lineageos.internal.util.PowerMenuLayout}'s layouts.
          * @hide

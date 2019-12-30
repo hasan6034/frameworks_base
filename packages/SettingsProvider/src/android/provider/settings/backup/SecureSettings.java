@@ -351,6 +351,7 @@ public class SecureSettings {
         Settings.Secure.RAISE_TRIGGER_DEFAULT_ASSISTANT,
         Settings.Secure.POWER_MENU_ACTIONS,
         Settings.Secure.ADVANCED_REBOOT,
+        Settings.Secure.ADVANCED_REBOOT_SECURED,
         Settings.Secure.ALPHA_POWER_MENU_LAYOUT,
         Settings.Secure.ALPHA_VOLUME_PANEL_LAYOUT,
         Settings.Secure.NETWORK_TRAFFIC_MODE,

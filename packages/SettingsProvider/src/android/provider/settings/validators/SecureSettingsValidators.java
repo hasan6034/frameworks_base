@@ -555,6 +555,7 @@ public class SecureSettingsValidators {
                 COLON_SEPARATED_COMPONENT_LIST_VALIDATOR);
         VALIDATORS.put(Secure.POWER_MENU_ACTIONS, ANY_STRING_VALIDATOR);
         VALIDATORS.put(Secure.ADVANCED_REBOOT, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(Secure.ADVANCED_REBOOT_SECURED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.ALPHA_POWER_MENU_LAYOUT, new InclusiveIntegerRangeValidator(1, 3));
         VALIDATORS.put(Secure.ALPHA_VOLUME_PANEL_LAYOUT, new InclusiveIntegerRangeValidator(0, 3));
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_MODE, new InclusiveIntegerRangeValidator(0, 3));
