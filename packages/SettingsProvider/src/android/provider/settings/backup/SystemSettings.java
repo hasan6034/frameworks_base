@@ -155,6 +155,7 @@ public class SystemSettings {
                 Settings.System.BUTTON_BACKLIGHT_ONLY_WHEN_PRESSED,
                 Settings.System.VOLBTN_MUSIC_CONTROLS,
                 Settings.System.KEY_EDGE_LONG_SWIPE_ACTION,
+                Settings.System.KEY_THREE_FINGERS_SWIPE_ACTION,
                 Settings.System.TORCH_LONG_PRESS_POWER_GESTURE,
                 Settings.System.TORCH_LONG_PRESS_POWER_TIMEOUT,
                 Settings.System.DOUBLE_TAP_SLEEP_GESTURE,

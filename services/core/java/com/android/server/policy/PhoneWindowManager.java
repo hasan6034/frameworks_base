@@ -688,6 +688,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     private Action mAppSwitchPressAction;
     private Action mAppSwitchLongPressAction;
     private Action mEdgeLongSwipeAction;
+    // Read from the input thread in ThreeFingersSwipeListener callback.
+    private volatile Action mThreeFingersSwipeAction;
+
+    private ThreeFingersSwipeListener mThreeFingersSwipe;
+    private volatile boolean mThreeFingersSwipeHasAction;
 
     // support for activating the lock screen while the screen is on
     private HashSet<Integer> mAllowLockscreenWhenOnDisplays = new HashSet<>();
@@ -1041,6 +1046,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(Settings.System.getUriFor(
                     Settings.System.KEY_EDGE_LONG_SWIPE_ACTION), false, this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(Settings.System.getUriFor(
+                    Settings.System.KEY_THREE_FINGERS_SWIPE_ACTION), false, this,
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(Settings.System.getUriFor(
                     Settings.System.CAMERA_WAKE_SCREEN), false, this,
@@ -3462,6 +3470,15 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 Settings.System.KEY_EDGE_LONG_SWIPE_ACTION,
                 mEdgeLongSwipeAction);
 
+        Action threeFingersSwipeAction = Action.fromSettings(resolver,
+                Settings.System.KEY_THREE_FINGERS_SWIPE_ACTION,
+                Action.NOTHING);
+
+        if (mThreeFingersSwipe != null) {
+            mThreeFingersSwipeAction = threeFingersSwipeAction;
+            mThreeFingersSwipeHasAction = threeFingersSwipeAction != Action.NOTHING;
+        }
+
         mShortPressOnWindowBehavior = SHORT_PRESS_WINDOW_NOTHING;
         if (mPackageManager.hasSystemFeature(FEATURE_PICTURE_IN_PICTURE)) {
             mShortPressOnWindowBehavior = SHORT_PRESS_WINDOW_PICTURE_IN_PICTURE;
@@ -3643,6 +3660,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 mKidsModeEnabled = kidsModeEnabled;
                 updateKidsModeSettings = true;
             }
+        }
+        if (mThreeFingersSwipe != null) {
+            mThreeFingersSwipe.setEnabled(mThreeFingersSwipeHasAction);
         }
         if (updateKidsModeSettings) {
             updateKidsModeSettings(kidsModeEnabled);
@@ -6335,6 +6355,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         setPendingWakingUpGroup(Display.INVALID_DISPLAY_GROUP);
         mKeyguardDelegate.onFinishedWakingUp();
+        if (mThreeFingersSwipe != null && mThreeFingersSwipeHasAction) {
+            mThreeFingersSwipe.refresh();
+        }
         if (mDisplayFoldController != null) {
             mDisplayFoldController.finishedWakingUp();
         }
@@ -6778,6 +6801,25 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             int dockMode = mDockObserverInternal.getActualDockState();
             mDefaultDisplayPolicy.setDockMode(dockMode);
         }
+
+        mThreeFingersSwipe = new ThreeFingersSwipeListener(mContext, new ThreeFingersSwipeListener.Callbacks() {
+            @Override
+            public void onSwipeThreeFingers() {
+                mHandler.post(() -> {
+                    final Action action = mThreeFingersSwipeAction;
+                    if (action == null || action == Action.NOTHING) {
+                        return;
+                    }
+                    long now = SystemClock.uptimeMillis();
+                    KeyEvent event = new KeyEvent(now, now, KeyEvent.ACTION_DOWN,
+                            KeyEvent.KEYCODE_SYSRQ, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                            KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_TOUCHSCREEN);
+                    performKeyAction(action, event);
+                    performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+                            "Three Fingers Swipe");
+                });
+            }
+        });
 
         readCameraLensCoverState();
         updateUiMode();
