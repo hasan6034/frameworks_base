@@ -144,6 +144,10 @@ public class CollapsingToolbarAppCompatActivity extends AppCompatActivity implem
 
     @Override
     public void setTitle(int titleId) {
+        if (titleId == 0) {
+            setTitle((CharSequence) null);
+            return;
+        }
         setTitle(getText(titleId));
     }
 

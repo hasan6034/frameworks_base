@@ -34,7 +34,7 @@ fun PreferenceScreenMetadata.getPreferenceScreenTitle(context: Context): CharSeq
 
 /** Returns the preference purpose */
 fun PreferenceMetadata.getPreferencePurpose(context: Context): CharSequence? =
-    context.getString(purpose)
+    if (purpose != 0) context.getString(purpose) else null
 
 /** Returns the preference title. */
 fun PreferenceMetadata.getPreferenceTitle(context: Context): CharSequence? =

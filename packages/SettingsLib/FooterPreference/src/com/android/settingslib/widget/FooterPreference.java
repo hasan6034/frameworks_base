@@ -158,7 +158,20 @@ public class FooterPreference extends Preference
 
     @Override
     public void setSummary(int summaryResId) {
+        if (summaryResId == 0) {
+            setTitle((CharSequence) null);
+            return;
+        }
         setTitle(summaryResId);
+    }
+
+    @Override
+    public void setTitle(int titleResId) {
+        if (titleResId == 0) {
+            setTitle((CharSequence) null);
+            return;
+        }
+        super.setTitle(titleResId);
     }
 
     @Override

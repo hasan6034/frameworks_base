@@ -194,8 +194,11 @@ class KeyParametersSchema private constructor(
          * @return A map containing the resolved purpose string and the `required` flag.
          */
         fun toParameterSchemaMap(context: Context): Map<String, Any> {
+            val purposeString =
+                purposeHashMap[purpose]
+                    ?: if (purpose != 0) context.getString(purpose) else ""
             return mapOf(
-                PURPOSE_KEY to (purposeHashMap[purpose] ?: context.getString(purpose)),
+                PURPOSE_KEY to purposeString,
                 REQUIRED_KEY to required
             )
         }
