@@ -10399,6 +10399,18 @@
         android:protectionLevel="signature"
         android:featureFlag="android.permission.flags.content_restriction_role_enabled" />
 
+    <!-- @hide -->
+    <permission android:name="lineageos.permission.HARDWARE_ABSTRACTION_ACCESS"
+        android:protectionLevel="signature|privileged" />
+
+    <!-- @hide -->
+    <permission android:name="lineageos.permission.MANAGE_LIVEDISPLAY"
+        android:protectionLevel="signature|privileged" />
+
+    <!-- @hide -->
+    <permission android:name="lineageos.permission.MANAGE_REMOTE_PREFERENCES"
+        android:protectionLevel="signature|privileged" />
+
     <!-- @SystemApi Must be required by any
          {@link android.service.personalcontext.refiner.HintRefinerService},
          {@link android.service.personalcontext.undedrstander.ContextUnderstanderService}, or

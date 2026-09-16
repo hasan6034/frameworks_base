@@ -58,6 +58,7 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.provider.DeviceConfig;
+import android.provider.Settings;
 import android.util.ArraySet;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -106,8 +107,6 @@ import com.android.wm.shell.back.BackAnimation;
 import com.android.wm.shell.desktopmode.api.DesktopMode;
 import com.android.wm.shell.pip.Pip;
 import com.android.wm.shell.shared.desktopmode.DesktopState;
-
-import lineageos.providers.LineageSettings;
 
 import dagger.assisted.Assisted;
 import dagger.assisted.AssistedFactory;
@@ -605,19 +604,19 @@ public class EdgeBackGestureHandler {
         if (mMLEnableWidth > mEdgeWidthLeft) mMLEnableWidth = mEdgeWidthLeft;
 
         mContext.getContentResolver().registerContentObserver(
-                LineageSettings.System.getUriFor(LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION),
+                Settings.System.getUriFor(Settings.System.KEY_EDGE_LONG_SWIPE_ACTION),
                 false, new ContentObserver(mUiThreadContext.getHandler()) {
                     @Override
                     public void onChange(boolean selfChange) {
                         mIsLongSwipeEnabled = Action.fromIntSafe(
-                                LineageSettings.System.getInt(mContext.getContentResolver(),
-                                        LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION,
+                                Settings.System.getInt(mContext.getContentResolver(),
+                                        Settings.System.KEY_EDGE_LONG_SWIPE_ACTION,
                                         Action.NOTHING.ordinal())) != Action.NOTHING;
                         updateLongSwipeWidth();
                     }
                 });
-        mContext.getContentResolver().notifyChange(LineageSettings.System.getUriFor(
-                LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION), null);
+        mContext.getContentResolver().notifyChange(Settings.System.getUriFor(
+                Settings.System.KEY_EDGE_LONG_SWIPE_ACTION), null);
 
         // Reduce the default touch slop to ensure that we can intercept the gesture
         // before the app starts to react to it.

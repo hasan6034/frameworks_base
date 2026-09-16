@@ -16,9 +16,12 @@
 
 package android.provider.settings.validators;
 
+import static android.provider.settings.validators.SettingsValidators.ACTION_INTEGER_VALIDATOR;
 import static android.provider.settings.validators.SettingsValidators.ANY_INTEGER_VALIDATOR;
 import static android.provider.settings.validators.SettingsValidators.ANY_STRING_VALIDATOR;
 import static android.provider.settings.validators.SettingsValidators.BOOLEAN_VALIDATOR;
+import static android.provider.settings.validators.SettingsValidators.TRI_STATE_VALIDATOR;
+import static android.provider.settings.validators.SettingsValidators.BRIGHTNESS_INTEGER_VALIDATOR;
 import static android.provider.settings.validators.SettingsValidators.COMPONENT_NAME_VALIDATOR;
 import static android.provider.settings.validators.SettingsValidators.FONT_SCALE_VALIDATOR;
 import static android.provider.settings.validators.SettingsValidators.LENIENT_IP_ADDRESS_VALIDATOR;
@@ -39,6 +42,7 @@ import android.content.ComponentName;
 import android.hardware.display.ColorDisplayManager;
 import android.os.BatteryManager;
 import android.provider.Settings.System;
+import android.text.TextUtils;
 import android.util.ArrayMap;
 
 import java.util.Map;
@@ -287,5 +291,137 @@ public class SystemSettingsValidators {
         VALIDATORS.put(
                 System.ACCESSIBILITY_FORCE_INVERT_COLOR_OVERRIDE_PACKAGES_TO_DISABLE,
                 new PackageNameListValidator(","));
+        VALIDATORS.put(System.KEY_HOME_LONG_PRESS_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_HOME_DOUBLE_TAP_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_BACK_LONG_PRESS_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.BACK_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.MENU_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.VOLUME_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.KEY_MENU_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_MENU_LONG_PRESS_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_ASSIST_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_ASSIST_LONG_PRESS_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_APP_SWITCH_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_APP_SWITCH_DOUBLE_TAP_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_APP_SWITCH_LONG_PRESS_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.HOME_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.ASSIST_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.APP_SWITCH_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.CAMERA_WAKE_SCREEN, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.CAMERA_SLEEP_ON_RELEASE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.CAMERA_LAUNCH, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.SWAP_VOLUME_KEYS_ON_ROTATION,
+                new InclusiveIntegerRangeValidator(0, 2));
+        VALIDATORS.put(System.BUTTON_BACKLIGHT_ONLY_WHEN_PRESSED, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.VOLBTN_MUSIC_CONTROLS, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.KEY_EDGE_LONG_SWIPE_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.TORCH_LONG_PRESS_POWER_GESTURE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.TORCH_LONG_PRESS_POWER_TIMEOUT,
+                new InclusiveIntegerRangeValidator(0, 3600));
+        VALIDATORS.put(System.DOUBLE_TAP_SLEEP_GESTURE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.PROXIMITY_ON_WAKE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.LOCKSCREEN_ROTATION, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.HIGH_TOUCH_POLLING_RATE_ENABLE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.HIGH_TOUCH_SENSITIVITY_ENABLE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.TOUCHSCREEN_GESTURE_HAPTIC_FEEDBACK, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.NAVIGATION_BAR_HINT, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.FORCE_SHOW_NAVBAR, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.ENABLE_TASKBAR, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.ZEN_ALLOW_LIGHTS, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_ENABLED, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_FULL_CHARGE_DISABLED, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_PULSE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_LOW_COLOR, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_MEDIUM_COLOR, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_FULL_COLOR, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_BRIGHTNESS_LEVEL, BRIGHTNESS_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.BATTERY_LIGHT_BRIGHTNESS_LEVEL_ZEN, BRIGHTNESS_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_BRIGHTNESS_LEVEL, BRIGHTNESS_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_BRIGHTNESS_LEVEL_ZEN, BRIGHTNESS_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_SCREEN_ON, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_DEFAULT_COLOR, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_DEFAULT_LED_ON,
+                NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_DEFAULT_LED_OFF,
+                NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_CALL_COLOR, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_CALL_LED_ON, NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_CALL_LED_OFF, NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_VMAIL_COLOR, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_VMAIL_LED_ON, NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_VMAIL_LED_OFF,
+                NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_CUSTOM_ENABLE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_CUSTOM_VALUES, ANY_STRING_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_COLOR_AUTO, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.NOTIFICATION_LIGHT_PULSE_OVERRIDE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.DISPLAY_TEMPERATURE_DAY,
+                new InclusiveIntegerRangeValidator(0, 100000));
+        VALIDATORS.put(System.DISPLAY_TEMPERATURE_NIGHT,
+                new InclusiveIntegerRangeValidator(0, 100000));
+        VALIDATORS.put(System.DISPLAY_TEMPERATURE_MODE, new InclusiveIntegerRangeValidator(0, 4));
+        VALIDATORS.put(System.DISPLAY_AUTO_OUTDOOR_MODE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.DISPLAY_ANTI_FLICKER, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.DISPLAY_READING_MODE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.DISPLAY_CABC, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.DISPLAY_COLOR_ENHANCE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.LIVE_DISPLAY_HINTED, new InclusiveIntegerRangeValidator(-3, 1));
+        VALIDATORS.put(System.DISPLAY_AUTO_CONTRAST, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(
+                System.DISPLAY_COLOR_ADJUSTMENT,
+                new Validator() {
+                    @Override
+                    public boolean validate(@Nullable String value) {
+                        String[] colorAdjustment = value == null ?
+                                null : value.split(" ");
+                        if (colorAdjustment != null && colorAdjustment.length != 3) {
+                            return false;
+                        }
+                        Validator floatValidator = new InclusiveFloatRangeValidator(0, 1);
+                        return colorAdjustment == null ||
+                                floatValidator.validate(colorAdjustment[0]) &&
+                                floatValidator.validate(colorAdjustment[1]) &&
+                                floatValidator.validate(colorAdjustment[2]);
+                    }
+                });
+        VALIDATORS.put(
+                System.DISPLAY_PICTURE_ADJUSTMENT,
+                new Validator() {
+                    @Override
+                    public boolean validate(String value) {
+                        if (TextUtils.isEmpty(value)) {
+                            return true;
+                        }
+                        final String[] sp = TextUtils.split(value, ",");
+                        for (String s : sp) {
+                            final String[] sp2 = TextUtils.split(s, ":");
+                            if (sp2.length != 2) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    }
+                });
+        VALIDATORS.put(System.CHARGING_CONTROL_ENABLED, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.CHARGING_CONTROL_MODE, new InclusiveIntegerRangeValidator(1, 3));
+        VALIDATORS.put(System.CHARGING_CONTROL_START_TIME,
+                new InclusiveIntegerRangeValidator(0, 86400));
+        VALIDATORS.put(System.CHARGING_CONTROL_TARGET_TIME,
+                new InclusiveIntegerRangeValidator(0, 86400));
+        VALIDATORS.put(System.CHARGING_CONTROL_LIMIT, new InclusiveIntegerRangeValidator(10, 100));
+        VALIDATORS.put(System.FAST_CHARGE_MODE, new InclusiveIntegerRangeValidator(1, 4));
+        VALIDATORS.put(System.AUTO_BRIGHTNESS_ONE_SHOT, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.CLICK_PARTIAL_SCREENSHOT, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.LOCKSCREEN_PIN_SCRAMBLE_LAYOUT, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.STATUS_BAR_AM_PM, TRI_STATE_VALIDATOR);
+        VALIDATORS.put(System.STATUS_BAR_BATTERY_STYLE, NON_NEGATIVE_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.STATUS_BAR_CLOCK, new InclusiveIntegerRangeValidator(0, 3));
+        VALIDATORS.put(System.STATUS_BAR_CLOCK_AUTO_HIDE, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.STATUS_BAR_QUICK_QS_PULLDOWN,
+                new InclusiveIntegerRangeValidator(0, 3));
+        VALIDATORS.put(System.STATUS_BAR_SHOW_BATTERY_PERCENT,
+                new InclusiveIntegerRangeValidator(0, 2));
+        VALIDATORS.put(System.VOLUME_ANSWER_CALL, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.VOLUME_UP_AND_DOWN_MUTE, BOOLEAN_VALIDATOR);
     }
 }
