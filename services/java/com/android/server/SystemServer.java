@@ -344,6 +344,8 @@ import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 
+import org.lineageos.server.LineageHardwareService;
+
 /**
  * Entry point to {@code system_server}.
  */
@@ -3144,6 +3146,16 @@ public final class SystemServer implements Dumpable {
             mSystemServiceManager.startService(ContentRestrictionService.Lifecycle.class);
             t.traceEnd();
         }
+
+        // LineageHardware
+        // LineageHardware. Optional: a constructor or onStart throw must not kill system_server.
+        t.traceBegin("StartLineageHardwareService");
+        try {
+            mSystemServiceManager.startService(LineageHardwareService.class);
+        } catch (Throwable e) {
+            reportWtf("starting LineageHardwareService", e);
+        }
+        t.traceEnd();
 
         // It is now time to start up the app processes...
 
