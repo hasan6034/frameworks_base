@@ -345,6 +345,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 
 import org.lineageos.server.LineageHardwareService;
+import org.lineageos.server.display.LiveDisplayService;
 
 /**
  * Entry point to {@code system_server}.
@@ -3147,7 +3148,6 @@ public final class SystemServer implements Dumpable {
             t.traceEnd();
         }
 
-        // LineageHardware
         // LineageHardware. Optional: a constructor or onStart throw must not kill system_server.
         t.traceBegin("StartLineageHardwareService");
         try {
@@ -3156,6 +3156,16 @@ public final class SystemServer implements Dumpable {
             reportWtf("starting LineageHardwareService", e);
         }
         t.traceEnd();
+
+        if (context.getResources().getBoolean(R.bool.config_supportsLiveDisplay)) {
+            t.traceBegin("StartLiveDisplayService");
+            try {
+                mSystemServiceManager.startService(LiveDisplayService.class);
+            } catch (Throwable e) {
+                reportWtf("starting LiveDisplayService", e);
+            }
+            t.traceEnd();
+        }
 
         // It is now time to start up the app processes...
 
