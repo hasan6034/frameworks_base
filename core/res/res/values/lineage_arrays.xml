@@ -5,6 +5,12 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Mapping of notification LED triggering packages to user-visible packages.
+         Format: [triggering package]|[user package] -->
+    <string-array name="notification_light_package_mapping" translatable="false">
+        <item>com.google.android.gsf|com.google.android.talk</item>
+    </string-array>
+
     <!-- Array of keycodes for special keys on device.
          Order & size must match with keyhandler_packages -->
     <integer-array name="keyhandler_keycodes">
