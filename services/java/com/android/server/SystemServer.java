@@ -344,6 +344,7 @@ import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Future;
 
+import org.lineageos.server.LineageGlobalActionsService;
 import org.lineageos.server.LineageHardwareService;
 import org.lineageos.server.display.LiveDisplayService;
 
@@ -3166,6 +3167,14 @@ public final class SystemServer implements Dumpable {
             }
             t.traceEnd();
         }
+
+        t.traceBegin("StartLineageGlobalActionsService");
+        try {
+            mSystemServiceManager.startService(LineageGlobalActionsService.class);
+        } catch (Throwable e) {
+            reportWtf("starting LineageGlobalActionsService", e);
+        }
+        t.traceEnd();
 
         // It is now time to start up the app processes...
 
