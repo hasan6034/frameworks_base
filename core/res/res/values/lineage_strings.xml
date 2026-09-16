@@ -35,6 +35,10 @@
 
     <!-- About device screen, LineageOS version -->
     <string name="lineage_version">LineageOS version</string>
+    <!-- About device screen, build date -->
+    <string name="build_date">Build date</string>
+    <!-- About device screen, vendor security patch -->
+    <string name="lineage_vendor_security_patch">Vendor security patch level</string>
 
     <!-- Long-press back kill application -->
     <string name="app_killed_message">Application killed</string>
