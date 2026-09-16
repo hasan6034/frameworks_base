@@ -890,6 +890,9 @@
     <protected-broadcast android:name="lineageos.intent.action.UPDATE_TWILIGHT_STATE" />
     <protected-broadcast android:name="lineageos.intent.action.INITIALIZE_LIVEDISPLAY" />
 
+    <!-- LineageHealth -->
+    <protected-broadcast android:name="lineageos.intent.action.CHARGING_CONTROL_CANCEL_ONCE" />
+
     <!-- ====================================================================== -->
     <!--                          RUNTIME PERMISSIONS                           -->
     <!-- ====================================================================== -->
