@@ -113,12 +113,13 @@ public class PackageStateMutator {
     }
 
     public void onFinished() {
-        try {
-            for (int index = 0; index < mChangedStates.size(); index++) {
-                mChangedStates.valueAt(index).onChanged();
-            }
-        } finally {
-            mChangedStates.clear();
+        // Snapshot first so a watcher that mutates another package during
+        // onChanged() is recorded for the next batch instead of being cleared
+        // with the set currently being notified.
+        final ArraySet<PackageSetting> changed = new ArraySet<>(mChangedStates);
+        mChangedStates.clear();
+        for (int index = 0; index < changed.size(); index++) {
+            changed.valueAt(index).onChanged();
         }
     }
 
