@@ -259,14 +259,16 @@ final class NotificationHistoryProtoHelper {
     private static void writeNotification(ProtoOutputStream proto,
             final String[] stringPool, final HistoricalNotification notification) {
         final long token = proto.start(NotificationHistoryProto.NOTIFICATION);
-        final int packageIndex = Arrays.binarySearch(stringPool, notification.getPackage());
-        if (packageIndex >= 0) {
-            proto.write(Notification.PACKAGE_INDEX, packageIndex + 1);
-        } else {
-            // Package not in Stringpool for some reason, write full string instead
-            Slog.w(TAG, "notification package name (" + notification.getPackage()
-                    + ") not found in string cache");
-            proto.write(Notification.PACKAGE, notification.getPackage());
+        if (!TextUtils.isEmpty(notification.getPackage())) {
+            final int packageIndex = Arrays.binarySearch(stringPool, notification.getPackage());
+            if (packageIndex >= 0) {
+                proto.write(Notification.PACKAGE_INDEX, packageIndex + 1);
+            } else {
+                // Package not in Stringpool for some reason, write full string instead
+                Slog.w(TAG, "notification package name (" + notification.getPackage()
+                        + ") not found in string cache");
+                proto.write(Notification.PACKAGE, notification.getPackage());
+            }
         }
         if (!TextUtils.isEmpty(notification.getChannelName())) {
             final int channelNameIndex = Arrays.binarySearch(stringPool,
