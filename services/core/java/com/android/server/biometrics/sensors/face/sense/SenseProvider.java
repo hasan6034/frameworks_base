@@ -32,6 +32,7 @@ import android.content.pm.UserInfo;
 import android.hardware.biometrics.BiometricConstants;
 import android.hardware.biometrics.BiometricFaceConstants;
 import android.hardware.biometrics.BiometricsProtoEnums;
+import android.hardware.biometrics.IInvalidationCallback;
 import android.hardware.biometrics.ITestSession;
 import android.hardware.biometrics.ITestSessionCallback;
 import android.hardware.biometrics.face.V1_0.IBiometricsFace;
@@ -389,7 +390,7 @@ public class SenseProvider implements ServiceProvider {
     }
 
     public SenseProvider(Context context, BiometricStateCallback biometricStateCallback, FaceSensorPropertiesInternal sensorProps, LockoutResetDispatcher lockoutResetDispatcher) {
-        this(context, biometricStateCallback, sensorProps, lockoutResetDispatcher, new BiometricScheduler<>(context, 0, null));
+        this(context, biometricStateCallback, sensorProps, lockoutResetDispatcher, new BiometricScheduler<>(0, null));
     }
 
     private synchronized ISenseService getDaemon() {
@@ -471,6 +472,14 @@ public class SenseProvider implements ServiceProvider {
             mGeneratedChallengeCount.remove(0);
         }
         return mGeneratedChallengeCount.size();
+    }
+
+    @Override
+    public void scheduleInvalidateAuthenticatorId(int sensorId, int userId,
+            @NonNull IInvalidationCallback callback) {
+        // Sense is not HAL-backed and has no authenticator id to invalidate. A16's ServiceProvider
+        // default was an empty method; A17's throws IllegalStateException, and FaceService calls
+        // this unconditionally, so keep the old no-op behaviour here.
     }
 
     /**
