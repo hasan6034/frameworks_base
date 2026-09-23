@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -203,6 +204,9 @@ private fun BottomBarExpressive(
                 onClick = onClick,
                 modifier = Modifier.weight(1f).heightIn(size),
                 enabled = enabled,
+                shape = SettingsButtonDefaults.Shape,
+                colors = SettingsButtonDefaults.outlinedButtonColors(),
+                border = SettingsButtonDefaults.outlinedButtonBorder(enabled),
                 contentPadding = ButtonDefaults.contentPaddingFor(size),
             ) {
                 ActionText(text)
@@ -213,6 +217,7 @@ private fun BottomBarExpressive(
                 onClick = onClick,
                 modifier = Modifier.weight(1f).heightIn(size),
                 enabled = enabled,
+                shape = SettingsButtonDefaults.Shape,
                 contentPadding = ButtonDefaults.contentPaddingFor(size),
             ) {
                 ActionText(text)
@@ -232,10 +237,21 @@ private fun BottomBarLegacy(actionButton: BottomAppBarButton?, dismissButton: Bo
         )
     ) {
         dismissButton?.apply {
-            TextButton(onClick = onClick, enabled = enabled) { ActionText(text) }
+            TextButton(
+                onClick = onClick,
+                enabled = enabled,
+                shape = SettingsButtonDefaults.Shape,
+                colors = SettingsButtonDefaults.textButtonColors(),
+            ) {
+                ActionText(text)
+            }
         }
         Spacer(modifier = Modifier.weight(1f))
-        actionButton?.apply { Button(onClick = onClick, enabled = enabled) { ActionText(text) } }
+        actionButton?.apply {
+            Button(onClick = onClick, enabled = enabled, shape = SettingsButtonDefaults.Shape) {
+                ActionText(text)
+            }
+        }
     }
 }
 

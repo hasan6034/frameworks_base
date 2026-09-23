@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
@@ -46,19 +47,21 @@ import androidx.compose.ui.unit.dp
 fun LinearProgressBar(
     progress: Float,
     height: Float = 4f,
-    roundedCorner: Boolean = true
+    roundedCorner: Boolean = true,
+    color: Color = Color.Unspecified,
+    trackColor: Color = Color.Unspecified,
 ) {
     Box(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
-        val color = MaterialTheme.colorScheme.onSurface
-        val trackColor = MaterialTheme.colorScheme.surfaceVariant
+        val barColor = color.takeOrElse { MaterialTheme.colorScheme.onSurface }
+        val barTrackColor = trackColor.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
         Canvas(
             Modifier
                 .progressSemantics(progress)
                 .fillMaxWidth()
                 .height(height.dp)
         ) {
-            drawLinearBarTrack(trackColor, roundedCorner)
-            drawLinearBar(progress, color, roundedCorner)
+            drawLinearBarTrack(barTrackColor, roundedCorner)
+            drawLinearBar(progress, barColor, roundedCorner)
         }
     }
 }

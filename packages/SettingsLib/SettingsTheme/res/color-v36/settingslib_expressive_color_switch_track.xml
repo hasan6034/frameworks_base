@@ -19,7 +19,7 @@
     <!-- State Disabled, Unchecked -->
     <item
         android:alpha="0.12"
-        android:color="@color/settingslib_materialColorSurfaceContainerHighest"
+        android:color="@color/settingslib_materialColorSurfaceVariant"
         android:state_enabled="false" android:state_checked="false"/>
     <!-- State Disabled, Checked -->
     <item
@@ -33,15 +33,15 @@
 
     <!-- State Unchecked -->
     <item
-        android:color="@color/settingslib_materialColorSurfaceContainerHighest"
+        android:color="@color/settingslib_materialColorSurfaceVariant"
         android:state_hovered="true" android:state_checked="false"/>
     <item
-        android:color="@color/settingslib_materialColorSurfaceContainerHighest"
+        android:color="@color/settingslib_materialColorSurfaceVariant"
         android:state_focused="true" android:state_checked="false"/>
     <item
-        android:color="@color/settingslib_materialColorSurfaceContainerHighest"
+        android:color="@color/settingslib_materialColorSurfaceVariant"
         android:state_pressed="true" android:state_checked="false"/>
     <item
-        android:color="@color/settingslib_materialColorSurfaceContainerHighest"
+        android:color="@color/settingslib_materialColorSurfaceVariant"
         android:state_checked="false"/>
 </selector>

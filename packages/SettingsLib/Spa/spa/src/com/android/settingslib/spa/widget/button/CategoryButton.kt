@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
+import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 
@@ -41,13 +42,13 @@ import com.android.settingslib.spa.framework.theme.SettingsTheme
 fun CategoryButton(
     icon: ImageVector,
     text: String,
-    contentColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
     val size = ButtonDefaults.MediumContainerHeight
     TextButton(
         onClick = onClick,
-        shapes = ButtonDefaults.shapes(),
+        shape = SettingsButtonDefaults.Shape,
         modifier = Modifier.heightIn(size).padding(horizontal = SettingsSpace.small1),
         colors =
             ButtonDefaults.textButtonColors()

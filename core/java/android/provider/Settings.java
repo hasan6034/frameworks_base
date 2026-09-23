@@ -13865,6 +13865,36 @@ public final class Settings {
         public static final String BERRY_BLACK_THEME = "berry_black_theme";
 
         /**
+         * Which color style is active.
+         * <p>Alpha values ({@code alpha_gentle}, {@code alpha_hybrid}, {@code alpha_vivid},
+         * {@code alpha_pale})
+         * use the Alpha pair and do not run Monet color generation.
+         * {@code monet} runs the Monet engine and its own theme styles.
+         * An absent value keeps Monet, so existing setups stay on Monet until the user
+         * picks an Alpha style.
+         * <p>Type: string
+         *
+         * @hide
+         */
+        public static final String ALPHA_COLOR_STYLE = "alpha_color_style";
+
+        /**
+         * Alpha pair primary, as an ARGB color int. Used by Alpha styles only.
+         * <p>Type: int
+         *
+         * @hide
+         */
+        public static final String ALPHA_COLOR_PRIMARY = "alpha_color_primary";
+
+        /**
+         * Alpha pair companion, as an ARGB color int. Used by Alpha styles only.
+         * <p>Type: int
+         *
+         * @hide
+         */
+        public static final String ALPHA_COLOR_SECONDARY = "alpha_color_secondary";
+
+        /**
          * Indicates whether the nav bar is forced to always be visible, even in immersive mode.
          * <p>Type: int (0 for false, 1 for true)
          *

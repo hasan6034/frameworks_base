@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- A preference row inside its group. The adapter activates checked rows under an Alpha style. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true"
+        android:color="@color/settingslib_materialColorPrimaryContainer" />
+    <item android:color="@color/settingslib_materialColorSurfaceBright" />
+</selector>

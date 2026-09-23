@@ -56,6 +56,8 @@ import android.os.Handler;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
+
+import com.android.internal.graphics.alpha.AlphaPalette;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
@@ -325,6 +327,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             mCurrentColors.put(userId, wallpaperColors);
             if (DEBUG) Log.d(TAG, "got new colors: " + wallpaperColors + " where: " + flags);
         }
+        // An Alpha style still records the wallpaper, so going back to Monet starts from the
+        // current one, but it neither rewrites the Monet settings nor regenerates.
+        if (!useMonetEngine()) {
+            return;
+        }
 
         if (userId != currentUser) {
             Log.d(TAG, "Colors " + wallpaperColors + " for user " + userId + ". "
@@ -524,6 +531,32 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         uiModeManager.addContrastChangeListener(mMainExecutor, mContrastChangeListener);
         mContrast = uiModeManager.getContrast();
 
+        final ContentObserver alphaObserver = new ContentObserver(mBgHandler) {
+            @Override
+            public void onChange(boolean selfChange, Collection<Uri> collection, int flags,
+                    int userId) {
+                if (mUserTracker.getUserId() != userId) {
+                    return;
+                }
+                if (!mDeviceProvisionedController.isUserSetup(userId)) {
+                    mDeferredThemeEvaluation = true;
+                    return;
+                }
+                reevaluateSystemTheme(true /* forceReload */);
+            }
+        };
+        for (String setting : new String[] {
+                Settings.Secure.ALPHA_COLOR_STYLE,
+                Settings.Secure.ALPHA_COLOR_PRIMARY,
+                Settings.Secure.ALPHA_COLOR_SECONDARY,
+        }) {
+            mSecureSettings.registerContentObserverForUserSync(
+                    Settings.Secure.getUriFor(setting),
+                    false,
+                    alphaObserver,
+                    UserHandle.USER_ALL);
+        }
+
         mSecureSettings.registerContentObserverForUserSync(
                 Settings.Secure.getUriFor(Settings.Secure.BERRY_BLACK_THEME),
                 false,
@@ -660,12 +693,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             mainColor = getNeutralColor(currentColors);
         }
 
-        if (mMainWallpaperColor == mainColor && !forceReload) {
+        if (mMainWallpaperColor == mainColor && !forceReload
+                && (useMonetEngine() || mDynamicOverlay != null)) {
             return;
         }
         mMainWallpaperColor = mainColor;
 
-        if (mIsMonetEnabled) {
+        if (useMonetEngine()) {
             mThemeStyle = fetchThemeStyleFromSetting();
             createOverlays(mMainWallpaperColor);
             mNeedsOverlayCreation = true;
@@ -673,6 +707,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 Log.d(TAG, "fetched overlays. accent: " + mAccentOverlay
                         + " neutral: " + mNeutralOverlay + " dynamic: " + mDynamicOverlay);
             }
+        } else {
+            createAlphaOverlays();
         }
 
         updateThemeOverlays(forceReload);
@@ -724,6 +760,49 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getFixedColorsMapped());
         // Custom Colors
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getCustomColorsMapped());
+    }
+
+    /**
+     * Same overlay slots Monet uses, filled from {@link AlphaPalette}. Does not rewrite the
+     * Monet customization JSON.
+     */
+    private void createAlphaOverlays() {
+        final int userId = mUserTracker.getUserId();
+        final String style = mSecureSettings.getStringForUser(
+                Settings.Secure.ALPHA_COLOR_STYLE, userId);
+        final int primary = Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                Settings.Secure.ALPHA_COLOR_PRIMARY, AlphaPalette.DEFAULT_PRIMARY, userId);
+        final int secondary = Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                Settings.Secure.ALPHA_COLOR_SECONDARY, AlphaPalette.DEFAULT_SECONDARY, userId);
+        final float contrast = (float) mContrast;
+        final AlphaPalette.Tokens light =
+                AlphaPalette.resolve(style, primary, secondary, false, contrast);
+        final AlphaPalette.Tokens dark =
+                AlphaPalette.resolve(style, primary, secondary, true, contrast);
+
+        mAccentOverlay = newFabricatedOverlay("accent");
+        assignAlphaColors(mAccentOverlay, DynamicColors.getAllAccentPalette(), light, dark);
+
+        mNeutralOverlay = newFabricatedOverlay("neutral");
+        assignAlphaColors(mNeutralOverlay, DynamicColors.getAllNeutralPalette(), light, dark);
+
+        mDynamicOverlay = newFabricatedOverlay("dynamic");
+        assignAlphaColors(mDynamicOverlay, DynamicColors.getAllDynamicColorsMapped(), light, dark);
+        assignAlphaColors(mDynamicOverlay, DynamicColors.getFixedColorsMapped(), light, dark);
+        assignAlphaColors(mDynamicOverlay, DynamicColors.getCustomColorsMapped(), light, dark);
+        mNeedsOverlayCreation = true;
+    }
+
+    private void assignAlphaColors(FabricatedOverlay overlay,
+            List<Pair<String, DynamicColor>> colors, AlphaPalette.Tokens light,
+            AlphaPalette.Tokens dark) {
+        colors.forEach(p -> {
+            String prefix = "android:color/system_" + p.first;
+            overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
+                    AlphaPalette.overlayColor(p.first, false, light, dark), null);
+            overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
+                    AlphaPalette.overlayColor(p.first, true, light, dark), null);
+        });
     }
 
     private void assignColorsToOverlay(FabricatedOverlay overlay,
@@ -805,7 +884,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
         // Let's generate system overlay if the style picker decided to override it.
         OverlayIdentifier systemPalette = categoryToPackage.get(OVERLAY_CATEGORY_SYSTEM_PALETTE);
-        if (mIsMonetEnabled && systemPalette != null && systemPalette.getPackageName() != null) {
+        if (useMonetEngine() && systemPalette != null && systemPalette.getPackageName() != null) {
             try {
                 String colorString = systemPalette.getPackageName().toLowerCase();
                 if (!colorString.startsWith("#")) {
@@ -820,7 +899,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 // Color.parseColor doesn't catch any exceptions from the calls it makes
                 Log.w(TAG, "Invalid color definition: " + systemPalette.getPackageName(), e);
             }
-        } else if (!mIsMonetEnabled && systemPalette != null) {
+        } else if (!useMonetEngine() && systemPalette != null) {
             try {
                 // It's possible that we flipped the flag off and still have a @ColorInt in the
                 // setting. We need to sanitize the input, otherwise the overlay transaction will
@@ -888,6 +967,18 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         mThemeManager.applyCurrentUserOverlays(categoryToPackage, fOverlays, currentUser,
                 managedProfiles, onCompleteCallback);
 
+    }
+
+    /**
+     * Monet color generation runs when the feature exists and the user has not picked an
+     * Alpha style. An absent setting keeps Monet.
+     */
+    private boolean useMonetEngine() {
+        if (!mIsMonetEnabled) {
+            return false;
+        }
+        return AlphaPalette.usesMonet(mSecureSettings.getStringForUser(
+                Settings.Secure.ALPHA_COLOR_STYLE, mUserTracker.getUserId()));
     }
 
     @ThemeStyle.Type
@@ -1017,6 +1108,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         pw.println("mNeutralOverlay=" + mNeutralOverlay);
         pw.println("mDynamicOverlay=" + mDynamicOverlay);
         pw.println("mIsMonetEnabled=" + mIsMonetEnabled);
+        pw.println("useMonetEngine=" + useMonetEngine());
         pw.println("mColorScheme=" + mColorScheme);
         pw.println("mNeedsOverlayCreation=" + mNeedsOverlayCreation);
         pw.println("mAcceptColorEvents=" + mAcceptColorEvents);

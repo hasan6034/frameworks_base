@@ -20,6 +20,6 @@
     android:insetBottom="4dp">
     <shape android:shape="rectangle">
         <solid android:color="@color/settingslib_materialColorPrimary"/>
-        <corners android:radius="@dimen/settingslib_expressive_radius_full"/>
+        <corners android:radius="@dimen/settingslib_expressive_radius_medium"/>
     </shape>
 </inset>

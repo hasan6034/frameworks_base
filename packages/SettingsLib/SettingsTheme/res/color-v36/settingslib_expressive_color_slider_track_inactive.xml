@@ -18,9 +18,8 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- State Disabled -->
     <item
-        android:alpha="0.12"
-        android:color="@color/settingslib_materialColorOnSurface"
+        android:color="@color/settingslib_materialColorSurfaceVariant"
         android:state_enabled="false"/>
 
-    <item android:color="@color/settingslib_materialColorSecondaryContainer" />
+    <item android:color="@color/settingslib_materialColorSurfaceVariant" />
 </selector>

@@ -36,6 +36,7 @@ fun SettingsTheme(content: @Composable () -> Unit) {
     ) {
         CompositionLocalProvider(
             LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            LocalAlphaColorStyle provides rememberAlphaColorStyle(),
         ) {
             content()
         }

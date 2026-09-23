@@ -275,7 +275,9 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
 
             val dimensionResId =
                 (parent.adapter as? SettingsPreferenceGroupAdapter)?.let { adapter ->
-                    if (adapter.getItem(position) is ChainedMixin) {
+                    // Rows of one group touch; their backgrounds draw the divider between them.
+                    if (adapter.getItem(position) is ChainedMixin ||
+                        adapter.joinsNextRow(position)) {
                         R.dimen.settingslib_expressive_space_none
                     } else {
                         R.dimen.settingslib_expressive_space_extrasmall1

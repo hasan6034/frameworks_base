@@ -256,11 +256,20 @@
         <item name="android:textColor">?android:attr/colorAccent</item>
     </style>
 
+    <!-- Buttons are 12dp rounded rectangles, without the expressive pill or its pressed morph. -->
+    <style name="ShapeAppearance.SettingsLib.Button" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/settingslib_expressive_radius_medium</item>
+    </style>
+
     <style name="SettingslibTextButtonStyle.Expressive"
            parent="@style/Widget.Material3Expressive.Button.TextButton">
         <item name="android:theme">@style/Theme.Material3.DynamicColors.DayNight</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.SettingsLib.Button</item>
+        <item name="android:textColor">@color/settingslib_expressive_color_button_text_text_icon</item>
+        <item name="iconTint">@color/settingslib_expressive_color_button_text_text_icon</item>
     </style>
 
     <style name="SettingsLibEntityHeaderContent">
@@ -292,13 +301,16 @@
     <style name="SettingsLibProgressBarStyle.Linear.Expressive"
         parent="Widget.Material3.LinearProgressIndicator">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">@dimen/settingslib_expressive_space_medium3</item>
-        <item name="trackThickness">@dimen/settingslib_expressive_space_medium3</item>
-        <item name="trackColor">@color/settingslib_materialColorSecondaryContainer</item>
-        <item name="trackCornerRadius">@dimen/settingslib_expressive_radius_large1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <!-- A thin informational bar: the companion color on the neutral track, no gap and no
+             stop dot. -->
+        <item name="trackThickness">@dimen/settingslib_expressive_space_extrasmall2</item>
+        <item name="indicatorColor">@color/settingslib_materialColorTertiary</item>
+        <item name="trackColor">@color/settingslib_materialColorSurfaceVariant</item>
+        <item name="trackCornerRadius">@dimen/settingslib_expressive_radius_extrasmall1</item>
         <item name="trackInnerCornerRadius">@dimen/settingslib_expressive_radius_extrasmall1</item>
-        <item name="trackStopIndicatorPadding">@dimen/settingslib_expressive_radius_extrasmall2</item>
-        <item name="indicatorTrackGapSize">@dimen/settingslib_expressive_radius_extrasmall1</item>
+        <item name="trackStopIndicatorSize">0dp</item>
+        <item name="indicatorTrackGapSize">0dp</item>
     </style>
 
     <style name="SettingsLibStatusBannerCardStyle">

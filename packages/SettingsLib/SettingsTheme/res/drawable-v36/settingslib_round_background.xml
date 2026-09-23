@@ -15,6 +15,8 @@
   limitations under the License.
   -->
 
+<!-- A group of one row.
+     The border is the outer shape showing around the inset fill. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:colorControlHighlight"
     android:paddingStart="32dp"
@@ -22,11 +24,25 @@
     <item
         android:start="?android:attr/listPreferredItemPaddingStart"
         android:end="?android:attr/listPreferredItemPaddingEnd">
-        <shape android:shape="rectangle">
-            <solid
-                android:color="@color/settingslib_materialColorSurfaceBright" />
-            <corners
-                android:radius="@dimen/settingslib_preference_corner_radius" />
-        </shape>
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/settingslib_materialColorOutlineVariant" />
+                    <corners
+                        android:radius="@dimen/settingslib_preference_corner_radius" />
+                </shape>
+            </item>
+            <item
+                android:left="@dimen/settingslib_preference_border_width"
+                android:top="@dimen/settingslib_preference_border_width"
+                android:right="@dimen/settingslib_preference_border_width"
+                android:bottom="@dimen/settingslib_preference_border_width">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/settingslib_preference_row_fill" />
+                    <corners
+                        android:radius="@dimen/settingslib_preference_inner_corner_radius" />
+                </shape>
+            </item>
+        </layer-list>
     </item>
 </ripple>

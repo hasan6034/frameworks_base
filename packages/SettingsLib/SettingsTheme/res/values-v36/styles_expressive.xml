@@ -467,8 +467,8 @@
     <style name="Widget.SettingsLib.DialogButton.Outline">
         <item name="android:layout_marginEnd">@dimen/settingslib_expressive_space_extrasmall4</item>
         <item name="android:background">@drawable/settingslib_expressive_button_background_outline</item>
-        <item name="backgroundTint">@color/settingslib_materialColorOutlineVariant</item>
-        <item name="android:textColor">@color/settingslib_materialColorPrimary</item>
+        <item name="backgroundTint">@color/settingslib_materialColorOutline</item>
+        <item name="android:textColor">@color/settingslib_expressive_color_button_outlined_text_icon</item>
     </style>
 
     <style name="SettingslibSliderStyle.Expressive" parent="">

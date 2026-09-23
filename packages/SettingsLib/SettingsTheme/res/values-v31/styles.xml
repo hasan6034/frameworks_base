@@ -51,6 +51,6 @@
     </style>
 
     <style name="AlertDialog.Button.SettingsLib" parent="@style/Widget.AppCompat.Button.ButtonBar.AlertDialog">
-        <item name="android:textColor">@color/settingslib_dialog_accent</item>
+        <item name="android:textColor">@color/settingslib_expressive_color_button_outlined_text_icon</item>
     </style>
 </resources>

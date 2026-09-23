@@ -27,6 +27,7 @@
         <item name="iconGravity">textStart</item>
         <item name="backgroundTint">@color/settingslib_expressive_color_button_filled_container</item>
         <item name="iconTint">@color/settingslib_expressive_color_button_filled_text_icon</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.SettingsLib.Button</item>
     </style>
 
     <style name="SettingsLibButtonStyle.Expressive.Filled.Large">
@@ -67,6 +68,7 @@
         <item name="iconGravity">textStart</item>
         <item name="backgroundTint">@color/settingslib_expressive_color_button_tonal_container</item>
         <item name="iconTint">@color/settingslib_expressive_color_button_tonal_text_icon</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.SettingsLib.Button</item>
     </style>
 
     <style name="SettingsLibButtonStyle.Expressive.Tonal.Large">
@@ -107,7 +109,8 @@
         <item name="iconGravity">textStart</item>
         <item name="backgroundTint">@color/settingslib_expressive_color_button_outlined_container</item>
         <item name="iconTint">@color/settingslib_expressive_color_button_outlined_text_icon</item>
-        <item name="strokeColor">@color/settingslib_materialColorOutlineVariant</item>
+        <item name="strokeColor">@color/settingslib_materialColorOutline</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.SettingsLib.Button</item>
     </style>
 
     <style name="SettingsLibButtonStyle.Expressive.Outline.Large">

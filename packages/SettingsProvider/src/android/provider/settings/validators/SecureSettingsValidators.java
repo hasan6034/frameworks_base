@@ -562,6 +562,10 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_UNITS, new InclusiveIntegerRangeValidator(0, 4));
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_SHOW_UNITS, new InclusiveIntegerRangeValidator(0, 2));
         VALIDATORS.put(Secure.BERRY_BLACK_THEME, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(Secure.ALPHA_COLOR_STYLE, new DiscreteValueValidator(new String[] {
+                "monet", "alpha_gentle", "alpha_hybrid", "alpha_vivid", "alpha_pale"}));
+        VALIDATORS.put(Secure.ALPHA_COLOR_PRIMARY, ANY_INTEGER_VALIDATOR);
+        VALIDATORS.put(Secure.ALPHA_COLOR_SECONDARY, ANY_INTEGER_VALIDATOR);
         VALIDATORS.put(Secure.FEATURE_TOUCH_HOVERING, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.QS_BRIGHTNESS_SLIDER_POSITION,
                 new InclusiveIntegerRangeValidator(0, 1));

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- A neutral bar. The clear margin on each side is what the split track leaves open, so the
+     row shows around the bar. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="@dimen/settingslib_seekbar_thumb_bounds_width"
+        android:height="@dimen/settingslib_seekbar_thumb_height">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+        </shape>
+    </item>
+    <item
+        android:width="@dimen/settingslib_seekbar_thumb_width"
+        android:height="@dimen/settingslib_seekbar_thumb_height"
+        android:gravity="center">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/settingslib_seekbar_thumb_radius" />
+            <solid android:color="@color/settingslib_expressive_color_slider_thumb" />
+        </shape>
+    </item>
+</layer-list>

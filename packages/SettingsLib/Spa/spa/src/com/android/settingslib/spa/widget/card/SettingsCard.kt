@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.debug.UiModePreviews
 import com.android.settingslib.spa.framework.compose.contentDescription
+import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraLarge1
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraSmall2
@@ -191,6 +192,7 @@ private fun Button(button: CardButton, color: Color) {
     TextButton(
         onClick = button.onClick,
         modifier = Modifier.contentDescription(button.contentDescription),
+        shape = SettingsButtonDefaults.Shape,
     ) {
         Text(text = button.text, color = color)
     }

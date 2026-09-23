@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
+import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import kotlin.math.max
 
@@ -69,8 +70,21 @@ fun SettingsAlertDialogContent(
                 mainAxisSpacing = ButtonsMainAxisSpacing,
                 crossAxisSpacing = ButtonsCrossAxisSpacing,
             ) {
-                dismissButton?.let { OutlinedButton(onClick = it.onClick) { Text(it.text) } }
-                confirmButton?.let { Button(onClick = { it.onClick() }) { Text(it.text) } }
+                dismissButton?.let {
+                    OutlinedButton(
+                        onClick = it.onClick,
+                        shape = SettingsButtonDefaults.Shape,
+                        colors = SettingsButtonDefaults.outlinedButtonColors(),
+                        border = SettingsButtonDefaults.outlinedButtonBorder(enabled = true),
+                    ) {
+                        Text(it.text)
+                    }
+                }
+                confirmButton?.let {
+                    Button(onClick = { it.onClick() }, shape = SettingsButtonDefaults.Shape) {
+                        Text(it.text)
+                    }
+                }
             }
         },
         icon = icon,

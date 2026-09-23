@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSpace
+import com.android.settingslib.spa.framework.theme.accentOrNeutral
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.theme.settingsBackground
 import kotlin.math.abs
@@ -194,7 +195,10 @@ private fun topAppBarColors() =
             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
-            actionIconContentColor = MaterialTheme.colorScheme.primary,
+            actionIconContentColor = accentOrNeutral(
+                MaterialTheme.colorScheme.primary,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
         )
     } else {
         TopAppBarColors(

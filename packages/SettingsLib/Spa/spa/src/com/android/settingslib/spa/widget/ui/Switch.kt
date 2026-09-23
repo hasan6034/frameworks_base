@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -39,12 +40,17 @@ internal fun SettingsSwitch(
     onCheckedChange: ((newChecked: Boolean) -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    // The unchecked track is the neutral track; Material's default is the inset container.
+    val colors = SwitchDefaults.colors(
+        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+    )
     if (checked != null) {
         Switch(
             checked = checked,
             onCheckedChange = wrapOnSwitchWithLog(onCheckedChange),
             modifier = Modifier.contentDescription(contentDescription),
             enabled = changeable(),
+            colors = colors,
             interactionSource = interactionSource,
             thumbContent =
                 if (isSpaExpressiveEnabled) {
@@ -71,6 +77,7 @@ internal fun SettingsSwitch(
             checked = false,
             onCheckedChange = null,
             enabled = false,
+            colors = colors,
             interactionSource = interactionSource,
             thumbContent =
             if (isSpaExpressiveEnabled) {

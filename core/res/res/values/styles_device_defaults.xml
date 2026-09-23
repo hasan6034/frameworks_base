@@ -339,7 +339,7 @@ easier.
         <item name="fontFamily">@string/config_bodyFontFamilyMedium</item>
     </style>
     <style name="TextAppearance.DeviceDefault.Widget.Button.Borderless.Colored" parent="TextAppearance.DeviceDefault.Widget.Button">
-        <item name="textColor">@color/btn_colored_borderless_text_material</item>
+        <item name="textColor">@color/btn_colored_borderless_text_device_default</item>
     </style>
     <style name="TextAppearance.DeviceDefault.Widget.PopupMenu" parent="TextAppearance.Material.Widget.PopupMenu">
         <item name="fontFamily">@string/config_bodyFontFamily</item>
