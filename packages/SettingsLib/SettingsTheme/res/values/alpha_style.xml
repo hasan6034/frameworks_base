@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- What a style overlay on the app (for example AlphaStyleSettingsOverlay) may change in
+     preference rows. Each value here is AOSP's behaviour: off, or the value AOSP already uses. -->
+<resources>
+    <!-- Paint titles, summaries, category titles and glyph icons with the
+         settingslib_preference_*_color lists. -->
+    <bool name="settingslib_preference_style_colors">false</bool>
+    <!-- Mark checked two-state rows activated, for row backgrounds that fill them. -->
+    <bool name="settingslib_preference_activate_checked">false</bool>
+    <!-- The gap between two rows of one group. -->
+    <dimen name="settingslib_preference_group_row_gap">@dimen/settingslib_expressive_space_extrasmall1</dimen>
+    <!-- The divider the list draws between two rows of one group; a height of 0 draws none.
+         It starts past the icon, or at the text when there is none. -->
+    <dimen name="settingslib_preference_row_divider_height">0dp</dimen>
+    <dimen name="settingslib_preference_divider_inset_icon">56dp</dimen>
+    <dimen name="settingslib_preference_divider_inset">16dp</dimen>
+    <color name="settingslib_preference_row_divider_color">@color/settingslib_materialColorOutlineVariant</color>
+</resources>

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Theme roles. Each points at the AOSP role it stands for, so Monet colors them with no
+         Alpha code. An Alpha palette replaces them through its fabricated overlay. -->
+    <!-- Window, page and top bar -->
+    <color name="system_alpha_page_light">@color/system_surface_container_light</color>
+    <color name="system_alpha_page_dark">@color/system_surface_container_dark</color>
+    <!-- Groups, cards, sheets and dialogs -->
+    <color name="system_alpha_panel_light">@color/system_surface_bright_light</color>
+    <color name="system_alpha_panel_dark">@color/system_surface_bright_dark</color>
+    <!-- A checked or selected row -->
+    <color name="system_alpha_active_light">@color/system_secondary_container_light</color>
+    <color name="system_alpha_active_dark">@color/system_secondary_container_dark</color>
+    <!-- Fields and inset detail -->
+    <color name="system_alpha_inset_light">@color/system_surface_container_highest_light</color>
+    <color name="system_alpha_inset_dark">@color/system_surface_container_highest_dark</color>
+    <!-- Slider, progress and unchecked switch tracks -->
+    <color name="system_alpha_track_light">@color/system_surface_container_highest_light</color>
+    <color name="system_alpha_track_dark">@color/system_surface_container_highest_dark</color>
+    <!-- Dividers and group borders -->
+    <color name="system_alpha_line_light">@color/system_outline_variant_light</color>
+    <color name="system_alpha_line_dark">@color/system_outline_variant_dark</color>
+    <!-- Edges a control needs to be seen -->
+    <color name="system_alpha_boundary_light">@color/system_outline_light</color>
+    <color name="system_alpha_boundary_dark">@color/system_outline_dark</color>
+    <!-- Titles, body and labels on neutral fills -->
+    <color name="system_alpha_text_light">@color/system_on_surface_light</color>
+    <color name="system_alpha_text_dark">@color/system_on_surface_dark</color>
+    <!-- Summaries, category headers and ordinary icons -->
+    <color name="system_alpha_sub_light">@color/system_on_surface_variant_light</color>
+    <color name="system_alpha_sub_dark">@color/system_on_surface_variant_dark</color>
+    <!-- Disabled text and glyphs: res/color/system_alpha_disabled_*.xml,
+         on_surface at 38%. An Alpha palette overlays them with an opaque color. -->
+    <!-- Filled controls on a panel -->
+    <color name="system_alpha_control_light">@color/system_primary_light</color>
+    <color name="system_alpha_control_dark">@color/system_primary_dark</color>
+    <!-- Filled controls on the page -->
+    <color name="system_alpha_control_on_page_light">@color/system_primary_light</color>
+    <color name="system_alpha_control_on_page_dark">@color/system_primary_dark</color>
+    <!-- Labels and thumbs on a control -->
+    <color name="system_alpha_on_control_light">@color/system_on_primary_light</color>
+    <color name="system_alpha_on_control_dark">@color/system_on_primary_dark</color>
+    <!-- Informational progress -->
+    <color name="system_alpha_companion_light">@color/system_tertiary_light</color>
+    <color name="system_alpha_companion_dark">@color/system_tertiary_dark</color>
+    <!-- Labels on the companion -->
+    <color name="system_alpha_on_companion_light">@color/system_on_tertiary_light</color>
+    <color name="system_alpha_on_companion_dark">@color/system_on_tertiary_dark</color>
+    <!-- Success and status fills, companion-hue chips -->
+    <color name="system_alpha_status_light">@color/system_tertiary_container_light</color>
+    <color name="system_alpha_status_dark">@color/system_tertiary_container_dark</color>
+    <!-- Text and icons on status fills -->
+    <color name="system_alpha_on_status_light">@color/system_on_tertiary_container_light</color>
+    <color name="system_alpha_on_status_dark">@color/system_on_tertiary_container_dark</color>
+    <!-- Primary-hue chips and badges -->
+    <color name="system_alpha_chip_light">@color/system_primary_container_light</color>
+    <color name="system_alpha_chip_dark">@color/system_primary_container_dark</color>
+    <!-- Text and icons on chips -->
+    <color name="system_alpha_on_chip_light">@color/system_on_primary_container_light</color>
+    <color name="system_alpha_on_chip_dark">@color/system_on_primary_container_dark</color>
+    <!-- Pressed overlay -->
+    <color name="system_alpha_ripple_light">@color/system_control_highlight_light</color>
+    <color name="system_alpha_ripple_dark">@color/system_control_highlight_dark</color>
+    <color name="system_alpha_error_light">@color/system_error_light</color>
+    <color name="system_alpha_error_dark">@color/system_error_dark</color>
+    <color name="system_alpha_on_error_light">@color/system_on_error_light</color>
+    <color name="system_alpha_on_error_dark">@color/system_on_error_dark</color>
+    <color name="system_alpha_error_container_light">@color/system_error_container_light</color>
+    <color name="system_alpha_error_container_dark">@color/system_error_container_dark</color>
+    <color name="system_alpha_on_error_container_light">@color/system_on_error_container_light</color>
+    <color name="system_alpha_on_error_container_dark">@color/system_on_error_container_dark</color>
+
+    <!-- The theme roles for the current appearance. -->
+    <color name="alpha_role_page">@color/system_alpha_page_light</color>
+    <color name="alpha_role_panel">@color/system_alpha_panel_light</color>
+    <color name="alpha_role_active">@color/system_alpha_active_light</color>
+    <color name="alpha_role_inset">@color/system_alpha_inset_light</color>
+    <color name="alpha_role_track">@color/system_alpha_track_light</color>
+    <color name="alpha_role_line">@color/system_alpha_line_light</color>
+    <color name="alpha_role_boundary">@color/system_alpha_boundary_light</color>
+    <color name="alpha_role_text">@color/system_alpha_text_light</color>
+    <color name="alpha_role_sub">@color/system_alpha_sub_light</color>
+    <color name="alpha_role_disabled">@color/system_alpha_disabled_light</color>
+    <color name="alpha_role_control">@color/system_alpha_control_light</color>
+    <color name="alpha_role_control_on_page">@color/system_alpha_control_on_page_light</color>
+    <color name="alpha_role_on_control">@color/system_alpha_on_control_light</color>
+    <color name="alpha_role_companion">@color/system_alpha_companion_light</color>
+    <color name="alpha_role_on_companion">@color/system_alpha_on_companion_light</color>
+    <color name="alpha_role_status">@color/system_alpha_status_light</color>
+    <color name="alpha_role_on_status">@color/system_alpha_on_status_light</color>
+    <color name="alpha_role_chip">@color/system_alpha_chip_light</color>
+    <color name="alpha_role_on_chip">@color/system_alpha_on_chip_light</color>
+    <color name="alpha_role_ripple">@color/system_alpha_ripple_light</color>
+    <color name="alpha_role_error">@color/system_alpha_error_light</color>
+    <color name="alpha_role_on_error">@color/system_alpha_on_error_light</color>
+    <color name="alpha_role_error_container">@color/system_alpha_error_container_light</color>
+    <color name="alpha_role_on_error_container">@color/system_alpha_on_error_container_light</color>
+
+    <!-- Style knobs. Each holds AOSP's value for the object that reads it, so the Stock style is
+         AOSP's Material 3 Expressive look. A style overlay in the
+         android.theme.customization.alpha_style category changes them. -->
+    <!-- SettingsLib expressive and Compose buttons, which AOSP draws as pills. -->
+    <dimen name="alpha_style_expressive_button_radius">360dp</dimen>
+    <!-- Preference groups: the corners of the group, where two rows meet, and of the fill inside
+         the border; the gap between rows; the border; and the divider between rows, with its
+         insets. A divider of 0 draws none. -->
+    <dimen name="alpha_style_group_radius">20dp</dimen>
+    <dimen name="alpha_style_group_joint_radius">4dp</dimen>
+    <dimen name="alpha_style_group_fill_radius">20dp</dimen>
+    <dimen name="alpha_style_group_gap">2dp</dimen>
+    <dimen name="alpha_style_group_border">0dp</dimen>
+    <dimen name="alpha_style_group_divider">0dp</dimen>
+    <dimen name="alpha_style_group_divider_inset_icon">56dp</dimen>
+    <dimen name="alpha_style_group_divider_inset">16dp</dimen>
+    <!-- Expressive sliders. -->
+    <dimen name="alpha_style_slider_track_height">16dp</dimen>
+    <dimen name="alpha_style_slider_thumb_width">4dp</dimen>
+    <dimen name="alpha_style_slider_thumb_height">44dp</dimen>
+    <dimen name="alpha_style_slider_thumb_gap">6dp</dimen>
+    <dimen name="alpha_style_slider_stop_indicator">4dp</dimen>
+    <!-- Expressive linear progress. -->
+    <dimen name="alpha_style_progress_thickness">40dp</dimen>
+    <dimen name="alpha_style_progress_radius">16dp</dimen>
+    <dimen name="alpha_style_progress_gap">2dp</dimen>
+
+    <!-- Style choices: the role a part of an object uses. Each holds AOSP's pick, so the Stock
+         style is AOSP's; a style overlay points it at a theme role instead. Compose theme roots
+         read them by name. -->
+    <!-- A preference group's rows (SPA). -->
+    <color name="alpha_choice_group_fill">@color/system_surface_bright_light</color>
+    <!-- Category titles (SPA). -->
+    <color name="alpha_choice_category_title">@color/system_primary_light</color>
+    <!-- Top-bar action icons (SPA). -->
+    <color name="alpha_choice_bar_actions">@color/system_primary_light</color>
+</resources>

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,7 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -40,13 +41,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.highlightBackground
 import com.android.settingslib.spa.framework.compose.thenIf
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
-import com.android.settingslib.spa.widget.ui.CategoryBorderWidth
 import com.android.settingslib.spa.widget.ui.LocalIsInCategory
 import com.android.settingslib.spa.widget.ui.SettingsTitle
 
@@ -63,9 +64,10 @@ internal fun BaseLayout(
     paddingVertical: Dp = SettingsDimension.itemPaddingVertical,
     widget: @Composable () -> Unit = {},
 ) {
-    val surfaceBright = MaterialTheme.colorScheme.surfaceBright
-    val divider = MaterialTheme.colorScheme.outlineVariant
-    val dividerStart = if (icon != null) DividerInsetIcon else DividerInset
+    val style = LocalSettingsStyle.current
+    val fill = style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
+    val line = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+    val dividerStart = if (icon != null) style.groupDividerInsetIcon else style.groupDividerInset
     Row(
         modifier =
             modifier
@@ -75,22 +77,24 @@ internal fun BaseLayout(
                     Modifier.heightIn(min = SettingsDimension.preferenceMinHeight)
                 }
                 .thenIf(isSpaExpressiveEnabled && LocalIsInCategory.current) {
-                    // The category clips the card; each row draws the divider above it. The first
-                    // row's divider lies under the card's top border.
                     Modifier.highlightBackground(
-                        originalColor = surfaceBright,
-                        shape = RectangleShape,
-                    ).drawBehind {
-                        val start = dividerStart.toPx()
-                        val end = size.width - DividerInset.toPx()
-                        val rtl = layoutDirection == LayoutDirection.Rtl
-                        val y = CategoryBorderWidth.toPx() / 2
-                        drawLine(
-                            color = divider,
-                            start = Offset(if (rtl) size.width - start else start, y),
-                            end = Offset(if (rtl) size.width - end else end, y),
-                            strokeWidth = CategoryBorderWidth.toPx(),
-                        )
+                        originalColor = fill,
+                        shape = RoundedCornerShape(style.groupJointRadius),
+                    ).thenIf(style.groupDivider > 0.dp) {
+                        // Each row draws the divider above it; the first one's lies under the
+                        // group's border.
+                        Modifier.drawBehind {
+                            val start = dividerStart.toPx()
+                            val end = size.width - style.groupDividerInset.toPx()
+                            val rtl = layoutDirection == LayoutDirection.Rtl
+                            val y = style.groupDivider.toPx() / 2
+                            drawLine(
+                                color = line,
+                                start = Offset(if (rtl) size.width - start else start, y),
+                                end = Offset(if (rtl) size.width - end else end, y),
+                                strokeWidth = style.groupDivider.toPx(),
+                            )
+                        }
                     }
                 }
                 .padding(end = paddingEnd),
@@ -156,6 +160,3 @@ private fun BaseLayoutPreview() {
         BaseLayout(title = "Title", subTitle = { HorizontalDivider(thickness = 10.dp) })
     }
 }
-
-private val DividerInsetIcon = 56.dp
-private val DividerInset = 16.dp

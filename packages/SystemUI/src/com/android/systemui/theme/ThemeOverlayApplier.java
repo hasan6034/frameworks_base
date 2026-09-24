@@ -30,6 +30,7 @@ import android.util.Pair;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.internal.graphics.alpha.AlphaThemeSettings;
 import com.android.systemui.Dumpable;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.Background;
@@ -98,6 +99,22 @@ public class ThemeOverlayApplier implements Dumpable {
     @VisibleForTesting
     static final String OVERLAY_CATEGORY_SHAPE =
             "android.theme.customization.adaptive_icon_shape";
+    /** The user's style: an overlay package on android, or none for the Stock style. */
+    static final String OVERLAY_CATEGORY_ALPHA_STYLE = AlphaThemeSettings.KEY_STYLE;
+    /** The same style on Settings, whose resources include SettingsLib's. */
+    static final String OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS =
+            OVERLAY_CATEGORY_ALPHA_STYLE + ".settings";
+    /** The same style on SystemUI. */
+    static final String OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI =
+            OVERLAY_CATEGORY_ALPHA_STYLE + ".systemui";
+    /**
+     * A style's overlay for each target, by category: the style's package plus a suffix. A
+     * style may leave a target out; an overlay that isn't installed is skipped.
+     */
+    static final Map<String, String> ALPHA_STYLE_PACKAGE_SUFFIXES = Map.of(
+            OVERLAY_CATEGORY_ALPHA_STYLE, "",
+            OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS, ".settings",
+            OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI, ".systemui");
     @VisibleForTesting
     static final String OVERLAY_CATEGORY_ICON_ANDROID =
             "android.theme.customization.icon_pack.android";
@@ -123,11 +140,14 @@ public class ThemeOverlayApplier implements Dumpable {
             OVERLAY_CATEGORY_ICON_LAUNCHER,
             OVERLAY_CATEGORY_SHAPE,
             OVERLAY_CATEGORY_FONT,
+            OVERLAY_CATEGORY_ALPHA_STYLE,
             OVERLAY_CATEGORY_ACCENT_COLOR,
             OVERLAY_CATEGORY_DYNAMIC_COLOR,
             OVERLAY_CATEGORY_ICON_ANDROID,
             OVERLAY_CATEGORY_ICON_SYSUI,
+            OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI,
             OVERLAY_CATEGORY_ICON_SETTINGS,
+            OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS,
             OVERLAY_CATEGORY_ICON_THEME_PICKER);
 
     /* Categories that need to be applied to the current user as well as the system user. */
@@ -138,8 +158,10 @@ public class ThemeOverlayApplier implements Dumpable {
             OVERLAY_CATEGORY_DYNAMIC_COLOR,
             OVERLAY_CATEGORY_FONT,
             OVERLAY_CATEGORY_SHAPE,
+            OVERLAY_CATEGORY_ALPHA_STYLE,
             OVERLAY_CATEGORY_ICON_ANDROID,
-            OVERLAY_CATEGORY_ICON_SYSUI);
+            OVERLAY_CATEGORY_ICON_SYSUI,
+            OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI);
 
     /* Allowed overlay categories for each target package. */
     private final Map<String, Set<String>> mTargetPackageToCategories = new ArrayMap<>();
@@ -166,12 +188,12 @@ public class ThemeOverlayApplier implements Dumpable {
         mTargetPackageToCategories.put(ANDROID_PACKAGE, Sets.newHashSet(
                 OVERLAY_CATEGORY_SYSTEM_PALETTE, OVERLAY_CATEGORY_ACCENT_COLOR,
                 OVERLAY_CATEGORY_DYNAMIC_COLOR,
-                OVERLAY_CATEGORY_FONT, OVERLAY_CATEGORY_SHAPE,
+                OVERLAY_CATEGORY_FONT, OVERLAY_CATEGORY_SHAPE, OVERLAY_CATEGORY_ALPHA_STYLE,
                 OVERLAY_CATEGORY_ICON_ANDROID));
         mTargetPackageToCategories.put(SYSUI_PACKAGE,
-                Sets.newHashSet(OVERLAY_CATEGORY_ICON_SYSUI));
-        mTargetPackageToCategories.put(SETTINGS_PACKAGE,
-                Sets.newHashSet(OVERLAY_CATEGORY_ICON_SETTINGS));
+                Sets.newHashSet(OVERLAY_CATEGORY_ICON_SYSUI, OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI));
+        mTargetPackageToCategories.put(SETTINGS_PACKAGE, Sets.newHashSet(
+                OVERLAY_CATEGORY_ICON_SETTINGS, OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS));
         mTargetPackageToCategories.put(mLauncherPackage,
                 Sets.newHashSet(OVERLAY_CATEGORY_ICON_LAUNCHER));
         mTargetPackageToCategories.put(mThemePickerPackage,
@@ -180,9 +202,12 @@ public class ThemeOverlayApplier implements Dumpable {
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_DYNAMIC_COLOR, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_FONT, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_SHAPE, ANDROID_PACKAGE);
+        mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ALPHA_STYLE, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_ANDROID, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_SYSUI, SYSUI_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_SETTINGS, SETTINGS_PACKAGE);
+        mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI, SYSUI_PACKAGE);
+        mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS, SETTINGS_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_LAUNCHER, mLauncherPackage);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_THEME_PICKER, mThemePickerPackage);
 

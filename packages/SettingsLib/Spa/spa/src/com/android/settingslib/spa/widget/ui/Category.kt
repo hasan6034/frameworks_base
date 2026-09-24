@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.TouchApp
@@ -36,15 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.thenIf
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
-import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
-import com.android.settingslib.spa.framework.theme.accentOrNeutral
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
@@ -66,10 +67,9 @@ fun CategoryTitle(title: String) {
                     else SettingsDimension.itemPaddingEnd,
                 bottom = SettingsSpace.extraSmall4,
             ),
-        color = accentOrNeutral(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
+        color = LocalSettingsStyle.current.categoryTitle.takeOrElse {
+            MaterialTheme.colorScheme.primary
+        },
         style =
             if (isSpaExpressiveEnabled) MaterialTheme.typography.labelLargeEmphasized
             else MaterialTheme.typography.labelMedium,
@@ -89,7 +89,9 @@ fun Category(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var displayTitle by remember { mutableStateOf(false) }
-    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val style = LocalSettingsStyle.current
+    val groupShape = RoundedCornerShape(style.groupRadius)
+    val groupLine = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
     Column(
         modifier =
             Modifier.thenIf(isSpaExpressiveEnabled && displayTitle) {
@@ -107,22 +109,17 @@ fun Category(
                         displayTitle = coordinates.size.height > 0
                     }
                     .thenIf(isSpaExpressiveEnabled) {
-                        // One card per group: rows touch and draw the dividers between them.
-                        Modifier.fillMaxWidth()
-                            .clip(SettingsShape.CornerLarge1)
-                            .border(
-                                width = CategoryBorderWidth,
-                                color = borderColor,
-                                shape = SettingsShape.CornerLarge1,
-                            )
+                        Modifier.fillMaxWidth().clip(groupShape).thenIf(style.groupBorder > 0.dp) {
+                            Modifier.border(style.groupBorder, groupLine, groupShape)
+                        }
                     },
-            verticalArrangement = Arrangement.Top,
+            verticalArrangement =
+                if (isSpaExpressiveEnabled) Arrangement.spacedBy(style.groupGap)
+                else Arrangement.Top,
             content = { CompositionLocalProvider(LocalIsInCategory provides true) { content() } },
         )
     }
 }
-
-internal val CategoryBorderWidth = 1.dp
 
 /** LocalIsInCategory containing the if the current composable is in a category. */
 internal val LocalIsInCategory = staticCompositionLocalOf { false }

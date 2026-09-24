@@ -65,6 +65,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.LastBaseline
@@ -83,9 +84,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSpace
-import com.android.settingslib.spa.framework.theme.accentOrNeutral
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.theme.settingsBackground
 import kotlin.math.abs
@@ -195,10 +196,9 @@ private fun topAppBarColors() =
             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
-            actionIconContentColor = accentOrNeutral(
-                MaterialTheme.colorScheme.primary,
-                MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
+            actionIconContentColor = LocalSettingsStyle.current.barActions.takeOrElse {
+                MaterialTheme.colorScheme.primary
+            },
         )
     } else {
         TopAppBarColors(

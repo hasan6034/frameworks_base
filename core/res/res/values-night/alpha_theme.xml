@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- The theme roles for the current appearance. -->
+    <color name="alpha_role_page">@color/system_alpha_page_dark</color>
+    <color name="alpha_role_panel">@color/system_alpha_panel_dark</color>
+    <color name="alpha_role_active">@color/system_alpha_active_dark</color>
+    <color name="alpha_role_inset">@color/system_alpha_inset_dark</color>
+    <color name="alpha_role_track">@color/system_alpha_track_dark</color>
+    <color name="alpha_role_line">@color/system_alpha_line_dark</color>
+    <color name="alpha_role_boundary">@color/system_alpha_boundary_dark</color>
+    <color name="alpha_role_text">@color/system_alpha_text_dark</color>
+    <color name="alpha_role_sub">@color/system_alpha_sub_dark</color>
+    <color name="alpha_role_disabled">@color/system_alpha_disabled_dark</color>
+    <color name="alpha_role_control">@color/system_alpha_control_dark</color>
+    <color name="alpha_role_control_on_page">@color/system_alpha_control_on_page_dark</color>
+    <color name="alpha_role_on_control">@color/system_alpha_on_control_dark</color>
+    <color name="alpha_role_companion">@color/system_alpha_companion_dark</color>
+    <color name="alpha_role_on_companion">@color/system_alpha_on_companion_dark</color>
+    <color name="alpha_role_status">@color/system_alpha_status_dark</color>
+    <color name="alpha_role_on_status">@color/system_alpha_on_status_dark</color>
+    <color name="alpha_role_chip">@color/system_alpha_chip_dark</color>
+    <color name="alpha_role_on_chip">@color/system_alpha_on_chip_dark</color>
+    <color name="alpha_role_ripple">@color/system_alpha_ripple_dark</color>
+    <color name="alpha_role_error">@color/system_alpha_error_dark</color>
+    <color name="alpha_role_on_error">@color/system_alpha_on_error_dark</color>
+    <color name="alpha_role_error_container">@color/system_alpha_error_container_dark</color>
+    <color name="alpha_role_on_error_container">@color/system_alpha_on_error_container_dark</color>
+
+    <color name="alpha_choice_group_fill">@color/system_surface_bright_dark</color>
+    <color name="alpha_choice_category_title">@color/system_primary_dark</color>
+    <color name="alpha_choice_bar_actions">@color/system_primary_dark</color>
+</resources>

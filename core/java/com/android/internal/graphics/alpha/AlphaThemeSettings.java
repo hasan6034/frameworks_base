@@ -1,0 +1,313 @@
+/*
+ * SPDX-FileCopyrightText: 2026 AlphaDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.android.internal.graphics.alpha;
+
+import android.content.ContentResolver;
+import android.graphics.Color;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.util.Log;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.Locale;
+
+/**
+ * The user's theme choice: a style for the objects and a palette for the colors, chosen
+ * independently. It is saved in {@link Settings.Secure#THEME_CUSTOMIZATION_OVERLAY_PACKAGES}
+ * beside Monet's own keys, which it never changes, so it is backed up with them.
+ *
+ * <p>The style is an overlay package in the {@link #KEY_STYLE} theme category, or
+ * {@link #STYLE_STOCK} for none. The palette is Monet, or one of the Alpha palettes with its
+ * color pair. The last Alpha palette and pair are kept while Monet is chosen.
+ *
+ * <p>A work profile follows its parent user, because the theme overlays are applied to the
+ * parent's managed profiles.
+ *
+ * @hide
+ */
+public final class AlphaThemeSettings {
+    private static final String TAG = "AlphaThemeSettings";
+
+    /** Theme overlay category for styles. */
+    public static final String KEY_STYLE = "android.theme.customization.alpha_style";
+    public static final String KEY_PALETTE_SOURCE =
+            "android.theme.customization.alpha_palette_source";
+    public static final String KEY_PALETTE = "android.theme.customization.alpha_palette";
+    public static final String KEY_COLOR_PRIMARY =
+            "android.theme.customization.alpha_color_primary";
+    public static final String KEY_COLOR_COMPANION =
+            "android.theme.customization.alpha_color_companion";
+    private static final String KEY_VERSION = "android.theme.customization.alpha_theme_version";
+
+    /** No style overlay: AOSP's objects. */
+    public static final String STYLE_STOCK = "stock";
+    /** The Alpha style's overlay package. */
+    public static final String STYLE_ALPHA = "com.alpha.theme.style.alpha";
+
+    public static final String SOURCE_MONET = "monet";
+    public static final String SOURCE_ALPHA = "alpha";
+
+    private static final int VERSION = 1;
+
+    // Monet keys that only exist once Monet colors have been chosen or recorded.
+    private static final String MONET_COLOR_SOURCE = "android.theme.customization.color_source";
+    private static final String MONET_SYSTEM_PALETTE =
+            "android.theme.customization.system_palette";
+
+    private static final String DEFAULT_STYLE = STYLE_ALPHA;
+    private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_VIVID;
+
+    private AlphaThemeSettings() {}
+
+    /** A user's theme choice. */
+    public static final class Selection {
+        /** The style overlay package, or null for the Stock style. */
+        public final String styleOverlay;
+        /** False while Monet colors the system. */
+        public final boolean alphaPalette;
+        /** The Alpha palette, kept while Monet is chosen. One of the {@code AlphaPalette} ids. */
+        public final String palette;
+        public final int primary;
+        public final int companion;
+
+        Selection(String styleOverlay, boolean alphaPalette, String palette, int primary,
+                int companion) {
+            this.styleOverlay = styleOverlay;
+            this.alphaPalette = alphaPalette;
+            this.palette = palette;
+            this.primary = primary;
+            this.companion = companion;
+        }
+
+        /** The palette id, or {@link AlphaPalette#STYLE_MONET} while Monet is chosen. */
+        public String activePalette() {
+            return alphaPalette ? palette : AlphaPalette.STYLE_MONET;
+        }
+    }
+
+    /**
+     * Reads the choice without writing anything. A record that has not been set up yet reads as
+     * {@link #ensureInitialized} would set it up.
+     */
+    public static Selection read(ContentResolver resolver, int userId) {
+        final JSONObject json = readJson(resolver, userId);
+        if (!json.has(KEY_VERSION)) {
+            fill(json, resolver, userId);
+        }
+        return parse(json);
+    }
+
+    /**
+     * Sets up the record once, and afterwards only reads it. Migration comes before the
+     * fresh-install defaults, so an existing choice is never replaced by them:
+     * <ol>
+     * <li>a record with a version is used as stored;
+     * <li>the first Alpha settings keys are migrated, then deleted;
+     * <li>a record that already holds Monet choices keeps Monet;
+     * <li>otherwise it is a fresh install: the Alpha style and the default palette.
+     * </ol>
+     */
+    public static Selection ensureInitialized(ContentResolver resolver, int userId) {
+        final JSONObject json = readJson(resolver, userId);
+        if (json.has(KEY_VERSION)) {
+            return parse(json);
+        }
+        final boolean migrated = fill(json, resolver, userId);
+        if (writeJson(resolver, userId, json) && migrated) {
+            deleteLegacyKeys(resolver, userId);
+        }
+        return parse(json);
+    }
+
+    /** Chooses a style overlay package, or {@link #STYLE_STOCK}. */
+    public static boolean setStyle(ContentResolver resolver, int userId, String style) {
+        return update(resolver, userId, json -> json.put(KEY_STYLE,
+                TextUtils.isEmpty(style) ? STYLE_STOCK : knownStyle(style)));
+    }
+
+    /**
+     * Chooses {@link AlphaPalette#STYLE_MONET} or an Alpha palette. Choosing Monet keeps the
+     * last Alpha palette for when the user comes back.
+     */
+    public static boolean setPalette(ContentResolver resolver, int userId, String palette) {
+        return update(resolver, userId, json -> {
+            if (AlphaPalette.usesMonet(palette)) {
+                json.put(KEY_PALETTE_SOURCE, SOURCE_MONET);
+            } else {
+                json.put(KEY_PALETTE_SOURCE, SOURCE_ALPHA);
+                json.put(KEY_PALETTE, knownPalette(palette));
+            }
+        });
+    }
+
+    /** Sets one member of the Alpha color pair. */
+    public static boolean setPairColor(ContentResolver resolver, int userId, boolean companion,
+            int color) {
+        return update(resolver, userId, json -> json.put(
+                companion ? KEY_COLOR_COMPANION : KEY_COLOR_PRIMARY, toHex(color)));
+    }
+
+    private interface Edit {
+        void apply(JSONObject json) throws JSONException;
+    }
+
+    /** Sets the record up first when needed, in the same write as the edit. */
+    private static boolean update(ContentResolver resolver, int userId, Edit edit) {
+        final JSONObject json = readJson(resolver, userId);
+        final boolean migrated = !json.has(KEY_VERSION) && fill(json, resolver, userId);
+        try {
+            edit.apply(json);
+        } catch (JSONException e) {
+            Log.w(TAG, "Could not update the theme record", e);
+            return false;
+        }
+        final boolean saved = writeJson(resolver, userId, json);
+        if (saved && migrated) {
+            deleteLegacyKeys(resolver, userId);
+        }
+        return saved;
+    }
+
+    private static void deleteLegacyKeys(ContentResolver resolver, int userId) {
+        Settings.Secure.putStringForUser(resolver, Settings.Secure.ALPHA_COLOR_STYLE, null,
+                userId);
+        Settings.Secure.putStringForUser(resolver, Settings.Secure.ALPHA_COLOR_PRIMARY, null,
+                userId);
+        Settings.Secure.putStringForUser(resolver, Settings.Secure.ALPHA_COLOR_SECONDARY, null,
+                userId);
+    }
+
+    /**
+     * Adds this user's choice to a record without one.
+     *
+     * @return true when it came from the first Alpha settings keys
+     */
+    private static boolean fill(JSONObject json, ContentResolver resolver, int userId) {
+        final String legacyStyle = Settings.Secure.getStringForUser(resolver,
+                Settings.Secure.ALPHA_COLOR_STYLE, userId);
+        final String legacyPrimary = Settings.Secure.getStringForUser(resolver,
+                Settings.Secure.ALPHA_COLOR_PRIMARY, userId);
+        final String legacyCompanion = Settings.Secure.getStringForUser(resolver,
+                Settings.Secure.ALPHA_COLOR_SECONDARY, userId);
+        final boolean migrated = legacyStyle != null || legacyPrimary != null
+                || legacyCompanion != null;
+        try {
+            if (migrated) {
+                // Those builds drew the Alpha objects whatever the palette.
+                json.put(KEY_STYLE, STYLE_ALPHA);
+                final boolean monet = AlphaPalette.usesMonet(legacyStyle);
+                json.put(KEY_PALETTE_SOURCE, monet ? SOURCE_MONET : SOURCE_ALPHA);
+                json.put(KEY_PALETTE, monet ? DEFAULT_PALETTE : knownPalette(legacyStyle));
+                json.put(KEY_COLOR_PRIMARY,
+                        toHex(parseInt(legacyPrimary, AlphaPalette.DEFAULT_PRIMARY)));
+                json.put(KEY_COLOR_COMPANION,
+                        toHex(parseInt(legacyCompanion, AlphaPalette.DEFAULT_SECONDARY)));
+            } else if (json.has(MONET_COLOR_SOURCE) || json.has(MONET_SYSTEM_PALETTE)) {
+                json.put(KEY_STYLE, DEFAULT_STYLE);
+                json.put(KEY_PALETTE_SOURCE, SOURCE_MONET);
+                json.put(KEY_PALETTE, DEFAULT_PALETTE);
+            } else {
+                json.put(KEY_STYLE, DEFAULT_STYLE);
+                json.put(KEY_PALETTE_SOURCE, SOURCE_ALPHA);
+                json.put(KEY_PALETTE, DEFAULT_PALETTE);
+            }
+            if (!json.has(KEY_COLOR_PRIMARY)) {
+                json.put(KEY_COLOR_PRIMARY, toHex(AlphaPalette.DEFAULT_PRIMARY));
+            }
+            if (!json.has(KEY_COLOR_COMPANION)) {
+                json.put(KEY_COLOR_COMPANION, toHex(AlphaPalette.DEFAULT_SECONDARY));
+            }
+            json.put(KEY_VERSION, VERSION);
+        } catch (JSONException e) {
+            Log.w(TAG, "Could not set up the theme record", e);
+        }
+        return migrated;
+    }
+
+    private static Selection parse(JSONObject json) {
+        final String style = knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE));
+        final String styleOverlay = STYLE_STOCK.equals(style) ? null : style;
+        final boolean alphaPalette = SOURCE_ALPHA.equals(json.optString(KEY_PALETTE_SOURCE));
+        final String palette = knownPalette(json.optString(KEY_PALETTE, DEFAULT_PALETTE));
+        return new Selection(styleOverlay, alphaPalette, palette,
+                parseColor(json.optString(KEY_COLOR_PRIMARY), AlphaPalette.DEFAULT_PRIMARY),
+                parseColor(json.optString(KEY_COLOR_COMPANION), AlphaPalette.DEFAULT_SECONDARY));
+    }
+
+    /** Unknown or retired style ids never reach OverlayManager as arbitrary package names. */
+    private static String knownStyle(String style) {
+        if (STYLE_STOCK.equals(style) || STYLE_ALPHA.equals(style)) {
+            return style;
+        }
+        if (!TextUtils.isEmpty(style)) {
+            Log.w(TAG, "Unknown style " + style + ", using " + DEFAULT_STYLE);
+        }
+        return DEFAULT_STYLE;
+    }
+
+    /** An unknown or retired palette id falls back to the default palette. */
+    private static String knownPalette(String palette) {
+        if (AlphaPalette.STYLE_GENTLE.equals(palette) || AlphaPalette.STYLE_HYBRID.equals(palette)
+                || AlphaPalette.STYLE_VIVID.equals(palette)
+                || AlphaPalette.STYLE_PALE.equals(palette)) {
+            return palette;
+        }
+        if (!TextUtils.isEmpty(palette) && !AlphaPalette.STYLE_MONET.equals(palette)) {
+            Log.w(TAG, "Unknown palette " + palette + ", using " + DEFAULT_PALETTE);
+        }
+        return DEFAULT_PALETTE;
+    }
+
+    private static JSONObject readJson(ContentResolver resolver, int userId) {
+        final String value = Settings.Secure.getStringForUser(resolver,
+                Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, userId);
+        if (!TextUtils.isEmpty(value)) {
+            try {
+                return new JSONObject(value);
+            } catch (JSONException e) {
+                Log.w(TAG, "Unreadable theme record, starting over", e);
+            }
+        }
+        return new JSONObject();
+    }
+
+    private static boolean writeJson(ContentResolver resolver, int userId, JSONObject json) {
+        final boolean saved = Settings.Secure.putStringForUser(resolver,
+                Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES, json.toString(), userId);
+        if (!saved) {
+            Log.w(TAG, "Could not save the theme record for user " + userId);
+        }
+        return saved;
+    }
+
+    private static String toHex(int color) {
+        return String.format(Locale.ROOT, "#%06X", 0xFFFFFF & color);
+    }
+
+    private static int parseColor(String value, int fallback) {
+        if (TextUtils.isEmpty(value)) {
+            return fallback;
+        }
+        try {
+            return Color.parseColor(value) | 0xFF000000;
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
+    }
+
+    private static int parseInt(String value, int fallback) {
+        if (TextUtils.isEmpty(value)) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+}

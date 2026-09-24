@@ -16,13 +16,7 @@
   -->
 
 <resources>
-    <dimen name="settingslib_preference_corner_radius">16dp</dimen>
-    <!-- The fill's corner, one border width inside the group's corner. -->
-    <dimen name="settingslib_preference_inner_corner_radius">15dp</dimen>
-    <dimen name="settingslib_preference_border_width">1dp</dimen>
-    <!-- Where a row divider starts: past the icon, or at the text when there is none. -->
-    <dimen name="settingslib_preference_divider_inset_icon">56dp</dimen>
-    <dimen name="settingslib_preference_divider_inset">16dp</dimen>
+    <dimen name="settingslib_preference_corner_radius">20dp</dimen>
 
     <!-- Framework SeekBar, matching the expressive slider. -->
     <dimen name="settingslib_seekbar_track_height">20dp</dimen>

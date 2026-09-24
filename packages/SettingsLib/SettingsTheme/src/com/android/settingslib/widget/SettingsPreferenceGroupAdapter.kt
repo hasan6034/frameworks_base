@@ -17,7 +17,6 @@
 package com.android.settingslib.widget
 
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.drawable.VectorDrawable
 import android.os.Handler
@@ -114,7 +113,7 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
 
         if (SettingsThemeHelper.isExpressiveTheme(holder.itemView.context)) {
             updateBackground(holder, position)
-            applyAlphaPalette(holder, position)
+            applyStyleColors(holder, position)
         }
         val preference = getItem(position)
         val footerData = preference?.key?.let { footerDataMap[it] }
@@ -202,12 +201,6 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
         return itemPositionStates
     }
 
-    /** True when the row at [position] continues into the next row of the same group. */
-    internal fun joinsNextRow(position: Int): Boolean {
-        val state = mItemPositionStates.getOrNull(position) ?: return false
-        return state == android.R.attr.state_first || state == android.R.attr.state_middle
-    }
-
     private fun closeGroup(itemPositionStates: IntArray, i: Int) {
         if (i >= 0) {
             itemPositionStates[i] =
@@ -219,22 +212,18 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
         }
     }
 
-    private fun applyAlphaPalette(holder: PreferenceViewHolder, position: Int) {
-        val colors = AlphaPreferenceColors.resolve(holder.itemView.context) ?: return
-        val preference = getItem(position) ?: return
-        val titleColor = if (preference is PreferenceCategory) colors.secondary else colors.text
-        (holder.findViewById(android.R.id.title) as? TextView)
-            ?.setTextColor(withDisabled(titleColor, colors.disabled))
-        (holder.findViewById(android.R.id.summary) as? TextView)
-            ?.setTextColor(withDisabled(colors.secondary, colors.disabled))
-        (holder.findViewById(android.R.id.icon) as? ImageView)?.let { icon ->
-            // Glyphs go neutral. App icons and other pictures keep their own colors.
-            if (icon.drawable is VectorDrawable) {
-                icon.imageTintList = withDisabled(colors.secondary, colors.disabled)
-            } else if (icon.imageTintList != null) {
-                icon.imageTintList = null
-            }
-        }
+    /** True when the row at [position] continues into the next row of the same group. */
+    internal fun joinsNextRow(position: Int): Boolean {
+        val state = mItemPositionStates.getOrNull(position) ?: return false
+        return state == android.R.attr.state_first || state == android.R.attr.state_middle
+    }
+
+    /** On for a style whose row backgrounds fill checked rows (res/values/alpha_style.xml). */
+    private fun activatesRow(holder: PreferenceViewHolder, position: Int): Boolean {
+        val preference = getItem(position) ?: return false
+        val res = holder.itemView.resources
+        return res.getBoolean(R.bool.settingslib_preference_activate_checked) &&
+            preference.isEnabled && isChecked(preference, holder)
     }
 
     private fun isChecked(preference: Preference, holder: PreferenceViewHolder): Boolean {
@@ -245,11 +234,32 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
         return widget is CompoundButton && widget.isChecked
     }
 
-    private fun withDisabled(color: Int, disabled: Int) =
-        ColorStateList(
-            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(disabled, color),
-        )
+    /**
+     * A style may paint rows with its own colors (res/values/alpha_style.xml). Glyphs take the
+     * icon tint; app icons and other pictures keep their own colors.
+     */
+    private fun applyStyleColors(holder: PreferenceViewHolder, position: Int) {
+        val context = holder.itemView.context
+        if (!context.resources.getBoolean(R.bool.settingslib_preference_style_colors)) return
+        val preference = getItem(position) ?: return
+        val title = if (preference is PreferenceCategory) {
+            R.color.settingslib_preference_category_title_color
+        } else {
+            R.color.settingslib_preference_title_color
+        }
+        (holder.findViewById(android.R.id.title) as? TextView)
+            ?.setTextColor(context.getColorStateList(title))
+        (holder.findViewById(android.R.id.summary) as? TextView)
+            ?.setTextColor(context.getColorStateList(R.color.settingslib_preference_summary_color))
+        (holder.findViewById(android.R.id.icon) as? ImageView)?.let { icon ->
+            if (icon.drawable is VectorDrawable) {
+                icon.imageTintList =
+                    context.getColorStateList(R.color.settingslib_preference_icon_tint)
+            } else if (icon.imageTintList != null) {
+                icon.imageTintList = null
+            }
+        }
+    }
 
     /** handle roundCorner background */
     private fun updateBackground(holder: PreferenceViewHolder, position: Int) {
@@ -282,12 +292,9 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
                     ?: holder.findViewById(android.R.id.icon_frame)
             val hasIconSpace = iconFrame != null && iconFrame.visibility != View.GONE
             val states = stateSetOf(mItemPositionStates[position], hasIconSpace)
-            // An Alpha style fills checked rows with the active-row color; Monet leaves them.
-            val preference = getItem(position)
-            val activated = preference != null && preference.isEnabled &&
-                AlphaPreferenceColors.resolve(v.context) != null && isChecked(preference, holder)
             drawableStateLayout.extraDrawableState =
-                if (activated) states + android.R.attr.state_activated else states
+                if (activatesRow(holder, position)) states + android.R.attr.state_activated
+                else states
         } else { // Handle the background of the preferences that are group divider
             val backgroundRes = getRoundCornerDrawableRes(position, isSelected = false)
             val (paddingStart, paddingEnd) = getStartEndPadding(position)

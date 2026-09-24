@@ -16,9 +16,12 @@
 
 package com.android.settingslib.widget
 
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -275,10 +278,11 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
 
             val dimensionResId =
                 (parent.adapter as? SettingsPreferenceGroupAdapter)?.let { adapter ->
-                    // Rows of one group touch; their backgrounds draw the divider between them.
-                    if (adapter.getItem(position) is ChainedMixin ||
-                        adapter.joinsNextRow(position)) {
+                    if (adapter.getItem(position) is ChainedMixin) {
                         R.dimen.settingslib_expressive_space_none
+                    } else if (adapter.joinsNextRow(position)) {
+                        // A style can join a group's rows into one card (alpha_style.xml).
+                        R.dimen.settingslib_preference_group_row_gap
                     } else {
                         R.dimen.settingslib_expressive_space_extrasmall1
                     }
@@ -288,6 +292,47 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
             with(outRect) {
                 bottom = view.resources.getDimensionPixelSize(dimensionResId)
             }
+        }
+
+        private val dividerPaint = Paint()
+
+        /** A style can draw an inset divider between two rows of one group (alpha_style.xml). */
+        override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+            val adapter = parent.adapter as? SettingsPreferenceGroupAdapter ?: return
+            val res = parent.resources
+            val height = res.getDimension(R.dimen.settingslib_preference_row_divider_height)
+            if (height <= 0f) return
+            dividerPaint.color =
+                parent.context.getColor(R.color.settingslib_preference_row_divider_color)
+            val insetIcon = res.getDimension(R.dimen.settingslib_preference_divider_inset_icon)
+            val inset = res.getDimension(R.dimen.settingslib_preference_divider_inset)
+            val rtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            for (i in 0 until parent.childCount) {
+                val child = parent.getChildAt(i)
+                val position = parent.getChildAdapterPosition(child)
+                if (position <= 0 || !adapter.joinsNextRow(position - 1)) continue
+                // The row's background insets its card by the list item paddings.
+                val paddingStart =
+                    themeDimension(child, android.R.attr.listPreferredItemPaddingStart)
+                val paddingEnd = themeDimension(child, android.R.attr.listPreferredItemPaddingEnd)
+                val iconFrame = child.findViewById<View>(androidx.preference.R.id.icon_frame)
+                    ?: child.findViewById(android.R.id.icon_frame)
+                val start = if (iconFrame != null && iconFrame.visibility != View.GONE) {
+                    insetIcon
+                } else {
+                    inset
+                }
+                val left = child.left + if (rtl) paddingEnd + inset else paddingStart + start
+                val right = child.right - if (rtl) paddingStart + start else paddingEnd + inset
+                val top = child.top + child.translationY
+                canvas.drawRect(left, top, right, top + height, dividerPaint)
+            }
+        }
+
+        private fun themeDimension(view: View, attr: Int): Float {
+            val value = TypedValue()
+            if (!view.context.theme.resolveAttribute(attr, value, true)) return 0f
+            return value.getDimension(view.resources.displayMetrics)
         }
     }
 }

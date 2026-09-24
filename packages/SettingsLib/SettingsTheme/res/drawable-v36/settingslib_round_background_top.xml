@@ -15,8 +15,6 @@
   limitations under the License.
   -->
 
-<!-- The first row of a group: open at the bottom.
-     The border is the outer shape showing around the inset fill. -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:colorControlHighlight"
     android:paddingStart="32dp"
@@ -24,30 +22,14 @@
     <item
         android:start="?android:attr/listPreferredItemPaddingStart"
         android:end="?android:attr/listPreferredItemPaddingEnd">
-        <layer-list>
-            <item>
-                <shape android:shape="rectangle">
-                    <solid android:color="@color/settingslib_materialColorOutlineVariant" />
-                    <corners
-                        android:topLeftRadius="@dimen/settingslib_preference_corner_radius"
-                        android:topRightRadius="@dimen/settingslib_preference_corner_radius"
-                        android:bottomLeftRadius="0dp"
-                        android:bottomRightRadius="0dp" />
-                </shape>
-            </item>
-            <item
-                android:left="@dimen/settingslib_preference_border_width"
-                android:top="@dimen/settingslib_preference_border_width"
-                android:right="@dimen/settingslib_preference_border_width">
-                <shape android:shape="rectangle">
-                    <solid android:color="@color/settingslib_preference_row_fill" />
-                    <corners
-                        android:topLeftRadius="@dimen/settingslib_preference_inner_corner_radius"
-                        android:topRightRadius="@dimen/settingslib_preference_inner_corner_radius"
-                        android:bottomLeftRadius="0dp"
-                        android:bottomRightRadius="0dp" />
-                </shape>
-            </item>
-        </layer-list>
+        <shape android:shape="rectangle">
+            <solid
+                android:color="@color/settingslib_materialColorSurfaceBright" />
+            <corners
+                android:topLeftRadius="@dimen/settingslib_preference_corner_radius"
+                android:bottomLeftRadius="4dp"
+                android:topRightRadius="@dimen/settingslib_preference_corner_radius"
+                android:bottomRightRadius="4dp" />
+        </shape>
     </item>
 </ripple>

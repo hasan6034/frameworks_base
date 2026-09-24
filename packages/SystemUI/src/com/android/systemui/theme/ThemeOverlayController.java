@@ -58,6 +58,7 @@ import android.os.UserManager;
 import android.provider.Settings;
 
 import com.android.internal.graphics.alpha.AlphaPalette;
+import com.android.internal.graphics.alpha.AlphaThemeSettings;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
@@ -254,6 +255,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             uiModeManager.removeContrastChangeListener(mContrastChangeListener);
             uiModeManager.addContrastChangeListener(mMainExecutor, mContrastChangeListener);
             mContrast = uiModeManager.getContrast();
+            AlphaThemeSettings.ensureInitialized(mContext.getContentResolver(), newUser);
 
             boolean isManagedProfile = mUserManager.isManagedProfile(newUser);
             if (!mDeviceProvisionedController.isCurrentUserSetup() && isManagedProfile) {
@@ -496,6 +498,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     @Override
     public void start() {
         if (DEBUG) Log.d(TAG, "Start");
+        AlphaThemeSettings.ensureInitialized(mContext.getContentResolver(),
+                mUserTracker.getUserId());
         final IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_PROFILE_ADDED);
         filter.addAction(Intent.ACTION_WALLPAPER_CHANGED);
@@ -530,32 +534,6 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         UiModeManager uiModeManager = mUiModeManagerProvider.forUser(UserHandle.of(userId));
         uiModeManager.addContrastChangeListener(mMainExecutor, mContrastChangeListener);
         mContrast = uiModeManager.getContrast();
-
-        final ContentObserver alphaObserver = new ContentObserver(mBgHandler) {
-            @Override
-            public void onChange(boolean selfChange, Collection<Uri> collection, int flags,
-                    int userId) {
-                if (mUserTracker.getUserId() != userId) {
-                    return;
-                }
-                if (!mDeviceProvisionedController.isUserSetup(userId)) {
-                    mDeferredThemeEvaluation = true;
-                    return;
-                }
-                reevaluateSystemTheme(true /* forceReload */);
-            }
-        };
-        for (String setting : new String[] {
-                Settings.Secure.ALPHA_COLOR_STYLE,
-                Settings.Secure.ALPHA_COLOR_PRIMARY,
-                Settings.Secure.ALPHA_COLOR_SECONDARY,
-        }) {
-            mSecureSettings.registerContentObserverForUserSync(
-                    Settings.Secure.getUriFor(setting),
-                    false,
-                    alphaObserver,
-                    UserHandle.USER_ALL);
-        }
 
         mSecureSettings.registerContentObserverForUserSync(
                 Settings.Secure.getUriFor(Settings.Secure.BERRY_BLACK_THEME),
@@ -767,18 +745,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
      * Monet customization JSON.
      */
     private void createAlphaOverlays() {
-        final int userId = mUserTracker.getUserId();
-        final String style = mSecureSettings.getStringForUser(
-                Settings.Secure.ALPHA_COLOR_STYLE, userId);
-        final int primary = Settings.Secure.getIntForUser(mContext.getContentResolver(),
-                Settings.Secure.ALPHA_COLOR_PRIMARY, AlphaPalette.DEFAULT_PRIMARY, userId);
-        final int secondary = Settings.Secure.getIntForUser(mContext.getContentResolver(),
-                Settings.Secure.ALPHA_COLOR_SECONDARY, AlphaPalette.DEFAULT_SECONDARY, userId);
+        final AlphaThemeSettings.Selection selection = AlphaThemeSettings.read(
+                mContext.getContentResolver(), mUserTracker.getUserId());
         final float contrast = (float) mContrast;
-        final AlphaPalette.Tokens light =
-                AlphaPalette.resolve(style, primary, secondary, false, contrast);
-        final AlphaPalette.Tokens dark =
-                AlphaPalette.resolve(style, primary, secondary, true, contrast);
+        final AlphaPalette.Tokens light = AlphaPalette.resolve(selection.palette,
+                selection.primary, selection.companion, false, contrast);
+        final AlphaPalette.Tokens dark = AlphaPalette.resolve(selection.palette,
+                selection.primary, selection.companion, true, contrast);
 
         mAccentOverlay = newFabricatedOverlay("accent");
         assignAlphaColors(mAccentOverlay, DynamicColors.getAllAccentPalette(), light, dark);
@@ -790,6 +763,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         assignAlphaColors(mDynamicOverlay, DynamicColors.getAllDynamicColorsMapped(), light, dark);
         assignAlphaColors(mDynamicOverlay, DynamicColors.getFixedColorsMapped(), light, dark);
         assignAlphaColors(mDynamicOverlay, DynamicColors.getCustomColorsMapped(), light, dark);
+        for (String role : AlphaPalette.THEME_ROLES) {
+            String prefix = "android:color/system_" + role;
+            mDynamicOverlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
+                    AlphaPalette.overlayColor(role, false, light, dark), null);
+            mDynamicOverlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
+                    AlphaPalette.overlayColor(role, true, light, dark), null);
+        }
         mNeedsOverlayCreation = true;
     }
 
@@ -881,6 +861,15 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 Log.i(TAG, "Failed to parse THEME_CUSTOMIZATION_OVERLAY_PACKAGES.", e);
             }
         }
+        // The style's overlays follow the record alone, never a package named in the JSON.
+        ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.keySet().forEach(
+                categoryToPackage::remove);
+        final String styleOverlay = AlphaThemeSettings.read(mContext.getContentResolver(),
+                currentUser).styleOverlay;
+        if (styleOverlay != null) {
+            ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.forEach((category, suffix) ->
+                    categoryToPackage.put(category, new OverlayIdentifier(styleOverlay + suffix)));
+        }
 
         // Let's generate system overlay if the style picker decided to override it.
         OverlayIdentifier systemPalette = categoryToPackage.get(OVERLAY_CATEGORY_SYSTEM_PALETTE);
@@ -969,16 +958,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
     }
 
-    /**
-     * Monet color generation runs when the feature exists and the user has not picked an
-     * Alpha style. An absent setting keeps Monet.
-     */
+    /** Monet color generation runs when the feature exists and Monet is the chosen palette. */
     private boolean useMonetEngine() {
         if (!mIsMonetEnabled) {
             return false;
         }
-        return AlphaPalette.usesMonet(mSecureSettings.getStringForUser(
-                Settings.Secure.ALPHA_COLOR_STYLE, mUserTracker.getUserId()));
+        return !AlphaThemeSettings.read(mContext.getContentResolver(),
+                mUserTracker.getUserId()).alphaPalette;
     }
 
     @ThemeStyle.Type

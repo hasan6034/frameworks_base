@@ -9,7 +9,6 @@ import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
-import android.provider.Settings;
 import android.text.TextUtils;
 
 import com.android.internal.graphics.ColorUtils;
@@ -44,6 +43,22 @@ public final class AlphaPalette {
 
     public static final int DEFAULT_PRIMARY = 0xFF17477F;
     public static final int DEFAULT_SECONDARY = 0xFF175C43;
+
+    private static final String THEME_ROLE_PREFIX = "alpha_";
+
+    /**
+     * The theme roles, as overlay names: the resources are {@code system_<name>_light} and
+     * {@code _dark}. Each one defaults to the AOSP role it stands for, so Monet colors them with
+     * no Alpha code; an Alpha palette fills all of them.
+     */
+    public static final String[] THEME_ROLES = {
+            "alpha_page", "alpha_panel", "alpha_active", "alpha_inset", "alpha_track",
+            "alpha_line", "alpha_boundary", "alpha_text", "alpha_sub", "alpha_disabled",
+            "alpha_control", "alpha_control_on_page", "alpha_on_control", "alpha_companion",
+            "alpha_on_companion", "alpha_status", "alpha_on_status", "alpha_chip", "alpha_on_chip",
+            "alpha_ripple", "alpha_error", "alpha_on_error", "alpha_error_container",
+            "alpha_on_error_container",
+    };
 
     private static final int GENTLE = 0;
     private static final int HYBRID = 1;
@@ -97,6 +112,9 @@ public final class AlphaPalette {
     private static final int[][] BOUNDARY = {
             {0xFF6B6B6B, 0xFF8E8E8E}, {0xFF595959, 0xFFA3A3A3}, {0xFF404040, 0xFFBDBDBD}};
     private static final double[] LABEL_CONTRAST = {4.5, 5.5, 7.0};
+    // Chip text shades, first choice first: tone 80 in dark theme, 30 in light theme.
+    private static final int[] CHIP_TEXT_DARK = {200, 100, 50, 0};
+    private static final int[] CHIP_TEXT_LIGHT = {700, 800, 900, 1000};
     private static final double[] CONTROL_CONTRAST = {3.0, 3.5, 4.5};
     private static final float[] FILL_OPACITY = {0.88f, 1f, 1f};
 
@@ -127,6 +145,12 @@ public final class AlphaPalette {
         public final int rowPanel;
         /** Fill of an active or selected preference row. */
         public final int selectedPanel;
+        /** Companion-hue chip or status fill on the panel, and its tinted text. */
+        public final int statusChip;
+        public final int onStatusChip;
+        /** Primary-hue chip fill on the panel, and its tinted text. */
+        public final int primaryChip;
+        public final int onPrimaryChip;
         /** Placeholder until the semantic colors are signed off. Not taken from the pair. */
         public final int error;
         public final int onError;
@@ -136,7 +160,8 @@ public final class AlphaPalette {
         private Tokens(int page, int panel, int inset, int text, int secondary, int disabled,
                 int divider, int boundary, int track, int onStrong, int onCompanion, int primary,
                 int companion, int controlOnPage, int controlOnPanel, int companionOnTrack,
-                int statusOnPage, int rowPanel, int selectedPanel, int error, int onError,
+                int statusOnPage, int rowPanel, int selectedPanel, int statusChip,
+                int onStatusChip, int primaryChip, int onPrimaryChip, int error, int onError,
                 double labelContrast) {
             this.page = page;
             this.panel = panel;
@@ -157,6 +182,10 @@ public final class AlphaPalette {
             this.statusOnPage = statusOnPage;
             this.rowPanel = rowPanel;
             this.selectedPanel = selectedPanel;
+            this.statusChip = statusChip;
+            this.onStatusChip = onStatusChip;
+            this.primaryChip = primaryChip;
+            this.onPrimaryChip = onPrimaryChip;
             this.error = error;
             this.onError = onError;
             this.labelContrast = labelContrast;
@@ -170,20 +199,17 @@ public final class AlphaPalette {
 
     /** @return null when Monet should keep painting. */
     public static Tokens resolve(Context context) {
-        final String style = Settings.Secure.getString(context.getContentResolver(),
-                Settings.Secure.ALPHA_COLOR_STYLE);
-        if (usesMonet(style)) {
+        final AlphaThemeSettings.Selection selection = AlphaThemeSettings.read(
+                context.getContentResolver(), context.getUserId());
+        if (!selection.alphaPalette) {
             return null;
         }
         final boolean night = (context.getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        final int primary = Settings.Secure.getInt(context.getContentResolver(),
-                Settings.Secure.ALPHA_COLOR_PRIMARY, DEFAULT_PRIMARY);
-        final int secondary = Settings.Secure.getInt(context.getContentResolver(),
-                Settings.Secure.ALPHA_COLOR_SECONDARY, DEFAULT_SECONDARY);
         final UiModeManager uiModeManager = context.getSystemService(UiModeManager.class);
         final float contrast = uiModeManager != null ? uiModeManager.getContrast() : 0f;
-        return resolve(style, primary, secondary, night, contrast);
+        return resolve(selection.palette, selection.primary, selection.companion, night,
+                contrast);
     }
 
     public static Tokens resolve(String style, int primary, int secondary, boolean night,
@@ -228,6 +254,13 @@ public final class AlphaPalette {
         final int[] error = solveLabeled(night ? 0xFFDD5A63 : 0xFF972F35, LABEL_CONTRAST[level],
                 !night);
         final float status = night ? 0.28f : 0.16f;
+        // Chip text takes its tones from the light theme's paints, as the public shades do.
+        final Tokens light = night ? resolve(style, primary, secondary, false, contrast) : null;
+        final int[] statusChip = chip(companionPaint,
+                light != null ? light.companion : companionPaint, panel, status, index == PALE,
+                night, LABEL_CONTRAST[level]);
+        final int[] primaryChip = chip(primaryPaint, light != null ? light.primary : primaryPaint,
+                panel, status, index == PALE, night, LABEL_CONTRAST[level]);
         return new Tokens(
                 page,
                 panel,
@@ -248,6 +281,10 @@ public final class AlphaPalette {
                 composite(companionPaint, page, status),
                 panel,
                 activePanel,
+                statusChip[0],
+                statusChip[1],
+                primaryChip[0],
+                primaryChip[1],
                 error[0],
                 error[1],
                 LABEL_CONTRAST[level]);
@@ -392,6 +429,33 @@ public final class AlphaPalette {
         }
     }
 
+    /**
+     * A chip tinted in one hue: the paint's wash over {@code surface}, and text in the same hue,
+     * lighter in dark theme and deeper in light theme, moving a tone further until it clears the
+     * fill. Pale's paints are near white in dark theme and near black in light theme, so a wash
+     * of them is only gray: its chips take the paint itself and the hue's other extreme.
+     *
+     * @param key the paint whose hue and chroma give the text tones
+     * @return the fill, then its text
+     */
+    private static int[] chip(int paint, int key, int surface, float wash, boolean pale,
+            boolean night, double contrast) {
+        final Cam cam = Cam.fromInt(key);
+        if (pale) {
+            return new int[] {paint, tone(cam.getHue(), cam.getChroma(), night ? 900 : 50)};
+        }
+        final int fill = composite(paint, surface, wash);
+        final int[] shades = night ? CHIP_TEXT_DARK : CHIP_TEXT_LIGHT;
+        int text = 0;
+        for (int shade : shades) {
+            text = tone(cam.getHue(), cam.getChroma(), shade);
+            if (ColorUtils.calculateContrast(text, fill) >= contrast) {
+                break;
+            }
+        }
+        return new int[] {fill, text};
+    }
+
     private static int composite(int foreground, int background, float opacity) {
         if (opacity <= 0f) {
             return background;
@@ -413,6 +477,10 @@ public final class AlphaPalette {
      * Palette shades are the same in both appearances. Role colors follow {@code night}.
      */
     public static int overlayColor(String name, boolean night, Tokens light, Tokens dark) {
+        if (name.startsWith(THEME_ROLE_PREFIX)) {
+            return themeRoleColor(name.substring(THEME_ROLE_PREFIX.length()),
+                    night ? dark : light, night);
+        }
         final int shade = paletteShade(name);
         if (shade >= 0) {
             if (name.startsWith("neutral")) {
@@ -423,6 +491,58 @@ public final class AlphaPalette {
             return tone(cam.getHue(), cam.getChroma(), shade);
         }
         return roleColor(name, night ? dark : light, night);
+    }
+
+    private static int themeRoleColor(String role, Tokens tokens, boolean night) {
+        switch (role) {
+            case "page":
+                return tokens.page;
+            case "panel":
+                return tokens.panel;
+            case "active":
+                return tokens.selectedPanel;
+            case "inset":
+                return tokens.inset;
+            case "track":
+                return tokens.track;
+            case "line":
+                return tokens.divider;
+            case "boundary":
+                return tokens.boundary;
+            case "text":
+                return tokens.text;
+            case "sub":
+                return tokens.secondary;
+            case "disabled":
+                return tokens.disabled;
+            case "control":
+                return tokens.controlOnPanel;
+            case "control_on_page":
+                return tokens.controlOnPage;
+            case "on_control":
+                return tokens.onStrong;
+            case "companion":
+                return tokens.companionOnTrack;
+            case "on_companion":
+                return tokens.onCompanion;
+            case "status":
+                return tokens.statusChip;
+            case "on_status":
+                return tokens.onStatusChip;
+            case "chip":
+                return tokens.primaryChip;
+            case "on_chip":
+                return tokens.onPrimaryChip;
+            case "ripple":
+                return night ? 0x33FFFFFF : 0x1F000000;
+            case "error":
+            case "on_error":
+            case "error_container":
+            case "on_error_container":
+                return errorColor(role, tokens, night);
+            default:
+                throw new IllegalArgumentException("Unknown theme role " + role);
+        }
     }
 
     private static int paletteShade(String name) {

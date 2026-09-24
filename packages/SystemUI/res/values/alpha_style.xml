@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- True while the Alpha style's SystemUI overlay is applied. An overlay has to override
+         at least one resource before idmap2 applies it, so this is that resource, and
+         `cmd overlay lookup` reads it back. -->
+    <bool name="alpha_style_applied">false</bool>
+</resources>
