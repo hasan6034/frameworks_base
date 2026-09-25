@@ -4,13 +4,14 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <!-- What a style overlay on the app (for example AlphaStyleSettingsOverlay) may change in
-     preference rows. Each value here is AOSP's behaviour: off, or the value AOSP already uses. -->
+     preference rows and buttons. Each value here is AOSP's behaviour: off, or the value AOSP
+     already uses. -->
 <resources>
     <!-- Paint titles, summaries, category titles and glyph icons with the
          settingslib_preference_*_color lists. -->
     <bool name="settingslib_preference_style_colors">false</bool>
-    <!-- Mark checked two-state rows activated, for row backgrounds that fill them. -->
-    <bool name="settingslib_preference_activate_checked">false</bool>
+    <!-- Mark the selected row of a radio list activated, for row backgrounds that fill it. -->
+    <bool name="settingslib_preference_activate_selected">false</bool>
     <!-- The gap between two rows of one group. -->
     <dimen name="settingslib_preference_group_row_gap">@dimen/settingslib_expressive_space_extrasmall1</dimen>
     <!-- The divider the list draws between two rows of one group; a height of 0 draws none.
@@ -19,4 +20,38 @@
     <dimen name="settingslib_preference_divider_inset_icon">56dp</dimen>
     <dimen name="settingslib_preference_divider_inset">16dp</dimen>
     <color name="settingslib_preference_row_divider_color">@color/settingslib_materialColorOutlineVariant</color>
+    <!-- The ledge the list draws below a group, as if the group's card stood on it; a height of
+         0 draws none and adds no space. -->
+    <dimen name="settingslib_preference_group_ledge">0dp</dimen>
+    <color name="settingslib_preference_group_ledge_color">@android:color/transparent</color>
+    <!-- The rule the list draws above a category title, in the divider color, with the space it
+         adds above the category; a height of 0 draws none and adds no space. -->
+    <dimen name="settingslib_preference_category_rule">0dp</dimen>
+    <dimen name="settingslib_preference_category_rule_space">0dp</dimen>
+
+    <!-- The face of filled, tonal, outlined and action buttons. None lets Material draw its own.
+         A style's face replaces Material's, and then the tint, which would paint over the whole
+         face, is @null. -->
+    <item name="settingslib_button_filled_background" type="drawable">@null</item>
+    <item name="settingslib_button_tonal_background" type="drawable">@null</item>
+    <item name="settingslib_button_outline_background" type="drawable">@null</item>
+    <item name="settingslib_action_button_background" type="drawable">@null</item>
+    <color name="settingslib_button_filled_tint">@color/settingslib_expressive_color_button_filled_container</color>
+    <color name="settingslib_button_tonal_tint">@color/settingslib_expressive_color_button_tonal_container</color>
+    <color name="settingslib_button_outline_tint">@color/settingslib_expressive_color_button_outlined_container</color>
+    <!-- The tonal button's label and icon, which a style pairs with its face. -->
+    <color name="settingslib_button_tonal_label">@color/settingslib_expressive_color_button_tonal_text_icon</color>
+    <!-- Dialog buttons: the tint over the filled and outlined faces, the filled button's label,
+         and the label of the others. -->
+    <color name="settingslib_dialog_button_filled_tint">@color/settingslib_materialColorPrimary</color>
+    <color name="settingslib_dialog_button_filled_label">@color/settingslib_materialColorOnPrimary</color>
+    <color name="settingslib_dialog_button_outline_tint">@color/settingslib_materialColorOutlineVariant</color>
+    <color name="settingslib_dialog_button_label">@color/settingslib_materialColorPrimary</color>
+
+    <!-- The switch's handle, track and the edge around an unchecked track, and that edge's
+         color: Material's own. -->
+    <item name="settingslib_switch_thumb_shape" type="drawable">@drawable/mtrl_switch_thumb</item>
+    <item name="settingslib_switch_track_shape" type="drawable">@drawable/mtrl_switch_track</item>
+    <item name="settingslib_switch_track_edge" type="drawable">@drawable/mtrl_switch_track_decoration</item>
+    <color name="settingslib_switch_track_edge_tint">@color/mtrl_switch_track_decoration_tint</color>
 </resources>

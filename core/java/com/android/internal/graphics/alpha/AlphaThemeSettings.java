@@ -48,6 +48,8 @@ public final class AlphaThemeSettings {
     public static final String STYLE_STOCK = "stock";
     /** The Alpha style's overlay package. */
     public static final String STYLE_ALPHA = "com.alpha.theme.style.alpha";
+    /** The Terrace style's overlay package. */
+    public static final String STYLE_TERRACE = "com.alpha.theme.style.terrace";
 
     public static final String SOURCE_MONET = "monet";
     public static final String SOURCE_ALPHA = "alpha";
@@ -241,7 +243,8 @@ public final class AlphaThemeSettings {
 
     /** Unknown or retired style ids never reach OverlayManager as arbitrary package names. */
     private static String knownStyle(String style) {
-        if (STYLE_STOCK.equals(style) || STYLE_ALPHA.equals(style)) {
+        if (STYLE_STOCK.equals(style) || STYLE_ALPHA.equals(style)
+                || STYLE_TERRACE.equals(style)) {
             return style;
         }
         if (!TextUtils.isEmpty(style)) {

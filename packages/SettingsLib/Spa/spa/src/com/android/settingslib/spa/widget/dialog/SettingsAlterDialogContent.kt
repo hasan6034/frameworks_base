@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -50,7 +51,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
-import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import kotlin.math.max
 
@@ -70,18 +71,24 @@ fun SettingsAlertDialogContent(
                 mainAxisSpacing = ButtonsMainAxisSpacing,
                 crossAxisSpacing = ButtonsCrossAxisSpacing,
             ) {
+                val buttons = LocalSettingsStyle.current.buttons
                 dismissButton?.let {
                     OutlinedButton(
                         onClick = it.onClick,
-                        shape = SettingsButtonDefaults.Shape,
-                        colors = SettingsButtonDefaults.outlinedButtonColors(),
-                        border = SettingsButtonDefaults.outlinedButtonBorder(enabled = true),
+                        shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
+                        colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
+                        border =
+                            buttons?.outlinedBorder(enabled = true)
+                                ?: ButtonDefaults.outlinedButtonBorder(),
                     ) {
                         Text(it.text)
                     }
                 }
                 confirmButton?.let {
-                    Button(onClick = { it.onClick() }, shape = SettingsButtonDefaults.Shape) {
+                    Button(
+                        onClick = { it.onClick() },
+                        shape = buttons?.shape ?: ButtonDefaults.shape,
+                    ) {
                         Text(it.text)
                     }
                 }

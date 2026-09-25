@@ -22,13 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.takeOrElse
 import com.android.settingslib.spa.framework.compose.contentDescription
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.util.wrapOnSwitchWithLog
 
@@ -40,10 +41,13 @@ internal fun SettingsSwitch(
     onCheckedChange: ((newChecked: Boolean) -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    // The unchecked track is the neutral track; Material's default is the inset container.
-    val colors = SwitchDefaults.colors(
-        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-    )
+    val colors =
+        SwitchDefaults.colors().let {
+            it.copy(
+                uncheckedTrackColor =
+                    LocalSettingsStyle.current.switchTrack.takeOrElse { it.uncheckedTrackColor }
+            )
+        }
     if (checked != null) {
         Switch(
             checked = checked,

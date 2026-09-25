@@ -17,6 +17,7 @@
 
 <resources>
     <style name="SettingsLibActionButton.Expressive" parent="SettingsLibButtonStyle.Expressive.Tonal">
+        <item name="android:background">@drawable/settingslib_action_button_background</item>
         <item name="android:backgroundTint">@color/settingslib_expressive_actionbutton_background</item>
         <item name="android:textColor">@color/settingslib_expressive_actionbutton_content_color</item>
         <item name="android:insetTop">@dimen/settingslib_expressive_space_none</item>

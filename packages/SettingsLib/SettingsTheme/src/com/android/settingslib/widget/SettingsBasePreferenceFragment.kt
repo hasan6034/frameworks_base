@@ -17,7 +17,9 @@
 package com.android.settingslib.widget
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -28,11 +30,13 @@ import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.DrawableRes
 import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
 import androidx.recyclerview.widget.RecyclerView
 import com.android.settingslib.widget.theme.R
+import kotlin.math.roundToInt
 
 /** Base class for Settings to use PreferenceFragmentCompat */
 abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
@@ -292,7 +296,81 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
             with(outRect) {
                 bottom = view.resources.getDimensionPixelSize(dimensionResId)
             }
+            // A style can stand a group on a ledge and rule off each category (alpha_style.xml).
+            val adapter = parent.adapter as? SettingsPreferenceGroupAdapter ?: return
+            val res = view.resources
+            if (adapter.endsGroup(position)) {
+                outRect.bottom +=
+                    res.getDimensionPixelSize(R.dimen.settingslib_preference_group_ledge)
+            }
+            if (res.getDimension(R.dimen.settingslib_preference_category_rule) > 0f &&
+                    hasTitledCategory(adapter, position)) {
+                outRect.top =
+                    res.getDimensionPixelSize(R.dimen.settingslib_preference_category_rule_space)
+            }
         }
+
+        private val ledgePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rulePaint = Paint()
+        private val cardPath = Path()
+        private val ledgePath = Path()
+        private val bottomCorners = FloatArray(8)
+
+        /** A style can draw a ledge below each group and a rule above each category title. */
+        override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+            val adapter = parent.adapter as? SettingsPreferenceGroupAdapter ?: return
+            val res = parent.resources
+            val ledge = res.getDimension(R.dimen.settingslib_preference_group_ledge)
+            val rule = res.getDimension(R.dimen.settingslib_preference_category_rule)
+            if (ledge <= 0f && rule <= 0f) return
+            val ledgeColor =
+                parent.context.getColor(R.color.settingslib_preference_group_ledge_color)
+            rulePaint.color =
+                parent.context.getColor(R.color.settingslib_preference_row_divider_color)
+            if (ledge > 0f) {
+                val radius = res.getDimension(R.dimen.settingslib_preference_corner_radius)
+                bottomCorners.fill(radius, 4)
+            }
+            val rtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            for (i in 0 until parent.childCount) {
+                val child = parent.getChildAt(i)
+                val position = parent.getChildAdapterPosition(child)
+                val drawsLedge = ledge > 0f && adapter.endsGroup(position)
+                val drawsRule = rule > 0f && hasTitledCategory(adapter, position)
+                if (!drawsLedge && !drawsRule) continue
+                // Cards and category titles are inset by the list item paddings.
+                val paddingStart =
+                    themeDimension(child, android.R.attr.listPreferredItemPaddingStart)
+                val paddingEnd = themeDimension(child, android.R.attr.listPreferredItemPaddingEnd)
+                val left = child.left + if (rtl) paddingEnd else paddingStart
+                val right = child.right - if (rtl) paddingStart else paddingEnd
+                if (drawsLedge) {
+                    // The card's bottom edge moved down by the ledge, shown only below the card.
+                    val bottom = child.bottom + child.translationY
+                    val top = bottom - bottomCorners[4] - ledge
+                    cardPath.rewind()
+                    cardPath.addRoundRect(
+                        left, top, right, bottom, bottomCorners, Path.Direction.CW)
+                    ledgePath.rewind()
+                    ledgePath.addRoundRect(
+                        left, top + ledge, right, bottom + ledge, bottomCorners, Path.Direction.CW)
+                    ledgePaint.color = ledgeColor
+                    ledgePaint.alpha = (Color.alpha(ledgeColor) * child.alpha).roundToInt()
+                    canvas.save()
+                    canvas.clipOutPath(cardPath)
+                    canvas.drawPath(ledgePath, ledgePaint)
+                    canvas.restore()
+                }
+                if (drawsRule) {
+                    val top = child.top + child.translationY
+                    canvas.drawRect(left, top, right, top + rule, rulePaint)
+                }
+            }
+        }
+
+        private fun hasTitledCategory(adapter: SettingsPreferenceGroupAdapter, position: Int) =
+            position >= 0 &&
+                (adapter.getItem(position) as? PreferenceCategory)?.title.isNullOrEmpty() == false
 
         private val dividerPaint = Paint()
 

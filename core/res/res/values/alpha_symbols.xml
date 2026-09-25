@@ -18,6 +18,8 @@
     <java-symbol type="color" name="system_alpha_panel_dark" />
     <java-symbol type="color" name="system_alpha_active_light" />
     <java-symbol type="color" name="system_alpha_active_dark" />
+    <java-symbol type="color" name="system_alpha_on_active_light" />
+    <java-symbol type="color" name="system_alpha_on_active_dark" />
     <java-symbol type="color" name="system_alpha_inset_light" />
     <java-symbol type="color" name="system_alpha_inset_dark" />
     <java-symbol type="color" name="system_alpha_track_light" />
@@ -63,6 +65,7 @@
     <java-symbol type="color" name="alpha_role_page" />
     <java-symbol type="color" name="alpha_role_panel" />
     <java-symbol type="color" name="alpha_role_active" />
+    <java-symbol type="color" name="alpha_role_on_active" />
     <java-symbol type="color" name="alpha_role_inset" />
     <java-symbol type="color" name="alpha_role_track" />
     <java-symbol type="color" name="alpha_role_line" />
@@ -93,6 +96,12 @@
     <java-symbol type="dimen" name="alpha_style_group_divider" />
     <java-symbol type="dimen" name="alpha_style_group_divider_inset_icon" />
     <java-symbol type="dimen" name="alpha_style_group_divider_inset" />
+    <java-symbol type="dimen" name="alpha_style_group_ledge" />
+    <java-symbol type="color" name="alpha_style_group_ledge_color" />
+    <java-symbol type="dimen" name="alpha_style_group_accent" />
+    <java-symbol type="dimen" name="alpha_style_category_rule" />
+    <java-symbol type="dimen" name="alpha_style_category_rule_space" />
+    <java-symbol type="dimen" name="alpha_style_switch_thumb_radius" />
     <java-symbol type="dimen" name="alpha_style_slider_track_height" />
     <java-symbol type="dimen" name="alpha_style_slider_thumb_width" />
     <java-symbol type="dimen" name="alpha_style_slider_thumb_height" />
@@ -101,7 +110,16 @@
     <java-symbol type="dimen" name="alpha_style_progress_thickness" />
     <java-symbol type="dimen" name="alpha_style_progress_radius" />
     <java-symbol type="dimen" name="alpha_style_progress_gap" />
+    <java-symbol type="dimen" name="alpha_shape_group" />
+    <java-symbol type="dimen" name="alpha_shape_button" />
+    <java-symbol type="dimen" name="alpha_shape_dialog" />
+    <java-symbol type="dimen" name="alpha_shape_control" />
+    <java-symbol type="dimen" name="alpha_shape_tooltip" />
+    <java-symbol type="dimen" name="alpha_shape_progress" />
     <java-symbol type="color" name="alpha_choice_group_fill" />
     <java-symbol type="color" name="alpha_choice_category_title" />
     <java-symbol type="color" name="alpha_choice_bar_actions" />
+    <java-symbol type="color" name="alpha_choice_button_label" />
+    <java-symbol type="color" name="alpha_choice_button_outline" />
+    <java-symbol type="color" name="alpha_choice_switch_track" />
 </resources>

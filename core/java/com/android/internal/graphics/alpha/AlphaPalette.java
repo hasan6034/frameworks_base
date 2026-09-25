@@ -52,12 +52,12 @@ public final class AlphaPalette {
      * no Alpha code; an Alpha palette fills all of them.
      */
     public static final String[] THEME_ROLES = {
-            "alpha_page", "alpha_panel", "alpha_active", "alpha_inset", "alpha_track",
-            "alpha_line", "alpha_boundary", "alpha_text", "alpha_sub", "alpha_disabled",
-            "alpha_control", "alpha_control_on_page", "alpha_on_control", "alpha_companion",
-            "alpha_on_companion", "alpha_status", "alpha_on_status", "alpha_chip", "alpha_on_chip",
-            "alpha_ripple", "alpha_error", "alpha_on_error", "alpha_error_container",
-            "alpha_on_error_container",
+            "alpha_page", "alpha_panel", "alpha_active", "alpha_on_active", "alpha_inset",
+            "alpha_track", "alpha_line", "alpha_boundary", "alpha_text", "alpha_sub",
+            "alpha_disabled", "alpha_control", "alpha_control_on_page", "alpha_on_control",
+            "alpha_companion", "alpha_on_companion", "alpha_status", "alpha_on_status",
+            "alpha_chip", "alpha_on_chip", "alpha_ripple", "alpha_error", "alpha_on_error",
+            "alpha_error_container", "alpha_on_error_container",
     };
 
     private static final int GENTLE = 0;
@@ -501,6 +501,9 @@ public final class AlphaPalette {
                 return tokens.panel;
             case "active":
                 return tokens.selectedPanel;
+            case "on_active":
+                // The active row is a light wash of the panel, so its text stays the panel's.
+                return tokens.text;
             case "inset":
                 return tokens.inset;
             case "track":

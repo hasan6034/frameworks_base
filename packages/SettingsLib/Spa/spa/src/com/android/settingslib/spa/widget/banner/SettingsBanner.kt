@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -53,7 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.debug.UiModePreviews
 import com.android.settingslib.spa.framework.compose.contentDescription
-import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraLarge1
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraSmall2
@@ -223,7 +224,7 @@ private fun Button(button: BannerButton, color: Color) {
     TextButton(
         onClick = button.onClick,
         modifier = Modifier.contentDescription(button.contentDescription),
-        shape = SettingsButtonDefaults.Shape,
+        shape = LocalSettingsStyle.current.buttons?.shape ?: ButtonDefaults.textShape,
     ) {
         Text(text = button.text, color = color)
     }

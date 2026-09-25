@@ -7,10 +7,17 @@ package com.android.settingslib.spa.framework.theme
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.rememberContext
@@ -34,7 +41,43 @@ data class SettingsStyle(
     val groupLine: Color = Color.Unspecified,
     val categoryTitle: Color = Color.Unspecified,
     val barActions: Color = Color.Unspecified,
+    val buttons: SettingsButtonStyle? = null,
+    val switchTrack: Color = Color.Unspecified,
 )
+
+/**
+ * The style's buttons, when it draws its own; null under Stock, where SPA draws AOSP's. [label]
+ * is the label of text and outlined buttons and [outline] the edge of outlined ones.
+ */
+@Immutable
+data class SettingsButtonStyle(
+    val shape: Shape,
+    val label: Color = Color.Unspecified,
+    val outline: Color = Color.Unspecified,
+) {
+    @Composable
+    fun labelColor(): Color = label.takeOrElse { MaterialTheme.colorScheme.primary }
+
+    @Composable
+    fun textColors(): ButtonColors = ButtonDefaults.textButtonColors(contentColor = labelColor())
+
+    @Composable
+    fun outlinedColors(): ButtonColors =
+        ButtonDefaults.outlinedButtonColors(contentColor = labelColor())
+
+    @Composable
+    fun outlinedBorder(enabled: Boolean): BorderStroke =
+        BorderStroke(
+            width = 1.dp,
+            color =
+                if (enabled) outline.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = DisabledOutlineAlpha),
+        )
+
+    private companion object {
+        const val DisabledOutlineAlpha = 0.12f
+    }
+}
 
 val LocalSettingsStyle = staticCompositionLocalOf { SettingsStyle() }
 
@@ -56,8 +99,22 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         groupLine = androidColor("alpha_role_line"),
         categoryTitle = androidColor("alpha_choice_category_title"),
         barActions = androidColor("alpha_choice_bar_actions"),
+        buttons =
+            androidDp("alpha_style_expressive_button_radius", PillRadius)
+                .takeIf { it < PillRadius }
+                ?.let {
+                    SettingsButtonStyle(
+                        shape = RoundedCornerShape(it),
+                        label = androidColor("alpha_choice_button_label"),
+                        outline = androidColor("alpha_choice_button_outline"),
+                    )
+                },
+        switchTrack = androidColor("alpha_choice_switch_track"),
     )
 }
+
+/** AOSP's buttons are pills: the button radius knob's value under Stock. */
+private val PillRadius = 360.dp
 
 private fun Context.androidDp(name: String, default: Dp): Dp {
     @SuppressLint("DiscouragedApi")

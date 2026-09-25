@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -42,7 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 
 data class AlertDialogButton(
@@ -140,14 +141,15 @@ internal fun SettingsAlertDialogText(text: @Composable (() -> Unit)) {
 
 @Composable
 private fun AlertDialogPresenter.Button(button: AlertDialogButton) {
+    val buttons = LocalSettingsStyle.current.buttons
     TextButton(
         onClick = {
             close()
             button.onClick()
         },
         enabled = button.enabled,
-        shape = SettingsButtonDefaults.Shape,
-        colors = SettingsButtonDefaults.textButtonColors(),
+        shape = buttons?.shape ?: ButtonDefaults.textShape,
+        colors = buttons?.textColors() ?: ButtonDefaults.textButtonColors(),
     ) {
         Text(button.text)
     }
@@ -155,15 +157,18 @@ private fun AlertDialogPresenter.Button(button: AlertDialogButton) {
 
 @Composable
 private fun AlertDialogPresenter.DismissButton(button: AlertDialogButton) {
+    val buttons = LocalSettingsStyle.current.buttons
     OutlinedButton(
         onClick = {
             close()
             button.onClick()
         },
         enabled = button.enabled,
-        shape = SettingsButtonDefaults.Shape,
-        colors = SettingsButtonDefaults.outlinedButtonColors(),
-        border = SettingsButtonDefaults.outlinedButtonBorder(button.enabled),
+        shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
+        colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
+        border =
+            buttons?.outlinedBorder(button.enabled)
+                ?: ButtonDefaults.outlinedButtonBorder(button.enabled),
     ) {
         Text(button.text)
     }
@@ -177,7 +182,7 @@ private fun AlertDialogPresenter.ConfirmButton(button: AlertDialogButton) {
             button.onClick()
         },
         enabled = button.enabled,
-        shape = SettingsButtonDefaults.Shape,
+        shape = LocalSettingsStyle.current.buttons?.shape ?: ButtonDefaults.shape,
     ) {
         Text(button.text)
     }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -29,7 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.DialogProperties
-import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSize
 
 @Composable
@@ -61,18 +62,22 @@ fun SettingsAlertDialogWithIcon(
 
 @Composable
 private fun Button(button: AlertDialogButton) {
-    Button(onClick = { button.onClick() }, shape = SettingsButtonDefaults.Shape) {
+    Button(
+        onClick = { button.onClick() },
+        shape = LocalSettingsStyle.current.buttons?.shape ?: ButtonDefaults.shape,
+    ) {
         Text(button.text)
     }
 }
 
 @Composable
 private fun OutlinedButton(button: AlertDialogButton) {
+    val buttons = LocalSettingsStyle.current.buttons
     OutlinedButton(
         onClick = { button.onClick() },
-        shape = SettingsButtonDefaults.Shape,
-        colors = SettingsButtonDefaults.outlinedButtonColors(),
-        border = SettingsButtonDefaults.outlinedButtonBorder(enabled = true),
+        shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
+        colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
+        border = buttons?.outlinedBorder(enabled = true) ?: ButtonDefaults.outlinedButtonBorder(),
     ) {
         Text(button.text)
     }

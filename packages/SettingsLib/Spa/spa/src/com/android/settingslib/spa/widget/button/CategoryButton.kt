@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
-import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 
@@ -42,13 +43,15 @@ import com.android.settingslib.spa.framework.theme.SettingsTheme
 fun CategoryButton(
     icon: ImageVector,
     text: String,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    contentColor: Color =
+        LocalSettingsStyle.current.buttons?.labelColor() ?: MaterialTheme.colorScheme.primary,
     onClick: () -> Unit,
 ) {
     val size = ButtonDefaults.MediumContainerHeight
+    val shape = LocalSettingsStyle.current.buttons?.shape
     TextButton(
         onClick = onClick,
-        shape = SettingsButtonDefaults.Shape,
+        shapes = shape?.let { ButtonShapes(it, it) } ?: ButtonDefaults.shapes(),
         modifier = Modifier.heightIn(size).padding(horizontal = SettingsSpace.small1),
         colors =
             ButtonDefaults.textButtonColors()

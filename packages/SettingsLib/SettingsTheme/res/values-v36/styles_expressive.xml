@@ -337,6 +337,10 @@
         <item name="thumbIconTint">@color/settingslib_expressive_color_switch_thumb_icon</item>
         <item name="thumbTint">@color/settingslib_expressive_color_switch_thumb</item>
         <item name="trackTint">@color/settingslib_expressive_color_switch_track</item>
+        <item name="android:thumb">@drawable/settingslib_switch_thumb_shape</item>
+        <item name="track">@drawable/settingslib_switch_track_shape</item>
+        <item name="trackDecoration">@drawable/settingslib_switch_track_edge</item>
+        <item name="trackDecorationTint">@color/settingslib_switch_track_edge_tint</item>
     </style>
 
     <style name="SettingslibMainSwitchStyle.Expressive" parent="SettingslibSwitchStyle.Expressive">
@@ -453,22 +457,22 @@
         <item name="android:stateListAnimator">@null</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textAppearance">@style/TextAppearance.SettingsLib.LabelLarge</item>
-        <item name="android:textColor">@color/settingslib_materialColorPrimary</item>
+        <item name="android:textColor">@color/settingslib_dialog_button_label</item>
         <item name="android:background">@android:color/transparent</item>
     </style>
 
     <style name="Widget.SettingsLib.DialogButton.Filled">
         <item name="android:layout_marginEnd">@dimen/settingslib_expressive_space_extrasmall6</item>
         <item name="android:background">@drawable/settingslib_expressive_button_background_filled</item>
-        <item name="backgroundTint">@color/settingslib_materialColorPrimary</item>
-        <item name="android:textColor">@color/settingslib_materialColorOnPrimary</item>
+        <item name="backgroundTint">@color/settingslib_dialog_button_filled_tint</item>
+        <item name="android:textColor">@color/settingslib_dialog_button_filled_label</item>
     </style>
 
     <style name="Widget.SettingsLib.DialogButton.Outline">
         <item name="android:layout_marginEnd">@dimen/settingslib_expressive_space_extrasmall4</item>
         <item name="android:background">@drawable/settingslib_expressive_button_background_outline</item>
-        <item name="backgroundTint">@color/settingslib_materialColorOutline</item>
-        <item name="android:textColor">@color/settingslib_expressive_color_button_outlined_text_icon</item>
+        <item name="backgroundTint">@color/settingslib_dialog_button_outline_tint</item>
+        <item name="android:textColor">@color/settingslib_dialog_button_label</item>
     </style>
 
     <style name="SettingslibSliderStyle.Expressive" parent="">

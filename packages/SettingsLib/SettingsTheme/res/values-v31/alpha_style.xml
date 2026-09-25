@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Segmented buttons keep Material's face and label under every style: their group joins
+         them into one shape and colors the checked one through the tint and label. -->
+    <style name="SettingsLibButtonStyle.Expressive.Tonal.Large.Segmented">
+        <item name="android:background">@empty</item>
+        <item name="backgroundTint">@color/settingslib_expressive_color_button_tonal_container</item>
+        <item name="android:textColor">@color/settingslib_expressive_color_button_tonal_text_icon</item>
+        <item name="iconTint">@color/settingslib_expressive_color_button_tonal_text_icon</item>
+    </style>
+</resources>

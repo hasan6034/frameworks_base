@@ -24,8 +24,8 @@ import android.os.Looper
 import android.util.Log
 import android.util.TypedValue
 import android.view.View
-import android.widget.CompoundButton
 import android.widget.ImageView
+import android.widget.RadioButton
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.preference.Preference
@@ -218,40 +218,60 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
         return state == android.R.attr.state_first || state == android.R.attr.state_middle
     }
 
-    /** On for a style whose row backgrounds fill checked rows (res/values/alpha_style.xml). */
+    /** True when the row at [position] is the last row of its group. */
+    internal fun endsGroup(position: Int): Boolean {
+        val state = mItemPositionStates.getOrNull(position) ?: return false
+        return state == android.R.attr.state_last || state == android.R.attr.state_single
+    }
+
+    /**
+     * On for a style whose row backgrounds fill the selected row of a radio list
+     * (res/values/alpha_style.xml). A switch or checkbox is on or off, and its widget shows it;
+     * only a radio button marks the one choice of its list.
+     */
     private fun activatesRow(holder: PreferenceViewHolder, position: Int): Boolean {
         val preference = getItem(position) ?: return false
         val res = holder.itemView.resources
-        return res.getBoolean(R.bool.settingslib_preference_activate_checked) &&
-            preference.isEnabled && isChecked(preference, holder)
+        return res.getBoolean(R.bool.settingslib_preference_activate_selected) &&
+            preference.isEnabled && isSelected(preference, holder)
     }
 
-    private fun isChecked(preference: Preference, holder: PreferenceViewHolder): Boolean {
-        if (preference is TwoStatePreference) {
-            return preference.isChecked
-        }
-        val widget = holder.findViewById(androidx.preference.R.id.switchWidget)
-        return widget is CompoundButton && widget.isChecked
+    private fun isSelected(preference: Preference, holder: PreferenceViewHolder): Boolean {
+        val radio = holder.findViewById(android.R.id.checkbox) as? RadioButton ?: return false
+        return if (preference is TwoStatePreference) preference.isChecked else radio.isChecked
     }
 
     /**
      * A style may paint rows with its own colors (res/values/alpha_style.xml). Glyphs take the
-     * icon tint; app icons and other pictures keep their own colors.
+     * icon tint; app icons and other pictures keep their own colors. On a row the style fills
+     * as selected, the text and glyph are activated, so their colors can match that fill.
+     *
+     * Only rows on a group's card and category titles take them: a card, banner or switch bar
+     * paints its own surface, and its text is paired with that surface.
      */
     private fun applyStyleColors(holder: PreferenceViewHolder, position: Int) {
         val context = holder.itemView.context
         if (!context.resources.getBoolean(R.bool.settingslib_preference_style_colors)) return
         val preference = getItem(position) ?: return
+        if (preference !is PreferenceCategory && mItemPositionStates.getOrNull(position) == 0) {
+            return
+        }
+        val activated = activatesRow(holder, position)
         val title = if (preference is PreferenceCategory) {
             R.color.settingslib_preference_category_title_color
         } else {
             R.color.settingslib_preference_title_color
         }
-        (holder.findViewById(android.R.id.title) as? TextView)
-            ?.setTextColor(context.getColorStateList(title))
-        (holder.findViewById(android.R.id.summary) as? TextView)
-            ?.setTextColor(context.getColorStateList(R.color.settingslib_preference_summary_color))
+        (holder.findViewById(android.R.id.title) as? TextView)?.let {
+            it.setTextColor(context.getColorStateList(title))
+            it.isActivated = activated
+        }
+        (holder.findViewById(android.R.id.summary) as? TextView)?.let {
+            it.setTextColor(context.getColorStateList(R.color.settingslib_preference_summary_color))
+            it.isActivated = activated
+        }
         (holder.findViewById(android.R.id.icon) as? ImageView)?.let { icon ->
+            icon.isActivated = activated
             if (icon.drawable is VectorDrawable) {
                 icon.imageTintList =
                     context.getColorStateList(R.color.settingslib_preference_icon_tint)

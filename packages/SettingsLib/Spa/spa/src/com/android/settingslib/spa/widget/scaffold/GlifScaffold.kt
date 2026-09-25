@@ -47,7 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.android.settingslib.spa.framework.theme.SettingsButtonDefaults
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -199,14 +199,16 @@ private fun BottomBarExpressive(
         horizontalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall4),
     ) {
         val size = ButtonDefaults.MediumContainerHeight
+        val buttons = LocalSettingsStyle.current.buttons
         dismissButton?.apply {
             OutlinedButton(
                 onClick = onClick,
                 modifier = Modifier.weight(1f).heightIn(size),
                 enabled = enabled,
-                shape = SettingsButtonDefaults.Shape,
-                colors = SettingsButtonDefaults.outlinedButtonColors(),
-                border = SettingsButtonDefaults.outlinedButtonBorder(enabled),
+                shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
+                colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
+                border =
+                    buttons?.outlinedBorder(enabled) ?: ButtonDefaults.outlinedButtonBorder(enabled),
                 contentPadding = ButtonDefaults.contentPaddingFor(size),
             ) {
                 ActionText(text)
@@ -217,7 +219,7 @@ private fun BottomBarExpressive(
                 onClick = onClick,
                 modifier = Modifier.weight(1f).heightIn(size),
                 enabled = enabled,
-                shape = SettingsButtonDefaults.Shape,
+                shape = buttons?.shape ?: ButtonDefaults.shape,
                 contentPadding = ButtonDefaults.contentPaddingFor(size),
             ) {
                 ActionText(text)
@@ -236,19 +238,24 @@ private fun BottomBarLegacy(actionButton: BottomAppBarButton?, dismissButton: Bo
             bottom = SettingsDimension.itemPaddingVertical,
         )
     ) {
+        val buttons = LocalSettingsStyle.current.buttons
         dismissButton?.apply {
             TextButton(
                 onClick = onClick,
                 enabled = enabled,
-                shape = SettingsButtonDefaults.Shape,
-                colors = SettingsButtonDefaults.textButtonColors(),
+                shape = buttons?.shape ?: ButtonDefaults.textShape,
+                colors = buttons?.textColors() ?: ButtonDefaults.textButtonColors(),
             ) {
                 ActionText(text)
             }
         }
         Spacer(modifier = Modifier.weight(1f))
         actionButton?.apply {
-            Button(onClick = onClick, enabled = enabled, shape = SettingsButtonDefaults.Shape) {
+            Button(
+                onClick = onClick,
+                enabled = enabled,
+                shape = buttons?.shape ?: ButtonDefaults.shape,
+            ) {
                 ActionText(text)
             }
         }

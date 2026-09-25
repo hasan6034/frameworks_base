@@ -8,6 +8,7 @@
     <color name="alpha_role_page">@color/system_alpha_page_dark</color>
     <color name="alpha_role_panel">@color/system_alpha_panel_dark</color>
     <color name="alpha_role_active">@color/system_alpha_active_dark</color>
+    <color name="alpha_role_on_active">@color/system_alpha_on_active_dark</color>
     <color name="alpha_role_inset">@color/system_alpha_inset_dark</color>
     <color name="alpha_role_track">@color/system_alpha_track_dark</color>
     <color name="alpha_role_line">@color/system_alpha_line_dark</color>
@@ -33,4 +34,7 @@
     <color name="alpha_choice_group_fill">@color/system_surface_bright_dark</color>
     <color name="alpha_choice_category_title">@color/system_primary_dark</color>
     <color name="alpha_choice_bar_actions">@color/system_primary_dark</color>
+    <color name="alpha_choice_button_label">@color/system_primary_dark</color>
+    <color name="alpha_choice_button_outline">@color/system_outline_variant_dark</color>
+    <color name="alpha_choice_switch_track">@color/system_surface_container_highest_dark</color>
 </resources>

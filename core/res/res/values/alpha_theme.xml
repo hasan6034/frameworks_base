@@ -15,6 +15,9 @@
     <!-- A checked or selected row -->
     <color name="system_alpha_active_light">@color/system_secondary_container_light</color>
     <color name="system_alpha_active_dark">@color/system_secondary_container_dark</color>
+    <!-- Titles, summaries and glyphs on a checked or selected row -->
+    <color name="system_alpha_on_active_light">@color/system_on_secondary_container_light</color>
+    <color name="system_alpha_on_active_dark">@color/system_on_secondary_container_dark</color>
     <!-- Fields and inset detail -->
     <color name="system_alpha_inset_light">@color/system_surface_container_highest_light</color>
     <color name="system_alpha_inset_dark">@color/system_surface_container_highest_dark</color>
@@ -78,6 +81,7 @@
     <color name="alpha_role_page">@color/system_alpha_page_light</color>
     <color name="alpha_role_panel">@color/system_alpha_panel_light</color>
     <color name="alpha_role_active">@color/system_alpha_active_light</color>
+    <color name="alpha_role_on_active">@color/system_alpha_on_active_light</color>
     <color name="alpha_role_inset">@color/system_alpha_inset_light</color>
     <color name="alpha_role_track">@color/system_alpha_track_light</color>
     <color name="alpha_role_line">@color/system_alpha_line_light</color>
@@ -103,7 +107,8 @@
     <!-- Style knobs. Each holds AOSP's value for the object that reads it, so the Stock style is
          AOSP's Material 3 Expressive look. A style overlay in the
          android.theme.customization.alpha_style category changes them. -->
-    <!-- SettingsLib expressive and Compose buttons, which AOSP draws as pills. -->
+    <!-- Compose (SPA) buttons, which AOSP draws as pills. A smaller radius means the style
+         draws its own buttons. -->
     <dimen name="alpha_style_expressive_button_radius">360dp</dimen>
     <!-- Preference groups: the corners of the group, where two rows meet, and of the fill inside
          the border; the gap between rows; the border; and the divider between rows, with its
@@ -116,6 +121,18 @@
     <dimen name="alpha_style_group_divider">0dp</dimen>
     <dimen name="alpha_style_group_divider_inset_icon">56dp</dimen>
     <dimen name="alpha_style_group_divider_inset">16dp</dimen>
+    <!-- Preference groups, drawn by no AOSP object, so 0 draws none: the ledge below a group
+         and its color, a shade over the page; the width of the group's accent edge, which runs
+         where the style draws it; and the rule above a category title, after the space added
+         above the category. -->
+    <dimen name="alpha_style_group_ledge">0dp</dimen>
+    <color name="alpha_style_group_ledge_color">#00000000</color>
+    <dimen name="alpha_style_group_accent">0dp</dimen>
+    <dimen name="alpha_style_category_rule">0dp</dimen>
+    <dimen name="alpha_style_category_rule_space">0dp</dimen>
+    <!-- The corners of a switch handle a style draws itself. AOSP's checked handle is a 24dp
+         circle. -->
+    <dimen name="alpha_style_switch_thumb_radius">12dp</dimen>
     <!-- Expressive sliders. -->
     <dimen name="alpha_style_slider_track_height">16dp</dimen>
     <dimen name="alpha_style_slider_thumb_width">4dp</dimen>
@@ -127,6 +144,16 @@
     <dimen name="alpha_style_progress_radius">16dp</dimen>
     <dimen name="alpha_style_progress_gap">2dp</dimen>
 
+    <!-- The shape layer: the outer corners of the Alpha styles' objects. A style points its corner
+         resources here and never sets a corner itself, so the shape choice stays independent of
+         the style. Stock points nothing here and keeps AOSP's corners. -->
+    <dimen name="alpha_shape_group">16dp</dimen>
+    <dimen name="alpha_shape_button">12dp</dimen>
+    <dimen name="alpha_shape_dialog">32dp</dimen>
+    <dimen name="alpha_shape_control">12dp</dimen>
+    <dimen name="alpha_shape_tooltip">28dp</dimen>
+    <dimen name="alpha_shape_progress">28dp</dimen>
+
     <!-- Style choices: the role a part of an object uses. Each holds AOSP's pick, so the Stock
          style is AOSP's; a style overlay points it at a theme role instead. Compose theme roots
          read them by name. -->
@@ -136,4 +163,10 @@
     <color name="alpha_choice_category_title">@color/system_primary_light</color>
     <!-- Top-bar action icons (SPA). -->
     <color name="alpha_choice_bar_actions">@color/system_primary_light</color>
+    <!-- Text and outlined buttons' labels, and outlined buttons' edge (SPA), when the style draws
+         its own buttons: alpha_style_expressive_button_radius under AOSP's pill. -->
+    <color name="alpha_choice_button_label">@color/system_primary_light</color>
+    <color name="alpha_choice_button_outline">@color/system_outline_variant_light</color>
+    <!-- An unchecked switch's track (SPA). -->
+    <color name="alpha_choice_switch_track">@color/system_surface_container_highest_light</color>
 </resources>

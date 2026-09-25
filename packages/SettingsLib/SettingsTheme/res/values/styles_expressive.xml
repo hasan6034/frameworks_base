@@ -256,20 +256,11 @@
         <item name="android:textColor">?android:attr/colorAccent</item>
     </style>
 
-    <!-- Buttons are 12dp rounded rectangles, without the expressive pill or its pressed morph. -->
-    <style name="ShapeAppearance.SettingsLib.Button" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">@dimen/settingslib_expressive_radius_medium</item>
-    </style>
-
     <style name="SettingslibTextButtonStyle.Expressive"
            parent="@style/Widget.Material3Expressive.Button.TextButton">
         <item name="android:theme">@style/Theme.Material3.DynamicColors.DayNight</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="shapeAppearance">@style/ShapeAppearance.SettingsLib.Button</item>
-        <item name="android:textColor">@color/settingslib_expressive_color_button_text_text_icon</item>
-        <item name="iconTint">@color/settingslib_expressive_color_button_text_text_icon</item>
     </style>
 
     <style name="SettingsLibEntityHeaderContent">

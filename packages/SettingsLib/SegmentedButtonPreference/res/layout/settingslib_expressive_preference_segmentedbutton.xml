@@ -43,7 +43,7 @@
             android:visibility="gone"
             app:iconPadding="0dp"
             app:iconGravity="textStart"
-            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large"/>
+            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large.Segmented"/>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_2"
             android:layout_weight="1"
@@ -52,7 +52,7 @@
             android:visibility="gone"
             app:iconPadding="0dp"
             app:iconGravity="textStart"
-            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large"/>
+            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large.Segmented"/>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_3"
             android:layout_weight="1"
@@ -61,7 +61,7 @@
             android:visibility="gone"
             app:iconPadding="0dp"
             app:iconGravity="textStart"
-            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large"/>
+            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large.Segmented"/>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_4"
             android:layout_weight="1"
@@ -70,7 +70,7 @@
             android:visibility="gone"
             app:iconPadding="0dp"
             app:iconGravity="textStart"
-            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large"/>
+            style="@style/SettingsLibButtonStyle.Expressive.Tonal.Large.Segmented"/>
     </com.google.android.material.button.MaterialButtonToggleGroup>
 
     <LinearLayout
