@@ -67,6 +67,8 @@
     <style name="Theme.AlertDialog.SettingsLib.Expressive">
         <item name="colorAccent">@color/settingslib_materialColorPrimary</item>
         <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainerHigh</item>
+        <item name="android:windowBackground">@drawable/settingslib_dialog_background</item>
+        <item name="android:windowElevation">@dimen/settingslib_dialog_elevation</item>
         <item name="android:windowTitleStyle">@style/Widget.SettingsLib.DialogWindowTitle</item>
         <item name="dialogPreferredPadding">@dimen/settingslib_expressive_space_small4</item>
         <item name="buttonBarStyle">@style/Widget.SettingsLib.ButtonBar</item>
@@ -78,6 +80,7 @@
     <style name="Theme.DeviceDefault.AlertDialog.SettingsLib.Expressive" parent="@style/Theme.DeviceDefault.Dialog.Alert.DayNight">
         <item name="android:colorAccent">@color/settingslib_materialColorPrimary</item>
         <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainerHigh</item>
+        <item name="android:windowBackground">@drawable/settingslib_dialog_background</item>
         <item name="android:dialogPreferredPadding">@dimen/settingslib_expressive_space_small4</item>
         <item name="android:windowTitleStyle">@style/Widget.SettingsLib.DialogWindowTitle</item>
         <item name="android:buttonBarStyle">@style/Widget.SettingsLib.ButtonBar</item>

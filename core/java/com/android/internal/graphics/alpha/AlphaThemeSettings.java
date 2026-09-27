@@ -62,7 +62,7 @@ public final class AlphaThemeSettings {
             "android.theme.customization.system_palette";
 
     private static final String DEFAULT_STYLE = STYLE_ALPHA;
-    private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_VIVID;
+    private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_TOMATO;
 
     private AlphaThemeSettings() {}
 
@@ -253,14 +253,36 @@ public final class AlphaThemeSettings {
         return DEFAULT_STYLE;
     }
 
-    /** An unknown or retired palette id falls back to the default palette. */
+    /**
+     * Retired ids map to a successor so an existing record leaves the old blues:
+     * Gentle and Pale become Storm, Hybrid becomes Silhouette, Vivid becomes Tomato.
+     * An unknown id falls back to Tomato, the fresh-install default.
+     */
     private static String knownPalette(String palette) {
-        if (AlphaPalette.STYLE_GENTLE.equals(palette) || AlphaPalette.STYLE_HYBRID.equals(palette)
-                || AlphaPalette.STYLE_VIVID.equals(palette)
-                || AlphaPalette.STYLE_PALE.equals(palette)) {
+        if (AlphaPalette.STYLE_GENTLE.equals(palette) || AlphaPalette.STYLE_PALE.equals(palette)) {
+            return AlphaPalette.STYLE_STORM;
+        }
+        if (AlphaPalette.STYLE_HYBRID.equals(palette)) {
+            return AlphaPalette.STYLE_SILHOUETTE;
+        }
+        if (AlphaPalette.STYLE_VIVID.equals(palette)) {
+            return AlphaPalette.STYLE_TOMATO;
+        }
+        if (AlphaPalette.STYLE_DAHLIA.equals(palette) || AlphaPalette.STYLE_TOMATO.equals(palette)
+                || AlphaPalette.STYLE_STORM.equals(palette)
+                || AlphaPalette.STYLE_SILHOUETTE.equals(palette)
+                || AlphaPalette.STYLE_SUNSET.equals(palette)
+                || AlphaPalette.STYLE_SUMMER.equals(palette)
+                || AlphaPalette.STYLE_EVERGREEN.equals(palette)
+                || AlphaPalette.STYLE_SNOWFLAKE.equals(palette)
+                || AlphaPalette.STYLE_BLOSSOM.equals(palette)
+                || AlphaPalette.STYLE_MISTY.equals(palette)
+                || AlphaPalette.STYLE_DANDELION.equals(palette)
+                || AlphaPalette.STYLE_KALEIDOSCOPE.equals(palette)
+                || AlphaPalette.STYLE_DUSK.equals(palette)) {
             return palette;
         }
-        if (!TextUtils.isEmpty(palette) && !AlphaPalette.STYLE_MONET.equals(palette)) {
+        if (!TextUtils.isEmpty(palette)) {
             Log.w(TAG, "Unknown palette " + palette + ", using " + DEFAULT_PALETTE);
         }
         return DEFAULT_PALETTE;

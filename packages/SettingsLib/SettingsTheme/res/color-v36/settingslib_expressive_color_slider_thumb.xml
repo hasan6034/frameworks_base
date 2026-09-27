@@ -22,5 +22,5 @@
         android:color="@color/settingslib_materialColorOnSurface"
         android:state_enabled="false"/>
 
-    <item android:color="@color/settingslib_materialColorOnSurface" />
+    <item android:color="@color/settingslib_materialColorPrimary" />
 </selector>

@@ -8,7 +8,6 @@ package com.android.internal.graphics.alpha;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.text.TextUtils;
 
 import com.android.internal.graphics.ColorUtils;
@@ -16,30 +15,51 @@ import com.android.internal.graphics.cam.Cam;
 import com.android.internal.graphics.cam.CamUtils;
 
 /**
- * Alpha color tokens. Gentle, Hybrid, Vivid, and Pale use this palette. Monet does not.
+ * Alpha color tokens. Dahlia, Tomato, Storm, Silhouette, Sunset, Summer, Evergreen,
+ * Snowflake, Blossom, Misty, Dandelion, Kaleidoscope, and Dusk use this palette. Monet does
+ * not.
  *
- * <p>Gentle and Pale keep preferences neutral. Hybrid tints active preferences and keeps the
- * original surface order: panels sit darker than the page in dark theme. Vivid tints whole
- * preference groups. Pale keeps controls muted: a deep, low-chroma tone of the pair's hues in light
- * theme and a near-white tint in dark theme.
+ * <p>Authored sheets anchor each palette. Completion pairs neutral foregrounds and controls
+ * against their final surfaces at the system contrast level. The stored primary/companion
+ * pair does not recolor named presets. The page and the panel stay
+ * within bounds: the page near white or near black, the panel a light or dark tone that is not
+ * saturated. A swatch outside them keeps its hue and moves inside.
  *
- * <p>The default blue/green pair starts from the authored fixtures. Another pair keeps the
- * fixtures' CAM16 chroma and L* and takes its own hue. Either way the tone then moves until the
- * composited fill clears its label and the surface under it at the requested contrast.
- * Wallpaper is not a source.
+ * <p>{@link #STYLE_GENTLE}, {@link #STYLE_PALE}, {@link #STYLE_HYBRID}, and {@link #STYLE_VIVID}
+ * are retired ids. Reads of them resolve as Storm, Storm, Silhouette, and Tomato.
  *
  * <p>The public {@code system_accent*} and {@code system_neutral*} shades stay ordinary tonal
- * palettes, shade N at tone 100 - N / 10, because apps pick shades by index. Alpha paints reach
- * components through the role colors.
+ * palettes, shade N at tone 100 - N / 10, because apps pick shades by index. The ramp key is
+ * the sheet swatch for that appearance: accent1 the control, accent2 the companion, accent3
+ * the named third hue (or the companion), neutral1 the page, neutral2 the track. Alpha paints
+ * reach components through the role colors.
  *
  * @hide
  */
 public final class AlphaPalette {
-    public static final String STYLE_GENTLE = "alpha_gentle";
-    public static final String STYLE_HYBRID = "alpha_hybrid";
-    public static final String STYLE_VIVID = "alpha_vivid";
-    public static final String STYLE_PALE = "alpha_pale";
+    public static final String STYLE_DAHLIA = "alpha_dahlia";
+    public static final String STYLE_TOMATO = "alpha_tomato";
+    public static final String STYLE_STORM = "alpha_storm";
+    public static final String STYLE_SILHOUETTE = "alpha_silhouette";
+    public static final String STYLE_SUNSET = "alpha_sunset";
+    public static final String STYLE_SUMMER = "alpha_summer";
+    public static final String STYLE_EVERGREEN = "alpha_evergreen";
+    public static final String STYLE_SNOWFLAKE = "alpha_snowflake";
+    public static final String STYLE_BLOSSOM = "alpha_blossom";
+    public static final String STYLE_MISTY = "alpha_misty";
+    public static final String STYLE_DANDELION = "alpha_dandelion";
+    public static final String STYLE_KALEIDOSCOPE = "alpha_kaleidoscope";
+    public static final String STYLE_DUSK = "alpha_dusk";
     public static final String STYLE_MONET = "monet";
+
+    /** Retired. Reads as {@link #STYLE_STORM}. */
+    public static final String STYLE_GENTLE = "alpha_gentle";
+    /** Retired. Reads as {@link #STYLE_SILHOUETTE}. */
+    public static final String STYLE_HYBRID = "alpha_hybrid";
+    /** Retired. Reads as {@link #STYLE_TOMATO}. */
+    public static final String STYLE_VIVID = "alpha_vivid";
+    /** Retired. Reads as {@link #STYLE_STORM}. */
+    public static final String STYLE_PALE = "alpha_pale";
 
     public static final int DEFAULT_PRIMARY = 0xFF17477F;
     public static final int DEFAULT_SECONDARY = 0xFF175C43;
@@ -55,68 +75,229 @@ public final class AlphaPalette {
             "alpha_page", "alpha_panel", "alpha_active", "alpha_on_active", "alpha_inset",
             "alpha_track", "alpha_line", "alpha_boundary", "alpha_text", "alpha_sub",
             "alpha_disabled", "alpha_control", "alpha_control_on_page", "alpha_on_control",
+            "alpha_switch_thumb",
+            "alpha_on_control_on_page",
+            "alpha_disabled_surface",
+            "alpha_on_disabled_surface",
+            "alpha_disabled_track",
+            "alpha_on_disabled_track",
+
             "alpha_companion", "alpha_on_companion", "alpha_status", "alpha_on_status",
             "alpha_chip", "alpha_on_chip", "alpha_ripple", "alpha_error", "alpha_on_error",
             "alpha_error_container", "alpha_on_error_container",
     };
 
-    private static final int GENTLE = 0;
-    private static final int HYBRID = 1;
-    private static final int VIVID = 2;
-    private static final int PALE = 3;
+    private static final int INK_DARK = 0xFF1B1B1B;
+    private static final int INK_LIGHT = 0xFFFFFFFF;
+    /**
+     * Error is red on every sheet: the sheet's own red, or Material's error hue, in the palette's
+     * weight. It starts at the control's L*, within these bounds, and moves away from the
+     * surfaces until it reads.
+     */
+    private static final float ERROR_HUE = 26f;
+    private static final float ERROR_CHROMA = 60f;
+    private static final float ERROR_MIN_LIGHT_LSTAR = 30f;
+    private static final float ERROR_MAX_LIGHT_LSTAR = 45f;
+    private static final float ERROR_MIN_DARK_LSTAR = 60f;
+    private static final float ERROR_MAX_DARK_LSTAR = 75f;
+    private static final float ERROR_CONTAINER_CHROMA = 16f;
 
-    // Page, panel, inset, and track, light then dark. Hybrid keeps Astra's original arrangement:
-    // in dark theme the page is lighter than its panels, in light theme darker.
-    private static final int[][] SURFACES = {
-            {0xFFFFFFFF, 0xFFF0F0F0, 0xFFFFFFFF, 0xFFC8C8C8},
-            {0xFF181818, 0xFF242424, 0xFF101010, 0xFF363636}};
-    private static final int[][] HYBRID_SURFACES = {
-            {0xFFF3F3F3, 0xFFFCFCFC, 0xFFFFFFFF, 0xFFD0D0D0},
-            {0xFF242424, 0xFF181818, 0xFF101010, 0xFF303030}};
+    // page, panel, inset, active, track, boundary, line,
+    // control, controlOnPage, onControl, companion, onCompanion,
+    // status, onStatus, text, sub, accent3, error: the sheet's red, or 0 when it has none
+    private static final int PAGE = 0;
+    private static final int PANEL = 1;
+    private static final int INSET = 2;
+    private static final int ACTIVE = 3;
+    private static final int TRACK = 4;
+    private static final int BOUNDARY = 5;
+    private static final int LINE = 6;
+    private static final int CONTROL = 7;
+    private static final int CONTROL_ON_PAGE = 8;
+    private static final int ON_CONTROL = 9;
+    private static final int COMPANION = 10;
+    private static final int ON_COMPANION = 11;
+    private static final int STATUS = 12;
+    private static final int ON_STATUS = 13;
+    private static final int TEXT = 14;
+    private static final int SUB = 15;
+    private static final int ACCENT3 = 16;
+    private static final int ERROR = 17;
 
-    // Pale control tones and chroma, light then dark. A near-black tone needs more chroma than a
-    // near-white one to show its hue at all.
-    private static final float[] PALE_LSTAR = {20f, 83f};
-    private static final float[] PALE_CHROMA = {20f, 8f};
+    // The dark-theme control is the sheet's bright red: the light theme's #731A17 disappears
+    // into the dark panel. The dark selected row is the sheet's deepest red; #720505 sits at the
+    // dark panel's lightness.
+    private static final int[] DAHLIA_LIGHT = {
+            0xFFEAE9E5, 0xFFC7C3BE, 0xFFB4AE97, 0xFFA67974, 0xFFAEAAAA, 0xFF767060, 0xFFAEAAAA,
+            0xFF731A17, 0xFF731A17, INK_LIGHT, 0xFFA69C79, INK_DARK,
+            0xFFA69C79, INK_DARK, INK_DARK, INK_DARK, 0xFFA69C79, 0};
+    private static final int[] DAHLIA_DARK = {
+            0xFF050609, 0xFF444454, 0xFF252A36, 0xFF3F0C0D, 0xFF767060, 0xFFAEAAAA, 0xFF434E4E,
+            0xFFD42828, 0xFFD42828, INK_LIGHT, 0xFFA69C79, INK_DARK,
+            0xFFA69C79, INK_DARK, INK_LIGHT, 0xFFC7C3BE, 0xFFA69C79, 0};
 
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int DARK_LABEL = 0xFF181818;
+    private static final int[] TOMATO_LIGHT = {
+            0xFFF1F2F1, 0xFFCEC2B3, 0xFFA09A82, 0xFFF8C4AF, 0xFF9FA4AB, 0xFF6E6967, 0xFF9FA4AB,
+            0xFFC02813, 0xFF982718, INK_LIGHT, 0xFF897D52, INK_LIGHT,
+            0xFFBAC494, INK_DARK, INK_DARK, INK_DARK, 0xFF90344C, 0};
+    private static final int[] TOMATO_DARK = {
+            0xFF40281E, 0xFF5D4D3A, 0xFF40281E, 0xFF874F3F, 0xFF6E6967, 0xFF9FA4AB, 0xFF6E6967,
+            0xFFE25A05, 0xFFD65E2E, INK_LIGHT, 0xFF8C8CB4, INK_DARK,
+            0xFFF18A31, INK_DARK, INK_LIGHT, 0xFFCEC2B3, 0xFF90344C, 0};
 
-    // Light then dark, for Gentle, Hybrid, Vivid.
-    private static final int[][] PRIMARY = {
-            {0xFF2B4D70, 0xFF4E80AB},
-            {0xFF17477F, 0xFF3982D4},
-            {0xFF064493, 0xFF1180E3},
-    };
-    private static final int[][] COMPANION = {
-            {0xFF305B4C, 0xFF5F9981},
-            {0xFF175C43, 0xFF3F9C72},
-            {0xFF006044, 0xFF1D9F6B},
-    };
+    private static final int[] STORM_LIGHT = {
+            0xFFF2F0E8, 0xFFCAC7B8, 0xFFB9C2CC, 0xFF99A4B4, 0xFF9CACAB, 0xFF5C5C5A, 0xFF99A4B4,
+            0xFF3F5665, 0xFF1C343F, INK_LIGHT, 0xFFAC9C7C, INK_DARK,
+            0xFFD4A8C0, INK_DARK, INK_DARK, INK_DARK, 0xFFD4A8C0, 0};
+    private static final int[] STORM_DARK = {
+            0xFF1E2B2B, 0xFF3C3C3E, 0xFF1C343F, 0xFF445C5B, 0xFF5C5C5A, 0xFF9CACAB, 0xFF5C5C5A,
+            0xFF5C748C, 0xFF5C748C, INK_LIGHT, 0xFF74949D, INK_DARK,
+            0xFFD4A8C0, INK_DARK, INK_LIGHT, 0xFFB9C2CC, 0xFFD4A8C0, 0};
 
-    // Primary paint opacity over the neutral panel, light then dark, by style: across the whole
-    // group, then on an active row. Vivid's group wash covers its active rows too.
-    private static final float[][] GROUP_WASH = {{0f, 0f}, {0f, 0f}, {0.06f, 0.08f}, {0f, 0f}};
-    private static final float[][] ACTIVE_WASH = {{0f, 0f}, {0.12f, 0.14f}, {0.06f, 0.08f}, {0f, 0f}};
+    private static final int[] SILHOUETTE_LIGHT = {
+            0xFFEDF1F2, 0xFFAEC0CB, 0xFF9EA2A8, 0xFF94BCDC, 0xFF7D8892, 0xFF465569, 0xFF9EA2A8,
+            0xFF4C74A4, 0xFF355680, INK_LIGHT, 0xFF449CA4, INK_LIGHT,
+            0xFF7C9C8C, INK_DARK, INK_DARK, INK_DARK, 0xFF283C74, 0};
+    private static final int[] SILHOUETTE_DARK = {
+            0xFF040404, 0xFF151D29, 0xFF2E3340, 0xFF243859, 0xFF465569, 0xFF7D8892, 0xFF7D8892,
+            0xFF6589A8, 0xFF4C74A4, INK_LIGHT, 0xFF449CA4, INK_LIGHT,
+            0xFF7C9C8C, INK_DARK, INK_LIGHT, 0xFF9C8C8E, 0xFF283C74, 0};
 
-    // Standard, medium, and high contrast, light then dark.
-    private static final int[][] TEXT = {
-            {0xFF202020, 0xFFF5F5F5}, {0xFF1A1A1A, 0xFFF8F8F8}, {0xFF000000, 0xFFFFFFFF}};
-    private static final int[][] SECONDARY_TEXT = {
-            {0xFF595959, 0xFFC2C2C2}, {0xFF474747, 0xFFD1D1D1}, {0xFF303030, 0xFFE3E3E3}};
-    private static final int[][] DISABLED = {
-            {0xFF9E9E9E, 0xFF6E6E6E}, {0xFF8A8A8A, 0xFF808080}, {0xFF707070, 0xFF999999}};
-    private static final int[][] DIVIDER = {
-            {0xFFCCCCCC, 0xFF414141}, {0xFFADADAD, 0xFF575757}, {0xFF8A8A8A, 0xFF737373}};
-    // Boundaries a control needs to be seen, such as an unchecked switch thumb on its track.
-    private static final int[][] BOUNDARY = {
-            {0xFF6B6B6B, 0xFF8E8E8E}, {0xFF595959, 0xFFA3A3A3}, {0xFF404040, 0xFFBDBDBD}};
+    // A light-theme field is the sheet's olive, a step darker than the cards: #D2C584 sits at
+    // their lightness.
+    private static final int[] SUNSET_LIGHT = {
+            0xFFD7DCC8, 0xFFB0AC86, 0xFFB0AC86, 0xFFF7E380, 0xFF71776C, 0xFF565437, 0xFF71776C,
+            0xFFA7500E, 0xFF806516, INK_LIGHT, 0xFF3C8474, INK_LIGHT,
+            0xFF0454B4, INK_LIGHT, INK_DARK, INK_DARK, 0xFF0454B4, 0};
+    private static final int[] SUNSET_DARK = {
+            0xFF080A0A, 0xFF3F4D50, 0xFF061A32, 0xFF194777, 0xFF565437, 0xFF71776C, 0xFF3F4D50,
+            0xFFEBB619, 0xFFC6870F, INK_DARK, 0xFF1A72B9, INK_LIGHT,
+            0xFF0454B4, INK_LIGHT, INK_LIGHT, 0xFFD7DCC8, 0xFF0454B4, 0};
+
+    private static final int[] SUMMER_LIGHT = {
+            0xFFD9E9EF, 0xFFB2D0E3, 0xFF8CACCF, 0xFFC8ECF8, 0xFF8CACCF, 0xFF286187, 0xFFB2D0E3,
+            0xFF285FAB, 0xFF3770BA, INK_LIGHT, 0xFF35848C, INK_LIGHT,
+            0xFF4F9CA4, INK_LIGHT, INK_DARK, INK_DARK, 0xFF35848C, 0};
+    private static final int[] SUMMER_DARK = {
+            0xFF286187, 0xFF3B7498, 0xFF3D839E, 0xFF4F8BCC, 0xFF547CAF, 0xFF8CACCF, 0xFF547CAF,
+            0xFF5C9BD4, 0xFF438EBB, INK_DARK, 0xFF53A4C1, INK_DARK,
+            0xFF4F94AC, INK_LIGHT, INK_LIGHT, 0xFFB2D0E3, 0xFF53A4C1, 0};
+
+    private static final int[] EVERGREEN_LIGHT = {
+            0xFFEBF2F2, 0xFFDDECB7, 0xFFABC58A, 0xFFDEF187, 0xFF728E70, 0xFF426057, 0xFF728E70,
+            0xFF145404, 0xFF527920, INK_LIGHT, 0xFF385C8C, INK_LIGHT,
+            0xFF90B649, INK_DARK, INK_DARK, INK_DARK, 0xFF0E274E, 0};
+    private static final int[] EVERGREEN_DARK = {
+            0xFF040404, 0xFF112C33, 0xFF253012, 0xFF405F3A, 0xFF203F06, 0xFF426057, 0xFF112C33,
+            0xFF9ADD3C, 0xFFB4C424, INK_DARK, 0xFF6FA1EA, INK_DARK,
+            0xFF6CAE1E, INK_DARK, INK_LIGHT, 0xFFA4A497, 0xFF0E274E, 0};
+
+    // The sheet is blues and slate grays, so the companion is the steel gray. The near white, the
+    // dark ground and the reds are sampled from the photo, beyond the printed swatches.
+    private static final int[] SNOWFLAKE_LIGHT = {
+            0xFFF0FAFA, 0xFFC4D8EF, 0xFFA9BDD7, 0xFF97ADC8, 0xFF96A7BA, 0xFF576673, 0xFFA9BDD7,
+            0xFF58718C, 0xFF51677F, INK_LIGHT, 0xFF6B7580, INK_LIGHT,
+            0xFF869FBC, INK_DARK, INK_DARK, INK_DARK, 0xFF6B7580, 0xFFE70504};
+    private static final int[] SNOWFLAKE_DARK = {
+            0xFF1E1E14, 0xFF313B40, 0xFF2D302F, 0xFF51677F, 0xFF5C6368, 0xFF96A7BA, 0xFF404B53,
+            0xFF869FBC, 0xFF97ADC8, INK_DARK, 0xFFA9BDD7, INK_DARK,
+            0xFF96A7BA, INK_DARK, INK_LIGHT, 0xFFC4D8EF, 0xFFA9BDD7, 0xFFF10504};
+
+    // Lilac blossom on warm browns. The vivid purples, the lavender white and the leaf teal are
+    // sampled from the photo; the printed swatches are the muted ones.
+    private static final int[] BLOSSOM_LIGHT = {
+            0xFFFBEEEA, 0xFFDCD2E6, 0xFFBAA5B6, 0xFFD2A0DC, 0xFFA489A5, 0xFF6B4855, 0xFFBAA5B6,
+            0xFF8C1E82, 0xFF74426B, INK_LIGHT, 0xFF5F4A32, INK_LIGHT,
+            0xFFCC9885, INK_DARK, INK_DARK, INK_DARK, 0xFF3C5050, 0};
+    private static final int[] BLOSSOM_DARK = {
+            0xFF1B100E, 0xFF53383A, 0xFF2D201B, 0xFF74426B, 0xFF926F8F, 0xFFBAA5B6, 0xFF6B4855,
+            0xFFD2A0DC, 0xFFB464BE, INK_DARK, 0xFFCC9885, INK_DARK,
+            0xFFE5BCB8, INK_DARK, INK_LIGHT, 0xFFEAD2D3, 0xFF3C5050, 0};
+
+    // The pallid sheet: mist over slate, moss and ochre, all low in chroma. The mist tones are
+    // sampled from the photo.
+    private static final int[] MISTY_LIGHT = {
+            0xFFD2D2E6, 0xFFC8CBDC, 0xFFB4B4C8, 0xFFA5ABC1, 0xFFA5A8AE, 0xFF606875, 0xFFB4B4C8,
+            0xFF606875, 0xFF505A64, INK_LIGHT, 0xFF747049, INK_LIGHT,
+            0xFF92917E, INK_DARK, INK_DARK, INK_DARK, 0xFF917C41, 0};
+    private static final int[] MISTY_DARK = {
+            0xFF1B181C, 0xFF43484E, 0xFF2C2C2C, 0xFF606875, 0xFF505A64, 0xFFA5A8AE, 0xFF505A64,
+            0xFFA5ABC1, 0xFFB4B4C8, INK_DARK, 0xFF92917E, INK_DARK,
+            0xFFA09682, INK_DARK, INK_LIGHT, 0xFFC8CBDC, 0xFF917C41, 0};
+
+    // The neutral sheet: black and white, with a warm mauve gray and the seed head's cream. The
+    // pure grays are sampled from the photo. A cream fill vanishes on the light panel, so the
+    // light theme's status is the warm taupe.
+    private static final int[] DANDELION_LIGHT = {
+            0xFFFAFAFA, 0xFFDCDCDC, 0xFFCCCBCB, 0xFFBEBEBE, 0xFFACACB4, 0xFF5B5C5C, 0xFFCCCBCB,
+            0xFF343333, 0xFF242323, INK_LIGHT, 0xFF746464, INK_LIGHT,
+            0xFF645C54, INK_LIGHT, INK_DARK, INK_DARK, 0xFFDCDCB8, 0};
+    private static final int[] DANDELION_DARK = {
+            0xFF0A0A0A, 0xFF242323, 0xFF101010, 0xFF5B5C5C, 0xFF464646, 0xFFA0A0A0, 0xFF343333,
+            0xFFDCDCDC, 0xFFE3E4E3, INK_DARK, 0xFF9C9B9B, INK_DARK,
+            0xFFDCDCB8, INK_DARK, INK_LIGHT, 0xFFBEBEBE, 0xFFDCDCB8, 0};
+
+    // The neon sheet: magenta and electric blue by day, neon cyan on navy by night, with the
+    // photo's green as the third hue and its reds for errors. The neons are sampled from the
+    // photo; the sheet has no near white, so the light page is derived from the lavender.
+    private static final int[] KALEIDOSCOPE_LIGHT = {
+            0xFFB6B2FC, 0xFFB6B2FC, 0xFF8C8CFA, 0xFFC391F9, 0xFF8C8CFA, 0xFF43486C, 0xFF8C8CFA,
+            0xFFA51989, 0xFFBE28A0, INK_LIGHT, 0xFF006EC8, INK_LIGHT,
+            0xFF0096FA, INK_DARK, INK_DARK, INK_DARK, 0xFF32D304, 0xFFE10505};
+    private static final int[] KALEIDOSCOPE_DARK = {
+            0xFF091E23, 0xFF043379, 0xFF0A2832, 0xFF5749C6, 0xFF275464, 0xFF6EC8FA, 0xFF43486C,
+            0xFF08D5FC, 0xFF16B0FB, INK_DARK, 0xFFC878E6, INK_DARK,
+            0xFFC391F9, INK_DARK, INK_LIGHT, 0xFFB6B2FC, 0xFF64C904, 0xFFFA0000};
+
+    // The pastel sheet: peach, pink and dusty blue, with mauves and the photo's aqua. Nothing on
+    // it is darker than L* 44, so the dark page is derived and the dark cards are that dusky
+    // blue. A fill at the pink cards' lightness vanishes, so light status is the sky blue.
+    private static final int[] DUSK_LIGHT = {
+            0xFFFBC7B9, 0xFFEEC4C0, 0xFFD7C0C5, 0xFFA0BFCE, 0xFFC5BFC7, 0xFF466E8C, 0xFFD7C0C5,
+            0xFF487C98, 0xFF466E8C, INK_LIGHT, 0xFF8282A0, INK_DARK,
+            0xFF79B3C6, INK_DARK, INK_DARK, INK_DARK, 0xFF64C8D2, 0};
+    private static final int[] DUSK_DARK = {
+            0xFF466E8C, 0xFF466E8C, 0xFF487C98, 0xFF487C98, 0xFF92899F, 0xFFD7C0C5, 0xFF5094AC,
+            0xFFFEC2B0, 0xFFFBC7B9, INK_DARK, 0xFFAAE6E6, INK_DARK,
+            0xFFE4A3A3, INK_DARK, INK_LIGHT, 0xFFFBC7B9, 0xFF64C8D2, 0};
+
+    private static final int DISABLED = 18;
+    private static final int ON_ACTIVE = 19;
+    private static final int ON_CONTROL_ON_PAGE = 20;
+    private static final int ON_TRACK = 21;
+    private static final int DISABLED_SURFACE = 22;
+    private static final int ON_DISABLED_SURFACE = 23;
+    private static final int DISABLED_TRACK = 24;
+    private static final int ON_DISABLED_TRACK = 25;
+
     private static final double[] LABEL_CONTRAST = {4.5, 5.5, 7.0};
-    // Chip text shades, first choice first: tone 80 in dark theme, 30 in light theme.
-    private static final int[] CHIP_TEXT_DARK = {200, 100, 50, 0};
-    private static final int[] CHIP_TEXT_LIGHT = {700, 800, 900, 1000};
+    /** Disabled labels read at this contrast on the page and on the panel. */
+    public static final double DISABLED_CONTRAST = 4.5;
     private static final double[] CONTROL_CONTRAST = {3.0, 3.5, 4.5};
-    private static final float[] FILL_OPACITY = {0.88f, 1f, 1f};
+    /**
+     * A sheet's light ground at least this light and no more tinted than this is near white as
+     * it stands: the loosest are Sunset's #D7DCC8 (L* 86.9) and Summer's #D9E9EF (chroma 11.8).
+     */
+    private static final float LIGHT_PAGE_MIN_LSTAR = 86f;
+    private static final float LIGHT_PAGE_MAX_CHROMA = 12f;
+    /** A light page derived from a ground that isn't near white: a trace of its hue. */
+    private static final float LIGHT_PAGE_LSTAR = 95f;
+    private static final float LIGHT_PAGE_CHROMA = 6f;
+    /** The dark page is near black, not black: at least this L* and this chroma. */
+    public static final float DARK_PAGE_MIN_LSTAR = 3f;
+    public static final float DARK_PAGE_MIN_CHROMA = 3f;
+    /**
+     * The panel is a light tone in light theme and a dark tone in dark theme, with more of the
+     * palette than the page but no more than this chroma. Preference rows and Settings dialogs
+     * draw it, so a mid-tone or saturated sheet swatch would color every screen.
+     */
+    public static final float LIGHT_PANEL_MIN_LSTAR = 80f;
+    public static final float LIGHT_PANEL_MAX_LSTAR = 90f;
+    public static final float DARK_PANEL_MIN_LSTAR = 12f;
+    public static final float DARK_PANEL_MAX_LSTAR = 25f;
+    public static final float PANEL_MAX_CHROMA = 16f;
+    /** Below this chroma a swatch has no hue worth keeping. */
+    private static final float NEUTRAL_CHROMA = 1.5f;
 
     private AlphaPalette() {}
 
@@ -127,13 +308,24 @@ public final class AlphaPalette {
         public final int inset;
         public final int text;
         public final int secondary;
+        /** Disabled labels and glyphs. A gray, not a sheet swatch. */
         public final int disabled;
         public final int divider;
         public final int boundary;
         public final int track;
+        public final int onActive;
+        public final int onControlOnPage;
+        public final int onTrack;
+        public final int disabledSurface;
+        public final int onDisabledSurface;
+        public final int disabledTrack;
+        public final int onDisabledTrack;
+
         /** Label on the primary fill. */
         public final int onStrong;
-        /** Label on the opaque companion paint. */
+        /** Checked switch thumb. The label on the control. */
+        public final int switchThumb;
+        /** Label on the companion fill. */
         public final int onCompanion;
         public final int primary;
         public final int companion;
@@ -141,28 +333,33 @@ public final class AlphaPalette {
         public final int controlOnPanel;
         public final int companionOnTrack;
         public final int statusOnPage;
-        /** Fill of an ordinary preference row: the panel, which Vivid tints. */
+        /** Fill of an ordinary preference row. The panel. */
         public final int rowPanel;
         /** Fill of an active or selected preference row. */
         public final int selectedPanel;
-        /** Companion-hue chip or status fill on the panel, and its tinted text. */
+        /** Status fill, and its label. */
         public final int statusChip;
         public final int onStatusChip;
-        /** Primary-hue chip fill on the panel, and its tinted text. */
+        /** Control-hue chip fill, and its label. */
         public final int primaryChip;
         public final int onPrimaryChip;
-        /** Placeholder until the semantic colors are signed off. Not taken from the pair. */
+        /** Red, derived from the palette's control and surfaces. Not taken from the sheet. */
         public final int error;
         public final int onError;
-        /** Contrast every label in this bundle clears. */
+        /** Key color of the accent3 ramp. Not a widget fill. */
+        public final int accent3;
+        /** Minimum contrast of the completed foreground pairs. */
         public final double labelContrast;
 
         private Tokens(int page, int panel, int inset, int text, int secondary, int disabled,
-                int divider, int boundary, int track, int onStrong, int onCompanion, int primary,
+                int divider, int boundary, int track, int onStrong, int switchThumb,
+                int onCompanion, int primary,
                 int companion, int controlOnPage, int controlOnPanel, int companionOnTrack,
                 int statusOnPage, int rowPanel, int selectedPanel, int statusChip,
                 int onStatusChip, int primaryChip, int onPrimaryChip, int error, int onError,
-                double labelContrast) {
+                int accent3, double labelContrast, int onActive, int onControlOnPage,
+                int onTrack, int disabledSurface, int onDisabledSurface, int disabledTrack,
+                int onDisabledTrack) {
             this.page = page;
             this.panel = panel;
             this.inset = inset;
@@ -172,7 +369,16 @@ public final class AlphaPalette {
             this.divider = divider;
             this.boundary = boundary;
             this.track = track;
+            this.onActive = onActive;
+            this.onControlOnPage = onControlOnPage;
+            this.onTrack = onTrack;
+            this.disabledSurface = disabledSurface;
+            this.onDisabledSurface = onDisabledSurface;
+            this.disabledTrack = disabledTrack;
+            this.onDisabledTrack = onDisabledTrack;
+
             this.onStrong = onStrong;
+            this.switchThumb = switchThumb;
             this.onCompanion = onCompanion;
             this.primary = primary;
             this.companion = companion;
@@ -188,6 +394,7 @@ public final class AlphaPalette {
             this.onPrimaryChip = onPrimaryChip;
             this.error = error;
             this.onError = onError;
+            this.accent3 = accent3;
             this.labelContrast = labelContrast;
         }
     }
@@ -212,100 +419,262 @@ public final class AlphaPalette {
                 contrast);
     }
 
+    /**
+     * Complete the authored preset at the requested contrast. Pair picks remain stored for a
+     * future custom palette; they do not alter named presets.
+     */
     public static Tokens resolve(String style, int primary, int secondary, boolean night,
             float contrast) {
-        final int index = styleIndex(style);
-        final int mode = night ? 1 : 0;
+        final int[] authored = sheet(canonical(style), night);
+        final int lightPage = lightPage(sheet(canonical(style), false)[PAGE]);
+        final int page = night ? darkPage(authored[PAGE], lightPage) : lightPage;
+        final int panel = panel(authored[PANEL], night);
         final int level = contrastLevel(contrast);
-        final int[] surfaces = (index == HYBRID ? HYBRID_SURFACES : SURFACES)[mode];
-        final int page = surfaces[0];
-        final int neutralPanel = surfaces[1];
-        final int track = surfaces[3];
-        final float opacity = FILL_OPACITY[level];
-
-        final int primaryStart;
-        final int companionStart;
-        if (index == PALE) {
-            primaryStart = paleTone(isDefault(primary, DEFAULT_PRIMARY) ? DEFAULT_PRIMARY : primary,
-                    mode);
-            companionStart = paleTone(
-                    isDefault(secondary, DEFAULT_SECONDARY) ? DEFAULT_SECONDARY : secondary, mode);
-        } else {
-            primaryStart = isDefault(primary, DEFAULT_PRIMARY) ? PRIMARY[index][mode]
-                    : shiftHue(PRIMARY[index][mode], DEFAULT_PRIMARY, primary);
-            companionStart = isDefault(secondary, DEFAULT_SECONDARY) ? COMPANION[index][mode]
-                    : shiftHue(COMPANION[index][mode], DEFAULT_SECONDARY, secondary);
-        }
-        // Washes are too faint for the solved tone to matter, so they use the starting paint and
-        // the control can be solved against them.
-        final int panel = composite(primaryStart, neutralPanel, GROUP_WASH[index][mode]);
-        final int activePanel = composite(primaryStart, neutralPanel, ACTIVE_WASH[index][mode]);
-
-        final int[] control = solveControl(primaryStart, opacity,
-                new int[] {page, panel, activePanel}, LABEL_CONTRAST[level],
-                CONTROL_CONTRAST[level]);
-        final int primaryPaint = control[0];
-        // A deeper companion stands out on the light track, a lighter one on the dark track. The
-        // same direction also clears its label: white in light theme, dark in dark theme.
-        final int companionOnTrack = solveAgainst(companionStart, opacity, track,
-                CONTROL_CONTRAST[level], !night);
-        final int[] companion = solveLabeled(companionOnTrack, LABEL_CONTRAST[level], !night);
-        final int companionPaint = companion[0];
-        final int[] error = solveLabeled(night ? 0xFFDD5A63 : 0xFF972F35, LABEL_CONTRAST[level],
-                !night);
-        final float status = night ? 0.28f : 0.16f;
-        // Chip text takes its tones from the light theme's paints, as the public shades do.
-        final Tokens light = night ? resolve(style, primary, secondary, false, contrast) : null;
-        final int[] statusChip = chip(companionPaint,
-                light != null ? light.companion : companionPaint, panel, status, index == PALE,
-                night, LABEL_CONTRAST[level]);
-        final int[] primaryChip = chip(primaryPaint, light != null ? light.primary : primaryPaint,
-                panel, status, index == PALE, night, LABEL_CONTRAST[level]);
+        final int[] sheet = complete(authored, page, panel, night, level);
+        final int onControl = sheet[ON_CONTROL];
         return new Tokens(
                 page,
                 panel,
-                surfaces[2],
-                TEXT[level][mode],
-                SECONDARY_TEXT[level][mode],
-                DISABLED[level][mode],
-                DIVIDER[level][mode],
-                BOUNDARY[level][mode],
-                track,
-                control[1],
-                companion[1],
-                primaryPaint,
-                companionPaint,
-                composite(primaryPaint, page, opacity),
-                composite(primaryPaint, panel, opacity),
-                composite(companionPaint, track, opacity),
-                composite(companionPaint, page, status),
+                sheet[INSET],
+                sheet[TEXT],
+                sheet[SUB],
+                sheet[DISABLED],
+                sheet[LINE],
+                sheet[BOUNDARY],
+                sheet[TRACK],
+                onControl,
+                onControl,
+                sheet[ON_COMPANION],
+                sheet[CONTROL],
+                sheet[COMPANION],
+                sheet[CONTROL_ON_PAGE],
+                sheet[CONTROL],
+                sheet[COMPANION],
+                sheet[STATUS],
                 panel,
-                activePanel,
-                statusChip[0],
-                statusChip[1],
-                primaryChip[0],
-                primaryChip[1],
-                error[0],
-                error[1],
-                LABEL_CONTRAST[level]);
+                sheet[ACTIVE],
+                sheet[STATUS],
+                sheet[ON_STATUS],
+                sheet[CONTROL],
+                onControl,
+                error(sheet[ERROR], sheet[CONTROL], page, panel, night, level),
+                night ? 0xFF000000 : 0xFFFFFFFF,
+                sheet[ACCENT3],
+                LABEL_CONTRAST[level], sheet[ON_ACTIVE], sheet[ON_CONTROL_ON_PAGE],
+                sheet[ON_TRACK], sheet[DISABLED_SURFACE], sheet[ON_DISABLED_SURFACE],
+                sheet[DISABLED_TRACK], sheet[ON_DISABLED_TRACK]);
     }
 
-    private static int styleIndex(String style) {
-        if (STYLE_GENTLE.equals(style)) {
-            return GENTLE;
+    /**
+     * Retired ids resolve as their successors: Gentle and Pale as Storm, Hybrid as Silhouette,
+     * Vivid as Tomato. Anything else is returned unchanged.
+     */
+    private static String canonical(String style) {
+        if (STYLE_GENTLE.equals(style) || STYLE_PALE.equals(style)) {
+            return STYLE_STORM;
+        }
+        if (STYLE_HYBRID.equals(style)) {
+            return STYLE_SILHOUETTE;
         }
         if (STYLE_VIVID.equals(style)) {
-            return VIVID;
+            return STYLE_TOMATO;
         }
-        if (STYLE_PALE.equals(style)) {
-            return PALE;
-        }
-        return HYBRID;
+        return style;
     }
 
-    /** The pair member's hue at Pale's near-gray chroma and control tone. */
-    private static int paleTone(int chosen, int mode) {
-        return Cam.getInt(Cam.fromInt(chosen).getHue(), PALE_CHROMA[mode], PALE_LSTAR[mode]);
+    private static int[] sheet(String style, boolean night) {
+        switch (style) {
+            case STYLE_DAHLIA:
+                return night ? DAHLIA_DARK : DAHLIA_LIGHT;
+            case STYLE_TOMATO:
+                return night ? TOMATO_DARK : TOMATO_LIGHT;
+            case STYLE_STORM:
+                return night ? STORM_DARK : STORM_LIGHT;
+            case STYLE_SILHOUETTE:
+                return night ? SILHOUETTE_DARK : SILHOUETTE_LIGHT;
+            case STYLE_SUNSET:
+                return night ? SUNSET_DARK : SUNSET_LIGHT;
+            case STYLE_SUMMER:
+                return night ? SUMMER_DARK : SUMMER_LIGHT;
+            case STYLE_EVERGREEN:
+                return night ? EVERGREEN_DARK : EVERGREEN_LIGHT;
+            case STYLE_SNOWFLAKE:
+                return night ? SNOWFLAKE_DARK : SNOWFLAKE_LIGHT;
+            case STYLE_BLOSSOM:
+                return night ? BLOSSOM_DARK : BLOSSOM_LIGHT;
+            case STYLE_MISTY:
+                return night ? MISTY_DARK : MISTY_LIGHT;
+            case STYLE_DANDELION:
+                return night ? DANDELION_DARK : DANDELION_LIGHT;
+            case STYLE_KALEIDOSCOPE:
+                return night ? KALEIDOSCOPE_DARK : KALEIDOSCOPE_LIGHT;
+            case STYLE_DUSK:
+                return night ? DUSK_DARK : DUSK_LIGHT;
+            default:
+                return night ? TOMATO_DARK : TOMATO_LIGHT;
+        }
+    }
+
+    /**
+     * The light theme's page: near white with a trace of the palette. A sheet's lightest swatch
+     * can be a pale color rather than a near white.
+     */
+    private static int lightPage(int swatch) {
+        final Cam cam = Cam.fromInt(swatch);
+        final float lstar = CamUtils.lstarFromInt(swatch);
+        if (lstar >= LIGHT_PAGE_MIN_LSTAR && cam.getChroma() <= LIGHT_PAGE_MAX_CHROMA) {
+            return swatch;
+        }
+        return Cam.getInt(cam.getHue(), Math.min(cam.getChroma(), LIGHT_PAGE_CHROMA),
+                Math.max(lstar, LIGHT_PAGE_LSTAR));
+    }
+
+    /**
+     * The dark theme's page: near black with a trace of the palette, as the light page is near
+     * white with one. It sits no further from black than the light page sits from white, and
+     * carries no more chroma, but it is never black: at least {@link #DARK_PAGE_MIN_LSTAR} and
+     * {@link #DARK_PAGE_MIN_CHROMA}. The hue is the sheet's dark ground, or the light page's where
+     * that ground is neutral, so a neutral sheet keeps a neutral dark page. A sheet's darkest
+     * swatch can be a mid-dark, strongly tinted color, or pure black.
+     */
+    private static int darkPage(int swatch, int lightPage) {
+        final Cam cam = Cam.fromInt(swatch);
+        final float lstar = CamUtils.lstarFromInt(swatch);
+        // A light page whiter than L* 97 would mirror into black; the floor wins.
+        final float maxLstar = Math.max(100f - CamUtils.lstarFromInt(lightPage),
+                DARK_PAGE_MIN_LSTAR);
+        final float maxChroma = Cam.fromInt(lightPage).getChroma();
+        final float minChroma = Math.min(DARK_PAGE_MIN_CHROMA, maxChroma);
+        if (lstar >= DARK_PAGE_MIN_LSTAR && lstar <= maxLstar
+                && cam.getChroma() >= minChroma && cam.getChroma() <= maxChroma) {
+            return swatch;
+        }
+        final float hue = cam.getChroma() >= NEUTRAL_CHROMA
+                ? cam.getHue() : Cam.fromInt(lightPage).getHue();
+        return Cam.getInt(hue, Math.max(minChroma, Math.min(cam.getChroma(), maxChroma)),
+                Math.max(DARK_PAGE_MIN_LSTAR, Math.min(lstar, maxLstar)));
+    }
+
+    /**
+     * The panel: the sheet's swatch in its hue, within {@link #LIGHT_PANEL_MIN_LSTAR} to
+     * {@link #LIGHT_PANEL_MAX_LSTAR} in light theme, {@link #DARK_PANEL_MIN_LSTAR} to
+     * {@link #DARK_PANEL_MAX_LSTAR} in dark theme, and no more than {@link #PANEL_MAX_CHROMA}.
+     * A swatch inside those bounds is kept.
+     */
+    private static int panel(int swatch, boolean night) {
+        final Cam cam = Cam.fromInt(swatch);
+        final float lstar = CamUtils.lstarFromInt(swatch);
+        final float minLstar = night ? DARK_PANEL_MIN_LSTAR : LIGHT_PANEL_MIN_LSTAR;
+        final float maxLstar = night ? DARK_PANEL_MAX_LSTAR : LIGHT_PANEL_MAX_LSTAR;
+        if (lstar >= minLstar && lstar <= maxLstar && cam.getChroma() <= PANEL_MAX_CHROMA) {
+            return swatch;
+        }
+        return Cam.getInt(cam.getHue(), Math.min(cam.getChroma(), PANEL_MAX_CHROMA),
+                Math.max(minLstar, Math.min(lstar, maxLstar)));
+    }
+
+    /** Final 8-bit colors, solved against the surfaces that actually host them. */
+    private static int[] complete(int[] authored, int page, int panel, boolean night, int level) {
+        final int[] c = java.util.Arrays.copyOf(authored, 26);
+        final double label = LABEL_CONTRAST[level];
+        final double state = CONTROL_CONTRAST[level];
+        c[PAGE] = page;
+        c[PANEL] = panel;
+        // Keep authored inset hue, but remove mid-tone beds that swallow controls and text.
+        c[INSET] = bed(authored[INSET], night);
+        // Track hue must not compete with the progress/control hue.
+        c[TRACK] = night ? 0xFF303030 : 0xFFCCCCCC;
+        final int[] beds = {page, panel, c[INSET], c[TRACK]};
+        c[TEXT] = neutral(beds, label, night ? 250 : 18);
+        c[SUB] = neutral(beds, label, night ? 215 : 55);
+        c[BOUNDARY] = neutral(beds, state, night ? 160 : 90);
+        c[LINE] = neutral(new int[]{page, panel}, 1.5 + level * 0.25, night ? 90 : 170);
+        c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, 1.3 + level * 0.15,
+                label, c[TEXT]);
+        c[CONTROL] = fit(authored[CONTROL], beds, state, label, 0);
+        c[ON_CONTROL] = ink(c[CONTROL]);
+        c[CONTROL_ON_PAGE] = fit(authored[CONTROL_ON_PAGE], new int[]{page, panel},
+                state, label, 0);
+        c[ON_CONTROL_ON_PAGE] = ink(c[CONTROL_ON_PAGE]);
+        c[COMPANION] = fit(authored[COMPANION], beds, state, label, 0);
+        c[ON_COMPANION] = ink(c[COMPANION]);
+        c[STATUS] = fit(authored[STATUS], new int[]{page, panel}, 1.3,
+                label, 0);
+        c[ON_STATUS] = ink(c[STATUS]);
+        c[ON_ACTIVE] = c[TEXT];
+        c[ON_TRACK] = neutral(new int[]{c[TRACK]}, label, night ? 250 : 18);
+        c[DISABLED_SURFACE] = night ? 0xFF353535 : 0xFFD0D0D0;
+        c[DISABLED_TRACK] = night ? 0xFF282828 : 0xFFD5D5D5;
+        c[DISABLED] = neutral(beds, label, night ? 170 : 110);
+        c[ON_DISABLED_SURFACE] = neutral(new int[]{c[DISABLED_SURFACE]}, label,
+                night ? 170 : 110);
+        c[ON_DISABLED_TRACK] = neutral(new int[]{c[DISABLED_TRACK], page, panel},
+                Math.max(label, state), night ? 170 : 110);
+        return c;
+    }
+
+    /** Opaque neutral ink, never a sampled palette hue. */
+    private static int ink(int background) {
+        return ColorUtils.calculateContrast(0xFFFFFFFF, background)
+                >= ColorUtils.calculateContrast(0xFF000000, background)
+                ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    private static boolean clears(int color, int[] backgrounds, double floor) {
+        for (int background : backgrounds) {
+            if (ColorUtils.calculateContrast(color, background) < floor) return false;
+        }
+        return true;
+    }
+
+    private static int neutral(int[] backgrounds, double floor, int preferred) {
+        int best = 0;
+        int distance = 256;
+        for (int v = 0; v <= 255; v++) {
+            final int color = 0xFF000000 | v << 16 | v << 8 | v;
+            if (Math.abs(v - preferred) < distance && clears(color, backgrounds, floor)) {
+                best = color;
+                distance = Math.abs(v - preferred);
+            }
+        }
+        if (distance == 256) throw new IllegalArgumentException("No neutral foreground");
+        return best;
+    }
+
+    /** Integer mixing is reproducible in the host audit, including channel rounding. */
+    private static int mix(int seed, int endpoint, int amount) {
+        int result = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            final int channel = (((seed >> shift) & 255) * (255 - amount)
+                    + endpoint * amount + 127) / 255;
+            result |= channel << shift;
+        }
+        return result;
+    }
+
+    private static int bed(int seed, boolean night) {
+        for (int amount = 0; amount <= 255; amount++) {
+            final int color = mix(seed, night ? 0 : 255, amount);
+            final double luminance = ColorUtils.calculateLuminance(color);
+            if (night ? luminance <= 0.07 : luminance >= 0.45) return color;
+        }
+        throw new IllegalArgumentException("No inset surface");
+    }
+
+    /**
+     * Smallest mix toward a neutral endpoint that meets both the fill/bed and ink/fill floors.
+     * A nonzero fixedInk keeps a selected row compatible with ordinary preference content.
+     */
+    private static int fit(int seed, int[] backgrounds, double floor, double label, int fixedInk) {
+        for (int amount = 0; amount <= 255; amount++) {
+            for (int endpoint : new int[]{0, 255}) {
+                final int color = mix(seed, endpoint, amount);
+                final int foreground = fixedInk != 0 ? fixedInk : ink(color);
+                if (clears(color, backgrounds, floor)
+                        && ColorUtils.calculateContrast(foreground, color) >= label) return color;
+            }
+        }
+        throw new IllegalArgumentException("No fill/foreground pair");
     }
 
     /** Standard, medium, or high, from the system contrast in [-1, 1]. */
@@ -316,165 +685,10 @@ public final class AlphaPalette {
         return contrast >= 0.25f ? 1 : 0;
     }
 
-    private static boolean isDefault(int chosen, int fallback) {
-        return chosen == 0 || (chosen & 0x00FFFFFF) == (fallback & 0x00FFFFFF);
-    }
-
-    /**
-     * Keeps the fixture's CAM16 chroma and L*. Moves its hue by the distance from the default
-     * pair member to {@code chosen}, so each style keeps its own hue offset.
-     */
-    private static int shiftHue(int fixture, int anchor, int chosen) {
-        final Cam fixtureCam = Cam.fromInt(fixture);
-        final float hue = fixtureCam.getHue()
-                + Cam.fromInt(chosen).getHue() - Cam.fromInt(anchor).getHue();
-        return Cam.getInt((hue % 360f + 360f) % 360f, fixtureCam.getChroma(),
-                CamUtils.lstarFromInt(fixture));
-    }
-
-    /**
-     * Moves {@code start} along L*, keeping its hue and chroma, until a label clears the fill on
-     * every surface and the fill clears those surfaces. The label the starting fill already favors
-     * is tried first. Where no tone satisfies both, the other label is tried.
-     *
-     * @return the paint, then its label
-     */
-    private static int[] solveControl(int start, float opacity, int[] surfaces,
-            double labelContrast, double controlContrast) {
-        final int fill = composite(start, surfaces[0], opacity);
-        final boolean darkFirst = ColorUtils.calculateContrast(DARK_LABEL, fill)
-                > ColorUtils.calculateContrast(WHITE, fill);
-        final int first = darkFirst ? DARK_LABEL : WHITE;
-        final int second = darkFirst ? WHITE : DARK_LABEL;
-        // A white label darkens the fill; a dark label lightens it.
-        int paint = searchTone(start, opacity, surfaces, first, labelContrast, controlContrast,
-                !darkFirst);
-        if (paint != 0) {
-            return new int[] {paint, first};
-        }
-        paint = searchTone(start, opacity, surfaces, second, labelContrast, controlContrast,
-                darkFirst);
-        if (paint != 0) {
-            return new int[] {paint, second};
-        }
-        return new int[] {start, first};
-    }
-
-    /** @return 0 when no tone in that direction passes */
-    private static int searchTone(int start, float opacity, int[] surfaces, int label,
-            double labelContrast, double controlContrast, boolean darker) {
-        final Cam cam = Cam.fromInt(start);
-        float lstar = CamUtils.lstarFromInt(start);
-        int paint = start;
-        while (lstar >= 0f && lstar <= 100f) {
-            if (passes(paint, opacity, surfaces, label, labelContrast, controlContrast)) {
-                return paint;
-            }
-            lstar += darker ? -1f : 1f;
-            paint = Cam.getInt(cam.getHue(), cam.getChroma(), lstar);
-        }
-        return 0;
-    }
-
-    private static boolean passes(int paint, float opacity, int[] surfaces, int label,
-            double labelContrast, double controlContrast) {
-        for (int surface : surfaces) {
-            final int fill = composite(paint, surface, opacity);
-            if (ColorUtils.calculateContrast(label, fill) < labelContrast
-                    || ColorUtils.calculateContrast(fill, surface) < controlContrast) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /** Moves {@code start} along L* until its fill clears {@code surface}. */
-    private static int solveAgainst(int start, float opacity, int surface, double contrast,
-            boolean darker) {
-        final Cam cam = Cam.fromInt(start);
-        float lstar = CamUtils.lstarFromInt(start);
-        int paint = start;
-        while (lstar >= 0f && lstar <= 100f) {
-            if (ColorUtils.calculateContrast(composite(paint, surface, opacity), surface)
-                    >= contrast) {
-                return paint;
-            }
-            lstar += darker ? -1f : 1f;
-            paint = Cam.getInt(cam.getHue(), cam.getChroma(), lstar);
-        }
-        return paint;
-    }
-
-    /**
-     * Opaque fill with its own label. White is tried first, then a dark label. The tone moves
-     * in the given direction until the better of the two clears {@code contrast}.
-     *
-     * @return the paint, then its label
-     */
-    private static int[] solveLabeled(int start, double contrast, boolean darker) {
-        final Cam cam = Cam.fromInt(start);
-        float lstar = CamUtils.lstarFromInt(start);
-        int paint = start;
-        while (true) {
-            final double white = ColorUtils.calculateContrast(WHITE, paint);
-            if (white >= contrast) {
-                return new int[] {paint, WHITE};
-            }
-            final double dark = ColorUtils.calculateContrast(DARK_LABEL, paint);
-            if (dark >= contrast || lstar <= 0f || lstar >= 100f) {
-                return new int[] {paint, dark >= white ? DARK_LABEL : WHITE};
-            }
-            lstar += darker ? -1f : 1f;
-            paint = Cam.getInt(cam.getHue(), cam.getChroma(), lstar);
-        }
-    }
-
-    /**
-     * A chip tinted in one hue: the paint's wash over {@code surface}, and text in the same hue,
-     * lighter in dark theme and deeper in light theme, moving a tone further until it clears the
-     * fill. Pale's paints are near white in dark theme and near black in light theme, so a wash
-     * of them is only gray: its chips take the paint itself and the hue's other extreme.
-     *
-     * @param key the paint whose hue and chroma give the text tones
-     * @return the fill, then its text
-     */
-    private static int[] chip(int paint, int key, int surface, float wash, boolean pale,
-            boolean night, double contrast) {
-        final Cam cam = Cam.fromInt(key);
-        if (pale) {
-            return new int[] {paint, tone(cam.getHue(), cam.getChroma(), night ? 900 : 50)};
-        }
-        final int fill = composite(paint, surface, wash);
-        final int[] shades = night ? CHIP_TEXT_DARK : CHIP_TEXT_LIGHT;
-        int text = 0;
-        for (int shade : shades) {
-            text = tone(cam.getHue(), cam.getChroma(), shade);
-            if (ColorUtils.calculateContrast(text, fill) >= contrast) {
-                break;
-            }
-        }
-        return new int[] {fill, text};
-    }
-
-    private static int composite(int foreground, int background, float opacity) {
-        if (opacity <= 0f) {
-            return background;
-        }
-        final float inverse = 1f - opacity;
-        final int r = channel(Color.red(foreground), Color.red(background), opacity, inverse);
-        final int g = channel(Color.green(foreground), Color.green(background), opacity, inverse);
-        final int b = channel(Color.blue(foreground), Color.blue(background), opacity, inverse);
-        return Color.rgb(r, g, b);
-    }
-
-    private static int channel(int foreground, int background, float opacity, float inverse) {
-        return Math.min(255, Math.round(foreground * opacity + background * inverse));
-    }
-
     /**
      * Opaque color for a system dynamic-color resource. {@code name} is the overlay token
      * without the {@code system_} prefix or the {@code _light}/{@code _dark} suffix.
-     * Palette shades are the same in both appearances. Role colors follow {@code night}.
+     * Accent and neutral ramps follow the appearance. Role colors follow {@code night}.
      */
     public static int overlayColor(String name, boolean night, Tokens light, Tokens dark) {
         if (name.startsWith(THEME_ROLE_PREFIX)) {
@@ -483,10 +697,19 @@ public final class AlphaPalette {
         }
         final int shade = paletteShade(name);
         if (shade >= 0) {
-            if (name.startsWith("neutral")) {
-                return tone(0f, 0f, shade);
+            final Tokens appearance = night ? dark : light;
+            final int key;
+            if (name.startsWith("neutral1")) {
+                key = appearance.page;
+            } else if (name.startsWith("neutral")) {
+                key = appearance.track;
+            } else if (name.startsWith("accent1")) {
+                key = appearance.primary;
+            } else if (name.startsWith("accent3")) {
+                key = appearance.accent3;
+            } else {
+                key = appearance.companion;
             }
-            final int key = name.startsWith("accent1_") ? light.primary : light.companion;
             final Cam cam = Cam.fromInt(key);
             return tone(cam.getHue(), cam.getChroma(), shade);
         }
@@ -502,8 +725,7 @@ public final class AlphaPalette {
             case "active":
                 return tokens.selectedPanel;
             case "on_active":
-                // The active row is a light wash of the panel, so its text stays the panel's.
-                return tokens.text;
+                return tokens.onActive;
             case "inset":
                 return tokens.inset;
             case "track":
@@ -524,6 +746,18 @@ public final class AlphaPalette {
                 return tokens.controlOnPage;
             case "on_control":
                 return tokens.onStrong;
+            case "on_control_on_page":
+                return tokens.onControlOnPage;
+            case "disabled_surface":
+                return tokens.disabledSurface;
+            case "on_disabled_surface":
+                return tokens.onDisabledSurface;
+            case "disabled_track":
+                return tokens.disabledTrack;
+            case "on_disabled_track":
+                return tokens.onDisabledTrack;
+            case "switch_thumb":
+                return tokens.switchThumb;
             case "companion":
                 return tokens.companionOnTrack;
             case "on_companion":
@@ -596,7 +830,7 @@ public final class AlphaPalette {
                 return tokens.selectedPanel;
             case "secondary_container":
                 // M3 draws slider and progress tracks, tonal buttons and selected chips here.
-                // They stay neutral; green status belongs to tertiary_container.
+                // They stay the track swatch; status belongs to tertiary_container.
                 return tokens.track;
             case "tertiary_container":
                 return tokens.statusOnPage;
@@ -604,8 +838,11 @@ public final class AlphaPalette {
                 // The ripple. Translucent, as in Monet, so a foreground ripple keeps its content.
                 return night ? 0x33FFFFFF : 0x1F000000;
             case "on_primary_container":
+                return tokens.onActive;
             case "on_secondary_container":
+                return tokens.onTrack;
             case "on_tertiary_container":
+                return tokens.onStatusChip;
             case "on_surface":
             case "on_background":
             case "clock_hour":
@@ -679,11 +916,11 @@ public final class AlphaPalette {
             case "inverse_on_surface":
             case "text_primary_inverse":
             case "text_primary_inverse_disable_only":
-                return tokens.page;
+                return ink(tokens.text);
             case "text_hint_inverse":
             case "text_secondary_and_tertiary_inverse":
             case "text_secondary_and_tertiary_inverse_disabled":
-                return tokens.secondary;
+                return night ? 0xFF303030 : 0xFFDEDEDE;
             case "scrim":
             case "shadow":
                 return 0xFF000000;
@@ -702,30 +939,44 @@ public final class AlphaPalette {
         return tokens.controlOnPanel;
     }
 
-    /**
-     * Accent text on inverse_surface, which is dark in light theme and light in dark theme.
-     * Starts at tone 80 or 40 of the primary hue and moves away from the surface until it clears.
-     */
+    /** Neutral ink on the inverse surface. */
     private static int inversePrimary(Tokens tokens, boolean night) {
-        final Cam cam = Cam.fromInt(tokens.primary);
-        final int surface = tokens.text;
-        for (int shade = night ? 600 : 200; shade >= 0 && shade <= 1000;
-                shade += night ? 50 : -50) {
-            final int color = tone(cam.getHue(), cam.getChroma(), shade);
-            if (ColorUtils.calculateContrast(color, surface) >= tokens.labelContrast) {
+        return ink(tokens.text);
+    }
+
+    /**
+     * The error red for this sheet: at the control's L*, kept within
+     * {@link #ERROR_MIN_LIGHT_LSTAR}–{@link #ERROR_MAX_LIGHT_LSTAR} in light theme and
+     * {@link #ERROR_MIN_DARK_LSTAR}–{@link #ERROR_MAX_DARK_LSTAR} in dark theme, where it still
+     * reads as red and its ink reads on it, then away from the surfaces until it reads on the page
+     * and the panel. A near-black or near-white control would otherwise give maroon or pink.
+     */
+    private static int error(int red, int control, int page, int panel, boolean night, int level) {
+        final float hue = red != 0 ? Cam.fromInt(red).getHue() : ERROR_HUE;
+        final float chroma = red != 0 ? Cam.fromInt(red).getChroma() : ERROR_CHROMA;
+        final float controlLstar = CamUtils.lstarFromInt(control);
+        float lstar = night
+                ? Math.max(ERROR_MIN_DARK_LSTAR, Math.min(controlLstar, ERROR_MAX_DARK_LSTAR))
+                : Math.max(ERROR_MIN_LIGHT_LSTAR, Math.min(controlLstar, ERROR_MAX_LIGHT_LSTAR));
+        for (; lstar >= 0f && lstar <= 100f; lstar += night ? 1f : -1f) {
+            final int color = Cam.getInt(hue, chroma, lstar);
+            if (ColorUtils.calculateContrast(color, page) >= LABEL_CONTRAST[level]
+                    && ColorUtils.calculateContrast(color, panel) >= CONTROL_CONTRAST[level]
+                    && ColorUtils.calculateContrast(night ? 0xFF000000 : 0xFFFFFFFF, color)
+                            >= LABEL_CONTRAST[level]) {
                 return color;
             }
         }
-        return night ? 0xFF000000 : 0xFFFFFFFF;
+        return night ? INK_LIGHT : INK_DARK;
     }
 
-    /** Error stays off the pair. These fixtures are not the tuned semantic colors. */
+    /** Containers are the error hue near the page's end of the scale; their label is the text. */
     private static int errorColor(String name, Tokens tokens, boolean night) {
         if (name.contains("on_error")) {
             return name.contains("container") ? tokens.text : tokens.onError;
         }
         if (name.contains("container")) {
-            return night ? 0xFF3C2426 : 0xFFF4DADD;
+            return Cam.getInt(ERROR_HUE, ERROR_CONTAINER_CHROMA, night ? 25f : 90f);
         }
         return tokens.error;
     }

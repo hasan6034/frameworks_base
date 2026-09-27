@@ -17,13 +17,4 @@
 
 <resources>
     <dimen name="settingslib_preference_corner_radius">20dp</dimen>
-
-    <!-- Framework SeekBar, matching the expressive slider. -->
-    <dimen name="settingslib_seekbar_track_height">20dp</dimen>
-    <dimen name="settingslib_seekbar_track_radius">10dp</dimen>
-    <dimen name="settingslib_seekbar_thumb_width">6dp</dimen>
-    <dimen name="settingslib_seekbar_thumb_height">32dp</dimen>
-    <dimen name="settingslib_seekbar_thumb_radius">3dp</dimen>
-    <!-- The bar plus a 2dp gap on each side. -->
-    <dimen name="settingslib_seekbar_thumb_bounds_width">10dp</dimen>
 </resources>

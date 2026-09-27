@@ -68,7 +68,7 @@ fun CategoryTitle(title: String) {
                 bottom = SettingsSpace.extraSmall4,
             ),
         color = LocalSettingsStyle.current.categoryTitle.takeOrElse {
-            MaterialTheme.colorScheme.primary
+            MaterialTheme.colorScheme.onSurface
         },
         style =
             if (isSpaExpressiveEnabled) MaterialTheme.typography.labelLargeEmphasized

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Stock is Material 3 Expressive: the fill is the primary color and the bed is the secondary
+     container. A style overlay replaces both. They stay plain colors, because this indicator
+     reads one color and does not follow a state list. -->
+<resources>
+    <color name="settingslib_expressive_color_progress_indicator">@color/settingslib_materialColorPrimary</color>
+    <color name="settingslib_expressive_color_progress_track">@color/settingslib_materialColorSecondaryContainer</color>
+</resources>

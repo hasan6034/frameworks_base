@@ -33,7 +33,7 @@
     <!-- Titles, body and labels on neutral fills -->
     <color name="system_alpha_text_light">@color/system_on_surface_light</color>
     <color name="system_alpha_text_dark">@color/system_on_surface_dark</color>
-    <!-- Summaries, category headers and ordinary icons -->
+    <!-- Summaries and ordinary icons; category headers use the title role -->
     <color name="system_alpha_sub_light">@color/system_on_surface_variant_light</color>
     <color name="system_alpha_sub_dark">@color/system_on_surface_variant_dark</color>
     <!-- Disabled text and glyphs: res/color/system_alpha_disabled_*.xml,
@@ -44,9 +44,13 @@
     <!-- Filled controls on the page -->
     <color name="system_alpha_control_on_page_light">@color/system_primary_light</color>
     <color name="system_alpha_control_on_page_dark">@color/system_primary_dark</color>
-    <!-- Labels and thumbs on a control -->
+    <!-- Labels on a control -->
     <color name="system_alpha_on_control_light">@color/system_on_primary_light</color>
     <color name="system_alpha_on_control_dark">@color/system_on_primary_dark</color>
+    <!-- Checked switch thumb. Monet keeps the label on primary. An Alpha palette overlays this;
+         the completed on-control pair supplies the checked handle. -->
+    <color name="system_alpha_switch_thumb_light">@color/system_on_primary_light</color>
+    <color name="system_alpha_switch_thumb_dark">@color/system_on_primary_dark</color>
     <!-- Informational progress -->
     <color name="system_alpha_companion_light">@color/system_tertiary_light</color>
     <color name="system_alpha_companion_dark">@color/system_tertiary_dark</color>
@@ -92,6 +96,7 @@
     <color name="alpha_role_control">@color/system_alpha_control_light</color>
     <color name="alpha_role_control_on_page">@color/system_alpha_control_on_page_light</color>
     <color name="alpha_role_on_control">@color/system_alpha_on_control_light</color>
+    <color name="alpha_role_switch_thumb">@color/system_alpha_switch_thumb_light</color>
     <color name="alpha_role_companion">@color/system_alpha_companion_light</color>
     <color name="alpha_role_on_companion">@color/system_alpha_on_companion_light</color>
     <color name="alpha_role_status">@color/system_alpha_status_light</color>
@@ -133,13 +138,15 @@
     <!-- The corners of a switch handle a style draws itself. AOSP's checked handle is a 24dp
          circle. -->
     <dimen name="alpha_style_switch_thumb_radius">12dp</dimen>
-    <!-- Expressive sliders. -->
+    <!-- Expressive sliders. SettingsLib reads these five, so Stock is Material 3 Expressive
+         and a style overlay changes the track, the thumb, its gap and the stop mark. -->
     <dimen name="alpha_style_slider_track_height">16dp</dimen>
     <dimen name="alpha_style_slider_thumb_width">4dp</dimen>
     <dimen name="alpha_style_slider_thumb_height">44dp</dimen>
     <dimen name="alpha_style_slider_thumb_gap">6dp</dimen>
     <dimen name="alpha_style_slider_stop_indicator">4dp</dimen>
-    <!-- Expressive linear progress. -->
+    <!-- Expressive linear progress. SettingsLib reads these three, so Stock is Material 3
+         Expressive and a style overlay changes the thickness, the corner and the gap. -->
     <dimen name="alpha_style_progress_thickness">40dp</dimen>
     <dimen name="alpha_style_progress_radius">16dp</dimen>
     <dimen name="alpha_style_progress_gap">2dp</dimen>
@@ -160,7 +167,7 @@
     <!-- A preference group's rows (SPA). -->
     <color name="alpha_choice_group_fill">@color/system_surface_bright_light</color>
     <!-- Category titles (SPA). -->
-    <color name="alpha_choice_category_title">@color/system_primary_light</color>
+    <color name="alpha_choice_category_title">@color/system_on_surface_light</color>
     <!-- Top-bar action icons (SPA). -->
     <color name="alpha_choice_bar_actions">@color/system_primary_light</color>
     <!-- Text and outlined buttons' labels, and outlined buttons' edge (SPA), when the style draws
@@ -169,4 +176,12 @@
     <color name="alpha_choice_button_outline">@color/system_outline_variant_light</color>
     <!-- An unchecked switch's track (SPA). -->
     <color name="alpha_choice_switch_track">@color/system_surface_container_highest_light</color>
+    <!-- Completed Alpha state colors; Monet keeps its native opacity recipes. -->
+    <color name="system_alpha_on_control_on_page_light">@color/system_on_primary_light</color>
+    <color name="system_alpha_on_control_on_page_dark">@color/system_on_primary_dark</color>
+    <color name="alpha_role_on_control_on_page">@color/system_alpha_on_control_on_page_light</color>
+    <color name="alpha_role_disabled_surface">@color/system_alpha_disabled_surface_light</color>
+    <color name="alpha_role_on_disabled_surface">@color/system_alpha_on_disabled_surface_light</color>
+    <color name="alpha_role_disabled_track">@color/system_alpha_disabled_track_light</color>
+    <color name="alpha_role_on_disabled_track">@color/system_alpha_on_disabled_track_light</color>
 </resources>

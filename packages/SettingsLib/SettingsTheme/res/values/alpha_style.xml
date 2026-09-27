@@ -54,4 +54,7 @@
     <item name="settingslib_switch_track_shape" type="drawable">@drawable/mtrl_switch_track</item>
     <item name="settingslib_switch_track_edge" type="drawable">@drawable/mtrl_switch_track_decoration</item>
     <color name="settingslib_switch_track_edge_tint">@color/mtrl_switch_track_decoration_tint</color>
+
+    <!-- How far a dialog lifts off the page. This Settings dialog does not, and a style may. -->
+    <dimen name="settingslib_dialog_elevation">0dp</dimen>
 </resources>

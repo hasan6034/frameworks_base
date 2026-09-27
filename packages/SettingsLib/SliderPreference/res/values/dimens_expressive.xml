@@ -15,14 +15,17 @@
   limitations under the License.
   -->
 <resources>
-    <dimen name="settingslib_expressive_slider_track_height">20dp</dimen>
+    <!-- Stock is Material 3 Expressive because the framework knobs hold AOSP's sizes. A style
+         overlay changes them. The inside corner, elevation, stroke and tick radius stay
+         Material's. -->
+    <dimen name="settingslib_expressive_slider_track_height">@*android:dimen/alpha_style_slider_track_height</dimen>
     <dimen name="settingslib_expressive_slider_track_inside_corner_size">@dimen/settingslib_expressive_space_extrasmall1</dimen>
-    <dimen name="settingslib_expressive_slider_track_stop_indicator_size">0dp</dimen>
-    <dimen name="settingslib_expressive_slider_thumb_width">6dp</dimen>
-    <dimen name="settingslib_expressive_slider_thumb_height">32dp</dimen>
+    <dimen name="settingslib_expressive_slider_track_stop_indicator_size">@*android:dimen/alpha_style_slider_stop_indicator</dimen>
+    <dimen name="settingslib_expressive_slider_thumb_width">@*android:dimen/alpha_style_slider_thumb_width</dimen>
+    <dimen name="settingslib_expressive_slider_thumb_height">@*android:dimen/alpha_style_slider_thumb_height</dimen>
     <dimen name="settingslib_expressive_slider_thumb_elevation">@dimen/settingslib_expressive_space_none</dimen>
     <dimen name="settingslib_expressive_slider_thumb_stroke_width">@dimen/settingslib_expressive_space_none</dimen>
-    <dimen name="settingslib_expressive_slider_thumb_track_gap_size">2dp</dimen>
+    <dimen name="settingslib_expressive_slider_thumb_track_gap_size">@*android:dimen/alpha_style_slider_thumb_gap</dimen>
     <dimen name="settingslib_expressive_slider_tick_radius">@dimen/settingslib_expressive_radius_extrasmall1</dimen>
 
 </resources>

@@ -40,6 +40,8 @@
     <java-symbol type="color" name="system_alpha_control_on_page_dark" />
     <java-symbol type="color" name="system_alpha_on_control_light" />
     <java-symbol type="color" name="system_alpha_on_control_dark" />
+    <java-symbol type="color" name="system_alpha_switch_thumb_light" />
+    <java-symbol type="color" name="system_alpha_switch_thumb_dark" />
     <java-symbol type="color" name="system_alpha_companion_light" />
     <java-symbol type="color" name="system_alpha_companion_dark" />
     <java-symbol type="color" name="system_alpha_on_companion_light" />
@@ -76,6 +78,7 @@
     <java-symbol type="color" name="alpha_role_control" />
     <java-symbol type="color" name="alpha_role_control_on_page" />
     <java-symbol type="color" name="alpha_role_on_control" />
+    <java-symbol type="color" name="alpha_role_switch_thumb" />
     <java-symbol type="color" name="alpha_role_companion" />
     <java-symbol type="color" name="alpha_role_on_companion" />
     <java-symbol type="color" name="alpha_role_status" />
@@ -122,4 +125,19 @@
     <java-symbol type="color" name="alpha_choice_button_label" />
     <java-symbol type="color" name="alpha_choice_button_outline" />
     <java-symbol type="color" name="alpha_choice_switch_track" />
+    <java-symbol type="color" name="system_alpha_on_control_on_page_light" />
+    <java-symbol type="color" name="system_alpha_on_control_on_page_dark" />
+    <java-symbol type="color" name="alpha_role_on_control_on_page" />
+    <java-symbol type="color" name="system_alpha_disabled_surface_light" />
+    <java-symbol type="color" name="system_alpha_disabled_surface_dark" />
+    <java-symbol type="color" name="alpha_role_disabled_surface" />
+    <java-symbol type="color" name="system_alpha_on_disabled_surface_light" />
+    <java-symbol type="color" name="system_alpha_on_disabled_surface_dark" />
+    <java-symbol type="color" name="alpha_role_on_disabled_surface" />
+    <java-symbol type="color" name="system_alpha_disabled_track_light" />
+    <java-symbol type="color" name="system_alpha_disabled_track_dark" />
+    <java-symbol type="color" name="alpha_role_disabled_track" />
+    <java-symbol type="color" name="system_alpha_on_disabled_track_light" />
+    <java-symbol type="color" name="system_alpha_on_disabled_track_dark" />
+    <java-symbol type="color" name="alpha_role_on_disabled_track" />
 </resources>

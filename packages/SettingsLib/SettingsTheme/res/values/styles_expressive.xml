@@ -292,16 +292,20 @@
     <style name="SettingsLibProgressBarStyle.Linear.Expressive"
         parent="Widget.Material3.LinearProgressIndicator">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <!-- A thin informational bar: the companion color on the neutral track, no gap and no
-             stop dot. -->
-        <item name="trackThickness">@dimen/settingslib_expressive_space_extrasmall2</item>
-        <item name="indicatorColor">@color/settingslib_materialColorTertiary</item>
-        <item name="trackColor">@color/settingslib_materialColorSurfaceVariant</item>
-        <item name="trackCornerRadius">@dimen/settingslib_expressive_radius_extrasmall1</item>
+        <!-- Stock is Material 3 Expressive because the framework knobs hold AOSP's sizes
+             and these two colors hold its primary and secondary container. A style overlay
+             changes the thickness, the corner and the gap, and replaces the colors. The
+             inner corner and the stop padding stay Material's: on the thin bars the inner
+             corner equals the outer, so the fill stays a capsule, and a stop is drawn only
+             when its size is set. -->
+        <item name="android:layout_height">@*android:dimen/alpha_style_progress_thickness</item>
+        <item name="trackThickness">@*android:dimen/alpha_style_progress_thickness</item>
+        <item name="indicatorColor">@color/settingslib_expressive_color_progress_indicator</item>
+        <item name="trackColor">@color/settingslib_expressive_color_progress_track</item>
+        <item name="trackCornerRadius">@*android:dimen/alpha_style_progress_radius</item>
         <item name="trackInnerCornerRadius">@dimen/settingslib_expressive_radius_extrasmall1</item>
-        <item name="trackStopIndicatorSize">0dp</item>
-        <item name="indicatorTrackGapSize">0dp</item>
+        <item name="trackStopIndicatorPadding">@dimen/settingslib_expressive_radius_extrasmall2</item>
+        <item name="indicatorTrackGapSize">@*android:dimen/alpha_style_progress_gap</item>
     </style>
 
     <style name="SettingsLibStatusBannerCardStyle">
