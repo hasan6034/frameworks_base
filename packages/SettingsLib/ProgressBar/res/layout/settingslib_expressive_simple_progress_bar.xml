@@ -23,7 +23,7 @@
     android:paddingStart="?android:attr/listPreferredItemPaddingStart"
     android:paddingVertical="@dimen/settingslib_expressive_space_extrasmall4">
 
-    <com.google.android.material.progressindicator.LinearProgressIndicator
+    <com.android.settingslib.widget.SettingsLinearProgressIndicator
         android:theme="@style/Theme.Material3.DynamicColors.DayNight"
         android:id="@+id/settingslib_progress"
         android:layout_width="match_parent"

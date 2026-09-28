@@ -46,7 +46,9 @@
     <color name="settingslib_dialog_button_filled_tint">@color/settingslib_materialColorPrimary</color>
     <color name="settingslib_dialog_button_filled_label">@color/settingslib_materialColorOnPrimary</color>
     <color name="settingslib_dialog_button_outline_tint">@color/settingslib_materialColorOutlineVariant</color>
-    <color name="settingslib_dialog_button_label">@color/settingslib_materialColorPrimary</color>
+    <!-- The palette owns unfilled label color even when no object-style overlay is active.
+         This defaults to the same Material Primary under Monet. -->
+    <color name="settingslib_dialog_button_label">@*android:color/alpha_role_action_text</color>
 
     <!-- The switch's handle, track and the edge around an unchecked track, and that edge's
          color: Material's own. -->
@@ -55,6 +57,34 @@
     <item name="settingslib_switch_track_edge" type="drawable">@drawable/mtrl_switch_track_decoration</item>
     <color name="settingslib_switch_track_edge_tint">@color/mtrl_switch_track_decoration_tint</color>
 
-    <!-- How far a dialog lifts off the page. This Settings dialog does not, and a style may. -->
-    <dimen name="settingslib_dialog_elevation">0dp</dimen>
+    <!-- Stock inherits the framework floating-dialog lift; object styles may replace it. -->
+    <dimen name="settingslib_dialog_elevation">@*android:dimen/floating_window_z</dimen>
+    <!-- Category header and its first row share one object. Stock leaves this off. -->
+    <integer name="settingslib_preference_category_tab">0</integer>
+    <dimen name="settingslib_preference_category_tab_gap">0dp</dimen>
+    <dimen name="settingslib_preference_category_tab_radius_inset">0dp</dimen>
+    <dimen name="settingslib_preference_category_tab_joint">0dp</dimen>
+    <dimen name="settingslib_preference_category_tab_padding_horizontal">16dp</dimen>
+    <dimen name="settingslib_preference_category_tab_padding_vertical">8dp</dimen>
+    <dimen name="settingslib_preference_category_tab_border">0dp</dimen>
+    <color name="settingslib_preference_category_tab_fill">@color/settingslib_materialColorPrimary</color>
+    <color name="settingslib_preference_category_tab_label">@color/settingslib_materialColorOnPrimary</color>
+    <color name="settingslib_preference_category_panel">@color/settingslib_materialColorSurfaceBright</color>
+    <item name="settingslib_category_original_background" type="id" />
+    <item name="settingslib_category_joined_top" type="drawable">@drawable/settingslib_round_background_top</item>
+    <item name="settingslib_category_joined_single" type="drawable">@drawable/settingslib_round_background</item>
+    <item name="settingslib_category_joined_top_highlighted" type="drawable">@drawable/settingslib_round_background_top_highlighted</item>
+    <item name="settingslib_category_joined_single_highlighted" type="drawable">@drawable/settingslib_round_background_highlighted</item>
+    <!-- Text fields: Stock keeps the native editor's background, tint, padding and colors.
+         The style gate is independent of palette selection. -->
+    <bool name="settingslib_edit_text_style">false</bool>
+    <item name="settingslib_edit_text_background" type="drawable">@null</item>
+    <item name="settingslib_edit_text_error_background" type="drawable">@null</item>
+    <dimen name="settingslib_edit_text_min_height">48dp</dimen>
+    <color name="settingslib_edit_text_color">?android:attr/textColorPrimary</color>
+    <color name="settingslib_edit_text_hint_color">?android:attr/textColorHint</color>
+    <!-- Optional material decoration. Null preserves Material's own renderer. -->
+    <item name="settingslib_slider_material_thumb" type="drawable">@null</item>
+    <item name="settingslib_slider_material_edge" type="drawable">@null</item>
+    <item name="settingslib_progress_material_edge" type="drawable">@null</item>
 </resources>

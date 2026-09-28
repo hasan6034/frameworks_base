@@ -90,6 +90,19 @@ fun Category(
 ) {
     var displayTitle by remember { mutableStateOf(false) }
     val style = LocalSettingsStyle.current
+    if (isSpaExpressiveEnabled && style.categoryTab != 0 && !title.isNullOrEmpty()) {
+        Column(Modifier.padding(horizontal = SettingsSpace.small1,
+            vertical = SettingsSpace.extraSmall4)) {
+            if (displayTitle) CategoryTab(title)
+            CategoryPanel(first = true, last = true, hasTitle = displayTitle) {
+                Column(modifier.onGloballyPositioned { displayTitle = it.size.height > 0 },
+                    verticalArrangement = Arrangement.spacedBy(style.groupGap)) {
+                    CompositionLocalProvider(LocalIsInCategory provides true) { content() }
+                }
+            }
+        }
+        return
+    }
     val groupShape = RoundedCornerShape(style.groupRadius)
     val groupLine = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
     Column(

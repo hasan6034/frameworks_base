@@ -1,0 +1,124 @@
+/*
+ * SPDX-FileCopyrightText: 2026 AlphaDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.settingslib.spa.widget.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+
+/** Shared by eager and lazy categories. The style recipe is independent of palette selection. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun CategoryTab(title: String) {
+    val style = LocalSettingsStyle.current
+    val flowing = style.categoryTab == 1
+    val fill = style.categoryTabFill.takeOrElse { MaterialTheme.colorScheme.primary }
+    val label = style.categoryTabLabel.takeOrElse { MaterialTheme.colorScheme.onPrimary }
+    val capRadius = (style.groupRadius - style.categoryTabRadiusInset).coerceAtLeast(0.dp)
+    val cap = if (flowing) RoundedCornerShape(
+        topStart = capRadius, topEnd = 0.dp,
+        bottomEnd = capRadius, bottomStart = 0.dp,
+    ) else RoundedCornerShape(
+        topStart = capRadius, topEnd = capRadius,
+        bottomEnd = style.categoryTabJoint, bottomStart = style.categoryTabJoint,
+    )
+    val header = if (flowing) categoryFace(first = true, last = false, hasTitle = false)
+        else Modifier
+    BoxWithConstraints(Modifier.fillMaxWidth().then(header)) {
+        Text(title,
+            modifier = Modifier.widthIn(max = (maxWidth - style.groupRadius * 2).coerceAtLeast(0.dp))
+                .clip(cap).background(fill)
+                .padding(horizontal = style.categoryTabPaddingHorizontal,
+                    vertical = style.categoryTabPaddingVertical)
+                .semantics { heading() },
+            color = label, style = MaterialTheme.typography.labelLargeEmphasized)
+    }
+    if (style.categoryTabGap > 0.dp) Spacer(Modifier.height(style.categoryTabGap))
+}
+
+@Composable
+internal fun CategoryPanel(
+    first: Boolean, last: Boolean, hasTitle: Boolean,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(Modifier.fillMaxWidth().then(categoryFace(first, last, hasTitle)), content = content)
+}
+
+/** Each segment owns its fill/outline; open edges meet without an extra horizontal rule. */
+@Composable
+private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modifier {
+    val style = LocalSettingsStyle.current
+    val flowingJoin = first && hasTitle && style.categoryTab == 1
+    val topStart = when {
+        !first || flowingJoin -> 0.dp
+        hasTitle -> style.categoryTabJoint
+        else -> style.groupRadius
+    }
+    val topEnd = if (first && !flowingJoin) style.groupRadius else 0.dp
+    val bottom = if (last) style.groupRadius else 0.dp
+    val shape = RoundedCornerShape(topStart, topEnd, bottom, bottom)
+    val fill = style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
+    val line = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+    return Modifier.clip(shape).background(fill).drawWithContent {
+        drawContent()
+        // BaseLayout draws a divider above every row. A joined first row has no divider
+        // between the header and body. The next rows keep their ordinary inset dividers.
+        if (first && hasTitle && style.groupDivider > 0.dp) {
+            drawRect(fill, size = Size(size.width, style.groupDivider.toPx()))
+        }
+        val border = style.groupBorder.toPx()
+        if (border <= 0f) return@drawWithContent
+        val b = border / 2
+        val w = size.width - b
+        val h = size.height - b
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val tl = (if (rtl) topEnd else topStart).toPx().coerceAtMost(size.height / 2)
+        val tr = (if (rtl) topStart else topEnd).toPx().coerceAtMost(size.height / 2)
+        val br = bottom.toPx().coerceAtMost(size.height / 2)
+        val path = Path().apply {
+            moveTo(b, if (first && !flowingJoin) tl.coerceAtLeast(b) else 0f)
+            if (first && !flowingJoin) {
+                quadraticBezierTo(b, b, tl.coerceAtLeast(b), b)
+                lineTo(w - tr, b)
+                quadraticBezierTo(w, b, w, tr.coerceAtLeast(b))
+            } else moveTo(w, 0f)
+            if (last) {
+                lineTo(w, h - br)
+                quadraticBezierTo(w, h, w - br, h)
+                lineTo(b + br, h)
+                quadraticBezierTo(b, h, b, h - br)
+                lineTo(b, if (first && !flowingJoin) tl.coerceAtLeast(b) else 0f)
+            } else {
+                lineTo(w, size.height)
+                moveTo(b, size.height)
+                lineTo(b, if (first && !flowingJoin) tl.coerceAtLeast(b) else 0f)
+            }
+        }
+        drawPath(path, line, style = Stroke(border))
+    }
+}

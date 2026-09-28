@@ -40,6 +40,14 @@ data class SettingsStyle(
     val groupFill: Color = Color.Unspecified,
     val groupLine: Color = Color.Unspecified,
     val categoryTitle: Color = Color.Unspecified,
+    val categoryTab: Int = 0,
+    val categoryTabGap: Dp = 0.dp,
+    val categoryTabRadiusInset: Dp = 0.dp,
+    val categoryTabJoint: Dp = 0.dp,
+    val categoryTabPaddingHorizontal: Dp = 16.dp,
+    val categoryTabPaddingVertical: Dp = 8.dp,
+    val categoryTabFill: Color = Color.Unspecified,
+    val categoryTabLabel: Color = Color.Unspecified,
     val barActions: Color = Color.Unspecified,
     val buttons: SettingsButtonStyle? = null,
     val switchTrack: Color = Color.Unspecified,
@@ -98,6 +106,17 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         groupFill = androidColor("alpha_choice_group_fill"),
         groupLine = androidColor("alpha_role_line"),
         categoryTitle = androidColor("alpha_choice_category_title"),
+        categoryTab = androidInt("alpha_style_category_tab"),
+        categoryTabGap = androidDp("alpha_style_category_tab_gap", default.categoryTabGap),
+        categoryTabRadiusInset = androidDp("alpha_style_category_tab_radius_inset",
+            default.categoryTabRadiusInset),
+        categoryTabJoint = androidDp("alpha_style_category_tab_joint", default.categoryTabJoint),
+        categoryTabPaddingHorizontal = androidDp("alpha_style_category_tab_padding_horizontal",
+            default.categoryTabPaddingHorizontal),
+        categoryTabPaddingVertical = androidDp("alpha_style_category_tab_padding_vertical",
+            default.categoryTabPaddingVertical),
+        categoryTabFill = androidColor("alpha_role_control"),
+        categoryTabLabel = androidColor("alpha_role_on_control"),
         barActions = androidColor("alpha_choice_bar_actions"),
         buttons =
             androidDp("alpha_style_expressive_button_radius", PillRadius)
@@ -127,4 +146,10 @@ private fun Context.androidColor(name: String): Color {
     @SuppressLint("DiscouragedApi")
     val id = resources.getIdentifier(name, "color", "android")
     return if (id == 0) Color.Unspecified else Color(getColor(id))
+}
+
+private fun Context.androidInt(name: String): Int {
+    @SuppressLint("DiscouragedApi")
+    val id = resources.getIdentifier(name, "integer", "android")
+    return if (id == 0) 0 else resources.getInteger(id)
 }

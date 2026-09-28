@@ -73,7 +73,8 @@ public final class AlphaPalette {
      */
     public static final String[] THEME_ROLES = {
             "alpha_page", "alpha_panel", "alpha_active", "alpha_on_active", "alpha_inset",
-            "alpha_track", "alpha_line", "alpha_boundary", "alpha_text", "alpha_sub",
+            "alpha_track", "alpha_line", "alpha_boundary", "alpha_text", "alpha_action_text",
+            "alpha_category_title", "alpha_sub",
             "alpha_disabled", "alpha_control", "alpha_control_on_page", "alpha_on_control",
             "alpha_switch_thumb",
             "alpha_on_control_on_page",
@@ -81,6 +82,7 @@ public final class AlphaPalette {
             "alpha_on_disabled_surface",
             "alpha_disabled_track",
             "alpha_on_disabled_track",
+            "alpha_disabled_control",
 
             "alpha_companion", "alpha_on_companion", "alpha_status", "alpha_on_status",
             "alpha_chip", "alpha_on_chip", "alpha_ripple", "alpha_error", "alpha_on_error",
@@ -320,6 +322,8 @@ public final class AlphaPalette {
         public final int onDisabledSurface;
         public final int disabledTrack;
         public final int onDisabledTrack;
+        /** Quieter paint for disabled handles and filled track segments, not label ink. */
+        public final int disabledControl;
 
         /** Label on the primary fill. */
         public final int onStrong;
@@ -359,7 +363,7 @@ public final class AlphaPalette {
                 int onStatusChip, int primaryChip, int onPrimaryChip, int error, int onError,
                 int accent3, double labelContrast, int onActive, int onControlOnPage,
                 int onTrack, int disabledSurface, int onDisabledSurface, int disabledTrack,
-                int onDisabledTrack) {
+                int onDisabledTrack, int disabledControl) {
             this.page = page;
             this.panel = panel;
             this.inset = inset;
@@ -376,6 +380,7 @@ public final class AlphaPalette {
             this.onDisabledSurface = onDisabledSurface;
             this.disabledTrack = disabledTrack;
             this.onDisabledTrack = onDisabledTrack;
+            this.disabledControl = disabledControl;
 
             this.onStrong = onStrong;
             this.switchThumb = switchThumb;
@@ -457,12 +462,14 @@ public final class AlphaPalette {
                 sheet[ON_STATUS],
                 sheet[CONTROL],
                 onControl,
-                error(sheet[ERROR], sheet[CONTROL], page, panel, night, level),
+                error(sheet[ERROR], sheet[CONTROL], page, panel, sheet[INSET], night, level),
                 night ? 0xFF000000 : 0xFFFFFFFF,
                 sheet[ACCENT3],
                 LABEL_CONTRAST[level], sheet[ON_ACTIVE], sheet[ON_CONTROL_ON_PAGE],
                 sheet[ON_TRACK], sheet[DISABLED_SURFACE], sheet[ON_DISABLED_SURFACE],
-                sheet[DISABLED_TRACK], sheet[ON_DISABLED_TRACK]);
+                sheet[DISABLED_TRACK], sheet[ON_DISABLED_TRACK],
+                neutral(new int[]{sheet[DISABLED_TRACK]}, 1.5 + level * 0.1,
+                        night ? 88 : 158));
     }
 
     /**
@@ -734,7 +741,9 @@ public final class AlphaPalette {
                 return tokens.divider;
             case "boundary":
                 return tokens.boundary;
+            case "category_title":
             case "text":
+            case "action_text":
                 return tokens.text;
             case "sub":
                 return tokens.secondary;
@@ -756,6 +765,8 @@ public final class AlphaPalette {
                 return tokens.disabledTrack;
             case "on_disabled_track":
                 return tokens.onDisabledTrack;
+            case "disabled_control":
+                return tokens.disabledControl;
             case "switch_thumb":
                 return tokens.switchThumb;
             case "companion":
@@ -949,9 +960,11 @@ public final class AlphaPalette {
      * {@link #ERROR_MIN_LIGHT_LSTAR}–{@link #ERROR_MAX_LIGHT_LSTAR} in light theme and
      * {@link #ERROR_MIN_DARK_LSTAR}–{@link #ERROR_MAX_DARK_LSTAR} in dark theme, where it still
      * reads as red and its ink reads on it, then away from the surfaces until it reads on the page
-     * and the panel. A near-black or near-white control would otherwise give maroon or pink.
+     * and the panel, as well as the inset field. A near-black or near-white control would otherwise
+     * give maroon or pink.
      */
-    private static int error(int red, int control, int page, int panel, boolean night, int level) {
+    private static int error(int red, int control, int page, int panel, int inset,
+            boolean night, int level) {
         final float hue = red != 0 ? Cam.fromInt(red).getHue() : ERROR_HUE;
         final float chroma = red != 0 ? Cam.fromInt(red).getChroma() : ERROR_CHROMA;
         final float controlLstar = CamUtils.lstarFromInt(control);
@@ -962,6 +975,7 @@ public final class AlphaPalette {
             final int color = Cam.getInt(hue, chroma, lstar);
             if (ColorUtils.calculateContrast(color, page) >= LABEL_CONTRAST[level]
                     && ColorUtils.calculateContrast(color, panel) >= CONTROL_CONTRAST[level]
+                    && ColorUtils.calculateContrast(color, inset) >= CONTROL_CONTRAST[level]
                     && ColorUtils.calculateContrast(night ? 0xFF000000 : 0xFFFFFFFF, color)
                             >= LABEL_CONTRAST[level]) {
                 return color;

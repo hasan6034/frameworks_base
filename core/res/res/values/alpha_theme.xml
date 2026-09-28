@@ -33,6 +33,13 @@
     <!-- Titles, body and labels on neutral fills -->
     <color name="system_alpha_text_light">@color/system_on_surface_light</color>
     <color name="system_alpha_text_dark">@color/system_on_surface_dark</color>
+    <!-- Unfilled action labels: Monet retains Primary; Alpha palettes supply neutral text.
+         Separate from control paint so Stock geometry does not force accented labels. -->
+    <color name="system_alpha_action_text_light">@color/system_primary_light</color>
+    <color name="system_alpha_action_text_dark">@color/system_primary_dark</color>
+    <!-- AOSP category titles use Primary. Alpha palettes replace this with neutral title ink. -->
+    <color name="system_alpha_category_title_light">@color/system_primary_light</color>
+    <color name="system_alpha_category_title_dark">@color/system_primary_dark</color>
     <!-- Summaries and ordinary icons; category headers use the title role -->
     <color name="system_alpha_sub_light">@color/system_on_surface_variant_light</color>
     <color name="system_alpha_sub_dark">@color/system_on_surface_variant_dark</color>
@@ -91,6 +98,8 @@
     <color name="alpha_role_line">@color/system_alpha_line_light</color>
     <color name="alpha_role_boundary">@color/system_alpha_boundary_light</color>
     <color name="alpha_role_text">@color/system_alpha_text_light</color>
+    <color name="alpha_role_action_text">@color/system_alpha_action_text_light</color>
+    <color name="alpha_role_category_title">@color/system_alpha_category_title_light</color>
     <color name="alpha_role_sub">@color/system_alpha_sub_light</color>
     <color name="alpha_role_disabled">@color/system_alpha_disabled_light</color>
     <color name="alpha_role_control">@color/system_alpha_control_light</color>
@@ -108,6 +117,10 @@
     <color name="alpha_role_on_error">@color/system_alpha_on_error_light</color>
     <color name="alpha_role_error_container">@color/system_alpha_error_container_light</color>
     <color name="alpha_role_on_error_container">@color/system_alpha_on_error_container_light</color>
+
+    <!-- Native TextView error popup. Stock keeps its existing Holo artwork and placement. -->
+    <bool name="alpha_style_error_popup">false</bool>
+    <dimen name="alpha_style_error_popup_gap">0dp</dimen>
 
     <!-- Style knobs. Each holds AOSP's value for the object that reads it, so the Stock style is
          AOSP's Material 3 Expressive look. A style overlay in the
@@ -135,6 +148,14 @@
     <dimen name="alpha_style_group_accent">0dp</dimen>
     <dimen name="alpha_style_category_rule">0dp</dimen>
     <dimen name="alpha_style_category_rule_space">0dp</dimen>
+    <!-- Category objects: 0 Stock, 1 Flowing shoulder, 2 Folder tab. -->
+    <integer name="alpha_style_category_tab">0</integer>
+    <dimen name="alpha_style_category_tab_gap">0dp</dimen>
+    <!-- Subtract from the selected group radius for the accent cap; clamp at zero. -->
+    <dimen name="alpha_style_category_tab_radius_inset">0dp</dimen>
+    <dimen name="alpha_style_category_tab_joint">0dp</dimen>
+    <dimen name="alpha_style_category_tab_padding_horizontal">16dp</dimen>
+    <dimen name="alpha_style_category_tab_padding_vertical">8dp</dimen>
     <!-- The corners of a switch handle a style draws itself. AOSP's checked handle is a 24dp
          circle. -->
     <dimen name="alpha_style_switch_thumb_radius">12dp</dimen>
@@ -167,7 +188,7 @@
     <!-- A preference group's rows (SPA). -->
     <color name="alpha_choice_group_fill">@color/system_surface_bright_light</color>
     <!-- Category titles (SPA). -->
-    <color name="alpha_choice_category_title">@color/system_on_surface_light</color>
+    <color name="alpha_choice_category_title">@color/system_alpha_category_title_light</color>
     <!-- Top-bar action icons (SPA). -->
     <color name="alpha_choice_bar_actions">@color/system_primary_light</color>
     <!-- Text and outlined buttons' labels, and outlined buttons' edge (SPA), when the style draws
@@ -184,4 +205,5 @@
     <color name="alpha_role_on_disabled_surface">@color/system_alpha_on_disabled_surface_light</color>
     <color name="alpha_role_disabled_track">@color/system_alpha_disabled_track_light</color>
     <color name="alpha_role_on_disabled_track">@color/system_alpha_on_disabled_track_light</color>
+    <color name="alpha_role_disabled_control">@color/system_alpha_disabled_control_light</color>
 </resources>

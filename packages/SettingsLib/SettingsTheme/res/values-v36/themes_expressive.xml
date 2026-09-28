@@ -67,6 +67,9 @@
     <style name="Theme.AlertDialog.SettingsLib.Expressive">
         <item name="colorAccent">@color/settingslib_materialColorPrimary</item>
         <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainerHigh</item>
+        <!-- The background drawable reads the framework attr. AppCompat's unqualified
+             dialogCornerRadius alone does not supply it for Stock. -->
+        <item name="android:dialogCornerRadius">@*android:dimen/config_dialogCornerRadius</item>
         <item name="android:windowBackground">@drawable/settingslib_dialog_background</item>
         <item name="android:windowElevation">@dimen/settingslib_dialog_elevation</item>
         <item name="android:windowTitleStyle">@style/Widget.SettingsLib.DialogWindowTitle</item>

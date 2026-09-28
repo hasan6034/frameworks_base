@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_single="true" android:drawable="@drawable/settingslib_category_joined_single" />
+    <item android:state_first="true" android:drawable="@drawable/settingslib_category_joined_top" />
+    <item android:drawable="@drawable/settingslib_round_background_stateful" />
+</selector>

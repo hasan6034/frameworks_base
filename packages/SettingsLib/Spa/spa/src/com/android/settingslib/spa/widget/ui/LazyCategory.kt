@@ -18,6 +18,8 @@ package com.android.settingslib.spa.widget.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.theme.SettingsRadius
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
@@ -63,6 +68,8 @@ fun LazyCategory(
     groupTitle: ((index: Int) -> String?)? = null,
     content: @Composable (index: Int) -> Unit,
 ) {
+    val style = LocalSettingsStyle.current
+    val tabbed = isSpaExpressiveEnabled && style.categoryTab != 0
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding =
@@ -72,7 +79,7 @@ fun LazyCategory(
                 end = SettingsSpace.small1,
                 bottom = bottomPadding,
             ),
-        verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall1),
+        verticalArrangement = Arrangement.spacedBy(if (tabbed) style.groupGap else SettingsSpace.extraSmall1),
         state = state,
     ) {
         item(contentType = "header") { header() }
@@ -81,7 +88,7 @@ fun LazyCategory(
 
         items(count = count, key = key) { index ->
             val groupTitles =
-                remember(groupTitle, index) {
+                remember(groupTitle, index, count) {
                     GroupTitles(
                         current = groupTitle?.invoke(index),
                         previous = if (index > 0) groupTitle?.invoke(index - 1) else null,
@@ -90,6 +97,20 @@ fun LazyCategory(
                 }
             val isFirstInGroup = index == 0 || groupTitles.current != groupTitles.previous
             val isLastInGroup = index == count - 1 || groupTitles.current != groupTitles.next
+
+            if (tabbed) {
+                Column(Modifier.padding(top = if (isFirstInGroup) SettingsSpace.small1
+                        else 0.dp)) {
+                    if (isFirstInGroup) groupTitles.current?.takeIf { it.isNotEmpty() }?.let {
+                        CategoryTab(it)
+                    }
+                    CategoryPanel(isFirstInGroup, isLastInGroup,
+                        hasTitle = !groupTitles.current.isNullOrEmpty()) {
+                        CompositionLocalProvider(LocalIsInCategory provides true) { content(index) }
+                    }
+                }
+                return@items
+            }
 
             // Display group title if:
             // 1. The groupTitle feature is enabled (groupTitle parameter is not null).

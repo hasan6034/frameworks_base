@@ -14,6 +14,8 @@
     <color name="alpha_role_line">@color/system_alpha_line_dark</color>
     <color name="alpha_role_boundary">@color/system_alpha_boundary_dark</color>
     <color name="alpha_role_text">@color/system_alpha_text_dark</color>
+    <color name="alpha_role_action_text">@color/system_alpha_action_text_dark</color>
+    <color name="alpha_role_category_title">@color/system_alpha_category_title_dark</color>
     <color name="alpha_role_sub">@color/system_alpha_sub_dark</color>
     <color name="alpha_role_disabled">@color/system_alpha_disabled_dark</color>
     <color name="alpha_role_control">@color/system_alpha_control_dark</color>
@@ -33,7 +35,7 @@
     <color name="alpha_role_on_error_container">@color/system_alpha_on_error_container_dark</color>
 
     <color name="alpha_choice_group_fill">@color/system_surface_bright_dark</color>
-    <color name="alpha_choice_category_title">@color/system_on_surface_dark</color>
+    <color name="alpha_choice_category_title">@color/system_alpha_category_title_dark</color>
     <color name="alpha_choice_bar_actions">@color/system_primary_dark</color>
     <color name="alpha_choice_button_label">@color/system_primary_dark</color>
     <color name="alpha_choice_button_outline">@color/system_outline_variant_dark</color>
@@ -43,4 +45,5 @@
     <color name="alpha_role_on_disabled_surface">@color/system_alpha_on_disabled_surface_dark</color>
     <color name="alpha_role_disabled_track">@color/system_alpha_disabled_track_dark</color>
     <color name="alpha_role_on_disabled_track">@color/system_alpha_on_disabled_track_dark</color>
+    <color name="alpha_role_disabled_control">@color/system_alpha_disabled_control_dark</color>
 </resources>

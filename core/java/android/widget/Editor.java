@@ -914,6 +914,10 @@ public class Editor {
      * at the middle of the error icon.
      */
     private int getErrorX() {
+        if (mErrorPopup.mStyled) {
+            // Styled popups have no arrow: align to the field's logical end, not a Holo point.
+            return mTextView.isLayoutRtl() ? 0 : mTextView.getWidth() - mErrorPopup.getWidth();
+        }
         /*
          * The "25" is the distance between the point and the right edge
          * of the background
@@ -945,6 +949,18 @@ public class Editor {
      * at the bottom of the error icon.
      */
     private int getErrorY() {
+        if (mErrorPopup.mStyled) {
+            // Prefer above the editor, clear of the dialog's actions and the IME. Retain the
+            // anchored PopupWindow's clipping/fallback when there is no room above.
+            final Rect visible = new Rect();
+            mTextView.getWindowVisibleDisplayFrame(visible);
+            final int[] location = new int[2];
+            mTextView.getLocationOnScreen(location);
+            final int gap = mTextView.getResources().getDimensionPixelSize(
+                    com.android.internal.R.dimen.alpha_style_error_popup_gap);
+            return location[1] - visible.top >= mErrorPopup.getHeight() + gap
+                    ? -mTextView.getHeight() - mErrorPopup.getHeight() - gap : gap;
+        }
         /*
          * Compound, not extended, because the icon is not clipped
          * if the text height is smaller.
@@ -7466,18 +7482,43 @@ public class Editor {
     private static class ErrorPopup extends PopupWindow {
         private boolean mAbove = false;
         private final TextView mView;
+        private final boolean mStyled;
         private int mPopupInlineErrorBackgroundId = 0;
         private int mPopupInlineErrorAboveBackgroundId = 0;
 
         ErrorPopup(TextView v, int width, int height) {
             super(v, width, height);
             mView = v;
-            // Make sure the TextView has a background set as it will be used the first time it is
-            // shown and positioned. Initialized with below background, which should have
-            // dimensions identical to the above version for this to work (and is more likely).
+            // Theme attributes may point at app-owned artwork. Only opt into the replacement
+            // foreground/placement when both directions use the native resources we overlay.
             mPopupInlineErrorBackgroundId = getResourceId(mPopupInlineErrorBackgroundId,
                     com.android.internal.R.styleable.Theme_errorMessageBackground);
+            final boolean styleEnabled = v.getResources().getBoolean(
+                    com.android.internal.R.bool.alpha_style_error_popup);
+            if (styleEnabled) {
+                mPopupInlineErrorAboveBackgroundId = getResourceId(
+                        mPopupInlineErrorAboveBackgroundId,
+                        com.android.internal.R.styleable.Theme_errorMessageAboveBackground);
+            }
+            mStyled = styleEnabled && isFrameworkErrorBackground(mPopupInlineErrorBackgroundId)
+                    && isFrameworkErrorBackground(mPopupInlineErrorAboveBackgroundId);
+            if (mStyled) {
+                // The style replaces the native backgrounds. Use the paired foreground rather
+                // than textview_hint's inverse Holo text color.
+                v.setTextColor(v.getContext().getColorStateList(
+                        com.android.internal.R.color.alpha_role_text));
+            }
+            // Above and below variants must have equal padding for the first measured size.
             mView.setBackgroundResource(mPopupInlineErrorBackgroundId);
+        }
+
+        private static boolean isFrameworkErrorBackground(int id) {
+            return id == com.android.internal.R.drawable.popup_inline_error
+                    || id == com.android.internal.R.drawable.popup_inline_error_above
+                    || id == com.android.internal.R.drawable.popup_inline_error_holo_light
+                    || id == com.android.internal.R.drawable.popup_inline_error_above_holo_light
+                    || id == com.android.internal.R.drawable.popup_inline_error_holo_dark
+                    || id == com.android.internal.R.drawable.popup_inline_error_above_holo_dark;
         }
 
         void fixDirection(boolean above) {

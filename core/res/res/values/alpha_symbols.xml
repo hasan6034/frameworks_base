@@ -121,6 +121,9 @@
     <java-symbol type="dimen" name="alpha_shape_progress" />
     <java-symbol type="color" name="alpha_choice_group_fill" />
     <java-symbol type="color" name="alpha_choice_category_title" />
+    <java-symbol type="color" name="system_alpha_category_title_light" />
+    <java-symbol type="color" name="system_alpha_category_title_dark" />
+    <java-symbol type="color" name="alpha_role_category_title" />
     <java-symbol type="color" name="alpha_choice_bar_actions" />
     <java-symbol type="color" name="alpha_choice_button_label" />
     <java-symbol type="color" name="alpha_choice_button_outline" />
@@ -140,4 +143,24 @@
     <java-symbol type="color" name="system_alpha_on_disabled_track_light" />
     <java-symbol type="color" name="system_alpha_on_disabled_track_dark" />
     <java-symbol type="color" name="alpha_role_on_disabled_track" />
+    <java-symbol type="color" name="system_alpha_disabled_control_light" />
+    <java-symbol type="color" name="system_alpha_disabled_control_dark" />
+    <java-symbol type="color" name="alpha_role_disabled_control" />
+    <java-symbol type="integer" name="alpha_style_category_tab" />
+    <java-symbol type="dimen" name="alpha_style_category_tab_gap" />
+    <java-symbol type="dimen" name="alpha_style_category_tab_radius_inset" />
+    <java-symbol type="dimen" name="alpha_style_category_tab_joint" />
+    <java-symbol type="dimen" name="alpha_style_category_tab_padding_horizontal" />
+    <java-symbol type="dimen" name="alpha_style_category_tab_padding_vertical" />
+    <java-symbol type="color" name="system_alpha_action_text_light" />
+    <java-symbol type="color" name="system_alpha_action_text_dark" />
+    <java-symbol type="color" name="alpha_role_action_text" />
+    <java-symbol type="bool" name="alpha_style_error_popup" />
+    <java-symbol type="dimen" name="alpha_style_error_popup_gap" />
+    <java-symbol type="drawable" name="popup_inline_error" />
+    <java-symbol type="drawable" name="popup_inline_error_above" />
+    <java-symbol type="drawable" name="popup_inline_error_holo_light" />
+    <java-symbol type="drawable" name="popup_inline_error_above_holo_light" />
+    <java-symbol type="drawable" name="popup_inline_error_holo_dark" />
+    <java-symbol type="drawable" name="popup_inline_error_above_holo_dark" />
 </resources>

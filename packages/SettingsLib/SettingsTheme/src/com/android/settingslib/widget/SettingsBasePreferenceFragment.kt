@@ -296,6 +296,10 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
             with(outRect) {
                 bottom = view.resources.getDimensionPixelSize(dimensionResId)
             }
+            // A header includes its own split. Do not insert AOSP's extra row gap here.
+            if ((parent.adapter as? SettingsPreferenceGroupAdapter)?.joinsCategory(position) == true) {
+                outRect.bottom = 0
+            }
             // A style can stand a group on a ledge and rule off each category (alpha_style.xml).
             val adapter = parent.adapter as? SettingsPreferenceGroupAdapter ?: return
             val res = view.resources

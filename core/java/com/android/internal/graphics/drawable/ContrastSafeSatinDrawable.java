@@ -1,0 +1,68 @@
+/*
+ * SPDX-FileCopyrightText: 2026 AlphaDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.internal.graphics.drawable;
+
+import android.content.res.Resources;
+import android.content.res.Resources.Theme;
+import android.content.res.TypedArray;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.util.AttributeSet;
+
+import com.android.internal.graphics.ColorUtils;
+
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+
+import java.io.IOException;
+
+/**
+ * An opaque satin face whose endpoints keep the supplied foreground readable.
+ * XML uses android:color for the face, android:textColor for its weakest foreground and
+ * android:alpha for the maximum wash strength. Each state is a separate selector item.
+ * Inflation resolves the material once; the cached GradientDrawable state holds the colors.
+ * No settings read, palette generation or per-frame contrast solving happens here.
+ * @hide
+ */
+public class ContrastSafeSatinDrawable extends GradientDrawable {
+    private static final int[] ATTRS = {
+            android.R.attr.color, android.R.attr.textColor, android.R.attr.alpha};
+
+    public ContrastSafeSatinDrawable() {}
+
+    @Override
+    public void inflate(Resources res, XmlPullParser parser, AttributeSet attrs, Theme theme)
+            throws XmlPullParserException, IOException {
+        final TypedArray a = obtainAttributes(res, theme, attrs, ATTRS);
+        final int face = a.getColor(0, Color.BLACK);
+        final int foreground = a.getColor(1, Color.WHITE);
+        final float strength = Math.max(0f, Math.min(1f, a.getFloat(2, 0f)));
+        final int configs = a.getChangingConfigurations();
+        a.recycle();
+        super.inflate(res, parser, attrs, theme);
+        setChangingConfigurations(getChangingConfigurations() | configs);
+        setOrientation(Orientation.TR_BL);
+        setColors(new int[] {endpoint(face, foreground, Color.WHITE, strength),
+                endpoint(face, foreground, Color.BLACK, strength)});
+    }
+
+    private static int endpoint(int face, int foreground, int light, float strength) {
+        final double floor = contrastFloor(ColorUtils.calculateContrast(foreground, face));
+        for (int alpha = Math.round(255 * strength); alpha > 0; alpha--) {
+            final int candidate = ColorUtils.blendARGB(face, light, alpha / 255f);
+            if (ColorUtils.calculateContrast(foreground, candidate) >= floor) return candidate;
+        }
+        return face;
+    }
+
+    /** Keep the palette's standard, medium or high contrast tier, not its exact excess. */
+    private static double contrastFloor(double actual) {
+        for (double tier : new double[] {7.0, 5.5, 4.5, 3.5, 3.0}) {
+            // Palette integer rounding can land just below a requested tier.
+            if (actual >= tier - 0.1) return Math.min(actual, tier);
+        }
+        return actual;
+    }
+}

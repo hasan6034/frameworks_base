@@ -17,7 +17,9 @@
 package com.android.settingslib.widget
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.VectorDrawable
 import android.os.Handler
 import android.os.Looper
@@ -54,6 +56,10 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
     preferenceGroup: PreferenceGroup,
     private val footerDataMap: Map<String, FooterData> = emptyMap(),
 ) : PreferenceGroupAdapter(preferenceGroup) {
+
+    private data class RowBackground(
+        val drawable: Drawable?, val tint: ColorStateList?, val activated: Boolean,
+    )
 
     private val mPreferenceGroup = preferenceGroup
     private var mItemPositionStates = intArrayOf()
@@ -109,11 +115,18 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
 
     @SuppressLint("RestrictedApi")
     override fun onBindViewHolder(holder: PreferenceViewHolder, position: Int) {
+        (holder.itemView.getTag(R.id.settingslib_category_original_background) as? RowBackground)?.let {
+            holder.itemView.background = it.drawable
+            holder.itemView.backgroundTintList = it.tint
+            holder.itemView.isActivated = it.activated
+            holder.itemView.setTag(R.id.settingslib_category_original_background, null)
+        }
         super.onBindViewHolder(holder, position)
 
         if (SettingsThemeHelper.isExpressiveTheme(holder.itemView.context)) {
             updateBackground(holder, position)
             applyStyleColors(holder, position)
+            (holder.itemView as? PreferenceCategoryHeader)?.bind(joinsCategory(position))
         }
         val preference = getItem(position)
         val footerData = preference?.key?.let { footerDataMap[it] }
@@ -127,7 +140,11 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
 
         val oldItemPositionStates = mItemPositionStates
         mItemPositionStates = buildItemPositionStates()
-        if (!(mItemPositionStates contentEquals oldItemPositionStates)) {
+        if (categoryTabMode() != 0) {
+            // Category visibility/parent changes can alter the header join without changing
+            // first/single position states. Rebind the small preference list after the sync.
+            notifyItemRangeChanged(0, itemCount)
+        } else if (!(mItemPositionStates contentEquals oldItemPositionStates)) {
             notifyOnlyChangedItems(oldItemPositionStates, mItemPositionStates)
         }
     }
@@ -212,6 +229,22 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
         }
     }
 
+    private fun categoryTabMode() = mPreferenceGroup.context.resources.getInteger(
+        R.integer.settingslib_preference_category_tab)
+
+    /** Only join a normal, titled category to its own first visible, card-backed child. */
+    internal fun joinsCategory(position: Int): Boolean {
+        if (categoryTabMode() == 0 || position < 0 || position + 1 >= itemCount) return false
+        val category = getItem(position) as? PreferenceCategory ?: return false
+        if (category.title.isNullOrEmpty() ||
+                category.layoutResource != R.layout.settingslib_expressive_preference_category) {
+            return false
+        }
+        val first = mItemPositionStates.getOrNull(position + 1)
+        return getItem(position + 1)?.parent === category &&
+            (first == android.R.attr.state_first || first == android.R.attr.state_single)
+    }
+
     /** True when the row at [position] continues into the next row of the same group. */
     internal fun joinsNextRow(position: Int): Boolean {
         val state = mItemPositionStates.getOrNull(position) ?: return false
@@ -284,7 +317,19 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
     /** handle roundCorner background */
     private fun updateBackground(holder: PreferenceViewHolder, position: Int) {
         val v = holder.itemView
+        // The header owns its measured tab and optional panel; generic row binding must not
+        // replace its padding or repaint the face with a background tint.
+        if (v is PreferenceCategoryHeader && categoryTabMode() != 0) return
         val drawableStateLayout = holder.itemView as? DrawableStateLayout
+        if (joinsCategory(position - 1)) {
+            v.setTag(R.id.settingslib_category_original_background,
+                RowBackground(v.background, v.backgroundTintList, v.isActivated))
+            v.backgroundTintList = null
+            v.isActivated = activatesRow(holder, position)
+            if (drawableStateLayout != null) {
+                v.setBackgroundResource(R.drawable.settingslib_category_joined_stateful)
+            }
+        }
         if (position < mItemPositionStates.size &&
                 drawableStateLayout != null && mItemPositionStates[position] != 0) {
             if (v.background == null) {
@@ -370,6 +415,15 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
             return 0
         }
         val positionState = mItemPositionStates[position]
+        if (joinsCategory(position - 1)) {
+            return if (positionState == android.R.attr.state_single) {
+                if (isHighlighted) R.drawable.settingslib_category_joined_single_highlighted
+                else R.drawable.settingslib_category_joined_single
+            } else {
+                if (isHighlighted) R.drawable.settingslib_category_joined_top_highlighted
+                else R.drawable.settingslib_category_joined_top
+            }
+        }
         return when (positionState) {
             // preference is the first of the section
             android.R.attr.state_first -> {

@@ -60,7 +60,7 @@
             app:layout_constraintBottom_toBottomOf="@id/total_summary"/>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <com.google.android.material.progressindicator.LinearProgressIndicator
+    <com.android.settingslib.widget.SettingsLinearProgressIndicator
         android:theme="@style/Theme.Material3.DynamicColors.DayNight"
         android:id="@android:id/progress"
         android:layout_width="match_parent"

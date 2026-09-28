@@ -39,7 +39,7 @@
             android:layout_height="wrap_content"
             android:textColor="?android:attr/textColorSecondary"/>
 
-        <EditText
+        <com.android.settingslib.widget.SettingsEditText
             android:id="@android:id/edit"
             android:layout_marginLeft="20dp"
             android:layout_marginRight="20dp"
