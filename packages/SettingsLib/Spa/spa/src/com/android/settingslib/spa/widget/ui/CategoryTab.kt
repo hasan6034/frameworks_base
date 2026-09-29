@@ -5,6 +5,7 @@
 package com.android.settingslib.spa.widget.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,8 +38,15 @@ import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 internal fun CategoryTab(title: String) {
     val style = LocalSettingsStyle.current
     val flowing = style.categoryTab == 1
-    val fill = style.categoryTabFill.takeOrElse { MaterialTheme.colorScheme.primary }
+    val folder = style.categoryTab == 2
+    // Alloy's Folder cap continues its group. The Views tray is the inset well, but
+    // SPA still draws that group as one flat face, so the cap takes the same paint.
+    val capsGroup = folder && style.categoryTabEdge.alpha > 0f && style.groupBorder > 0.dp
+    val fill = if (capsGroup) style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
+        else style.categoryTabFill.takeOrElse { MaterialTheme.colorScheme.primary }
     val label = style.categoryTabLabel.takeOrElse { MaterialTheme.colorScheme.onPrimary }
+    val edge = if (capsGroup) style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+        else style.categoryTabEdge
     val capRadius = (style.groupRadius - style.categoryTabRadiusInset).coerceAtLeast(0.dp)
     val cap = if (flowing) RoundedCornerShape(
         topStart = capRadius, topEnd = 0.dp,
@@ -53,6 +61,10 @@ internal fun CategoryTab(title: String) {
         Text(title,
             modifier = Modifier.widthIn(max = (maxWidth - style.groupRadius * 2).coerceAtLeast(0.dp))
                 .clip(cap).background(fill)
+                .then(
+                    // Terrace's accent cap stays solid.
+                    if (capsGroup) Modifier.border(style.groupBorder, edge, cap) else Modifier
+                )
                 .padding(horizontal = style.categoryTabPaddingHorizontal,
                     vertical = style.categoryTabPaddingVertical)
                 .semantics { heading() },

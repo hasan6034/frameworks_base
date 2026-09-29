@@ -3,7 +3,7 @@
      SPDX-FileCopyrightText: 2026 AlphaDroid
      SPDX-License-Identifier: Apache-2.0
 -->
-<!-- What a style overlay on the app (for example AlphaStyleSettingsOverlay) may change in
+<!-- What a style overlay on the app (for example AlphaStyleTerraceSettingsOverlay) may change in
      preference rows and buttons. Each value here is AOSP's behaviour: off, or the value AOSP
      already uses. -->
 <resources>
@@ -15,7 +15,8 @@
     <!-- The gap between two rows of one group. -->
     <dimen name="settingslib_preference_group_row_gap">@dimen/settingslib_expressive_space_extrasmall1</dimen>
     <!-- The divider the list draws between two rows of one group; a height of 0 draws none.
-         It starts past the icon, or at the text when there is none. -->
+         The icon inset follows the side the icon is on. A row with no icon uses the plain inset.
+         The homepage list draws this same line between rows that continue a group. -->
     <dimen name="settingslib_preference_row_divider_height">0dp</dimen>
     <dimen name="settingslib_preference_divider_inset_icon">56dp</dimen>
     <dimen name="settingslib_preference_divider_inset">16dp</dimen>
@@ -69,6 +70,8 @@
     <dimen name="settingslib_preference_category_tab_border">0dp</dimen>
     <color name="settingslib_preference_category_tab_fill">@color/settingslib_materialColorPrimary</color>
     <color name="settingslib_preference_category_tab_label">@color/settingslib_materialColorOnPrimary</color>
+    <!-- Transparent leaves the cap a solid fill. Alloy points this at its tray edge. -->
+    <color name="settingslib_preference_category_tab_edge">@android:color/transparent</color>
     <color name="settingslib_preference_category_panel">@color/settingslib_materialColorSurfaceBright</color>
     <item name="settingslib_category_original_background" type="id" />
     <item name="settingslib_category_joined_top" type="drawable">@drawable/settingslib_round_background_top</item>

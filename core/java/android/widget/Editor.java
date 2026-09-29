@@ -948,6 +948,17 @@ public class Editor {
      * Returns the Y offset to make the pointy top of the error point
      * at the bottom of the error icon.
      */
+    /** Whether the editor's window floats, as PhoneWindow reads it from the same theme. */
+    private boolean isInFloatingWindow() {
+        final TypedArray a = mTextView.getContext().obtainStyledAttributes(
+                new int[] {com.android.internal.R.attr.windowIsFloating});
+        try {
+            return a.getBoolean(0, false);
+        } finally {
+            a.recycle();
+        }
+    }
+
     private int getErrorY() {
         if (mErrorPopup.mStyled) {
             // Prefer above the editor, clear of the dialog's actions and the IME. Retain the
@@ -958,6 +969,18 @@ public class Editor {
             mTextView.getLocationOnScreen(location);
             final int gap = mTextView.getResources().getDimensionPixelSize(
                     com.android.internal.R.dimen.alpha_style_error_popup_gap);
+            // In a dialog the title sits right above the editor: go above the whole panel.
+            // The popup is a child window, so it may leave the dialog's own frame.
+            final View content = mTextView.getRootView().findViewById(
+                    com.android.internal.R.id.content);
+            if (content != null && isInFloatingWindow()) {
+                final int[] panel = new int[2];
+                content.getLocationOnScreen(panel);
+                final int top = panel[1] - gap - mErrorPopup.getHeight();
+                if (top >= visible.top) {
+                    return top - location[1] - mTextView.getHeight();
+                }
+            }
             return location[1] - visible.top >= mErrorPopup.getHeight() + gap
                     ? -mTextView.getHeight() - mErrorPopup.getHeight() - gap : gap;
         }

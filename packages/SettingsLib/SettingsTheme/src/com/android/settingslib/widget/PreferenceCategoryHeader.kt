@@ -6,6 +6,7 @@ package com.android.settingslib.widget
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -157,8 +158,22 @@ class PreferenceCategoryHeader @JvmOverloads constructor(
             for (i in 4..7) corners[i] = joint
         }
         rect.set(x, top, x + content.width, bottom)
+        paint.style = Paint.Style.FILL
         paint.color = context.getColor(R.color.settingslib_preference_category_tab_fill)
         round(canvas)
+        // Alloy's Folder cap is the tray continued: the same well and the same
+        // 1dp edge. Terrace's accent cap stays a solid fill.
+        val edge = context.getColor(R.color.settingslib_preference_category_tab_edge)
+        if (mode == FOLDER && border > 0f && Color.alpha(edge) > 0) {
+            val half = border / 2f
+            rect.inset(half, half)
+            for (i in corners.indices) corners[i] = (corners[i] - half).coerceAtLeast(0f)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = border
+            paint.color = edge
+            round(canvas)
+            paint.style = Paint.Style.FILL
+        }
         canvas.restoreToCount(save)
     }
 
@@ -177,5 +192,8 @@ class PreferenceCategoryHeader @JvmOverloads constructor(
         } else 0
     }
 
-    private companion object { const val FLOWING = 1 }
+    private companion object {
+        const val FLOWING = 1
+        const val FOLDER = 2
+    }
 }

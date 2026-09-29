@@ -46,8 +46,8 @@ public final class AlphaThemeSettings {
 
     /** No style overlay: AOSP's objects. */
     public static final String STYLE_STOCK = "stock";
-    /** The Alpha style's overlay package. */
-    public static final String STYLE_ALPHA = "com.alpha.theme.style.alpha";
+    /** Retired object style. Reads as Terrace. */
+    private static final String RETIRED_STYLE_ALPHA = "com.alpha.theme.style.alpha";
     /** The Terrace style's overlay package. */
     public static final String STYLE_TERRACE = "com.alpha.theme.style.terrace";
     /** Opaque satin faces and recessed wells, independent of palette. */
@@ -63,7 +63,7 @@ public final class AlphaThemeSettings {
     private static final String MONET_SYSTEM_PALETTE =
             "android.theme.customization.system_palette";
 
-    private static final String DEFAULT_STYLE = STYLE_ALPHA;
+    private static final String DEFAULT_STYLE = STYLE_TERRACE;
     private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_TOMATO;
 
     private AlphaThemeSettings() {}
@@ -113,12 +113,20 @@ public final class AlphaThemeSettings {
      * <li>a record with a version is used as stored;
      * <li>the first Alpha settings keys are migrated, then deleted;
      * <li>a record that already holds Monet choices keeps Monet;
-     * <li>otherwise it is a fresh install: the Alpha style and the default palette.
+     * <li>otherwise it is a fresh install: Terrace and the default palette.
      * </ol>
      */
     public static Selection ensureInitialized(ContentResolver resolver, int userId) {
         final JSONObject json = readJson(resolver, userId);
         if (json.has(KEY_VERSION)) {
+            if (RETIRED_STYLE_ALPHA.equals(json.optString(KEY_STYLE))) {
+                try {
+                    json.put(KEY_STYLE, STYLE_TERRACE);
+                    writeJson(resolver, userId, json);
+                } catch (JSONException e) {
+                    Log.w(TAG, "Could not retire the Alpha style", e);
+                }
+            }
             return parse(json);
         }
         final boolean migrated = fill(json, resolver, userId);
@@ -202,8 +210,8 @@ public final class AlphaThemeSettings {
                 || legacyCompanion != null;
         try {
             if (migrated) {
-                // Those builds drew the Alpha objects whatever the palette.
-                json.put(KEY_STYLE, STYLE_ALPHA);
+                // Those builds drew the retired Alpha objects. Terrace is that style's successor.
+                json.put(KEY_STYLE, STYLE_TERRACE);
                 final boolean monet = AlphaPalette.usesMonet(legacyStyle);
                 json.put(KEY_PALETTE_SOURCE, monet ? SOURCE_MONET : SOURCE_ALPHA);
                 json.put(KEY_PALETTE, monet ? DEFAULT_PALETTE : knownPalette(legacyStyle));
@@ -245,8 +253,11 @@ public final class AlphaThemeSettings {
 
     /** Unknown or retired style ids never reach OverlayManager as arbitrary package names. */
     private static String knownStyle(String style) {
-        if (STYLE_STOCK.equals(style) || STYLE_ALPHA.equals(style)
-                || STYLE_TERRACE.equals(style) || STYLE_ALLOY.equals(style)) {
+        if (RETIRED_STYLE_ALPHA.equals(style)) {
+            return STYLE_TERRACE;
+        }
+        if (STYLE_STOCK.equals(style) || STYLE_TERRACE.equals(style)
+                || STYLE_ALLOY.equals(style)) {
             return style;
         }
         if (!TextUtils.isEmpty(style)) {

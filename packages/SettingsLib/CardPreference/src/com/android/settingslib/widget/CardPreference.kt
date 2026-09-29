@@ -17,6 +17,7 @@ package com.android.settingslib.widget
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.VectorDrawable
 import android.util.AttributeSet
 import android.view.View
 import android.widget.ImageView
@@ -81,6 +82,17 @@ constructor(
             contentDescription = actionIconContentDescription
             setOnClickListener { action?.invoke(this@CardPreference) }
             setClickable(action != null)
+        }
+        // The layout pairs the text and the action icon with the card's surface. A caller's
+        // glyph tints itself for the page, which a style's card surface doesn't match at every
+        // contrast. Stock keeps the caller's tint.
+        if (context.resources.getBoolean(ThemeR.bool.settingslib_preference_style_colors)) {
+            (holder.findViewById(android.R.id.icon) as? ImageView)?.let { icon ->
+                if (icon.drawable is VectorDrawable) {
+                    icon.imageTintList = context.getColorStateList(
+                        ThemeR.color.settingslib_materialColorOnSecondaryContainer)
+                }
+            }
         }
     }
 }

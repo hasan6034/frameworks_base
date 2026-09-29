@@ -291,7 +291,14 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
                         R.dimen.settingslib_expressive_space_extrasmall1
                     }
                 }
-                    ?: R.dimen.settingslib_expressive_space_extrasmall1 // Default if adapter is null or wrong type
+                    ?: if ((parent.adapter as? GroupRowSpacing)?.joinsNextRow(position) == true) {
+                        // The homepage adapter is not a SettingsPreferenceGroupAdapter. A row
+                        // that continues its group still uses the style's gap, which is 0 where
+                        // the group's background is one piece.
+                        R.dimen.settingslib_preference_group_row_gap
+                    } else {
+                        R.dimen.settingslib_expressive_space_extrasmall1
+                    }
 
             with(outRect) {
                 bottom = view.resources.getDimensionPixelSize(dimensionResId)
@@ -378,37 +385,87 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
 
         private val dividerPaint = Paint()
 
-        /** A style can draw an inset divider between two rows of one group (alpha_style.xml). */
+        /**
+         * A style can draw an inset divider between two rows of one group (alpha_style.xml).
+         * The homepage adapter is not a [SettingsPreferenceGroupAdapter]. It reports the same
+         * join through [GroupRowSpacing]. A height of 0 still draws nothing.
+         */
         override fun onDrawOver(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
-            val adapter = parent.adapter as? SettingsPreferenceGroupAdapter ?: return
+            val grouped = parent.adapter as? SettingsPreferenceGroupAdapter
+            val homepage = if (grouped == null) parent.adapter as? GroupRowSpacing else null
+            if (grouped == null && homepage == null) return
             val res = parent.resources
             val height = res.getDimension(R.dimen.settingslib_preference_row_divider_height)
             if (height <= 0f) return
-            dividerPaint.color =
+            val line =
                 parent.context.getColor(R.color.settingslib_preference_row_divider_color)
+            dividerPaint.color = line
+            // The color stays opaque. Terrace's category outline reads it. The stroke
+            // itself is a little translucent.
+            dividerPaint.alpha = Color.alpha(line) * 7 / 10
             val insetIcon = res.getDimension(R.dimen.settingslib_preference_divider_inset_icon)
             val inset = res.getDimension(R.dimen.settingslib_preference_divider_inset)
             val rtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
             for (i in 0 until parent.childCount) {
                 val child = parent.getChildAt(i)
                 val position = parent.getChildAdapterPosition(child)
-                if (position <= 0 || !adapter.joinsNextRow(position - 1)) continue
+                val continues = when {
+                    grouped != null -> grouped.joinsNextRow(position - 1)
+                    else -> homepage?.joinsNextRow(position - 1) == true
+                }
+                if (position <= 0 || !continues) continue
                 // The row's background insets its card by the list item paddings.
                 val paddingStart =
                     themeDimension(child, android.R.attr.listPreferredItemPaddingStart)
                 val paddingEnd = themeDimension(child, android.R.attr.listPreferredItemPaddingEnd)
                 val iconFrame = child.findViewById<View>(androidx.preference.R.id.icon_frame)
                     ?: child.findViewById(android.R.id.icon_frame)
-                val start = if (iconFrame != null && iconFrame.visibility != View.GONE) {
-                    insetIcon
-                } else {
-                    inset
+                var startInset = inset
+                var endInset = inset
+                if (iconFrame != null && iconFrame.visibility != View.GONE) {
+                    if (iconFrame.width > 0 && child.width > 0) {
+                        val iconStart = offsetOn(child, iconFrame).toFloat()
+                        val iconEnd = iconStart + iconFrame.width
+                        val iconMid = iconStart + iconFrame.width / 2f
+                        val onStart = if (rtl) iconMid > child.width / 2f
+                            else iconMid < child.width / 2f
+                        // Subpages keep the fixed icon inset. The homepage icon column is
+                        // wider, so its line starts at the column when that runs past 56dp.
+                        var clear = insetIcon
+                        if (homepage != null) {
+                            val pastIcon = if (onStart) {
+                                if (rtl) child.width - paddingStart - iconStart
+                                else iconEnd - paddingStart
+                            } else {
+                                if (rtl) iconEnd - paddingEnd
+                                else child.width - paddingEnd - iconStart
+                            }
+                            clear = maxOf(insetIcon, pastIcon)
+                        }
+                        if (onStart) startInset = clear else endInset = clear
+                    } else {
+                        startInset = insetIcon
+                    }
                 }
-                val left = child.left + if (rtl) paddingEnd + inset else paddingStart + start
-                val right = child.right - if (rtl) paddingStart + start else paddingEnd + inset
+                val left = child.left +
+                    if (rtl) paddingEnd + endInset else paddingStart + startInset
+                val right = child.right -
+                    if (rtl) paddingStart + startInset else paddingEnd + endInset
                 val top = child.top + child.translationY
                 canvas.drawRect(left, top, right, top + height, dividerPaint)
             }
+        }
+
+        /** Position of [view] along [ancestor]'s width, after nested parents. */
+        private fun offsetOn(ancestor: View, view: View): Int {
+            var x = 0
+            var current = view
+            while (current !== ancestor) {
+                x += current.left
+                val parent = current.parent as? View ?: return x
+                current = parent
+            }
+            return x
         }
 
         private fun themeDimension(view: View, attr: Int): Float {

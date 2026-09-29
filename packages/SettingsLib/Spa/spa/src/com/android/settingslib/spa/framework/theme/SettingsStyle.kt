@@ -48,6 +48,7 @@ data class SettingsStyle(
     val categoryTabPaddingVertical: Dp = 8.dp,
     val categoryTabFill: Color = Color.Unspecified,
     val categoryTabLabel: Color = Color.Unspecified,
+    val categoryTabEdge: Color = Color.Unspecified,
     val barActions: Color = Color.Unspecified,
     val buttons: SettingsButtonStyle? = null,
     val switchTrack: Color = Color.Unspecified,
@@ -115,8 +116,15 @@ private fun Context.getSettingsStyle(): SettingsStyle {
             default.categoryTabPaddingHorizontal),
         categoryTabPaddingVertical = androidDp("alpha_style_category_tab_padding_vertical",
             default.categoryTabPaddingVertical),
-        categoryTabFill = androidColor("alpha_role_control"),
-        categoryTabLabel = androidColor("alpha_role_on_control"),
+        // The Settings overlay owns this paint. Alloy's cap is the group well;
+        // Terrace and a later tab keep the accent. A host without these colors
+        // keeps the accent roles.
+        categoryTabFill = localColor("settingslib_preference_category_tab_fill")
+            .takeOrElse { androidColor("alpha_role_control") },
+        categoryTabLabel = localColor("settingslib_preference_category_tab_label")
+            .takeOrElse { androidColor("alpha_role_on_control") },
+        // Alloy's tray edge. Transparent on Stock and Terrace, so their caps stay solid.
+        categoryTabEdge = localColor("settingslib_preference_category_tab_edge"),
         barActions = androidColor("alpha_choice_bar_actions"),
         buttons =
             androidDp("alpha_style_expressive_button_radius", PillRadius)
@@ -142,9 +150,14 @@ private fun Context.androidDp(name: String, default: Dp): Dp {
     return (resources.getDimension(id) / resources.displayMetrics.density).dp
 }
 
-private fun Context.androidColor(name: String): Color {
+private fun Context.androidColor(name: String): Color = namedColor(name, "android")
+
+/** A color merged into this app, including a style overlay of a SettingsLib resource. */
+private fun Context.localColor(name: String): Color = namedColor(name, packageName)
+
+private fun Context.namedColor(name: String, pkg: String): Color {
     @SuppressLint("DiscouragedApi")
-    val id = resources.getIdentifier(name, "color", "android")
+    val id = resources.getIdentifier(name, "color", pkg)
     return if (id == 0) Color.Unspecified else Color(getColor(id))
 }
 

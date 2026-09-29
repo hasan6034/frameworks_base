@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Dark onSurface is near white. At Material's 38%, over the disabled track on a dark panel,
+     a disabled thumb stood out more than the enabled one's outline; it recedes below it here. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/system_on_surface_dark" android:alpha="0.38" />
+    <item android:color="@color/system_on_surface_dark" android:alpha="0.24" />
 </selector>

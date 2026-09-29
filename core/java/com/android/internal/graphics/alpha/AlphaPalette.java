@@ -14,25 +14,32 @@ import com.android.internal.graphics.ColorUtils;
 import com.android.internal.graphics.cam.Cam;
 import com.android.internal.graphics.cam.CamUtils;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
 /**
  * Alpha color tokens. Dahlia, Tomato, Storm, Silhouette, Sunset, Summer, Evergreen,
  * Snowflake, Blossom, Misty, Dandelion, Kaleidoscope, and Dusk use this palette. Monet does
  * not.
  *
  * <p>Authored sheets anchor each palette. Completion pairs neutral foregrounds and controls
- * against their final surfaces at the system contrast level. The stored primary/companion
- * pair does not recolor named presets. The page and the panel stay
- * within bounds: the page near white or near black, the panel a light or dark tone that is not
- * saturated. A swatch outside them keeps its hue and moves inside.
+ * against their final surfaces at the system contrast level. A stored primary or secondary
+ * recolors that role only when it is one of {@link #accentTones} and not the role's authored
+ * default. Any other stored color, including the legacy global pair, leaves the sheet unchanged.
+ * The checked switch handle keeps the control's hue, lighter by day and darker at night.
+ * Text on that control stays black or white.
+ * The page and the panel stay within bounds: the page near white or near black, the panel a
+ * light or dark tone that is not saturated. A swatch outside them keeps its hue and moves inside.
  *
  * <p>{@link #STYLE_GENTLE}, {@link #STYLE_PALE}, {@link #STYLE_HYBRID}, and {@link #STYLE_VIVID}
  * are retired ids. Reads of them resolve as Storm, Storm, Silhouette, and Tomato.
  *
  * <p>The public {@code system_accent*} and {@code system_neutral*} shades stay ordinary tonal
  * palettes, shade N at tone 100 - N / 10, because apps pick shades by index. The ramp key is
- * the sheet swatch for that appearance: accent1 the control, accent2 the companion, accent3
- * the named third hue (or the companion), neutral1 the page, neutral2 the track. Alpha paints
- * reach components through the role colors.
+ * the appearance's control, companion, third hue, page and track: accent1 the control, accent2
+ * the companion, accent3 the named third hue (or the companion), neutral1 the page, neutral2
+ * the track. A chosen primary or secondary replaces the control or companion before the ramp
+ * is built. Alpha paints reach components through the role colors.
  *
  * @hide
  */
@@ -277,6 +284,12 @@ public final class AlphaPalette {
     public static final double DISABLED_CONTRAST = 4.5;
     private static final double[] CONTROL_CONTRAST = {3.0, 3.5, 4.5};
     /**
+     * A selected row's fill against the panel, at every contrast level. Its radio carries the
+     * state and its text rises with the level. A floor that rose too found no fill on the
+     * palette's side of the panel at high contrast, and flipped it to near white or near black.
+     */
+    public static final double SELECTED_CONTRAST = 1.5;
+    /**
      * A sheet's light ground at least this light and no more tinted than this is near white as
      * it stands: the loosest are Sunset's #D7DCC8 (L* 86.9) and Summer's #D9E9EF (chroma 11.8).
      */
@@ -298,8 +311,38 @@ public final class AlphaPalette {
     public static final float DARK_PANEL_MIN_LSTAR = 12f;
     public static final float DARK_PANEL_MAX_LSTAR = 25f;
     public static final float PANEL_MAX_CHROMA = 16f;
+    /**
+     * The inset is a recessed well: it may carry more color than the panel, but a saturated
+     * swatch there colors every tray, tab and field (Kaleidoscope's light well was chroma 43).
+     */
+    public static final float INSET_MAX_CHROMA = 26f;
     /** Below this chroma a swatch has no hue worth keeping. */
     private static final float NEUTRAL_CHROMA = 1.5f;
+    /**
+     * A sheet swatch at least this chromatic, and inside the accent lightness band, can be
+     * offered as a primary or secondary. Page, panel, ink and pastel fills sit outside it.
+     */
+    private static final float ACCENT_MIN_CHROMA = 14f;
+    private static final float ACCENT_MIN_LSTAR = 22f;
+    private static final float ACCENT_MAX_LSTAR = 70f;
+    /**
+     * How far apart two offered fills have to be, in CAM16-UCS, in the worse of light and dark.
+     * The last slot of a one-hue sheet may sit at the floor and still be a different fill.
+     */
+    private static final float ACCENT_TONE_GAP = 6f;
+    private static final float ACCENT_TONE_FLOOR = 4.5f;
+    private static final int ACCENT_TONE_MIN = 5;
+    private static final int ACCENT_TONE_MAX = 6;
+    /** A fitted fill outside this band is a pastel, a near-black, or gray, not an accent. */
+    private static final float ACCENT_FIT_MIN_CHROMA = 10f;
+    private static final float ACCENT_FIT_MIN_LSTAR = 18f;
+    private static final float ACCENT_FIT_MAX_LSTAR = 68f;
+    /** A step louder than the sheet, still short of a neon the sheet does not have. */
+    private static final float ACCENT_LOUDER_CAP = 56f;
+    /** Lightness steps that can survive contrast fitting as separate fills. */
+    private static final float[] ACCENT_LEVELS = {18f, 26f, 34f, 42f, 50f};
+    private static final int[] ACCENT_INDEXES = {
+            CONTROL, CONTROL_ON_PAGE, COMPANION, STATUS, ACCENT3, ACTIVE};
 
     private AlphaPalette() {}
 
@@ -425,13 +468,133 @@ public final class AlphaPalette {
     }
 
     /**
-     * Complete the authored preset at the requested contrast. Pair picks remain stored for a
-     * future custom palette; they do not alter named presets.
+     * Accent colors from this palette, shared by the primary and the secondary. A palette
+     * offers five or six when that many stay apart, and three or four when it does not.
+     * Empty for Monet.
+     *
+     * <p>The light sheet's control and companion are always included. Choosing either of those
+     * leaves that role on the authored sheet, night color included. The other entries are accent
+     * swatches from the sheet, or steps of those hues when the sheet has too few. Each one stays
+     * a different chip on both the primary and the secondary row, in light theme and in dark.
+     * Page, panel, track, ink and the derived error are not offered. A stored color outside
+     * this list does not recolor the preset.
+     */
+    public static int[] accentTones(String style) {
+        if (usesMonet(style)) {
+            return new int[0];
+        }
+        final String palette = canonical(style);
+        final int[] light = sheet(palette, false);
+        final int[] dark = sheet(palette, true);
+        final int[] lightBeds = lightAccentBeds(light);
+        final int[] darkBeds = darkAccentBeds(light, dark);
+        final ArrayList<AccentChoice> chosen = new ArrayList<>();
+        // On its own row the default keeps the night sheet's color. On the other row the same
+        // seed is fitted into both appearances, which is a different dark chip.
+        final int controlLight = lightAccent(light[CONTROL], lightBeds);
+        final int controlDark = lightAccent(dark[CONTROL], darkBeds);
+        addChoice(chosen, new AccentChoice(light[CONTROL], controlLight, controlDark,
+                controlLight, lightAccent(light[CONTROL], darkBeds)));
+        final int companionLight = lightAccent(light[COMPANION], lightBeds);
+        final int companionDark = lightAccent(dark[COMPANION], darkBeds);
+        addChoice(chosen, new AccentChoice(light[COMPANION], companionLight,
+                lightAccent(light[COMPANION], darkBeds), companionLight, companionDark));
+        final ArrayList<Integer> extra = new ArrayList<>();
+        for (int[] appearance : new int[][] {light, dark}) {
+            for (int index : ACCENT_INDEXES) {
+                final int color = 0xFF000000 | appearance[index];
+                if (accentWeight(color)) {
+                    extra.add(color);
+                }
+            }
+        }
+        while (chosen.size() < ACCENT_TONE_MAX) {
+            int best = 0;
+            float bestGap = ACCENT_TONE_GAP;
+            boolean found = false;
+            for (int color : extra) {
+                if (hasChoice(chosen, color)) {
+                    continue;
+                }
+                final AccentChoice candidate = fittedChoice(color, lightBeds, darkBeds);
+                if (!fittedAccent(candidate.primaryLight) || !fittedAccent(candidate.primaryDark)) {
+                    continue;
+                }
+                final float gap = nearestChoice(chosen, candidate);
+                if (gap > bestGap) {
+                    bestGap = gap;
+                    best = color;
+                    found = true;
+                }
+            }
+            if (!found) {
+                break;
+            }
+            chosen.add(fittedChoice(best, lightBeds, darkBeds));
+        }
+        if (chosen.size() < ACCENT_TONE_MAX) {
+            synthesizeAccents(chosen, light, dark, lightBeds, darkBeds, ACCENT_TONE_GAP, false);
+        }
+        if (chosen.size() < ACCENT_TONE_MIN) {
+            synthesizeAccents(chosen, light, dark, lightBeds, darkBeds, ACCENT_TONE_FLOOR, true);
+        }
+        sortChoices(chosen);
+        final int[] tones = new int[chosen.size()];
+        for (int i = 0; i < tones.length; i++) {
+            tones[i] = chosen.get(i).seed;
+        }
+        return tones;
+    }
+
+    /** The light sheet's control. Choosing it leaves the primary on the authored sheet. */
+    public static int defaultPrimaryTone(String style) {
+        if (usesMonet(style)) {
+            return 0;
+        }
+        return 0xFF000000 | sheet(canonical(style), false)[CONTROL];
+    }
+
+    /** The light sheet's companion. Choosing it leaves the secondary on the authored sheet. */
+    public static int defaultSecondaryTone(String style) {
+        if (usesMonet(style)) {
+            return 0;
+        }
+        return 0xFF000000 | sheet(canonical(style), false)[COMPANION];
+    }
+
+    /** True when {@code color} is one of {@link #accentTones}. */
+    public static boolean isAccentTone(String style, int color) {
+        final int rgb = color & 0xFFFFFF;
+        for (int tone : accentTones(style)) {
+            if ((tone & 0xFFFFFF) == rgb) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Complete the authored preset at the requested contrast. A primary or secondary replaces
+     * that role's seed only when {@link #accentTones} contains it and it is not the role's
+     * authored default. The primary then also replaces the page-control seed, so one choice
+     * owns both fills. Any other stored color leaves the sheet unchanged.
      */
     public static Tokens resolve(String style, int primary, int secondary, boolean night,
             float contrast) {
-        final int[] authored = sheet(canonical(style), night);
-        final int lightPage = lightPage(sheet(canonical(style), false)[PAGE]);
+        final String palette = canonical(style);
+        final int[] base = sheet(palette, night);
+        final int[] authored = Arrays.copyOf(base, base.length);
+        final int[] tones = accentTones(palette);
+        final int customPrimary = customAccent(tones, primary, defaultPrimaryTone(palette));
+        final int customSecondary = customAccent(tones, secondary, defaultSecondaryTone(palette));
+        if (customPrimary != 0) {
+            authored[CONTROL] = customPrimary;
+            authored[CONTROL_ON_PAGE] = customPrimary;
+        }
+        if (customSecondary != 0) {
+            authored[COMPANION] = customSecondary;
+        }
+        final int lightPage = lightPage(sheet(palette, false)[PAGE]);
         final int page = night ? darkPage(authored[PAGE], lightPage) : lightPage;
         final int panel = panel(authored[PANEL], night);
         final int level = contrastLevel(contrast);
@@ -448,7 +611,7 @@ public final class AlphaPalette {
                 sheet[BOUNDARY],
                 sheet[TRACK],
                 onControl,
-                onControl,
+                accentThumb(sheet[CONTROL], night, level),
                 sheet[ON_COMPANION],
                 sheet[CONTROL],
                 sheet[COMPANION],
@@ -523,6 +686,266 @@ public final class AlphaPalette {
     }
 
     /**
+     * @return the stored color when it is an offered accent and not this role's authored
+     *         default, otherwise 0. Zero means the sheet seed stays.
+     */
+    private static int customAccent(int[] tones, int stored, int roleDefault) {
+        if (stored == 0 || roleDefault == 0) {
+            return 0;
+        }
+        final int color = stored | 0xFF000000;
+        if ((color & 0xFFFFFF) == (roleDefault & 0xFFFFFF)) {
+            return 0;
+        }
+        for (int tone : tones) {
+            if ((tone & 0xFFFFFF) == (color & 0xFFFFFF)) {
+                return tone | 0xFF000000;
+            }
+        }
+        return 0;
+    }
+
+    /** Light, standard-contrast beds a control is fitted against. Independent of the accent. */
+    private static int[] lightAccentBeds(int[] light) {
+        return new int[] {
+                lightPage(light[PAGE]),
+                panel(light[PANEL], false),
+                bed(light[INSET], false),
+                0xFFCCCCCC};
+    }
+
+    /** Dark beds. A tone has to stay distinct here as well as in light. */
+    private static int[] darkAccentBeds(int[] light, int[] dark) {
+        return new int[] {
+                darkPage(dark[PAGE], lightPage(light[PAGE])),
+                panel(dark[PANEL], true),
+                bed(dark[INSET], true),
+                0xFF303030};
+    }
+
+    /** The fill this seed becomes on those beds. Same solver the control and companion use. */
+    private static int lightAccent(int seed, int[] beds) {
+        return fit(seed, beds, CONTROL_CONTRAST[0], LABEL_CONTRAST[0], 0);
+    }
+
+    private static boolean accentWeight(int color) {
+        if (color == INK_DARK || color == INK_LIGHT) {
+            return false;
+        }
+        if ((color & 0xFFFFFF) == 0 || (color & 0xFFFFFF) == 0xFFFFFF) {
+            return false;
+        }
+        final float lstar = CamUtils.lstarFromInt(color);
+        return Cam.fromInt(color).getChroma() >= ACCENT_MIN_CHROMA
+                && lstar >= ACCENT_MIN_LSTAR && lstar <= ACCENT_MAX_LSTAR;
+    }
+
+    /**
+     * A seed and the chip each row paints. A default keeps the night sheet's color on its own
+     * row. The same seed on the other row is fitted in both appearances.
+     */
+    private static final class AccentChoice {
+        final int seed;
+        final int primaryLight;
+        final int primaryDark;
+        final int secondaryLight;
+        final int secondaryDark;
+
+        AccentChoice(int seed, int primaryLight, int primaryDark, int secondaryLight,
+                int secondaryDark) {
+            this.seed = seed | 0xFF000000;
+            this.primaryLight = primaryLight;
+            this.primaryDark = primaryDark;
+            this.secondaryLight = secondaryLight;
+            this.secondaryDark = secondaryDark;
+        }
+    }
+
+    private static void addChoice(ArrayList<AccentChoice> choices, AccentChoice choice) {
+        if (!hasChoice(choices, choice.seed)) {
+            choices.add(choice);
+        }
+    }
+
+    /** A seed that is not a role default paints the same fitted fill on either row. */
+    private static AccentChoice fittedChoice(int seed, int[] lightBeds, int[] darkBeds) {
+        final int fittedLight = lightAccent(seed, lightBeds);
+        final int fittedDark = lightAccent(seed, darkBeds);
+        return new AccentChoice(seed, fittedLight, fittedDark, fittedLight, fittedDark);
+    }
+
+    private static boolean hasChoice(ArrayList<AccentChoice> choices, int color) {
+        final int rgb = color & 0xFFFFFF;
+        for (AccentChoice choice : choices) {
+            if ((choice.seed & 0xFFFFFF) == rgb) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static float hueDistance(float a, float b) {
+        final float distance = Math.abs(a - b) % 360f;
+        return Math.min(distance, 360f - distance);
+    }
+
+    /** CAM16-UCS distance. Hue on a gray does not count as a different color. */
+    private static float camDistance(int a, int b) {
+        final Cam first = Cam.fromInt(a);
+        final Cam second = Cam.fromInt(b);
+        final float j = first.getJstar() - second.getJstar();
+        final float astar = first.getAstar() - second.getAstar();
+        final float bstar = first.getBstar() - second.getBstar();
+        return (float) Math.sqrt(j * j + astar * astar + bstar * bstar);
+    }
+
+    /**
+     * How close this choice lands to one already offered. Both rows count, and so does the
+     * worse appearance: a chip that matches another entry on either list is not a new tone.
+     */
+    private static float nearestChoice(ArrayList<AccentChoice> chosen, AccentChoice candidate) {
+        float nearest = Float.MAX_VALUE;
+        for (AccentChoice existing : chosen) {
+            nearest = Math.min(nearest, Math.min(
+                    Math.min(camDistance(candidate.primaryLight, existing.primaryLight),
+                            camDistance(candidate.primaryDark, existing.primaryDark)),
+                    Math.min(camDistance(candidate.secondaryLight, existing.secondaryLight),
+                            camDistance(candidate.secondaryDark, existing.secondaryDark))));
+        }
+        return nearest;
+    }
+
+    /** The fitted fill is an accent: chromatic, and neither a pastel nor a near-black. */
+    private static boolean fittedAccent(int color) {
+        if ((color & 0xFFFFFF) == 0 || (color & 0xFFFFFF) == 0xFFFFFF) {
+            return false;
+        }
+        final float lstar = CamUtils.lstarFromInt(color);
+        return Cam.fromInt(color).getChroma() >= ACCENT_FIT_MIN_CHROMA
+                && lstar >= ACCENT_FIT_MIN_LSTAR && lstar <= ACCENT_FIT_MAX_LSTAR;
+    }
+
+    /**
+     * Fill remaining accent slots with tone steps of the sheet's own hues. Pastels donate a
+     * hue and are not offered themselves. A louder chroma of that hue is tried when lightness
+     * steps land on the same fill. {@code clearerStep} adds one further step, used only when a
+     * one-hue sheet is still short of five.
+     */
+    private static void synthesizeAccents(ArrayList<AccentChoice> chosen, int[] light, int[] dark,
+            int[] lightBeds, int[] darkBeds, float gap, boolean clearerStep) {
+        final ArrayList<float[]> anchors = new ArrayList<>();
+        for (int[] appearance : new int[][] {light, dark}) {
+            for (int index : ACCENT_INDEXES) {
+                final int color = 0xFF000000 | appearance[index];
+                if (color == INK_DARK || color == INK_LIGHT || (color & 0xFFFFFF) == 0) {
+                    continue;
+                }
+                final Cam cam = Cam.fromInt(color);
+                if (cam.getChroma() < 10f) {
+                    continue;
+                }
+                boolean merged = false;
+                for (float[] anchor : anchors) {
+                    if (hueDistance(anchor[0], cam.getHue()) <= 18f) {
+                        if (cam.getChroma() > anchor[1]) {
+                            anchor[0] = cam.getHue();
+                            anchor[1] = Math.min(cam.getChroma(), 84f);
+                        }
+                        merged = true;
+                        break;
+                    }
+                }
+                if (!merged) {
+                    anchors.add(new float[] {cam.getHue(), Math.min(cam.getChroma(), 84f)});
+                }
+            }
+        }
+        if (anchors.isEmpty()) {
+            final Cam cam = Cam.fromInt(light[CONTROL]);
+            anchors.add(new float[] {cam.getHue(), Math.max(cam.getChroma(), 16f)});
+        }
+        boolean progressed = true;
+        for (int pass = 0; pass < 8 && chosen.size() < ACCENT_TONE_MAX && progressed; pass++) {
+            progressed = false;
+            for (float[] anchor : anchors) {
+                if (chosen.size() >= ACCENT_TONE_MAX) {
+                    break;
+                }
+                int best = 0;
+                float bestGap = gap;
+                boolean found = false;
+                final float louder = Math.min(ACCENT_LOUDER_CAP, Math.max(anchor[1] + 18f, 34f));
+                final float clearer = Math.min(ACCENT_LOUDER_CAP, anchor[1] + 32f);
+                final float quieter = Math.max(18f, anchor[1] - 16f);
+                final float[] chromas;
+                if (clearerStep) {
+                    // A one-hue sheet may need a softer step as well as a louder one.
+                    chromas = new float[] {quieter, anchor[1], louder,
+                            (louder + clearer) / 2f, clearer};
+                } else if (louder - anchor[1] >= 8f) {
+                    chromas = new float[] {anchor[1], louder};
+                } else {
+                    chromas = new float[] {anchor[1]};
+                }
+                for (float chroma : chromas) {
+                    for (float lstar : ACCENT_LEVELS) {
+                        int tone = Cam.getInt(anchor[0], chroma, lstar);
+                        if (!synthesizedUsable(tone, anchor[0])) {
+                            tone = Cam.getInt(anchor[0], chroma * 0.7f, lstar);
+                        }
+                        if (!synthesizedUsable(tone, anchor[0]) || hasChoice(chosen, tone)) {
+                            continue;
+                        }
+                        final AccentChoice candidate = fittedChoice(tone, lightBeds, darkBeds);
+                        if (!fittedAccent(candidate.primaryLight)
+                                || !fittedAccent(candidate.primaryDark)) {
+                            continue;
+                        }
+                        final float distance = nearestChoice(chosen, candidate);
+                        if (distance > bestGap) {
+                            bestGap = distance;
+                            best = tone;
+                            found = true;
+                        }
+                    }
+                }
+                if (found) {
+                    chosen.add(fittedChoice(best, lightBeds, darkBeds));
+                    progressed = true;
+                }
+            }
+        }
+    }
+
+    private static boolean synthesizedUsable(int tone, float hue) {
+        final Cam cam = Cam.fromInt(tone);
+        return cam.getChroma() >= ACCENT_MIN_CHROMA - 2f
+                && hueDistance(cam.getHue(), hue) <= 28f;
+    }
+
+    /** Hue order of the light fill, lightest of a hue first, so the list reads as a fan. */
+    private static void sortChoices(ArrayList<AccentChoice> choices) {
+        for (int i = 1; i < choices.size(); i++) {
+            final AccentChoice choice = choices.get(i);
+            int j = i;
+            while (j > 0 && fittedOrder(choices.get(j - 1).primaryLight, choice.primaryLight) > 0) {
+                choices.set(j, choices.get(j - 1));
+                j--;
+            }
+            choices.set(j, choice);
+        }
+    }
+
+    private static int fittedOrder(int a, int b) {
+        final float hueA = Cam.fromInt(a).getHue();
+        final float hueB = Cam.fromInt(b).getHue();
+        if (hueDistance(hueA, hueB) > 8f && Float.compare(hueA, hueB) != 0) {
+            return Float.compare(hueA, hueB);
+        }
+        return Float.compare(CamUtils.lstarFromInt(b), CamUtils.lstarFromInt(a));
+    }
+
+    /**
      * The light theme's page: near white with a trace of the palette. A sheet's lightest swatch
      * can be a pale color rather than a near white.
      */
@@ -588,7 +1011,7 @@ public final class AlphaPalette {
         c[PAGE] = page;
         c[PANEL] = panel;
         // Keep authored inset hue, but remove mid-tone beds that swallow controls and text.
-        c[INSET] = bed(authored[INSET], night);
+        c[INSET] = inset(authored[INSET], night);
         // Track hue must not compete with the progress/control hue.
         c[TRACK] = night ? 0xFF303030 : 0xFFCCCCCC;
         final int[] beds = {page, panel, c[INSET], c[TRACK]};
@@ -596,8 +1019,7 @@ public final class AlphaPalette {
         c[SUB] = neutral(beds, label, night ? 215 : 55);
         c[BOUNDARY] = neutral(beds, state, night ? 160 : 90);
         c[LINE] = neutral(new int[]{page, panel}, 1.5 + level * 0.25, night ? 90 : 170);
-        c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, 1.3 + level * 0.15,
-                label, c[TEXT]);
+        c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, SELECTED_CONTRAST, label, c[TEXT]);
         c[CONTROL] = fit(authored[CONTROL], beds, state, label, 0);
         c[ON_CONTROL] = ink(c[CONTROL]);
         c[CONTROL_ON_PAGE] = fit(authored[CONTROL_ON_PAGE], new int[]{page, panel},
@@ -618,6 +1040,48 @@ public final class AlphaPalette {
         c[ON_DISABLED_TRACK] = neutral(new int[]{c[DISABLED_TRACK], page, panel},
                 Math.max(label, state), night ? 170 : 110);
         return c;
+    }
+
+    /**
+     * Checked switch handle. Same hue as the control it sits on: the nearest lighter accent
+     * by day, the nearest darker accent at night, that still separates from the track. A
+     * colorless control stays a gray step, not a new hue. Labels use {@link #ink}.
+     */
+    private static int accentThumb(int control, boolean night, int level) {
+        final Cam cam = Cam.fromInt(control);
+        final float hue = cam.getHue();
+        final float chroma = cam.getChroma();
+        final float start = CamUtils.lstarFromInt(control);
+        final boolean colored = chroma >= 8f;
+        final float keep = colored ? Math.max(8f, chroma * 0.45f) : 0f;
+        final double floor = CONTROL_CONTRAST[level];
+        int minimum = 0;
+        for (float delta = 8f; delta <= 86f; delta += 1f) {
+            final float target = night ? start - delta : start + delta;
+            if (target < 8f || target > 94f) {
+                break;
+            }
+            final int color = Cam.getInt(hue, chroma, target);
+            final int rgb = color & 0xFFFFFF;
+            if (rgb == 0 || rgb == 0xFFFFFF) {
+                continue;
+            }
+            if (colored && Cam.fromInt(color).getChroma() < keep) {
+                continue;
+            }
+            final double ratio = ColorUtils.calculateContrast(color, control);
+            if (minimum == 0 && ratio >= CONTROL_CONTRAST[0]) {
+                minimum = color;
+            }
+            if (ratio >= floor) {
+                return color;
+            }
+        }
+        if (minimum != 0) {
+            return minimum;
+        }
+        final float fallback = night ? Math.max(12f, start - 32f) : Math.min(88f, start + 32f);
+        return Cam.getInt(hue, chroma, fallback);
     }
 
     /** Opaque neutral ink, never a sampled palette hue. */
@@ -657,6 +1121,16 @@ public final class AlphaPalette {
             result |= channel << shift;
         }
         return result;
+    }
+
+    /** bed()'s lightness, which keeps the well recessed, at no more than the inset's chroma. */
+    private static int inset(int seed, boolean night) {
+        final int bed = bed(seed, night);
+        final Cam cam = Cam.fromInt(bed);
+        if (cam.getChroma() <= INSET_MAX_CHROMA) {
+            return bed;
+        }
+        return Cam.getInt(cam.getHue(), INSET_MAX_CHROMA, CamUtils.lstarFromInt(bed));
     }
 
     private static int bed(int seed, boolean night) {
