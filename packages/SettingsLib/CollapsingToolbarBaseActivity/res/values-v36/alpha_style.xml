@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An object style can give the toolbar's overflow button its own face. Stock and Terrace keep
+     the theme's icon, and never load the @null drawable. -->
+<resources>
+    <bool name="settingslib_toolbar_overflow_material">false</bool>
+    <item type="drawable" name="settingslib_expressive_icon_overflow_material">@null</item>
+</resources>

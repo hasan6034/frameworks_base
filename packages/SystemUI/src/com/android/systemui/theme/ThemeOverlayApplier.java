@@ -101,6 +101,8 @@ public class ThemeOverlayApplier implements Dumpable {
             "android.theme.customization.adaptive_icon_shape";
     /** The user's style: an overlay package on android, or none for the Stock style. */
     static final String OVERLAY_CATEGORY_ALPHA_STYLE = AlphaThemeSettings.KEY_STYLE;
+    /** The user's corner policy, applied separately from object materials. */
+    static final String OVERLAY_CATEGORY_ALPHA_SHAPE = AlphaThemeSettings.KEY_SHAPE;
     /** The same style on Settings, whose resources include SettingsLib's. */
     static final String OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS =
             OVERLAY_CATEGORY_ALPHA_STYLE + ".settings";
@@ -141,6 +143,7 @@ public class ThemeOverlayApplier implements Dumpable {
             OVERLAY_CATEGORY_SHAPE,
             OVERLAY_CATEGORY_FONT,
             OVERLAY_CATEGORY_ALPHA_STYLE,
+            OVERLAY_CATEGORY_ALPHA_SHAPE,
             OVERLAY_CATEGORY_ACCENT_COLOR,
             OVERLAY_CATEGORY_DYNAMIC_COLOR,
             OVERLAY_CATEGORY_ICON_ANDROID,
@@ -159,6 +162,7 @@ public class ThemeOverlayApplier implements Dumpable {
             OVERLAY_CATEGORY_FONT,
             OVERLAY_CATEGORY_SHAPE,
             OVERLAY_CATEGORY_ALPHA_STYLE,
+            OVERLAY_CATEGORY_ALPHA_SHAPE,
             OVERLAY_CATEGORY_ICON_ANDROID,
             OVERLAY_CATEGORY_ICON_SYSUI,
             OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI);
@@ -189,6 +193,7 @@ public class ThemeOverlayApplier implements Dumpable {
                 OVERLAY_CATEGORY_SYSTEM_PALETTE, OVERLAY_CATEGORY_ACCENT_COLOR,
                 OVERLAY_CATEGORY_DYNAMIC_COLOR,
                 OVERLAY_CATEGORY_FONT, OVERLAY_CATEGORY_SHAPE, OVERLAY_CATEGORY_ALPHA_STYLE,
+                OVERLAY_CATEGORY_ALPHA_SHAPE,
                 OVERLAY_CATEGORY_ICON_ANDROID));
         mTargetPackageToCategories.put(SYSUI_PACKAGE,
                 Sets.newHashSet(OVERLAY_CATEGORY_ICON_SYSUI, OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI));
@@ -203,6 +208,7 @@ public class ThemeOverlayApplier implements Dumpable {
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_FONT, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_SHAPE, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ALPHA_STYLE, ANDROID_PACKAGE);
+        mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ALPHA_SHAPE, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_ANDROID, ANDROID_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_SYSUI, SYSUI_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_SETTINGS, SETTINGS_PACKAGE);
@@ -257,10 +263,16 @@ public class ThemeOverlayApplier implements Dumpable {
             OverlayManagerTransaction.Builder transaction = getTransactionBuilder();
             HashSet<OverlayIdentifier> identifiersPending = new HashSet<>();
             if (pendingCreation != null) {
-                isBlackMode = pendingCreation.length == 2;
+                // The independent shape overlay is present with both color engines. Detect
+                // black mode by the missing neutral color overlay, not the array length.
+                isBlackMode = pendingCreation.length >= 2;
                 for (FabricatedOverlay overlay : pendingCreation) {
                     identifiersPending.add(overlay.getIdentifier());
                     transaction.registerFabricatedOverlay(overlay);
+                    OverlayIdentifier id = overlay.getIdentifier();
+                    if (id != null && "neutral".equals(id.getOverlayName())) {
+                        isBlackMode = false;
+                    }
                 }
             }
 

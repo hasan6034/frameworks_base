@@ -27,8 +27,9 @@ import java.io.IOException;
  * @hide
  */
 public class ContrastSafeSatinDrawable extends GradientDrawable {
+    // obtainAttributes requires ascending resource IDs; textColor precedes color.
     private static final int[] ATTRS = {
-            android.R.attr.color, android.R.attr.textColor, android.R.attr.alpha};
+            android.R.attr.textColor, android.R.attr.color, android.R.attr.alpha};
 
     public ContrastSafeSatinDrawable() {}
 
@@ -36,8 +37,8 @@ public class ContrastSafeSatinDrawable extends GradientDrawable {
     public void inflate(Resources res, XmlPullParser parser, AttributeSet attrs, Theme theme)
             throws XmlPullParserException, IOException {
         final TypedArray a = obtainAttributes(res, theme, attrs, ATTRS);
-        final int face = a.getColor(0, Color.BLACK);
-        final int foreground = a.getColor(1, Color.WHITE);
+        final int foreground = a.getColor(0, Color.WHITE);
+        final int face = a.getColor(1, Color.BLACK);
         final float strength = Math.max(0f, Math.min(1f, a.getFloat(2, 0f)));
         final int configs = a.getChangingConfigurations();
         a.recycle();

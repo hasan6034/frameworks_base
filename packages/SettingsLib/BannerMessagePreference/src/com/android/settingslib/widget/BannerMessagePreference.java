@@ -444,6 +444,31 @@ public class BannerMessagePreference
 
         mPositiveButtonInfo.setUpButton();
         mNegativeButtonInfo.setUpButton();
+        // An object material owns the whole button face. The native banner tints the filled
+        // MaterialButton in code, which flattens a layered face; keep that behavior for Stock.
+        if (SettingsThemeHelper.isExpressiveTheme(context)
+                && resources.getBoolean(R.bool.settingslib_banner_material_faces)) {
+            final int positiveFace = switch (mAttentionLevel) {
+                case HIGH -> R.drawable.settingslib_banner_positive_material_high;
+                case MEDIUM -> R.drawable.settingslib_banner_positive_material_medium;
+                case LOW -> R.drawable.settingslib_banner_positive_material_low;
+                case NORMAL -> R.drawable.settingslib_banner_positive_material_normal;
+            };
+            if (mPositiveButtonInfo.mButton instanceof MaterialButton positive) {
+                positive.setBackgroundTintList(null);
+                positive.setBackgroundResource(positiveFace);
+                if (mAttentionLevel == AttentionLevel.NORMAL) {
+                    positive.setTextColor(resources.getColorStateList(
+                            R.color.settingslib_banner_positive_material_normal_text, theme));
+                }
+            }
+            if (mNegativeButtonInfo.mButton instanceof MaterialButton negative) {
+                negative.setBackgroundTintList(null);
+                negative.setBackgroundResource(R.drawable.settingslib_banner_negative_material);
+                negative.setTextColor(resources.getColorStateList(
+                        R.color.settingslib_banner_negative_material_text, theme));
+            }
+        }
         View buttonFrame = holder.findViewById(R.id.banner_buttons_frame);
         if (buttonFrame != null) {
             buttonFrame.setVisibility(

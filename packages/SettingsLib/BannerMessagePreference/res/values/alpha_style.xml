@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional object-material faces. Stock keeps BannerMessagePreference's native buttons. -->
+<resources>
+    <bool name="settingslib_banner_material_faces">false</bool>
+    <color name="settingslib_banner_positive_material_normal_text">@color/settingslib_materialColorOnPrimary</color>
+    <color name="settingslib_banner_negative_material_text">@color/settingslib_materialColorOnSurface</color>
+    <item type="drawable" name="settingslib_banner_positive_material_high">@null</item>
+    <item type="drawable" name="settingslib_banner_positive_material_medium">@null</item>
+    <item type="drawable" name="settingslib_banner_positive_material_low">@null</item>
+    <item type="drawable" name="settingslib_banner_positive_material_normal">@null</item>
+    <item type="drawable" name="settingslib_banner_negative_material">@null</item>
+</resources>

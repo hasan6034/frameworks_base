@@ -191,6 +191,12 @@ public class CollapsingToolbarDelegate {
                 }
                 actionBar.setDisplayShowTitleEnabled(true);
             }
+            if (mIsExpressiveTheme) {
+                final Drawable overflow = getStyledOverflowIcon(mToolbar.getContext());
+                if (overflow != null) {
+                    mToolbar.setOverflowIcon(overflow);
+                }
+            }
         }
 
         initToolbarButtonsContainer(view.findViewById(R.id.toolbar_buttons_container));
@@ -385,6 +391,20 @@ public class CollapsingToolbarDelegate {
             }
             actionBar.setDisplayShowTitleEnabled(true);
         }
+        if (mIsExpressiveTheme) {
+            final Drawable overflow = getStyledOverflowIcon(supportToolbar.getContext());
+            if (overflow != null) {
+                supportToolbar.setOverflowIcon(overflow);
+            }
+        }
+    }
+
+    /** The object style's overflow icon, or null to keep the theme's. */
+    @Nullable
+    public static Drawable getStyledOverflowIcon(@NonNull Context context) {
+        return context.getResources().getBoolean(R.bool.settingslib_toolbar_overflow_material)
+                ? context.getDrawable(R.drawable.settingslib_expressive_icon_overflow_material)
+                : null;
     }
 
     private void initRSupportActionBar(View view) {
@@ -401,6 +421,12 @@ public class CollapsingToolbarDelegate {
                 actionBar.setHomeAsUpIndicator(R.drawable.settingslib_expressive_icon_back);
             }
             actionBar.setDisplayShowTitleEnabled(true);
+        }
+        if (mIsExpressiveTheme) {
+            final Drawable overflow = getStyledOverflowIcon(supportToolbar.getContext());
+            if (overflow != null) {
+                supportToolbar.setOverflowIcon(overflow);
+            }
         }
     }
 

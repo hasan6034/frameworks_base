@@ -25,8 +25,9 @@ import java.io.IOException;
 
 /** A cached gradient rim with an empty center, for native painted tracks. @hide */
 public class BevelStrokeDrawable extends Drawable {
-    private static final int[] ATTRS = {android.R.attr.startColor, android.R.attr.endColor,
-            android.R.attr.width, android.R.attr.radius};
+    // obtainAttributes requires ascending resource IDs; width precedes both colors.
+    private static final int[] ATTRS = {android.R.attr.width, android.R.attr.startColor,
+            android.R.attr.endColor, android.R.attr.radius};
     private RimState mState = new RimState();
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF mRect = new RectF();
@@ -41,9 +42,9 @@ public class BevelStrokeDrawable extends Drawable {
         super.inflate(res, parser, attrs, theme);
         final TypedArray a = obtainAttributes(res, theme, attrs, ATTRS);
         mState = new RimState();
-        mState.top = a.getColor(0, 0);
-        mState.bottom = a.getColor(1, 0);
-        mState.width = a.getDimension(2, 0f);
+        mState.width = a.getDimension(0, 0f);
+        mState.top = a.getColor(1, 0);
+        mState.bottom = a.getColor(2, 0);
         mState.radius = a.getDimension(3, 0f);
         mState.configs = a.getChangingConfigurations();
         a.recycle();

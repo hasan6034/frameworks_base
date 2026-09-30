@@ -172,15 +172,18 @@
     <dimen name="alpha_style_progress_radius">16dp</dimen>
     <dimen name="alpha_style_progress_gap">2dp</dimen>
 
-    <!-- The shape layer: the outer corners of the Alpha styles' objects. A style points its corner
-         resources here and never sets a corner itself, so the shape choice stays independent of
-         the style. Stock points nothing here and keeps AOSP's corners. -->
+    <!-- The shape layer: shared outer corners and the inner curves of bordered/inset objects.
+         Style overlays reference these resources. Stock + native retains AOSP's own corners;
+         an explicit Stock shape preset also overrides its framework corner slots. -->
     <dimen name="alpha_shape_group">16dp</dimen>
     <dimen name="alpha_shape_button">12dp</dimen>
     <dimen name="alpha_shape_dialog">32dp</dimen>
     <dimen name="alpha_shape_control">12dp</dimen>
     <dimen name="alpha_shape_tooltip">28dp</dimen>
     <dimen name="alpha_shape_progress">28dp</dimen>
+    <dimen name="alpha_shape_group_fill">15dp</dimen>
+    <dimen name="alpha_shape_switch_track">12dp</dimen>
+    <dimen name="alpha_shape_switch_thumb">8dp</dimen>
 
     <!-- Style choices: the role a part of an object uses. Each holds AOSP's pick, so the Stock
          style is AOSP's; a style overlay points it at a theme role instead. Compose theme roots

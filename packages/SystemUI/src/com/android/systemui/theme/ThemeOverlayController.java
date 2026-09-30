@@ -26,6 +26,7 @@ import static com.android.systemui.theme.ThemeOverlayApplier.COLOR_SOURCE_HOME;
 import static com.android.systemui.theme.ThemeOverlayApplier.COLOR_SOURCE_LOCK;
 import static com.android.systemui.theme.ThemeOverlayApplier.COLOR_SOURCE_PRESET;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_ACCENT_COLOR;
+import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_ALPHA_SHAPE;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_DYNAMIC_COLOR;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_SYSTEM_PALETTE;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_THEME_STYLE;
@@ -56,9 +57,6 @@ import android.os.Handler;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
-
-import com.android.internal.graphics.alpha.AlphaPalette;
-import com.android.internal.graphics.alpha.AlphaThemeSettings;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.ArraySet;
@@ -66,6 +64,11 @@ import android.util.Log;
 import android.util.Pair;
 import android.util.SparseArray;
 import android.util.SparseIntArray;
+import android.util.TypedValue;
+
+import com.android.internal.graphics.alpha.AlphaPalette;
+import com.android.internal.graphics.alpha.AlphaShapePolicy;
+import com.android.internal.graphics.alpha.AlphaThemeSettings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
@@ -171,6 +174,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     private FabricatedOverlay mNeutralOverlay;
     // Dynamic colors overlay
     private FabricatedOverlay mDynamicOverlay;
+    // One independent corner policy for every object material.
+    private FabricatedOverlay mShapeOverlay;
     // If wallpaper color event will be accepted and change the UI colors.
     private boolean mAcceptColorEvents = true;
     // If non-null (per user), colors that were sent to the framework, and processing was deferred
@@ -689,6 +694,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             createAlphaOverlays();
         }
 
+        createShapeOverlay();
+
         updateThemeOverlays(forceReload);
     }
 
@@ -712,6 +719,47 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     @VisibleForTesting
     protected FabricatedOverlay newFabricatedOverlay(String name) {
         return new FabricatedOverlay.Builder("com.android.systemui", name, "android").build();
+    }
+
+    private void createShapeOverlay() {
+        final AlphaThemeSettings.Selection selection = AlphaThemeSettings.read(
+                mContext.getContentResolver(), mUserTracker.getUserId());
+        final String policy = selection.shapePolicy;
+        mShapeOverlay = newFabricatedOverlay("alpha_shape");
+        for (int i = 0; i < AlphaShapePolicy.resourceCount(); i++) {
+            setShapeDimension(AlphaShapePolicy.resourceName(i),
+                    AlphaShapePolicy.radiusDp(policy, i));
+        }
+        // Native keeps Stock's original corners. An explicit Stock preset reaches its AOSP
+        // slots; custom style overlays already refer to the alpha_shape_* resources above.
+        if (!AlphaShapePolicy.NATIVE.equals(policy) && selection.styleOverlay == null) {
+            setShapeDimension("config_dialogCornerRadius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.DIALOG));
+            setShapeDimension("dialog_corner_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.DIALOG));
+            setShapeDimension("config_buttonCornerRadius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.BUTTON));
+            setShapeDimension("control_corner_material",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.CONTROL));
+            setShapeDimension("tooltip_corner_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.TOOLTIP));
+            setShapeDimension("config_progressBarCornerRadius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.PROGRESS));
+            setShapeDimension("progress_bar_corner_material",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.PROGRESS));
+            setShapeDimension("alpha_style_group_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
+            setShapeDimension("alpha_style_group_fill_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
+            setShapeDimension("alpha_style_expressive_button_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.BUTTON));
+        }
+    }
+
+    private void setShapeDimension(String name, int dp) {
+        // Cast to float: the int overload encodes a resource data type, not a dp dimension.
+        mShapeOverlay.setResourceValue("android:dimen/" + name, (float) dp,
+                TypedValue.COMPLEX_UNIT_DIP, null);
     }
 
     @VisibleForTesting
@@ -864,11 +912,15 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         // The style's overlays follow the record alone, never a package named in the JSON.
         ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.keySet().forEach(
                 categoryToPackage::remove);
+        categoryToPackage.remove(OVERLAY_CATEGORY_ALPHA_SHAPE);
         final String styleOverlay = AlphaThemeSettings.read(mContext.getContentResolver(),
                 currentUser).styleOverlay;
         if (styleOverlay != null) {
             ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.forEach((category, suffix) ->
                     categoryToPackage.put(category, new OverlayIdentifier(styleOverlay + suffix)));
+        }
+        if (mShapeOverlay != null) {
+            categoryToPackage.put(OVERLAY_CATEGORY_ALPHA_SHAPE, mShapeOverlay.getIdentifier());
         }
 
         // Let's generate system overlay if the style picker decided to override it.
@@ -944,13 +996,14 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
         if (mNeedsOverlayCreation) {
             mNeedsOverlayCreation = false;
-            fOverlays = new FabricatedOverlay[isBlackMode ? 2 : 3];
+            fOverlays = new FabricatedOverlay[isBlackMode ? 3 : 4];
             int c = 0;
             fOverlays[c++] = mAccentOverlay;
             if (!isBlackMode) {
                 fOverlays[c++] = mNeutralOverlay;
             }
             fOverlays[c++] = mDynamicOverlay;
+            fOverlays[c++] = mShapeOverlay;
         }
 
         mThemeManager.applyCurrentUserOverlays(categoryToPackage, fOverlays, currentUser,
@@ -1093,6 +1146,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         pw.println("mAccentOverlay=" + mAccentOverlay);
         pw.println("mNeutralOverlay=" + mNeutralOverlay);
         pw.println("mDynamicOverlay=" + mDynamicOverlay);
+        pw.println("mShapeOverlay=" + mShapeOverlay);
         pw.println("mIsMonetEnabled=" + mIsMonetEnabled);
         pw.println("useMonetEngine=" + useMonetEngine());
         pw.println("mColorScheme=" + mColorScheme);

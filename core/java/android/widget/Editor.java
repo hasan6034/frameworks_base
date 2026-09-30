@@ -944,21 +944,20 @@ public class Editor {
         return errorX;
     }
 
-    /**
-     * Returns the Y offset to make the pointy top of the error point
-     * at the bottom of the error icon.
-     */
-    /** Whether the editor's window floats, as PhoneWindow reads it from the same theme. */
+    /** Whether the editor belongs to a floating dialog window, not its inflater's context. */
     private boolean isInFloatingWindow() {
-        final TypedArray a = mTextView.getContext().obtainStyledAttributes(
-                new int[] {com.android.internal.R.attr.windowIsFloating});
-        try {
-            return a.getBoolean(0, false);
-        } finally {
-            a.recycle();
+        final ViewGroup.LayoutParams params = mTextView.getRootView().getLayoutParams();
+        if (!(params instanceof WindowManager.LayoutParams)) {
+            return false;
         }
+        final WindowManager.LayoutParams window = (WindowManager.LayoutParams) params;
+        // AndroidX preference dialogs inflate their EditText with the host Activity context.
+        // PhoneWindow gives a floating dialog its own application window and dims behind it.
+        return window.type == WindowManager.LayoutParams.TYPE_APPLICATION
+                && (window.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0;
     }
 
+    /** Returns the Y offset from the editor's bottom edge. */
     private int getErrorY() {
         if (mErrorPopup.mStyled) {
             // Prefer above the editor, clear of the dialog's actions and the IME. Retain the

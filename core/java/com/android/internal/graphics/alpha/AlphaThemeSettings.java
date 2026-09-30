@@ -17,13 +17,14 @@ import org.json.JSONObject;
 import java.util.Locale;
 
 /**
- * The user's theme choice: a style for the objects and a palette for the colors, chosen
- * independently. It is saved in {@link Settings.Secure#THEME_CUSTOMIZATION_OVERLAY_PACKAGES}
+ * The user's theme choice: an object style, an independent shape policy, and a color palette.
+ * It is saved in {@link Settings.Secure#THEME_CUSTOMIZATION_OVERLAY_PACKAGES}
  * beside Monet's own keys, which it never changes, so it is backed up with them.
  *
  * <p>The style is an overlay package in the {@link #KEY_STYLE} theme category, or
- * {@link #STYLE_STOCK} for none. The palette is Monet, or one of the Alpha palettes with its
- * color pair. The last Alpha palette and pair are kept while Monet is chosen.
+ * {@link #STYLE_STOCK} for none. Shape defaults to native per-style geometry. The palette is
+ * Monet, or one of the Alpha palettes with its color pair. The last Alpha palette and pair are
+ * kept while Monet is chosen.
  *
  * <p>A work profile follows its parent user, because the theme overlays are applied to the
  * parent's managed profiles.
@@ -35,6 +36,7 @@ public final class AlphaThemeSettings {
 
     /** Theme overlay category for styles. */
     public static final String KEY_STYLE = "android.theme.customization.alpha_style";
+    public static final String KEY_SHAPE = "android.theme.customization.alpha_shape";
     public static final String KEY_PALETTE_SOURCE =
             "android.theme.customization.alpha_palette_source";
     public static final String KEY_PALETTE = "android.theme.customization.alpha_palette";
@@ -52,6 +54,10 @@ public final class AlphaThemeSettings {
     public static final String STYLE_TERRACE = "com.alpha.theme.style.terrace";
     /** Opaque satin faces and recessed wells, independent of palette. */
     public static final String STYLE_ALLOY = "com.alpha.theme.style.alloy";
+    /** Smoked glass over an in-window backdrop, independent of palette. */
+    public static final String STYLE_ATMOS = "com.alpha.theme.style.atmos";
+    /** Internal opaque variant of Atmos; the fallback trigger is selected separately. */
+    public static final String STYLE_ATMOS_SOLID = "com.alpha.theme.style.atmossolid";
 
     public static final String SOURCE_MONET = "monet";
     public static final String SOURCE_ALPHA = "alpha";
@@ -72,6 +78,8 @@ public final class AlphaThemeSettings {
     public static final class Selection {
         /** The style overlay package, or null for the Stock style. */
         public final String styleOverlay;
+        /** Shared outer-corner policy, independent of style and palette. */
+        public final String shapePolicy;
         /** False while Monet colors the system. */
         public final boolean alphaPalette;
         /** The Alpha palette, kept while Monet is chosen. One of the {@code AlphaPalette} ids. */
@@ -79,9 +87,10 @@ public final class AlphaThemeSettings {
         public final int primary;
         public final int companion;
 
-        Selection(String styleOverlay, boolean alphaPalette, String palette, int primary,
+        Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette, int primary,
                 int companion) {
             this.styleOverlay = styleOverlay;
+            this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
             this.palette = palette;
             this.primary = primary;
@@ -140,6 +149,12 @@ public final class AlphaThemeSettings {
     public static boolean setStyle(ContentResolver resolver, int userId, String style) {
         return update(resolver, userId, json -> json.put(KEY_STYLE,
                 TextUtils.isEmpty(style) ? STYLE_STOCK : knownStyle(style)));
+    }
+
+    /** Chooses one corner policy for every object style, including Stock with an override. */
+    public static boolean setShape(ContentResolver resolver, int userId, String shape) {
+        return update(resolver, userId,
+                json -> json.put(KEY_SHAPE, AlphaShapePolicy.knownName(shape)));
     }
 
     /**
@@ -246,7 +261,9 @@ public final class AlphaThemeSettings {
         final String styleOverlay = STYLE_STOCK.equals(style) ? null : style;
         final boolean alphaPalette = SOURCE_ALPHA.equals(json.optString(KEY_PALETTE_SOURCE));
         final String palette = knownPalette(json.optString(KEY_PALETTE, DEFAULT_PALETTE));
-        return new Selection(styleOverlay, alphaPalette, palette,
+        return new Selection(styleOverlay,
+                AlphaShapePolicy.knownName(json.optString(KEY_SHAPE, AlphaShapePolicy.NATIVE)),
+                alphaPalette, palette,
                 parseColor(json.optString(KEY_COLOR_PRIMARY), AlphaPalette.DEFAULT_PRIMARY),
                 parseColor(json.optString(KEY_COLOR_COMPANION), AlphaPalette.DEFAULT_SECONDARY));
     }
@@ -257,7 +274,8 @@ public final class AlphaThemeSettings {
             return STYLE_TERRACE;
         }
         if (STYLE_STOCK.equals(style) || STYLE_TERRACE.equals(style)
-                || STYLE_ALLOY.equals(style)) {
+                || STYLE_ALLOY.equals(style) || STYLE_ATMOS.equals(style)
+                || STYLE_ATMOS_SOLID.equals(style)) {
             return style;
         }
         if (!TextUtils.isEmpty(style)) {
