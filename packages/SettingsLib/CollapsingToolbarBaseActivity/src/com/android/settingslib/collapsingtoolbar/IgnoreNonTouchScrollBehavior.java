@@ -17,6 +17,7 @@
 package com.android.settingslib.collapsingtoolbar;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -26,6 +27,11 @@ import androidx.core.view.ViewCompat;
 
 import com.google.android.material.appbar.AppBarLayout;
 
+/**
+ * A physical keyboard moves focus with the arrow keys, and that programmatic scroll fights the
+ * collapsing toolbar. Ignore those non-touch scrolls only while a keyboard is connected. A finger
+ * fling is the same non-touch type, and it must still open and close the bar.
+ */
 public class IgnoreNonTouchScrollBehavior extends AppBarLayout.Behavior {
 
     public IgnoreNonTouchScrollBehavior() {
@@ -44,11 +50,26 @@ public class IgnoreNonTouchScrollBehavior extends AppBarLayout.Behavior {
             @NonNull View target,
             int nestedScrollAxes,
             int type) {
-        if (type == ViewCompat.TYPE_TOUCH) {
-            return super.onStartNestedScroll(
-                    parent, child, directTargetChild, target, nestedScrollAxes, type);
+        if (ignore(child, type)) {
+            return false;
         }
-        return false;
+        return super.onStartNestedScroll(
+                parent, child, directTargetChild, target, nestedScrollAxes, type);
+    }
+
+    @Override
+    public void onNestedPreScroll(
+            @NonNull CoordinatorLayout coordinatorLayout,
+            @NonNull AppBarLayout child,
+            @NonNull View target,
+            int dx,
+            int dy,
+            @NonNull int[] consumed,
+            int type) {
+        if (ignore(child, type)) {
+            return;
+        }
+        super.onNestedPreScroll(coordinatorLayout, child, target, dx, dy, consumed, type);
     }
 
     @Override
@@ -62,17 +83,28 @@ public class IgnoreNonTouchScrollBehavior extends AppBarLayout.Behavior {
             int dyUnconsumed,
             int type,
             @NonNull int[] consumed) {
-        if (type == ViewCompat.TYPE_TOUCH) {
-            super.onNestedScroll(
-                    coordinatorLayout,
-                    child,
-                    target,
-                    dxConsumed,
-                    dyConsumed,
-                    dxUnconsumed,
-                    dyUnconsumed,
-                    type,
-                    consumed);
+        if (ignore(child, type)) {
+            return;
         }
+        super.onNestedScroll(
+                coordinatorLayout,
+                child,
+                target,
+                dxConsumed,
+                dyConsumed,
+                dxUnconsumed,
+                dyUnconsumed,
+                type,
+                consumed);
+    }
+
+    /** A hardware keyboard is attached and not folded away. */
+    private static boolean ignore(AppBarLayout bar, int type) {
+        if (type == ViewCompat.TYPE_TOUCH) {
+            return false;
+        }
+        final Configuration config = bar.getResources().getConfiguration();
+        return config.keyboard != Configuration.KEYBOARD_NOKEYS
+                && config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES;
     }
 }
