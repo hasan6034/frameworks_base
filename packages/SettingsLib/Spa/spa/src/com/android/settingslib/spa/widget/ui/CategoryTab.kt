@@ -22,15 +22,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.SettingsStyle
 
 /** Shared by eager and lazy categories. The style recipe is independent of palette selection. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -96,11 +104,13 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
     val shape = RoundedCornerShape(topStart, topEnd, bottom, bottom)
     val fill = style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
     val line = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
-    return Modifier.clip(shape).background(fill).drawWithContent {
+    // Glass rows paint their own coat, so the panel must not paint a second one.
+    val face = if (style.glass) Modifier.clip(shape) else Modifier.clip(shape).background(fill)
+    return face.drawWithContent {
         drawContent()
         // BaseLayout draws a divider above every row. A joined first row has no divider
         // between the header and body. The next rows keep their ordinary inset dividers.
-        if (first && hasTitle && style.groupDivider > 0.dp) {
+        if (!style.glass && first && hasTitle && style.groupDivider > 0.dp) {
             drawRect(fill, size = Size(size.width, style.groupDivider.toPx()))
         }
         val border = style.groupBorder.toPx()
@@ -132,5 +142,42 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
             }
         }
         drawPath(path, line, style = Stroke(border))
-    }
+    }.then(
+        if (style.glass) {
+            Modifier.glassPane(style, cut = first, lit = first && !flowingJoin, topStart, topEnd)
+        } else Modifier
+    )
 }
+
+/**
+ * Atmos's pane over rows that paint its coat. A translucent coat can't cover the divider
+ * BaseLayout draws above the first row, so that divider is cut out and the coat repainted. A
+ * closed top edge carries the highlight between its corner arcs, under the group's edge.
+ */
+internal fun Modifier.glassPane(
+    style: SettingsStyle,
+    cut: Boolean,
+    lit: Boolean,
+    topStart: Dp,
+    topEnd: Dp,
+): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val divider = style.groupDivider.toPx()
+        if (cut && divider > 0f) {
+            drawRect(Color.Black, size = Size(size.width, divider), blendMode = BlendMode.Clear)
+            drawRect(style.groupFill, size = Size(size.width, divider))
+        }
+        if (lit && style.groupHighlight.isSpecified) {
+            val width = 1.dp.toPx()
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            val left = (if (rtl) topEnd else topStart).toPx().coerceAtMost(size.height / 2)
+            val right = (if (rtl) topStart else topEnd).toPx().coerceAtMost(size.height / 2)
+            drawLine(
+                style.groupHighlight,
+                Offset(left, width / 2),
+                Offset(size.width - right, width / 2),
+                strokeWidth = width,
+            )
+        }
+    }

@@ -128,6 +128,12 @@
     <!-- Compose (SPA) buttons, which AOSP draws as pills. A smaller radius means the style
          draws its own buttons. -->
     <dimen name="alpha_style_expressive_button_radius">360dp</dimen>
+    <!-- SettingsLib's surfaces outside a group, at AOSP's corners: cards, the search box and
+         the main switch bar; message and status banners; and a spinner's dropdown. A style, or a
+         shape other than Native under Stock, gives them the group corner. -->
+    <dimen name="alpha_style_card_radius">42dp</dimen>
+    <dimen name="alpha_style_banner_radius">28dp</dimen>
+    <dimen name="alpha_style_popup_radius">24dp</dimen>
     <!-- Preference groups: the corners of the group, where two rows meet, and of the fill inside
          the border; the gap between rows; the border; and the divider between rows, with its
          insets. A divider of 0 draws none. -->

@@ -66,7 +66,9 @@ internal fun BaseLayout(
 ) {
     val style = LocalSettingsStyle.current
     val fill = style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
-    val line = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+    val line = style.groupDividerLine.takeOrElse {
+        style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+    }
     val dividerStart = if (icon != null) style.groupDividerInsetIcon else style.groupDividerInset
     Row(
         modifier =

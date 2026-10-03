@@ -39,6 +39,11 @@ data class SettingsStyle(
     val groupDividerInset: Dp = 16.dp,
     val groupFill: Color = Color.Unspecified,
     val groupLine: Color = Color.Unspecified,
+    val groupDividerLine: Color = Color.Unspecified,
+    val groupHighlight: Color = Color.Unspecified,
+    val glass: Boolean = false,
+    val page: Color = Color.Unspecified,
+    val bar: Color = Color.Unspecified,
     val categoryTitle: Color = Color.Unspecified,
     val categoryTab: Int = 0,
     val categoryTabGap: Dp = 0.dp,
@@ -95,6 +100,9 @@ internal fun rememberSettingsStyle(): SettingsStyle = rememberContext(Context::g
 
 private fun Context.getSettingsStyle(): SettingsStyle {
     val default = SettingsStyle()
+    // Atmos's glass: the host lights the page behind a clear SPA page, and the Settings
+    // overlay's coats paint the panes. Its solid variant keeps the opaque values.
+    val glass = localBool("alpha_style_atmos") && !localBool("alpha_style_atmos_solid")
     return SettingsStyle(
         groupRadius = androidDp("alpha_style_group_radius", default.groupRadius),
         groupJointRadius = androidDp("alpha_style_group_joint_radius", default.groupJointRadius),
@@ -104,8 +112,14 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         groupDividerInsetIcon =
             androidDp("alpha_style_group_divider_inset_icon", default.groupDividerInsetIcon),
         groupDividerInset = androidDp("alpha_style_group_divider_inset", default.groupDividerInset),
-        groupFill = androidColor("alpha_choice_group_fill"),
-        groupLine = androidColor("alpha_role_line"),
+        groupFill = if (glass) localColor("alpha_atmos_glass")
+            else androidColor("alpha_choice_group_fill"),
+        groupLine = if (glass) localColor("alpha_atmos_edge") else androidColor("alpha_role_line"),
+        groupDividerLine = if (glass) localColor("alpha_atmos_divider") else Color.Unspecified,
+        groupHighlight = if (glass) localColor("alpha_atmos_highlight") else Color.Unspecified,
+        glass = glass,
+        page = if (glass) Color.Transparent else Color.Unspecified,
+        bar = if (glass) localColor("alpha_atmos_bar") else Color.Unspecified,
         categoryTitle = androidColor("alpha_choice_category_title"),
         categoryTab = androidInt("alpha_style_category_tab"),
         categoryTabGap = androidDp("alpha_style_category_tab_gap", default.categoryTabGap),
@@ -140,6 +154,11 @@ private fun Context.getSettingsStyle(): SettingsStyle {
     )
 }
 
+/** The page behind SPA's content: clear over Atmos's lit page, otherwise AOSP's. */
+@Composable
+fun settingsPageColor(): Color =
+    LocalSettingsStyle.current.page.takeOrElse { MaterialTheme.colorScheme.settingsBackground }
+
 /** AOSP's buttons are pills: the button radius knob's value under Stock. */
 private val PillRadius = 360.dp
 
@@ -159,6 +178,12 @@ private fun Context.namedColor(name: String, pkg: String): Color {
     @SuppressLint("DiscouragedApi")
     val id = resources.getIdentifier(name, "color", pkg)
     return if (id == 0) Color.Unspecified else Color(getColor(id))
+}
+
+private fun Context.localBool(name: String): Boolean {
+    @SuppressLint("DiscouragedApi")
+    val id = resources.getIdentifier(name, "bool", packageName)
+    return id != 0 && resources.getBoolean(id)
 }
 
 private fun Context.androidInt(name: String): Int {

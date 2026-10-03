@@ -192,8 +192,13 @@ private fun Title(title: String, maxLines: Int = Int.MAX_VALUE, paddingStart: Dp
 private fun topAppBarColors() =
     if (isSpaExpressiveEnabled) {
         TopAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            // Over Atmos's lit page the open bar is clear and the collapsed one its bar coat.
+            containerColor = LocalSettingsStyle.current.page.takeOrElse {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+            scrolledContainerColor = LocalSettingsStyle.current.bar.takeOrElse {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
             navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             actionIconContentColor = LocalSettingsStyle.current.barActions.takeOrElse {

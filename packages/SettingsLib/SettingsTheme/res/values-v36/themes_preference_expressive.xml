@@ -26,6 +26,7 @@
         <item name="preferenceScreenStyle">@style/SettingsLibPreference.PreferenceScreen.Expressive</item>
         <item name="preferenceStyle">@style/SettingsLibPreference.Expressive</item>
         <item name="switchPreferenceCompatStyle">@style/SettingsLibPreference.SwitchPreferenceCompat.Expressive</item>
+        <item name="switchPreferenceStyle">@style/SettingsLibPreference.SwitchPreference.Expressive</item>
         <item name="preferenceCategoryTitleTextAppearance">@style/TextAppearance.CategoryTitle.SettingsLib</item>
         <item name="preferenceCategoryTitleTextColor">@*android:color/alpha_choice_category_title</item>
 

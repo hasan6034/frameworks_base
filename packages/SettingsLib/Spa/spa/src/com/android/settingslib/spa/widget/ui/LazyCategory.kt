@@ -120,8 +120,8 @@ fun LazyCategory(
                 groupTitles.current?.let { CategoryTitle(it) }
             }
 
-            val topRadius = if (isFirstInGroup) SettingsRadius.large2 else SettingsRadius.none
-            val bottomRadius = if (isLastInGroup) SettingsRadius.large2 else SettingsRadius.none
+            val topRadius = if (isFirstInGroup) style.groupRadius else SettingsRadius.none
+            val bottomRadius = if (isLastInGroup) style.groupRadius else SettingsRadius.none
             val shape = RoundedCornerShape(topRadius, topRadius, bottomRadius, bottomRadius)
             Box(modifier = Modifier.clip(shape)) {
                 CompositionLocalProvider(LocalIsInCategory provides true) { content(index) }

@@ -55,9 +55,9 @@ public class SettingsSpinnerAdapter<T> extends ArrayAdapter<T> {
     private final LayoutInflater mDefaultInflater;
     private int mSelectedPosition = -1;
     private static final int DEFAULT_DROPDOWN_COLOR =
-            com.android.settingslib.widget.theme.R.color.settingslib_materialColorOnSurface;
+            com.android.settingslib.widget.theme.R.color.settingslib_spinner_item_label;
     private static final int DEFAULT_DROPDOWN_SELECTED_COLOR =
-            com.android.settingslib.widget.theme.R.color.settingslib_materialColorOnPrimaryContainer;
+            com.android.settingslib.widget.theme.R.color.settingslib_spinner_selected_item_label;
 
     private static boolean sIsExpressive;
     private ColorStateList mDropdownColor;
@@ -216,14 +216,15 @@ public class SettingsSpinnerAdapter<T> extends ArrayAdapter<T> {
     }
 
     private static int getDefaultResource(Context context, Style style) {
-        int resId = sIsExpressive
+        // The context, not sIsExpressive: a constructor calls this before it sets the flag.
+        int resId = SettingsThemeHelper.isExpressiveTheme(context)
             ? getDefaultResourceWithStyle(style) : DEFAULT_DROPDOWN_RESOURCE;
         return (SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             ? resId : android.R.layout.simple_spinner_dropdown_item;
     }
 
     private static int getDropdownResource(Context context) {
-        int resId = sIsExpressive
+        int resId = SettingsThemeHelper.isExpressiveTheme(context)
             ? DEFAULT_EXPRESSIVE_DROPDOWN_RESOURCE : DEFAULT_DROPDOWN_RESOURCE;
         return (SDK_INT >= Build.VERSION_CODES.TIRAMISU)
             ? resId : android.R.layout.simple_spinner_dropdown_item;

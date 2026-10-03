@@ -38,6 +38,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import com.android.settingslib.widget.preference.statusbanner.R
+import com.android.settingslib.widget.theme.R as ThemeR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
 
@@ -370,7 +371,14 @@ constructor(
             val enabledTextColor = currentTextColors.getColorForState(
                 intArrayOf(android.R.attr.state_enabled), currentTextColors.defaultColor
             )
-            val disabledTextColor = ColorUtils.setAlphaComponent(enabledTextColor, DISABLED_BUTTON_TEXT_ALPHA)
+            // A style can draw a disabled filled button clear, where the enabled label isn't
+            // readable, so under a style it keeps the style's disabled label.
+            val disabledTextColor =
+                if (context.resources.getBoolean(ThemeR.bool.settingslib_preference_style_colors)) {
+                    currentTextColors.getColorForState(intArrayOf(), enabledTextColor)
+                } else {
+                    ColorUtils.setAlphaComponent(enabledTextColor, DISABLED_BUTTON_TEXT_ALPHA)
+                }
             setTextColor(ColorStateList(
                 arrayOf(
                     intArrayOf(android.R.attr.state_enabled),

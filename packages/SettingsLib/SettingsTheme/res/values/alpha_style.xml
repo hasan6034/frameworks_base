@@ -7,6 +7,15 @@
      preference rows and buttons. Each value here is AOSP's behaviour: off, or the value AOSP
      already uses. -->
 <resources>
+    <!-- An object style's overlay on an app sets the marker, which no code reads: an overlay
+         must override at least one resource before idmap2 applies it, and `cmd overlay lookup`
+         reads it back. Atmos's overlays set the next two: a settings page draws Atmos's lit
+         page, which Solid leaves without glows, and a bar that content scrolls under takes the
+         bar coat. -->
+    <bool name="alpha_style_applied">false</bool>
+    <bool name="alpha_style_atmos">false</bool>
+    <bool name="alpha_style_atmos_solid">false</bool>
+    <color name="alpha_atmos_bar">@android:color/transparent</color>
     <!-- Paint titles, summaries, category titles and glyph icons with the
          settingslib_preference_*_color lists. -->
     <bool name="settingslib_preference_style_colors">false</bool>
@@ -60,6 +69,19 @@
 
     <!-- Stock inherits the framework floating-dialog lift; object styles may replace it. -->
     <dimen name="settingslib_dialog_elevation">@*android:dimen/floating_window_z</dimen>
+    <!-- Corners outside a group, from the framework's knobs: AOSP's values under Stock, the
+         group corner under a style or a Stock shape preset; the spinner takes the button's. -->
+    <dimen name="settingslib_preference_card_radius">@*android:dimen/alpha_style_card_radius</dimen>
+    <dimen name="settingslib_preference_banner_radius">@*android:dimen/alpha_style_banner_radius</dimen>
+    <dimen name="settingslib_preference_popup_radius">@*android:dimen/alpha_style_popup_radius</dimen>
+    <dimen name="settingslib_preference_button_radius">@*android:dimen/alpha_style_expressive_button_radius</dimen>
+    <!-- The status banner's card: AOSP's fill and no edge under Stock. -->
+    <color name="settingslib_preference_status_banner_fill">@color/settingslib_materialColorSurfaceBright</color>
+    <color name="settingslib_preference_status_banner_edge">@android:color/transparent</color>
+    <dimen name="settingslib_preference_status_banner_edge_width">0dp</dimen>
+    <!-- A spinner's dropdown labels, which a style pairs with its own dropdown faces. -->
+    <color name="settingslib_spinner_item_label">@color/settingslib_materialColorOnSurface</color>
+    <color name="settingslib_spinner_selected_item_label">@color/settingslib_materialColorOnPrimaryContainer</color>
     <!-- Category header and its first row share one object. Stock leaves this off. -->
     <integer name="settingslib_preference_category_tab">0</integer>
     <dimen name="settingslib_preference_category_tab_gap">0dp</dimen>

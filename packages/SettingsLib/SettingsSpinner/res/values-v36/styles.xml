@@ -22,14 +22,16 @@
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">marquee</item>
         <item name="android:minHeight">@dimen/settingslib_expressive_space_medium4</item>
-        <item name="android:paddingHorizontal">@dimen/settingslib_expressive_space_small1</item>
+        <item name="android:paddingStart">@dimen/settingslib_expressive_space_extrasmall4</item>
+        <item name="android:paddingEnd">@dimen/settingslib_expressive_space_medium1</item>
         <item name="android:paddingVertical">@dimen/settingslib_expressive_space_extrasmall5</item>
     </style>
 
     <style name="SettingsSpinnerTitleBar.Expressive.Large">
         <item name="android:textAppearance">@style/TextAppearance.SettingsLib.TitleMedium</item>
         <item name="android:minHeight">@dimen/settingslib_expressive_space_medium5</item>
-        <item name="android:paddingHorizontal">@dimen/settingslib_expressive_space_small4</item>
+        <item name="android:paddingStart">@dimen/settingslib_expressive_space_small1</item>
+        <item name="android:paddingEnd">@dimen/settingslib_expressive_space_medium3</item>
         <item name="android:paddingVertical">@dimen/settingslib_expressive_space_small1</item>
     </style>
 

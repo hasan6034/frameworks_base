@@ -29,7 +29,7 @@
 
       <item>
         <shape>
-          <corners android:radius="@dimen/settingslib_expressive_radius_large3"/>
+          <corners android:radius="@dimen/settingslib_preference_popup_radius"/>
           <solid android:color="@color/settingslib_materialColorSurfaceContainerLow"/>
         </shape>
       </item>

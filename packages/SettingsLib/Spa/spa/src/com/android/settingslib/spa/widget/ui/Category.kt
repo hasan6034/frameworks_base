@@ -124,6 +124,9 @@ fun Category(
                     .thenIf(isSpaExpressiveEnabled) {
                         Modifier.fillMaxWidth().clip(groupShape).thenIf(style.groupBorder > 0.dp) {
                             Modifier.border(style.groupBorder, groupLine, groupShape)
+                        }.thenIf(style.glass) {
+                            Modifier.glassPane(style, cut = true, lit = true,
+                                style.groupRadius, style.groupRadius)
                         }
                     },
             verticalArrangement =

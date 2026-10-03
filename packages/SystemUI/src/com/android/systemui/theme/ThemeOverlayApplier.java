@@ -42,6 +42,7 @@ import com.google.android.collect.Sets;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -110,13 +111,18 @@ public class ThemeOverlayApplier implements Dumpable {
     static final String OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI =
             OVERLAY_CATEGORY_ALPHA_STYLE + ".systemui";
     /**
+     * SettingsLib's apps outside Settings, each with the suffix of the category and package of
+     * the style's overlay on it. Each app declares the AlphaStyle overlayable the overlay names.
+     */
+    private static final List<Pair<String, String>> ALPHA_STYLE_SETTINGSLIB_APPS = List.of(
+            Pair.create(".cellbroadcast", "com.android.cellbroadcastreceiver.module"),
+            Pair.create(".mediaprovider", "com.android.providers.media.module"),
+            Pair.create(".permissioncontroller", "com.android.permissioncontroller"));
+    /**
      * A style's overlay for each target, by category: the style's package plus a suffix. A
      * style may leave a target out; an overlay that isn't installed is skipped.
      */
-    static final Map<String, String> ALPHA_STYLE_PACKAGE_SUFFIXES = Map.of(
-            OVERLAY_CATEGORY_ALPHA_STYLE, "",
-            OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS, ".settings",
-            OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI, ".systemui");
+    static final Map<String, String> ALPHA_STYLE_PACKAGE_SUFFIXES = alphaStylePackageSuffixes();
     @VisibleForTesting
     static final String OVERLAY_CATEGORY_ICON_ANDROID =
             "android.theme.customization.icon_pack.android";
@@ -152,6 +158,12 @@ public class ThemeOverlayApplier implements Dumpable {
             OVERLAY_CATEGORY_ICON_SETTINGS,
             OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS,
             OVERLAY_CATEGORY_ICON_THEME_PICKER);
+
+    static {
+        for (Pair<String, String> app : ALPHA_STYLE_SETTINGSLIB_APPS) {
+            THEME_CATEGORIES.add(OVERLAY_CATEGORY_ALPHA_STYLE + app.first);
+        }
+    }
 
     /* Categories that need to be applied to the current user as well as the system user. */
     @VisibleForTesting
@@ -216,8 +228,24 @@ public class ThemeOverlayApplier implements Dumpable {
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS, SETTINGS_PACKAGE);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_LAUNCHER, mLauncherPackage);
         mCategoryToTargetPackage.put(OVERLAY_CATEGORY_ICON_THEME_PICKER, mThemePickerPackage);
+        for (Pair<String, String> app : ALPHA_STYLE_SETTINGSLIB_APPS) {
+            final String category = OVERLAY_CATEGORY_ALPHA_STYLE + app.first;
+            mTargetPackageToCategories.put(app.second, Sets.newHashSet(category));
+            mCategoryToTargetPackage.put(category, app.second);
+        }
 
         dumpManager.registerDumpable(TAG, this);
+    }
+
+    private static Map<String, String> alphaStylePackageSuffixes() {
+        final Map<String, String> suffixes = new HashMap<>();
+        suffixes.put(OVERLAY_CATEGORY_ALPHA_STYLE, "");
+        suffixes.put(OVERLAY_CATEGORY_ALPHA_STYLE_SETTINGS, ".settings");
+        suffixes.put(OVERLAY_CATEGORY_ALPHA_STYLE_SYSUI, ".systemui");
+        for (Pair<String, String> app : ALPHA_STYLE_SETTINGSLIB_APPS) {
+            suffixes.put(OVERLAY_CATEGORY_ALPHA_STYLE + app.first, app.first);
+        }
+        return Map.copyOf(suffixes);
     }
 
     /**

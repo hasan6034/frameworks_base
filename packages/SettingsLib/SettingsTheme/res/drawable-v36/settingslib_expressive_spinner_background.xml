@@ -20,13 +20,16 @@
     android:color="?android:attr/colorControlHighlight">
 
   <item android:id="@android:id/background">
+    <!-- Padded like the dropdown on both sides: Spinner offsets and sizes its dropdown by the
+         two paddings, so the dropdown opens flush with the spinner. The label's insets keep its
+         text off the chevron. -->
     <layer-list
         android:paddingMode="stack"
-        android:paddingStart="0dp"
-        android:paddingEnd="@dimen/settingslib_expressive_space_small4">
+        android:paddingStart="@dimen/settingslib_expressive_space_extrasmall4"
+        android:paddingEnd="@dimen/settingslib_expressive_space_extrasmall4">
       <item>
         <shape>
-          <corners android:radius="@dimen/settingslib_expressive_radius_full"/>
+          <corners android:radius="@dimen/settingslib_preference_button_radius"/>
           <solid android:color="@color/settingslib_expressive_color_button_tonal_container"/>
           <size android:height="@dimen/settingslib_expressive_space_medium3"/>
         </shape>

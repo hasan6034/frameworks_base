@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,6 +51,7 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
@@ -69,7 +71,10 @@ fun ZeroStatePreference(icon: ImageVector, text: String = "", description: Strin
         Box(
             modifier =
                 Modifier.clip(clip)
-                    .background(MaterialTheme.colorScheme.surfaceBright)
+                    // The style's group fill, which is surfaceBright under Stock.
+                    .background(LocalSettingsStyle.current.groupFill.takeOrElse {
+                        MaterialTheme.colorScheme.surfaceBright
+                    })
                     .size(160.dp),
             contentAlignment = Alignment.Center,
         ) {

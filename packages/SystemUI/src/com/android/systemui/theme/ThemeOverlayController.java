@@ -747,12 +747,19 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.PROGRESS));
             setShapeDimension("progress_bar_corner_material",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.PROGRESS));
+            setShapeDimension("alpha_style_progress_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.PROGRESS));
             setShapeDimension("alpha_style_group_radius",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
             setShapeDimension("alpha_style_group_fill_radius",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
             setShapeDimension("alpha_style_expressive_button_radius",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.BUTTON));
+            for (String surface : new String[] {"alpha_style_card_radius",
+                    "alpha_style_banner_radius", "alpha_style_popup_radius"}) {
+                setShapeDimension(surface,
+                        AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
+            }
         }
     }
 
@@ -913,8 +920,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.keySet().forEach(
                 categoryToPackage::remove);
         categoryToPackage.remove(OVERLAY_CATEGORY_ALPHA_SHAPE);
-        final String styleOverlay = AlphaThemeSettings.read(mContext.getContentResolver(),
+        final String selectedStyle = AlphaThemeSettings.read(mContext.getContentResolver(),
                 currentUser).styleOverlay;
+        // Above medium contrast, Atmos drops its glows and translucent coats for its solid
+        // variant. The selection stays Atmos, so lowering the contrast brings the glass back.
+        final String styleOverlay =
+                AlphaThemeSettings.STYLE_ATMOS.equals(selectedStyle) && mContrast > 0.5
+                        ? AlphaThemeSettings.STYLE_ATMOS_SOLID : selectedStyle;
         if (styleOverlay != null) {
             ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.forEach((category, suffix) ->
                     categoryToPackage.put(category, new OverlayIdentifier(styleOverlay + suffix)));

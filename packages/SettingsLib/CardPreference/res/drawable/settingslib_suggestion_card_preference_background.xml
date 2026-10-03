@@ -22,7 +22,7 @@
             <solid
                 android:color="@color/settingslib_materialColorSecondary" />
             <corners
-                android:radius="@dimen/settingslib_expressive_radius_extralarge3" />
+                android:radius="@dimen/settingslib_preference_card_radius" />
         </shape>
     </item>
 </ripple>

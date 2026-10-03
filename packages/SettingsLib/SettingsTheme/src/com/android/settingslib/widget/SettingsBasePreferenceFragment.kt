@@ -418,7 +418,9 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
                 val paddingStart =
                     themeDimension(child, android.R.attr.listPreferredItemPaddingStart)
                 val paddingEnd = themeDimension(child, android.R.attr.listPreferredItemPaddingEnd)
-                val iconFrame = child.findViewById<View>(androidx.preference.R.id.icon_frame)
+                // Typed nullable: inferred as View, Kotlin asserts the fallback, and some rows
+                // have neither icon frame.
+                val iconFrame: View? = child.findViewById(androidx.preference.R.id.icon_frame)
                     ?: child.findViewById(android.R.id.icon_frame)
                 var startInset = inset
                 var endInset = inset

@@ -71,7 +71,12 @@
         <item name="layout">@layout/settingslib_expressive_preference_dropdown</item>
     </style>
 
-    <style name="SettingsLibPreference.SwitchPreference.Expressive"/>
+    <!-- A SwitchPreference binds android:id/switch_widget, so it takes its own copy of the
+         expressive switch. -->
+    <style name="SettingsLibPreference.SwitchPreference.Expressive">
+        <item name="layout">@layout/settingslib_expressive_preference</item>
+        <item name="android:widgetLayout">@layout/settingslib_expressive_preference_platform_switch</item>
+    </style>
 
     <!-- Styles for Expressive Design Preferences (overridable via theme attribute) -->
     <style name="ExpressivePreferenceTheme">

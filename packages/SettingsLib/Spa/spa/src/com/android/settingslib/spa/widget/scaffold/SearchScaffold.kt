@@ -64,7 +64,7 @@ import com.android.settingslib.spa.framework.compose.hideKeyboardAction
 import com.android.settingslib.spa.framework.compose.horizontalValues
 import com.android.settingslib.spa.framework.theme.SettingsOpacity
 import com.android.settingslib.spa.framework.theme.SettingsTheme
-import com.android.settingslib.spa.framework.theme.settingsBackground
+import com.android.settingslib.spa.framework.theme.settingsPageColor
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
 
@@ -97,7 +97,7 @@ fun SearchScaffold(
                 searchState = viewModel.searchState,
             )
         },
-        containerColor = MaterialTheme.colorScheme.settingsBackground,
+        containerColor = settingsPageColor(),
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { paddingValues ->
         Box(

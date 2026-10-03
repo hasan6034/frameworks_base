@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Only a style overlay overrides the marker, and an app that never shows a settings page
+     reads none of these, so shrinking would drop them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@bool/alpha_style_applied,@bool/alpha_style_atmos,@bool/alpha_style_atmos_solid,@color/alpha_atmos_bar" />

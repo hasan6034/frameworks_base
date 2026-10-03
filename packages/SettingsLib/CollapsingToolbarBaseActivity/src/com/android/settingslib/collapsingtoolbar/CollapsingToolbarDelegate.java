@@ -23,6 +23,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
+import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.text.LineBreakConfig;
 import android.os.Build;
@@ -169,6 +170,9 @@ public class CollapsingToolbarDelegate {
         }
 
         initCollapsingToolbar(mCollapsingToolbarLayout, mAppBarLayout);
+        if (activity != null && AtmosBackdropDrawable.isAtmos(activity)) {
+            applyAtmos(activity, useCollapsingToolbar);
+        }
         mContentFrameLayout = view.findViewById(R.id.content_frame);
 
         if (activity instanceof AppCompatActivity) {
@@ -207,6 +211,23 @@ public class CollapsingToolbarDelegate {
 
         initFloatingToolbar(context, view.findViewById(R.id.floating_toolbar));
         return view;
+    }
+
+    // Atmos's glass is the list over its lit page. The open toolbar shows the page, and the
+    // content scrim, the bar's fill, fades in as the bar collapses over the list.
+    private void applyAtmos(Activity activity, boolean collapsing) {
+        AtmosBackdropDrawable.attach(activity);
+        final int bar = AtmosBackdropDrawable.barColor(activity);
+        if (!collapsing) {
+            mAppBarLayout.setBackgroundColor(bar);
+            return;
+        }
+        mAppBarLayout.setBackgroundColor(Color.TRANSPARENT);
+        if (mCollapsingToolbarLayout != null) {
+            mCollapsingToolbarLayout.setBackgroundColor(Color.TRANSPARENT);
+            mCollapsingToolbarLayout.setContentScrimColor(bar);
+            mCollapsingToolbarLayout.setStatusBarScrimColor(Color.TRANSPARENT);
+        }
     }
 
     /**

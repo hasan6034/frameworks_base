@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import kotlin.math.roundToInt
 
@@ -103,8 +105,13 @@ internal fun MorphingTitleLargeTopAppBar(
 @Composable
 private fun topAppBarColors() =
     TopAppBarColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // Over Atmos's lit page the open bar is clear and the collapsed one its bar coat.
+        containerColor = LocalSettingsStyle.current.page.takeOrElse {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        scrolledContainerColor = LocalSettingsStyle.current.bar.takeOrElse {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
         navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         actionIconContentColor = MaterialTheme.colorScheme.primary,

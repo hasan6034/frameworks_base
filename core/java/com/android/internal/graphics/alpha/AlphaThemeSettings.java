@@ -68,6 +68,11 @@ public final class AlphaThemeSettings {
     private static final String MONET_COLOR_SOURCE = "android.theme.customization.color_source";
     private static final String MONET_SYSTEM_PALETTE =
             "android.theme.customization.system_palette";
+    private static final String MONET_ACCENT_COLOR = "android.theme.customization.accent_color";
+    private static final String MONET_DYNAMIC_COLOR = "android.theme.customization.dynamic_color";
+    private static final String MONET_COLOR_INDEX = "android.theme.customization.color_index";
+    private static final String MONET_SOURCE_PRESET = "preset";
+    private static final String MONET_SOURCE_LOCK = "lock_wallpaper";
 
     private static final String DEFAULT_STYLE = STYLE_TERRACE;
     private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_TOMATO;
@@ -160,11 +165,25 @@ public final class AlphaThemeSettings {
     /**
      * Chooses {@link AlphaPalette#STYLE_MONET} or an Alpha palette. Choosing Monet keeps the
      * last Alpha palette for when the user comes back.
+     *
+     * <p>While an Alpha palette is on, SystemUI records new wallpapers but does not reseed Monet.
+     * Coming back to Monet therefore drops a seed that came from the home wallpaper, as SystemUI
+     * does when the wallpaper changes, so the current wallpaper seeds it. A preset colour, or one
+     * taken from the lock screen wallpaper, is the user's own choice and stays.
      */
     public static boolean setPalette(ContentResolver resolver, int userId, String palette) {
         return update(resolver, userId, json -> {
             if (AlphaPalette.usesMonet(palette)) {
+                final boolean returning = SOURCE_ALPHA.equals(json.optString(KEY_PALETTE_SOURCE));
+                final String source = json.optString(MONET_COLOR_SOURCE);
                 json.put(KEY_PALETTE_SOURCE, SOURCE_MONET);
+                if (returning && !MONET_SOURCE_PRESET.equals(source)
+                        && !MONET_SOURCE_LOCK.equals(source)) {
+                    json.remove(MONET_DYNAMIC_COLOR);
+                    json.remove(MONET_ACCENT_COLOR);
+                    json.remove(MONET_SYSTEM_PALETTE);
+                    json.remove(MONET_COLOR_INDEX);
+                }
             } else {
                 json.put(KEY_PALETTE_SOURCE, SOURCE_ALPHA);
                 json.put(KEY_PALETTE, knownPalette(palette));
