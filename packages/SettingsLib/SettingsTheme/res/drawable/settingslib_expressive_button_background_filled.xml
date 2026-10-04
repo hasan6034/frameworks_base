@@ -20,6 +20,7 @@
     android:insetBottom="4dp">
     <shape android:shape="rectangle">
         <solid android:color="@color/settingslib_materialColorPrimary"/>
-        <corners android:radius="@dimen/settingslib_expressive_radius_full"/>
+        <!-- The 360dp pill under Stock with Native. A shape preset writes the button corner. -->
+        <corners android:radius="@dimen/settingslib_preference_button_radius"/>
     </shape>
 </inset>

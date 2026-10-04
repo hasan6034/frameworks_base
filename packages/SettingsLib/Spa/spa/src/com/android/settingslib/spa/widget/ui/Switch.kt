@@ -41,12 +41,25 @@ internal fun SettingsSwitch(
     onCheckedChange: ((newChecked: Boolean) -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val style = LocalSettingsStyle.current
     val colors =
         SwitchDefaults.colors().let {
-            it.copy(
-                uncheckedTrackColor =
-                    LocalSettingsStyle.current.switchTrack.takeOrElse { it.uncheckedTrackColor }
-            )
+            if (style.buttons == null) {
+                it.copy(
+                    uncheckedTrackColor = style.switchTrack.takeOrElse { it.uncheckedTrackColor }
+                )
+            } else {
+                it.copy(
+                    checkedTrackColor = style.control.takeOrElse { it.checkedTrackColor },
+                    uncheckedTrackColor = style.switchTrack.takeOrElse { it.uncheckedTrackColor },
+                    checkedThumbColor = style.onControl.takeOrElse { it.checkedThumbColor },
+                    uncheckedThumbColor = style.text.takeOrElse { it.uncheckedThumbColor },
+                    disabledCheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledCheckedTrackColor },
+                    disabledUncheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledUncheckedTrackColor },
+                    disabledCheckedThumbColor = style.disabledSurface.takeOrElse { it.disabledCheckedThumbColor },
+                    disabledUncheckedThumbColor = style.disabledSurface.takeOrElse { it.disabledUncheckedThumbColor },
+                )
+            }
         }
     if (checked != null) {
         Switch(

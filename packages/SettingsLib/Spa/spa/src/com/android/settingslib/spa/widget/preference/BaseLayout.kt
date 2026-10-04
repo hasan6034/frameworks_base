@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.highlightBackground
 import com.android.settingslib.spa.framework.compose.thenIf
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.alloyRow
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.framework.theme.SettingsSize
@@ -79,7 +80,9 @@ internal fun BaseLayout(
                     Modifier.heightIn(min = SettingsDimension.preferenceMinHeight)
                 }
                 .thenIf(isSpaExpressiveEnabled && LocalIsInCategory.current) {
-                    Modifier.highlightBackground(
+                    if (style.alloy) {
+                        Modifier.alloyRow(style, enabled())
+                    } else Modifier.highlightBackground(
                         originalColor = fill,
                         shape = RoundedCornerShape(style.groupJointRadius),
                     ).thenIf(style.groupDivider > 0.dp) {

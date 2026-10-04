@@ -24,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsShape
+import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
@@ -40,8 +42,10 @@ internal fun MainSwitchPreference(model: SwitchPreferenceModel, modifier: Modifi
         modifier = Modifier.padding(SettingsSpace.small1),
         color = MaterialTheme.colorScheme.primaryContainer,
         shape =
-            if (isSpaExpressiveEnabled) SettingsShape.CornerFull
-            else SettingsShape.CornerExtraLarge1,
+            if (isSpaExpressiveEnabled) {
+                LocalSettingsStyle.current.cornerOr(
+                    SettingsShape.CornerFull, LocalSettingsStyle.current.cardRadius)
+            } else SettingsShape.CornerExtraLarge1,
     ) {
         InternalSwitchPreference(
             title = model.title,

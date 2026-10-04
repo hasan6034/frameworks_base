@@ -359,6 +359,7 @@ constructor(
      * Configures the button's appearance, text, and click listener.
      */
     private fun setupButton(button: MaterialButton?, level: BannerStatus) {
+        SettingsButtonCorner.apply(button)
         button?.apply {
             val fromLevel = previousButtonLevel ?: level
             val fromColor =

@@ -16,6 +16,7 @@
 
 package com.android.settingslib.spa.widget.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,8 +43,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.thenIf
+import com.android.settingslib.spa.framework.theme.AlloyBevel
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.groupLedge
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
@@ -122,15 +125,27 @@ fun Category(
                         displayTitle = coordinates.size.height > 0
                     }
                     .thenIf(isSpaExpressiveEnabled) {
-                        Modifier.fillMaxWidth().clip(groupShape).thenIf(style.groupBorder > 0.dp) {
-                            Modifier.border(style.groupBorder, groupLine, groupShape)
-                        }.thenIf(style.glass) {
-                            Modifier.glassPane(style, cut = true, lit = true,
-                                style.groupRadius, style.groupRadius)
-                        }
+                        Modifier.fillMaxWidth()
+                            .groupLedge(style, style.groupLedge > 0.dp, style.groupRadius)
+                            .padding(bottom = style.groupLedge)
+                            .clip(groupShape)
+                            .thenIf(style.alloy) { Modifier.background(style.alloyTray) }
+                            .thenIf(style.groupBorder > 0.dp) {
+                                Modifier.border(
+                                    style.groupBorder,
+                                    if (style.alloy) style.alloyTrayEdge else groupLine,
+                                    groupShape,
+                                )
+                            }.thenIf(style.glass) {
+                                Modifier.glassPane(style, cut = true, lit = true,
+                                    style.groupRadius, style.groupRadius)
+                            }.thenIf(style.alloy) {
+                                Modifier.padding(AlloyBevel.RowInset)
+                            }
                     },
             verticalArrangement =
-                if (isSpaExpressiveEnabled) Arrangement.spacedBy(style.groupGap)
+                if (style.alloy) Arrangement.spacedBy(AlloyBevel.RowInset)
+                else if (isSpaExpressiveEnabled) Arrangement.spacedBy(style.groupGap)
                 else Arrangement.Top,
             content = { CompositionLocalProvider(LocalIsInCategory provides true) { content() } },
         )

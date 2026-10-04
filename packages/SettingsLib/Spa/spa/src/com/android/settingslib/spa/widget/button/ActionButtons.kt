@@ -18,6 +18,7 @@ package com.android.settingslib.spa.widget.button
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,9 +46,11 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.R
 import com.android.settingslib.spa.framework.compose.contentDescription
 import com.android.settingslib.spa.framework.compose.thenIf
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsDimension.buttonPaddingVertical
 import com.android.settingslib.spa.framework.theme.SettingsDimension.itemPaddingEnd
@@ -76,6 +80,8 @@ import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.divider
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import com.android.settingslib.spa.framework.theme.paintsIconButtons
+import com.android.settingslib.spa.framework.theme.styleIconFace
 import com.android.settingslib.spa.widget.card.SettingsCardContent
 
 data class ActionButton(
@@ -232,6 +238,30 @@ private fun RowScope.ActionButton(actionButton: ActionButton) {
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun IconButton(actionButton: ActionButton) {
+    val style = LocalSettingsStyle.current
+    if (style.paintsIconButtons()) {
+        val size = IconButtonDefaults.mediumContainerSize(
+            IconButtonDefaults.IconButtonWidthOption.Wide
+        )
+        Box(
+            Modifier
+                .size(size)
+                .clip(RoundedCornerShape(style.buttonRadius))
+                .styleIconFace(style, actionButton.enabled)
+                .clickable(enabled = actionButton.enabled, onClick = actionButton.onClick)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides style.text) {
+                Icon(
+                    imageVector = actionButton.imageVector,
+                    contentDescription = actionButton.text,
+                    modifier = Modifier.size(SettingsDimension.itemIconSize),
+                )
+            }
+        }
+        return
+    }
     FilledIconButton(
         onClick = actionButton.onClick,
         shapes = IconButtonDefaults.shapes(),

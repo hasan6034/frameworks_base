@@ -55,6 +55,7 @@ import com.android.settingslib.spa.framework.compose.contentDescription
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraLarge1
+import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraSmall2
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.widget.ui.SettingsBody
@@ -63,7 +64,8 @@ import com.android.settingslib.spa.widget.ui.SettingsTitle
 @Composable
 fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
-        shape = CornerExtraLarge1,
+        shape = LocalSettingsStyle.current.cornerOr(
+            CornerExtraLarge1, LocalSettingsStyle.current.cardRadius),
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent,
         ),

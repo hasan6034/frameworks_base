@@ -26,8 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.compose.NavHost
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsShape
+import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.widget.ui.SettingsTitle
 
 @Composable
@@ -50,8 +52,12 @@ fun SettingsDialogCard(
     content: @Composable () -> Unit,
 ) {
     Card(
-        shape = SettingsShape.CornerExtraLarge1,
-        colors = CardDefaults.cardColors(containerColor = AlertDialogDefaults.containerColor),
+        shape = LocalSettingsStyle.current.cornerOr(
+            SettingsShape.CornerExtraLarge1, LocalSettingsStyle.current.popupRadius),
+        colors = CardDefaults.cardColors(
+            containerColor = LocalSettingsStyle.current.atmosDialog
+                .takeIf { it.alpha > 0f } ?: AlertDialogDefaults.containerColor,
+        ),
     ) {
         Column(modifier = Modifier.padding(vertical = SettingsDimension.itemPaddingAround)) {
             Box(modifier = Modifier.padding(SettingsDimension.dialogItemPadding)) {

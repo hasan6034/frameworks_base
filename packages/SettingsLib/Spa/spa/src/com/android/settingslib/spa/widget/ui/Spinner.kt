@@ -59,7 +59,9 @@ import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.R
 import com.android.settingslib.spa.framework.compose.contentDescription
 import com.android.settingslib.spa.framework.compose.thenIf
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -91,6 +93,7 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
             Button(
                 modifier = Modifier.semantics { role = Role.DropdownList },
                 onClick = { expanded = true },
+                shape = LocalSettingsStyle.current.buttons?.shape ?: ButtonDefaults.shape,
                 colors =
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -117,7 +120,8 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = SettingsSpace.extraSmall4),
                 offset = DpOffset(0.dp, SettingsSpace.extraSmall2),
-                shape = SettingsShape.CornerLarge1,
+                shape = LocalSettingsStyle.current.cornerOr(
+                    SettingsShape.CornerLarge1, LocalSettingsStyle.current.popupRadius),
             ) {
                 val contentDesOfSelected = stringResource(R.string.spa_spinner_selected_item)
                 for (option in options) {
@@ -136,7 +140,8 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
                             ),
                         modifier =
                             Modifier
-                                .clip(SettingsShape.CornerLarge2)
+                                .clip(LocalSettingsStyle.current.cornerOr(
+                                    SettingsShape.CornerLarge2, LocalSettingsStyle.current.faceRadius))
                                 .thenIf(selected) {
                                     Modifier
                                         .background(selectedColor)

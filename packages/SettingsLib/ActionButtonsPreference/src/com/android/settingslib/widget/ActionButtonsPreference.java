@@ -595,7 +595,9 @@ public class ActionButtonsPreference extends Preference implements GroupSectionD
             if (mIsExpressive) {
                 mTextView.setText(mText);
                 if (mButton instanceof MaterialButton) {
-                    ((MaterialButton) mButton).setIcon(mIcon);
+                    MaterialButton material = (MaterialButton) mButton;
+                    material.setIcon(mIcon);
+                    SettingsButtonCorner.apply(material);
                 }
                 mButton.setEnabled(mIsEnabled);
                 mButton.setOnClickListener(mListener);

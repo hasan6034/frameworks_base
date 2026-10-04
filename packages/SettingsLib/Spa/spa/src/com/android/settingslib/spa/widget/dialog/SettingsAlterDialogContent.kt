@@ -52,6 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.cornerOr
+import com.android.settingslib.spa.framework.theme.filledButtonColors
+import com.android.settingslib.spa.framework.theme.styleFilledFace
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import kotlin.math.max
 
@@ -87,7 +90,9 @@ fun SettingsAlertDialogContent(
                 confirmButton?.let {
                     Button(
                         onClick = { it.onClick() },
+                        modifier = Modifier.styleFilledFace(LocalSettingsStyle.current, true),
                         shape = buttons?.shape ?: ButtonDefaults.shape,
+                        colors = LocalSettingsStyle.current.filledButtonColors(),
                     ) {
                         Text(it.text)
                     }
@@ -117,8 +122,10 @@ internal fun SettingsAlertDialogContent(
 ) {
     Surface(
         modifier = modifier,
-        shape = SettingsShape.CornerExtraLarge1,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = LocalSettingsStyle.current.cornerOr(
+            SettingsShape.CornerExtraLarge1, LocalSettingsStyle.current.popupRadius),
+        color = LocalSettingsStyle.current.atmosDialog.takeIf { it.alpha > 0f }
+            ?: MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(modifier = Modifier.padding(DialogPadding)) {
             icon?.let {

@@ -42,6 +42,34 @@ data class SettingsStyle(
     val groupDividerLine: Color = Color.Unspecified,
     val groupHighlight: Color = Color.Unspecified,
     val glass: Boolean = false,
+    val groupLedge: Dp = 0.dp,
+    val groupLedgeColor: Color = Color.Unspecified,
+    val alloy: Boolean = false,
+    val alloyTray: Color = Color.Unspecified,
+    val alloyTrayEdge: Color = Color.Unspecified,
+    val alloyRimHighlight: Color = Color.Unspecified,
+    val alloyRimShadow: Color = Color.Unspecified,
+    val alloyOutline: Color = Color.Unspecified,
+    val alloySatin: Float = 0f,
+    val alloyInk: Color = Color.Unspecified,
+    val faceRadius: Dp = 12.dp,
+    val buttonRadius: Dp = 360.dp,
+    val cardRadius: Dp = 42.dp,
+    val bannerRadius: Dp = 28.dp,
+    val popupRadius: Dp = 24.dp,
+    val control: Color = Color.Unspecified,
+    val onControl: Color = Color.Unspecified,
+    val inset: Color = Color.Unspecified,
+    val text: Color = Color.Unspecified,
+    val disabledSurface: Color = Color.Unspecified,
+    val disabledTrack: Color = Color.Unspecified,
+    val atmosButton: Color = Color.Unspecified,
+    val atmosButtonEdge: Color = Color.Unspecified,
+    val atmosDialog: Color = Color.Unspecified,
+    val sliderTrackHeight: Dp = 16.dp,
+    val sliderThumbWidth: Dp = 4.dp,
+    val sliderThumbHeight: Dp = 44.dp,
+    val sliderThumbGap: Dp = 6.dp,
     val page: Color = Color.Unspecified,
     val bar: Color = Color.Unspecified,
     val categoryTitle: Color = Color.Unspecified,
@@ -103,6 +131,10 @@ private fun Context.getSettingsStyle(): SettingsStyle {
     // Atmos's glass: the host lights the page behind a clear SPA page, and the Settings
     // overlay's coats paint the panes. Its solid variant keeps the opaque values.
     val glass = localBool("alpha_style_atmos") && !localBool("alpha_style_atmos_solid")
+    // Alloy's Settings overlay supplies the rim. Transparent means another style.
+    val trayEdge = localColor("alpha_alloy_tray_edge")
+    val alloy = trayEdge.alpha > 0f
+    val buttonRadius = androidDp("alpha_style_expressive_button_radius", default.buttonRadius)
     return SettingsStyle(
         groupRadius = androidDp("alpha_style_group_radius", default.groupRadius),
         groupJointRadius = androidDp("alpha_style_group_joint_radius", default.groupJointRadius),
@@ -118,6 +150,37 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         groupDividerLine = if (glass) localColor("alpha_atmos_divider") else Color.Unspecified,
         groupHighlight = if (glass) localColor("alpha_atmos_highlight") else Color.Unspecified,
         glass = glass,
+        groupLedge = androidDp("alpha_style_group_ledge", default.groupLedge),
+        groupLedgeColor = androidColor("alpha_style_group_ledge_color"),
+        alloy = alloy,
+        alloyTray = if (alloy) androidColor("alpha_role_inset") else Color.Unspecified,
+        alloyTrayEdge = if (alloy) trayEdge else Color.Unspecified,
+        alloyRimHighlight = if (alloy) localColor("alpha_alloy_inactive_highlight")
+            else Color.Unspecified,
+        alloyRimShadow = if (alloy) localColor("alpha_alloy_inactive_shadow")
+            else Color.Unspecified,
+        alloyOutline = if (alloy) localColor("alpha_alloy_outline_inactive")
+            else Color.Unspecified,
+        alloySatin = if (alloy) localFloat("alpha_alloy_satin_strength") else 0f,
+        alloyInk = if (alloy) androidColor("alpha_role_sub") else Color.Unspecified,
+        faceRadius = androidDp("alpha_shape_control", default.faceRadius),
+        buttonRadius = buttonRadius,
+        cardRadius = androidDp("alpha_style_card_radius", default.cardRadius),
+        bannerRadius = androidDp("alpha_style_banner_radius", default.bannerRadius),
+        popupRadius = androidDp("alpha_style_popup_radius", default.popupRadius),
+        control = androidColor("alpha_role_control"),
+        onControl = androidColor("alpha_role_on_control"),
+        inset = androidColor("alpha_role_inset"),
+        text = androidColor("alpha_role_text"),
+        disabledSurface = androidColor("alpha_role_disabled_surface"),
+        disabledTrack = androidColor("alpha_role_disabled_track"),
+        atmosButton = localColor("alpha_atmos_button"),
+        atmosButtonEdge = localColor("alpha_atmos_button_edge"),
+        atmosDialog = localColor("alpha_atmos_dialog"),
+        sliderTrackHeight = androidDp("alpha_style_slider_track_height", default.sliderTrackHeight),
+        sliderThumbWidth = androidDp("alpha_style_slider_thumb_width", default.sliderThumbWidth),
+        sliderThumbHeight = androidDp("alpha_style_slider_thumb_height", default.sliderThumbHeight),
+        sliderThumbGap = androidDp("alpha_style_slider_thumb_gap", default.sliderThumbGap),
         page = if (glass) Color.Transparent else Color.Unspecified,
         bar = if (glass) localColor("alpha_atmos_bar") else Color.Unspecified,
         categoryTitle = androidColor("alpha_choice_category_title"),
@@ -141,7 +204,7 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         categoryTabEdge = localColor("settingslib_preference_category_tab_edge"),
         barActions = androidColor("alpha_choice_bar_actions"),
         buttons =
-            androidDp("alpha_style_expressive_button_radius", PillRadius)
+            buttonRadius
                 .takeIf { it < PillRadius }
                 ?.let {
                     SettingsButtonStyle(
@@ -151,6 +214,24 @@ private fun Context.getSettingsStyle(): SettingsStyle {
                     )
                 },
         switchTrack = androidColor("alpha_choice_switch_track"),
+    )
+}
+
+/** A style's corner, or [fallback] under Stock with Native. */
+fun SettingsStyle.cornerOr(fallback: Shape, radius: Dp): Shape =
+    if (buttons != null) RoundedCornerShape(radius) else fallback
+
+/** Filled-button colours. A painted face is transparent so the face shows through. */
+@Composable
+fun SettingsStyle.filledButtonColors(): ButtonColors {
+    if (!paintsFilledButtons()) return ButtonDefaults.buttonColors()
+    val content = (if (groupLedge > 0.dp && !alloy && atmosDialog.alpha == 0f) onControl else text)
+        .takeOrElse { MaterialTheme.colorScheme.onPrimary }
+    return ButtonDefaults.buttonColors(
+        containerColor = Color.Transparent,
+        contentColor = content,
+        disabledContainerColor = Color.Transparent,
+        disabledContentColor = content.copy(alpha = 0.38f),
     )
 }
 
@@ -178,6 +259,15 @@ private fun Context.namedColor(name: String, pkg: String): Color {
     @SuppressLint("DiscouragedApi")
     val id = resources.getIdentifier(name, "color", pkg)
     return if (id == 0) Color.Unspecified else Color(getColor(id))
+}
+
+private fun Context.localFloat(name: String): Float {
+    @SuppressLint("DiscouragedApi")
+    val id = resources.getIdentifier(name, "dimen", packageName)
+    if (id == 0) return 0f
+    val value = android.util.TypedValue()
+    resources.getValue(id, value, true)
+    return if (value.type == android.util.TypedValue.TYPE_FLOAT) value.float else 0f
 }
 
 private fun Context.localBool(name: String): Boolean {

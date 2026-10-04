@@ -815,6 +815,7 @@ public class BannerMessagePreference
             MaterialButton btn = null;
             if (mButton instanceof MaterialButton) {
                 btn = (MaterialButton) mButton;
+                SettingsButtonCorner.apply(btn);
             }
 
             if (IS_AT_LEAST_S) {

@@ -75,6 +75,11 @@
     <dimen name="settingslib_preference_banner_radius">@*android:dimen/alpha_style_banner_radius</dimen>
     <dimen name="settingslib_preference_popup_radius">@*android:dimen/alpha_style_popup_radius</dimen>
     <dimen name="settingslib_preference_button_radius">@*android:dimen/alpha_style_expressive_button_radius</dimen>
+    <!-- The shape layer. The framework's own alpha_shape_button is 12dp, which is Native;
+         a preset overwrites it. The checkbox keeps Material's box while the two match. -->
+    <dimen name="settingslib_shape_button_radius">@*android:dimen/alpha_shape_button</dimen>
+    <dimen name="settingslib_shape_control_radius">@*android:dimen/alpha_shape_control</dimen>
+    <dimen name="settingslib_shape_native_button">12dp</dimen>
     <!-- The status banner's card: AOSP's fill and no edge under Stock. -->
     <color name="settingslib_preference_status_banner_fill">@color/settingslib_materialColorSurfaceBright</color>
     <color name="settingslib_preference_status_banner_edge">@android:color/transparent</color>

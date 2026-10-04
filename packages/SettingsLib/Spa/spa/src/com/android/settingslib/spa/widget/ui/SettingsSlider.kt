@@ -29,8 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import kotlin.math.roundToInt
 
 /**
@@ -49,13 +51,23 @@ fun SettingsSlider(
 ) {
     var sliderPosition by rememberSaveable { mutableStateOf(initValue.toFloat()) }
     val interactionSource = remember { MutableInteractionSource() }
+    val style = LocalSettingsStyle.current
+    val styled = style.buttons != null
     val colors = SliderDefaults.colors(
-        thumbColor = MaterialTheme.colorScheme.onSurface,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledActiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+        thumbColor = if (styled) style.text.takeOrElse { MaterialTheme.colorScheme.onSurface }
+            else MaterialTheme.colorScheme.onSurface,
+        activeTrackColor = if (styled) style.control.takeOrElse { MaterialTheme.colorScheme.primary }
+            else MaterialTheme.colorScheme.primary,
+        inactiveTrackColor = if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+            else MaterialTheme.colorScheme.surfaceVariant,
+        disabledActiveTrackColor = if (styled) style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+            else MaterialTheme.colorScheme.surfaceVariant,
+        disabledInactiveTrackColor = if (styled) style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+            else MaterialTheme.colorScheme.surfaceVariant,
     )
+    val thumbSize = if (styled) DpSize(style.sliderThumbWidth, style.sliderThumbHeight) else SliderThumbSize
+    val trackHeight = if (styled) style.sliderTrackHeight else SliderTrackHeight
+    val thumbGap = if (styled) style.sliderThumbGap else SliderThumbTrackGap
     Slider(
         value = sliderPosition,
         onValueChange = {
@@ -73,16 +85,16 @@ fun SettingsSlider(
                 interactionSource = interactionSource,
                 sliderState = state,
                 colors = colors,
-                thumbSize = SliderThumbSize,
+                thumbSize = thumbSize,
             )
         },
         track = { state ->
             SliderDefaults.Track(
                 sliderState = state,
-                modifier = Modifier.height(SliderTrackHeight),
+                modifier = Modifier.height(trackHeight),
                 colors = colors,
                 drawStopIndicator = null,
-                thumbTrackGapSize = SliderThumbTrackGap,
+                thumbTrackGapSize = thumbGap,
             )
         },
     )

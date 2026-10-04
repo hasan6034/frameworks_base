@@ -45,6 +45,7 @@
 
     <style name="SettingsLibPreference.CheckBoxPreference.Expressive">
         <item name="layout">@layout/settingslib_expressive_preference</item>
+        <item name="android:widgetLayout">@layout/settingslib_expressive_preference_checkbox</item>
     </style>
 
     <style name="SettingsLibPreference.SwitchPreferenceCompat.Expressive">

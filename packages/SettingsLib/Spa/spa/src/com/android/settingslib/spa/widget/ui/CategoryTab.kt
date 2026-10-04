@@ -37,8 +37,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.AlloyBevel
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsStyle
+import com.android.settingslib.spa.framework.theme.groupLedge
 
 /** Shared by eager and lazy categories. The style recipe is independent of palette selection. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -47,9 +49,10 @@ internal fun CategoryTab(title: String) {
     val style = LocalSettingsStyle.current
     val flowing = style.categoryTab == 1
     val folder = style.categoryTab == 2
-    // Alloy's Folder cap continues its group. The Views tray is the inset well, but
-    // SPA still draws that group as one flat face, so the cap takes the same paint.
+    // A Folder cap continues its group. Alloy's group is the inset tray, whose fill and
+    // edge the overlay already gives this cap. Atmos's group fill is the glass.
     val capsGroup = folder && style.categoryTabEdge.alpha > 0f && style.groupBorder > 0.dp
+        && !style.alloy
     val fill = if (capsGroup) style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
         else style.categoryTabFill.takeOrElse { MaterialTheme.colorScheme.primary }
     val label = style.categoryTabLabel.takeOrElse { MaterialTheme.colorScheme.onPrimary }
@@ -86,7 +89,25 @@ internal fun CategoryPanel(
     first: Boolean, last: Boolean, hasTitle: Boolean,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().then(categoryFace(first, last, hasTitle)), content = content)
+    val style = LocalSettingsStyle.current
+    val flowingJoin = first && hasTitle && style.categoryTab == 1
+    Box(
+        Modifier.fillMaxWidth()
+            .groupLedge(style, last && style.groupLedge > 0.dp, style.groupRadius)
+            .padding(bottom = if (last) style.groupLedge else 0.dp)
+            .then(categoryFace(first, last, hasTitle))
+            .then(
+                if (style.alloy) {
+                    Modifier.padding(
+                        start = AlloyBevel.RowInset,
+                        end = AlloyBevel.RowInset,
+                        top = if (first && !flowingJoin) AlloyBevel.RowInset else AlloyBevel.RowJoint,
+                        bottom = if (last) AlloyBevel.RowInset else AlloyBevel.RowJoint,
+                    )
+                } else Modifier
+            ),
+        content = content,
+    )
 }
 
 /** Each segment owns its fill/outline; open edges meet without an extra horizontal rule. */
@@ -102,8 +123,10 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
     val topEnd = if (first && !flowingJoin) style.groupRadius else 0.dp
     val bottom = if (last) style.groupRadius else 0.dp
     val shape = RoundedCornerShape(topStart, topEnd, bottom, bottom)
-    val fill = style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
-    val line = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+    val fill = if (style.alloy) style.alloyTray
+        else style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
+    val line = if (style.alloy) style.alloyTrayEdge
+        else style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
     // Glass rows paint their own coat, so the panel must not paint a second one.
     val face = if (style.glass) Modifier.clip(shape) else Modifier.clip(shape).background(fill)
     return face.drawWithContent {

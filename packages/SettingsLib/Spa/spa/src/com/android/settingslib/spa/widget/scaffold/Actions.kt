@@ -22,17 +22,30 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.LocalNavController
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import com.android.settingslib.spa.framework.theme.paintsIconButtons
+import com.android.settingslib.spa.framework.theme.styleIconFace
 
 /** Action that navigates back to last page. */
 @Composable
@@ -52,7 +65,22 @@ internal fun CollapseAction(onClick: () -> Unit) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BackAction(contentDescription: String, onClick: () -> Unit) {
-    if (isSpaExpressiveEnabled) {
+    val style = LocalSettingsStyle.current
+    // Alloy and Atmos replace the toolbar back glyph's face. Terrace keeps AOSP's round button.
+    if ((style.alloy || style.atmosButton.alpha > 0f) && style.paintsIconButtons()) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(style.buttonRadius))
+                .styleIconFace(style, enabled = true)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            CompositionLocalProvider(LocalContentColor provides style.text) {
+                ArrowBack(contentDescription)
+            }
+        }
+    } else if (isSpaExpressiveEnabled) {
         FilledTonalIconButton(
             onClick = onClick, shape = IconButtonDefaults.smallRoundShape,
             colors = IconButtonDefaults.filledTonalIconButtonColors(

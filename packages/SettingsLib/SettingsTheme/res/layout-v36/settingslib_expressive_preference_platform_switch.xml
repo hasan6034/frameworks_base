@@ -3,7 +3,7 @@
      SPDX-FileCopyrightText: 2026 AlphaDroid
      SPDX-License-Identifier: Apache-2.0
 -->
-<com.google.android.material.materialswitch.MaterialSwitch
+<com.android.settingslib.widget.SettingsMaterialSwitch
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:theme="@style/Theme.Material3.DynamicColors.DayNight"
     android:id="@android:id/switch_widget"

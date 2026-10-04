@@ -1,0 +1,288 @@
+/*
+ * SPDX-FileCopyrightText: 2026 AlphaDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.settingslib.spa.framework.theme
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * Alloy's row bevel, in the same numbers [alloy_overlays.face] and [alloy_overlays.row] write.
+ * check-alloy.py fails if those literals move and this object does not.
+ */
+internal object AlloyBevel {
+    /** Inset of a face from a group's outer edge. */
+    val RowInset = 5.dp
+
+    /** Inset of a face from an open edge. Two of these are the gap of tray between faces. */
+    val RowJoint = 2.5.dp
+
+    /** Rim, the face inset inside it, and the outline. */
+    val Rim = 1.dp
+}
+
+/**
+ * The shade under a Terrace group. The card keeps its place; the ledge is the bottom
+ * corners extruded by [SettingsStyle.groupLedge], with the card clipped back out.
+ */
+internal fun Modifier.groupLedge(
+    style: SettingsStyle,
+    enabled: Boolean,
+    bottomRadius: Dp,
+): Modifier {
+    if (!enabled || style.groupLedge <= 0.dp || style.groupLedgeColor.alpha <= 0f) return this
+    return drawBehind {
+        val ledge = style.groupLedge.toPx()
+        val radius = bottomRadius.toPx()
+        val cardBottom = size.height - ledge
+        val corners = CornerRadius(radius)
+        val card = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    0f, cardBottom - radius, size.width, cardBottom,
+                    bottomLeftCornerRadius = corners,
+                    bottomRightCornerRadius = corners,
+                )
+            )
+        }
+        val extruded = Path().apply {
+            addRoundRect(
+                RoundRect(
+                    0f, cardBottom - radius, size.width, size.height,
+                    bottomLeftCornerRadius = corners,
+                    bottomRightCornerRadius = corners,
+                )
+            )
+        }
+        val visible = Path().apply { op(extruded, card, PathOperation.Difference) }
+        drawPath(visible, style.groupLedgeColor)
+    }
+}
+
+/**
+ * One Alloy row face: a top-lit rim, the panel inset by the rim, a satin wash along the
+ * drawable's top-right to bottom-left, and a 1dp outline. A disabled row keeps the rim and
+ * drops the satin, as the generator's disabled face does.
+ */
+internal fun Modifier.alloyRow(style: SettingsStyle, enabled: Boolean): Modifier =
+    bevelFace(style, style.faceRadius, style.groupFill, enabled)
+
+/**
+ * Alloy's bevel at [radius]: a top-lit rim, [fill] inset by the rim, the satin wash, and the
+ * outline. A disabled face keeps the rim and drops the satin.
+ */
+internal fun Modifier.bevelFace(
+    style: SettingsStyle,
+    radius: Dp,
+    fill: Color,
+    enabled: Boolean,
+): Modifier = drawBehind {
+    if (!fill.isSpecified) return@drawBehind
+    val radiusPx = radius.toPx()
+    val corner = CornerRadius(radiusPx, radiusPx)
+    drawRoundRect(fill, cornerRadius = corner)
+    val highlight = style.alloyRimHighlight
+    val shadow = style.alloyRimShadow
+    if (highlight.isSpecified && shadow.isSpecified) {
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(highlight, shadow)),
+            cornerRadius = corner,
+        )
+    }
+    val rim = AlloyBevel.Rim.toPx()
+    val inner = (radiusPx - rim).coerceAtLeast(0f)
+    val innerSize = Size(
+        (size.width - rim * 2).coerceAtLeast(0f),
+        (size.height - rim * 2).coerceAtLeast(0f),
+    )
+    val satin = if (enabled) satinEndpoints(fill, style.alloyInk, style.alloySatin) else null
+    if (satin != null) {
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(satin.first, satin.second),
+                start = Offset(size.width - rim, rim),
+                end = Offset(rim, size.height - rim),
+            ),
+            topLeft = Offset(rim, rim),
+            size = innerSize,
+            cornerRadius = CornerRadius(inner, inner),
+        )
+    } else {
+        drawRoundRect(
+            fill,
+            topLeft = Offset(rim, rim),
+            size = innerSize,
+            cornerRadius = CornerRadius(inner, inner),
+        )
+    }
+    val outline = style.alloyOutline
+    if (outline.isSpecified && rim > 0f) {
+        val half = rim / 2f
+        drawRoundRect(
+            outline,
+            topLeft = Offset(half, half),
+            size = Size(size.width - rim, size.height - rim),
+            cornerRadius = CornerRadius((radiusPx - half).coerceAtLeast(0f)),
+            style = Stroke(rim),
+        )
+    }
+}
+
+/** Atmos's button coat: the overlay's fill and edge, and a clear disabled face. */
+internal fun Modifier.atmosCoat(fill: Color, edge: Color, radius: Dp, enabled: Boolean): Modifier =
+    drawBehind {
+        val corner = CornerRadius(radius.toPx(), radius.toPx())
+        if (enabled && fill.isSpecified) drawRoundRect(fill, cornerRadius = corner)
+        if (edge.isSpecified) {
+            val width = AlloyBevel.Rim.toPx()
+            val half = width / 2f
+            drawRoundRect(
+                edge,
+                topLeft = Offset(half, half),
+                size = Size(size.width - width, size.height - width),
+                cornerRadius = CornerRadius((radius.toPx() - half).coerceAtLeast(0f)),
+                style = Stroke(width),
+            )
+        }
+    }
+
+/** Terrace's action tile: clear, with the outline colour. */
+internal fun Modifier.outlinedFace(edge: Color, radius: Dp): Modifier = drawBehind {
+    if (!edge.isSpecified) return@drawBehind
+    val width = AlloyBevel.Rim.toPx()
+    val half = width / 2f
+    drawRoundRect(
+        edge,
+        topLeft = Offset(half, half),
+        size = Size(size.width - width, size.height - width),
+        cornerRadius = CornerRadius((radius.toPx() - half).coerceAtLeast(0f)),
+        style = Stroke(width),
+    )
+}
+
+/**
+ * Terrace's filled button. The ledge is the same 3dp as the group ledge, drawn inside the
+ * button: the inset colour below, the control colour above it.
+ */
+/** Alloy's raised icon, Atmos's coat, or Terrace's outline. Stock keeps AOSP's button. */
+internal fun Modifier.styleIconFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
+    style.alloy -> bevelFace(style, style.buttonRadius, style.groupFill, enabled)
+    style.atmosButton.alpha > 0f -> atmosCoat(
+        style.atmosButton,
+        if (enabled) style.atmosButtonEdge else style.disabledTrack,
+        style.buttonRadius,
+        enabled,
+    )
+    style.buttons != null -> outlinedFace(
+        if (enabled) style.buttons.outline else style.disabledTrack,
+        style.buttonRadius,
+    )
+    else -> this
+}
+
+/** A filled button's face. Dialogs use Atmos's dialog coat; Terrace stands on its ledge. */
+internal fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
+    style.alloy -> bevelFace(style, style.buttonRadius, style.control, enabled)
+    style.atmosDialog.alpha > 0f -> atmosCoat(
+        style.atmosDialog,
+        if (enabled) style.atmosButtonEdge else style.disabledTrack,
+        style.buttonRadius,
+        enabled,
+    )
+    style.groupLedge > 0.dp -> terraceFilled(style, enabled)
+    else -> this
+}
+
+internal fun SettingsStyle.paintsIconButtons(): Boolean =
+    alloy || atmosButton.alpha > 0f || buttons != null
+
+internal fun SettingsStyle.paintsFilledButtons(): Boolean =
+    alloy || atmosDialog.alpha > 0f || groupLedge > 0.dp
+
+internal fun Modifier.terraceFilled(style: SettingsStyle, enabled: Boolean): Modifier = drawBehind {
+    val radiusPx = style.buttonRadius.toPx()
+    val corner = CornerRadius(radiusPx, radiusPx)
+    if (!enabled) {
+        if (style.disabledSurface.isSpecified) drawRoundRect(style.disabledSurface, cornerRadius = corner)
+        return@drawBehind
+    }
+    val ledge = style.groupLedge.toPx()
+    if (ledge > 0f && style.inset.isSpecified) {
+        drawRoundRect(style.inset, cornerRadius = corner)
+    }
+    if (style.control.isSpecified) {
+        drawRoundRect(
+            style.control,
+            size = Size(size.width, (size.height - ledge).coerceAtLeast(0f)),
+            cornerRadius = corner,
+        )
+    }
+}
+
+/**
+ * The generator's ContrastSafeSatinDrawable: blend the face toward white and black up to
+ * [strength], and stop where the foreground would fall out of its contrast tier.
+ */
+private fun satinEndpoints(face: Color, ink: Color, strength: Float): Pair<Color, Color>? {
+    if (!ink.isSpecified || strength <= 0f) return null
+    return endpoint(face, ink, Color.White, strength) to endpoint(face, ink, Color.Black, strength)
+}
+
+private fun endpoint(face: Color, ink: Color, light: Color, strength: Float): Color {
+    val floor = contrastFloor(contrast(ink, face))
+    var alpha = Math.round(255f * strength.coerceIn(0f, 1f))
+    while (alpha > 0) {
+        val candidate = blend(face, light, alpha / 255f)
+        if (contrast(ink, candidate) >= floor) return candidate
+        alpha--
+    }
+    return face
+}
+
+private fun contrastFloor(actual: Double): Double {
+    for (tier in doubleArrayOf(7.0, 5.5, 4.5, 3.5, 3.0)) {
+        if (actual >= tier - 0.1) return min(actual, tier)
+    }
+    return actual
+}
+
+private fun contrast(foreground: Color, background: Color): Double {
+    val lighter = max(luminance(foreground), luminance(background))
+    val darker = min(luminance(foreground), luminance(background))
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+private fun luminance(color: Color): Double =
+    0.2126 * srgb(color.red) + 0.7152 * srgb(color.green) + 0.0722 * srgb(color.blue)
+
+private fun srgb(channel: Float): Double {
+    val c = channel.toDouble().coerceIn(0.0, 1.0)
+    return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+}
+
+private fun blend(base: Color, over: Color, ratio: Float): Color {
+    val t = ratio.coerceIn(0f, 1f)
+    val keep = 1f - t
+    return Color(
+        red = base.red * keep + over.red * t,
+        green = base.green * keep + over.green * t,
+        blue = base.blue * keep + over.blue * t,
+        alpha = base.alpha * keep + over.alpha * t,
+    )
+}

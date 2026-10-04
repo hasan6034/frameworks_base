@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.filledButtonColors
+import com.android.settingslib.spa.framework.theme.styleFilledFace
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -217,9 +219,11 @@ private fun BottomBarExpressive(
         actionButton?.apply {
             Button(
                 onClick = onClick,
-                modifier = Modifier.weight(1f).heightIn(size),
+                modifier = Modifier.weight(1f).heightIn(size)
+                    .styleFilledFace(LocalSettingsStyle.current, enabled),
                 enabled = enabled,
                 shape = buttons?.shape ?: ButtonDefaults.shape,
+                colors = LocalSettingsStyle.current.filledButtonColors(),
                 contentPadding = ButtonDefaults.contentPaddingFor(size),
             ) {
                 ActionText(text)

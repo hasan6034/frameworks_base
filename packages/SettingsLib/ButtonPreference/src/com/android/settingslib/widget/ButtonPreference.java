@@ -187,6 +187,9 @@ public class ButtonPreference extends Preference implements GroupSectionDividerM
             mButton.setClickable(selectable);
 
             mButton.setEnabled(isEnabled());
+            if (mButton instanceof MaterialButton) {
+                SettingsButtonCorner.apply((MaterialButton) mButton);
+            }
         }
 
         holder.setDividerAllowedAbove(false);

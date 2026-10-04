@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.filledButtonColors
+import com.android.settingslib.spa.framework.theme.styleFilledFace
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 
 data class AlertDialogButton(
@@ -182,7 +184,9 @@ private fun AlertDialogPresenter.ConfirmButton(button: AlertDialogButton) {
             button.onClick()
         },
         enabled = button.enabled,
+        modifier = Modifier.styleFilledFace(LocalSettingsStyle.current, button.enabled),
         shape = LocalSettingsStyle.current.buttons?.shape ?: ButtonDefaults.shape,
+        colors = LocalSettingsStyle.current.filledButtonColors(),
     ) {
         Text(button.text)
     }

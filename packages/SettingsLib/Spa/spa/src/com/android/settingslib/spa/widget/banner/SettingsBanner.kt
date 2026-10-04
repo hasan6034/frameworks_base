@@ -57,6 +57,7 @@ import com.android.settingslib.spa.framework.compose.contentDescription
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraLarge1
+import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraSmall2
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
@@ -66,7 +67,8 @@ import com.android.settingslib.spa.widget.ui.SettingsTitle
 @Composable
 fun SettingsBanner(content: @Composable ColumnScope.() -> Unit) {
     Card(
-        shape = CornerExtraLarge1,
+        shape = LocalSettingsStyle.current.cornerOr(
+            CornerExtraLarge1, LocalSettingsStyle.current.bannerRadius),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         modifier =
             Modifier.fillMaxWidth()
@@ -84,7 +86,9 @@ fun SettingsBannerContent(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
-        shape = if (isSpaExpressiveEnabled) CornerExtraLarge1 else CornerExtraSmall2,
+        shape = if (isSpaExpressiveEnabled) {
+            LocalSettingsStyle.current.cornerOr(CornerExtraLarge1, LocalSettingsStyle.current.bannerRadius)
+        } else CornerExtraSmall2,
         colors =
             CardDefaults.cardColors(
                 containerColor = containerColor.takeOrElse { MaterialTheme.colorScheme.surface }

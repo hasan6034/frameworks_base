@@ -65,6 +65,7 @@ class NumberButtonPreference @JvmOverloads constructor(
             if (btnContentDescription != 0) {
                 setContentDescription(context.getString(btnContentDescription, count))
             }
+            SettingsButtonCorner.applyNumber(this)
         }
         (holder.findViewById(R.id.settingslib_number_title) as? TextView)?.text = title
 

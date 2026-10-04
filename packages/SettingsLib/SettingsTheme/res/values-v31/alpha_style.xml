@@ -5,7 +5,16 @@
 -->
 <resources>
     <!-- Segmented buttons keep Material's face and label under every style: their group joins
-         them into one shape and colors the checked one through the tint and label. -->
+         them into one shape and colors the checked one through the tint and label. The outer
+         corner is the button radius: the 360dp pill under Stock with Native, the button corner
+         under a style or a Stock shape preset. The inner corner stays Material's. -->
+    <style name="ShapeAppearance.SettingsLib.Segmented" parent="ShapeAppearance.M3.Sys.Shape.Corner.Full">
+        <item name="cornerSize">@dimen/settingslib_preference_button_radius</item>
+    </style>
+    <style name="SettingsLib.MaterialButtonGroup.Connected"
+        parent="Widget.Material3Expressive.MaterialButtonGroup.Connected">
+        <item name="shapeAppearance">@style/ShapeAppearance.SettingsLib.Segmented</item>
+    </style>
     <style name="SettingsLibButtonStyle.Expressive.Tonal.Large.Segmented">
         <item name="android:background">@empty</item>
         <item name="backgroundTint">@color/settingslib_expressive_color_button_tonal_container</item>

@@ -28,7 +28,7 @@
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:theme="@style/Theme.Material3.DynamicColors.DayNight"
         android:id="@+id/button_group"
-        style="@style/Widget.Material3Expressive.MaterialButtonGroup.Connected"
+        style="@style/SettingsLib.MaterialButtonGroup.Connected"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:visibility="gone"
