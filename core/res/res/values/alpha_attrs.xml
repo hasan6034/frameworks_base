@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- The picker dialog themes an app names for every look but AOSP's. Unset, or under AOSP's
+         look, a picker takes datePickerDialogTheme or timePickerDialogTheme. -->
+    <attr name="alphaDatePickerDialogTheme" format="reference" />
+    <attr name="alphaTimePickerDialogTheme" format="reference" />
+</resources>

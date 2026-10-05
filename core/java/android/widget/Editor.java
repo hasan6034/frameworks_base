@@ -967,7 +967,7 @@ public class Editor {
             final int[] location = new int[2];
             mTextView.getLocationOnScreen(location);
             final int gap = mTextView.getResources().getDimensionPixelSize(
-                    com.android.internal.R.dimen.alpha_style_error_popup_gap);
+                    com.android.internal.R.dimen.alpha_error_popup_gap);
             // In a dialog the title sits right above the editor: go above the whole panel.
             // The popup is a child window, so it may leave the dialog's own frame.
             final View content = mTextView.getRootView().findViewById(
@@ -7511,12 +7511,13 @@ public class Editor {
         ErrorPopup(TextView v, int width, int height) {
             super(v, width, height);
             mView = v;
-            // Theme attributes may point at app-owned artwork. Only opt into the replacement
-            // foreground/placement when both directions use the native resources we overlay.
+            // AOSP's look keeps the Holo bubble below the editor. Any other selection draws one
+            // arrowless face clear of the dialog's actions. Theme attributes may point at
+            // app-owned artwork, so only replace it when both directions use the native Holo.
             mPopupInlineErrorBackgroundId = getResourceId(mPopupInlineErrorBackgroundId,
                     com.android.internal.R.styleable.Theme_errorMessageBackground);
-            final boolean styleEnabled = v.getResources().getBoolean(
-                    com.android.internal.R.bool.alpha_style_error_popup);
+            final boolean styleEnabled = !v.getResources().getBoolean(
+                    com.android.internal.R.bool.alpha_theme_aosp);
             if (styleEnabled) {
                 mPopupInlineErrorAboveBackgroundId = getResourceId(
                         mPopupInlineErrorAboveBackgroundId,
@@ -7525,13 +7526,14 @@ public class Editor {
             mStyled = styleEnabled && isFrameworkErrorBackground(mPopupInlineErrorBackgroundId)
                     && isFrameworkErrorBackground(mPopupInlineErrorAboveBackgroundId);
             if (mStyled) {
-                // The style replaces the native backgrounds. Use the paired foreground rather
-                // than textview_hint's inverse Holo text color.
+                // Use the foreground paired with the face rather than textview_hint's inverse
+                // Holo text color.
                 v.setTextColor(v.getContext().getColorStateList(
                         com.android.internal.R.color.alpha_role_text));
             }
             // Above and below variants must have equal padding for the first measured size.
-            mView.setBackgroundResource(mPopupInlineErrorBackgroundId);
+            mView.setBackgroundResource(mStyled ? com.android.internal.R.drawable.alpha_error_popup
+                    : mPopupInlineErrorBackgroundId);
         }
 
         private static boolean isFrameworkErrorBackground(int id) {
@@ -7545,6 +7547,10 @@ public class Editor {
 
         void fixDirection(boolean above) {
             mAbove = above;
+            if (mStyled) {
+                // The arrowless face is the same in both directions.
+                return;
+            }
 
             if (above) {
                 mPopupInlineErrorAboveBackgroundId =

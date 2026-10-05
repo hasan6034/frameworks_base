@@ -11,6 +11,8 @@ import android.view.View;
 
 import com.android.settingslib.widget.theme.R;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.button.MaterialButtonGroup;
+import com.google.android.material.shape.AbsoluteCornerSize;
 
 /**
  * Stock with Native keeps Material's pill and its press morph. A shape preset writes a smaller
@@ -32,6 +34,27 @@ public final class SettingsButtonCorner {
         int pill = resources.getDimensionPixelSize(R.dimen.settingslib_expressive_radius_full);
         if (radius < pill) {
             button.setCornerRadius(radius);
+        }
+    }
+
+    /**
+     * A connected group's buttons meet at Material's inner corners, and a checked one rounds them
+     * into a pill. Below the 360dp pill, every inner corner takes the button corner instead.
+     * The group shapes only the buttons visible when this runs, and not again until it changes,
+     * so call it once their visibility is set.
+     */
+    public static void applyGroup(MaterialButtonGroup group) {
+        if (group == null) {
+            return;
+        }
+        Resources resources = group.getResources();
+        if (resources == null) {
+            return;
+        }
+        int radius = resources.getDimensionPixelSize(R.dimen.settingslib_preference_button_radius);
+        int pill = resources.getDimensionPixelSize(R.dimen.settingslib_expressive_radius_full);
+        if (radius < pill) {
+            group.setInnerCornerSize(new AbsoluteCornerSize(radius));
         }
     }
 

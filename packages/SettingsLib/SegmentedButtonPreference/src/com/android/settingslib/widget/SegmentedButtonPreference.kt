@@ -83,6 +83,7 @@ class SegmentedButtonPreference @JvmOverloads constructor(
         // Apply stored data
         applyButtonSetupData()
         applyButtonVisibilityData()
+        SettingsButtonCorner.applyGroup(buttonGroup)
         applyButtonEnableData()
         buttonGroup?.apply {
             clearOnButtonCheckedListeners()

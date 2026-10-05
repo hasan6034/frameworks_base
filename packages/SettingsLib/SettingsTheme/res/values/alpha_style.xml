@@ -13,6 +13,9 @@
          page, which Solid leaves without glows, and a bar that content scrolls under takes the
          bar coat. -->
     <bool name="alpha_style_applied">false</bool>
+    <!-- Stock with Monet and the Native shape, which is AOSP's look with no change. An object
+         AOSP draws in colors no palette reaches is fixed only when this is false. -->
+    <bool name="settingslib_aosp_look">@*android:bool/alpha_theme_aosp</bool>
     <bool name="alpha_style_atmos">false</bool>
     <bool name="alpha_style_atmos_solid">false</bool>
     <color name="alpha_atmos_bar">@android:color/transparent</color>
@@ -74,6 +77,9 @@
     <dimen name="settingslib_preference_card_radius">@*android:dimen/alpha_style_card_radius</dimen>
     <dimen name="settingslib_preference_banner_radius">@*android:dimen/alpha_style_banner_radius</dimen>
     <dimen name="settingslib_preference_popup_radius">@*android:dimen/alpha_style_popup_radius</dimen>
+    <!-- Popup and overflow menus: AOSP's 2dp under Stock, the group corner under a Stock shape
+         preset. A style draws its own menu face. -->
+    <dimen name="settingslib_preference_menu_radius">@*android:dimen/alpha_style_menu_radius</dimen>
     <dimen name="settingslib_preference_button_radius">@*android:dimen/alpha_style_expressive_button_radius</dimen>
     <!-- The shape layer. The framework's own alpha_shape_button is 12dp, which is Native;
          a preset overwrites it. The checkbox keeps Material's box while the two match. -->
@@ -101,6 +107,7 @@
     <color name="settingslib_preference_category_tab_edge">@android:color/transparent</color>
     <color name="settingslib_preference_category_panel">@color/settingslib_materialColorSurfaceBright</color>
     <item name="settingslib_category_original_background" type="id" />
+    <item name="settingslib_radio_original_tint" type="id" />
     <item name="settingslib_category_joined_top" type="drawable">@drawable/settingslib_round_background_top</item>
     <item name="settingslib_category_joined_single" type="drawable">@drawable/settingslib_round_background</item>
     <item name="settingslib_category_joined_top_highlighted" type="drawable">@drawable/settingslib_round_background_top_highlighted</item>

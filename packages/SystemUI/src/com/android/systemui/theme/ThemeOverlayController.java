@@ -730,9 +730,14 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             setShapeDimension(AlphaShapePolicy.resourceName(i),
                     AlphaShapePolicy.radiusDp(policy, i));
         }
+        final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
+        if (!nativeShape || selection.styleOverlay != null || selection.alphaPalette) {
+            mShapeOverlay.setResourceValue("android:bool/alpha_theme_aosp",
+                    TypedValue.TYPE_INT_BOOLEAN, 0, null);
+        }
         // Native keeps Stock's original corners. An explicit Stock preset reaches its AOSP
         // slots; custom style overlays already refer to the alpha_shape_* resources above.
-        if (!AlphaShapePolicy.NATIVE.equals(policy) && selection.styleOverlay == null) {
+        if (!nativeShape && selection.styleOverlay == null) {
             setShapeDimension("config_dialogCornerRadius",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.DIALOG));
             setShapeDimension("dialog_corner_radius",
@@ -756,10 +761,13 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             setShapeDimension("alpha_style_expressive_button_radius",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.BUTTON));
             for (String surface : new String[] {"alpha_style_card_radius",
-                    "alpha_style_banner_radius", "alpha_style_popup_radius"}) {
+                    "alpha_style_banner_radius", "alpha_style_popup_radius",
+                    "alpha_style_menu_radius"}) {
                 setShapeDimension(surface,
                         AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
             }
+            setShapeDimension("alpha_style_search_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.CONTROL));
         }
     }
 

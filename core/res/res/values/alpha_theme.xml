@@ -118,9 +118,15 @@
     <color name="alpha_role_error_container">@color/system_alpha_error_container_light</color>
     <color name="alpha_role_on_error_container">@color/system_alpha_on_error_container_light</color>
 
-    <!-- Native TextView error popup. Stock keeps its existing Holo artwork and placement. -->
-    <bool name="alpha_style_error_popup">false</bool>
-    <dimen name="alpha_style_error_popup_gap">0dp</dimen>
+    <!-- Native TextView error popup. AOSP's look keeps its Holo bubble below the editor; any
+         other selection draws alpha_error_popup this far clear of the editor, or of a dialog's
+         panel, preferring above. -->
+    <dimen name="alpha_error_popup_gap">4dp</dimen>
+
+    <!-- Whether the selection is Stock with Monet and the Native shape: AOSP's look with no
+         change, so an object that AOSP draws in colors no palette reaches keeps them. The theme
+         coordinator clears it for any other selection. -->
+    <bool name="alpha_theme_aosp">true</bool>
 
     <!-- Style knobs. Each holds AOSP's value for the object that reads it, so the Stock style is
          AOSP's Material 3 Expressive look. A style overlay in the
@@ -134,6 +140,11 @@
     <dimen name="alpha_style_card_radius">42dp</dimen>
     <dimen name="alpha_style_banner_radius">28dp</dimen>
     <dimen name="alpha_style_popup_radius">24dp</dimen>
+    <!-- Popup and overflow menus, at AOSP's 2dp, and Settings' homepage search bar, at AOSP's
+         40dp. A style, or a shape other than Native under Stock, gives a menu the group corner
+         and the bar the control corner, as a style's dropdown and text field take them. -->
+    <dimen name="alpha_style_menu_radius">2dp</dimen>
+    <dimen name="alpha_style_search_radius">40dp</dimen>
     <!-- Preference groups: the corners of the group, where two rows meet, and of the fill inside
          the border; the gap between rows; the border; and the divider between rows, with its
          insets. A divider of 0 draws none. -->

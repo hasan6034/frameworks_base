@@ -185,6 +185,14 @@ public class CollapsingToolbarDelegate {
         } else {
             Log.d(TAG, "onCreateView: from NonAppCompatActivity.");
             mToolbar = view.findViewById(R.id.action_bar);
+            // The expressive app bar's Material theme replaces the activity's, so the overflow
+            // menu would take Material's placeholder colors, which no palette reaches. AOSP's
+            // look keeps them.
+            if (useCollapsingToolbar && mIsExpressiveTheme && !context.getResources().getBoolean(
+                    com.android.settingslib.widget.theme.R.bool.settingslib_aosp_look)) {
+                mToolbar.setPopupTheme(
+                        com.android.settingslib.widget.theme.R.style.Theme_SettingsBase_Expressive);
+            }
             final ActionBar actionBar = mHostCallback.setActionBar(mToolbar);
             // Enable title and home button by default
             if (actionBar != null) {

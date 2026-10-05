@@ -8513,8 +8513,11 @@ public class TextView extends View implements ViewTreeObserver.OnPreDrawListener
         if (error == null) {
             setError(null, null);
         } else {
-            Drawable dr = getContext().getDrawable(
-                    com.android.internal.R.drawable.indicator_input_error);
+            // AOSP's look keeps the Holo icon; any other selection pairs it with the error role.
+            Drawable dr = getContext().getDrawable(getResources().getBoolean(
+                    com.android.internal.R.bool.alpha_theme_aosp)
+                    ? com.android.internal.R.drawable.indicator_input_error
+                    : com.android.internal.R.drawable.alpha_error_indicator);
 
             dr.setBounds(0, 0, dr.getIntrinsicWidth(), dr.getIntrinsicHeight());
             setError(error, dr);

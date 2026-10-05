@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsTheme
+import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.theme.paintsIconButtons
 import com.android.settingslib.spa.framework.theme.styleIconFace
@@ -66,7 +67,8 @@ internal fun CollapseAction(onClick: () -> Unit) {
 @Composable
 private fun BackAction(contentDescription: String, onClick: () -> Unit) {
     val style = LocalSettingsStyle.current
-    // Alloy and Atmos replace the toolbar back glyph's face. Terrace keeps AOSP's round button.
+    // Alloy and Atmos replace the toolbar back glyph's face. Stock and Terrace keep AOSP's
+    // tonal button at the button corner.
     if ((style.alloy || style.atmosButton.alpha > 0f) && style.paintsIconButtons()) {
         Box(
             Modifier
@@ -82,7 +84,8 @@ private fun BackAction(contentDescription: String, onClick: () -> Unit) {
         }
     } else if (isSpaExpressiveEnabled) {
         FilledTonalIconButton(
-            onClick = onClick, shape = IconButtonDefaults.smallRoundShape,
+            onClick = onClick,
+            shape = style.cornerOr(IconButtonDefaults.smallRoundShape, style.buttonRadius),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )

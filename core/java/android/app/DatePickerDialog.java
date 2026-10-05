@@ -141,6 +141,13 @@ public class DatePickerDialog extends AlertDialog implements OnClickListener,
     static @StyleRes int resolveDialogTheme(@NonNull Context context, @StyleRes int themeResId) {
         if (themeResId == 0) {
             final TypedValue outValue = new TypedValue();
+            // An app can name a styled picker for every look but AOSP's.
+            if (!context.getResources().getBoolean(R.bool.alpha_theme_aosp)
+                    && context.getTheme().resolveAttribute(
+                            R.attr.alphaDatePickerDialogTheme, outValue, true)
+                    && outValue.resourceId != 0) {
+                return outValue.resourceId;
+            }
             context.getTheme().resolveAttribute(R.attr.datePickerDialogTheme, outValue, true);
             return outValue.resourceId;
         } else {

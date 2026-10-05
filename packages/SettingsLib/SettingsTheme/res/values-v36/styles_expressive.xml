@@ -354,6 +354,17 @@
         <item name="android:dropDownVerticalOffset">@dimen/settingslib_expressive_space_large3</item>
     </style>
 
+    <!-- Popup and overflow menus, AOSP's but for their window's background. -->
+    <style name="SettingsLibPopupMenu.Expressive"
+        parent="@android:style/Widget.DeviceDefault.PopupMenu">
+        <item name="android:popupBackground">@drawable/settingslib_popup_menu_background</item>
+    </style>
+
+    <style name="SettingsLibPopupMenu.Expressive.Overflow">
+        <item name="android:overlapAnchor">true</item>
+        <item name="android:dropDownHorizontalOffset">-4dip</item>
+    </style>
+
     <style name="SettingslibSpinnerItemStyle.Expressive"
         parent="@android:style/Widget.DeviceDefault.TextView.SpinnerItem">
         <item name="android:textAppearance">@style/TextAppearance.SettingsLib.LabelLarge</item>

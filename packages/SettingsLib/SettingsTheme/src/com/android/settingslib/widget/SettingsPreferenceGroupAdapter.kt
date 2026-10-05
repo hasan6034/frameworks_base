@@ -61,6 +61,8 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
         val drawable: Drawable?, val tint: ColorStateList?, val activated: Boolean,
     )
 
+    private data class RadioTint(val tint: ColorStateList?)
+
     private val mPreferenceGroup = preferenceGroup
     private var mItemPositionStates = intArrayOf()
     private var mNormalPaddingStart = 0
@@ -120,6 +122,13 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
             holder.itemView.backgroundTintList = it.tint
             holder.itemView.isActivated = it.activated
             holder.itemView.setTag(R.id.settingslib_category_original_background, null)
+        }
+        (holder.findViewById(android.R.id.checkbox) as? RadioButton)?.let { radio ->
+            (radio.getTag(R.id.settingslib_radio_original_tint) as? RadioTint)?.let {
+                radio.buttonTintList = it.tint
+                radio.isActivated = false
+                radio.setTag(R.id.settingslib_radio_original_tint, null)
+            }
         }
         super.onBindViewHolder(holder, position)
 
@@ -277,7 +286,9 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
     /**
      * A style may paint rows with its own colors (res/values/alpha_style.xml). Glyphs take the
      * icon tint; app icons and other pictures keep their own colors. On a row the style fills
-     * as selected, the text and glyph are activated, so their colors can match that fill.
+     * as selected, the text and glyph are activated, so their colors can match that fill. Its
+     * radio button takes the glyph's color there: the control color can sit on that fill at
+     * under 3:1.
      *
      * Only rows on a group's card and category titles take them: a card, banner or switch bar
      * paints its own surface, and its text is paired with that surface.
@@ -311,6 +322,11 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
             } else if (icon.imageTintList != null) {
                 icon.imageTintList = null
             }
+        }
+        (holder.findViewById(android.R.id.checkbox) as? RadioButton)?.takeIf { activated }?.let {
+            it.setTag(R.id.settingslib_radio_original_tint, RadioTint(it.buttonTintList))
+            it.buttonTintList = context.getColorStateList(R.color.settingslib_preference_icon_tint)
+            it.isActivated = true
         }
     }
 
