@@ -561,7 +561,6 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_HIDE_ARROWS, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_UNITS, new InclusiveIntegerRangeValidator(0, 4));
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_SHOW_UNITS, new InclusiveIntegerRangeValidator(0, 2));
-        VALIDATORS.put(Secure.BERRY_BLACK_THEME, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.ALPHA_COLOR_STYLE, new DiscreteValueValidator(new String[] {
                 "monet", "alpha_dahlia", "alpha_tomato", "alpha_storm", "alpha_silhouette",
                 "alpha_sunset", "alpha_summer", "alpha_evergreen", "alpha_snowflake",

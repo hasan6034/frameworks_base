@@ -13860,11 +13860,6 @@ public final class Settings {
                 "theme_customization_overlay_packages";
 
         /**
-         * @hide
-         */
-        public static final String BERRY_BLACK_THEME = "berry_black_theme";
-
-        /**
          * Which color style is active.
          * <p>Alpha values ({@code alpha_dahlia}, {@code alpha_tomato}, {@code alpha_storm},
          * {@code alpha_silhouette}, {@code alpha_sunset}, {@code alpha_summer},
