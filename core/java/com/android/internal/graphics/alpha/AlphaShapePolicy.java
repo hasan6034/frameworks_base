@@ -29,11 +29,14 @@ public final class AlphaShapePolicy {
     public static final int GROUP_FILL = 6;
     public static final int SWITCH_TRACK = 7;
     public static final int SWITCH_THUMB = 8;
+    /** A step rounder than the preference group, so the search bar follows the shape. */
+    public static final int SEARCH = 9;
 
     private static final String[] RESOURCES = {
             "alpha_shape_group", "alpha_shape_button", "alpha_shape_dialog",
             "alpha_shape_control", "alpha_shape_tooltip", "alpha_shape_progress",
-            "alpha_shape_group_fill", "alpha_shape_switch_track", "alpha_shape_switch_thumb"
+            "alpha_shape_group_fill", "alpha_shape_switch_track", "alpha_shape_switch_thumb",
+            "alpha_shape_search"
     };
 
     // A corner reads by its share of the object's height: a 40dp button face, a 32dp switch
@@ -80,6 +83,8 @@ public final class AlphaShapePolicy {
             };
         }
         if (index == SWITCH_THUMB) return Math.max(0, radiusDp(known, SWITCH_TRACK) - 4);
+        // The search bar follows the same preset as the preference group, one step rounder.
+        if (index == SEARCH) return radiusDp(known, GROUP) + 4;
         final int[] values = switch (known) {
             case TIGHT -> TIGHT_DP;
             case ROUNDED_SQUARE -> ROUNDED_SQUARE_DP;

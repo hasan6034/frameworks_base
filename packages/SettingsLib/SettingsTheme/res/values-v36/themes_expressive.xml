@@ -51,6 +51,13 @@
         <item name="expressiveSwitchStyle">@style/SettingslibSwitchStyle.Expressive</item>
     </style>
 
+    <!-- Alloy's satin plate is brighter than the flat panel. Only its checked menu controls
+         take the control hue fitted against that raised face. -->
+    <style name="Theme.SettingsBase.Expressive.AlloyPopup"
+        parent="Theme.SettingsBase.Expressive">
+        <item name="android:colorControlActivated">@color/settingslib_alloy_control_on_panel</item>
+    </style>
+
     <!-- Using in SubSettings page including injected settings page -->
     <style name="Theme.SubSettingsBase.Expressive" parent="Theme.SettingsBase.Expressive">
         <!-- Suppress the built-in action bar -->

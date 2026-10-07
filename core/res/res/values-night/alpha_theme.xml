@@ -20,6 +20,7 @@
     <color name="alpha_role_disabled">@color/system_alpha_disabled_dark</color>
     <color name="alpha_role_control">@color/system_alpha_control_dark</color>
     <color name="alpha_role_control_on_page">@color/system_alpha_control_on_page_dark</color>
+    <color name="alpha_role_control_on_highlighted_panel">@color/system_alpha_control_on_highlighted_panel_dark</color>
     <color name="alpha_role_on_control">@color/system_alpha_on_control_dark</color>
     <color name="alpha_role_switch_thumb">@color/system_alpha_switch_thumb_dark</color>
     <color name="alpha_role_companion">@color/system_alpha_companion_dark</color>

@@ -82,7 +82,8 @@ public final class AlphaPalette {
             "alpha_page", "alpha_panel", "alpha_active", "alpha_on_active", "alpha_inset",
             "alpha_track", "alpha_line", "alpha_boundary", "alpha_text", "alpha_action_text",
             "alpha_category_title", "alpha_sub",
-            "alpha_disabled", "alpha_control", "alpha_control_on_page", "alpha_on_control",
+            "alpha_disabled", "alpha_control", "alpha_control_on_page",
+            "alpha_control_on_highlighted_panel", "alpha_on_control",
             "alpha_switch_thumb",
             "alpha_on_control_on_page",
             "alpha_disabled_surface",
@@ -246,17 +247,20 @@ public final class AlphaPalette {
             0xFFDCDCDC, 0xFFE3E4E3, INK_DARK, 0xFF9C9B9B, INK_DARK,
             0xFFDCDCB8, INK_DARK, INK_LIGHT, 0xFFBEBEBE, 0xFFDCDCB8, 0};
 
-    // The neon sheet: magenta and electric blue by day, neon cyan on navy by night, with the
-    // photo's green as the third hue and its reds for errors. The neons are sampled from the
-    // photo; the sheet has no near white, so the light page is derived from the lavender.
+    // The neon sheet's blue, red and violet stay recognizable in both appearances. The light
+    // control and companion are the deeper versions of the photo's electric blue and red; the
+    // dark ones are brighter, chromatic partners that clear the navy panel. Violet owns the
+    // status and third accent. The sheet has no near white, so the light page is derived from
+    // its lavender. Earlier magenta and blue remain optional picker tones; the reference's
+    // cyan can be offered only if it stays distinct from those blues in both appearances.
     private static final int[] KALEIDOSCOPE_LIGHT = {
             0xFFB6B2FC, 0xFFB6B2FC, 0xFF8C8CFA, 0xFFC391F9, 0xFF8C8CFA, 0xFF43486C, 0xFF8C8CFA,
-            0xFFA51989, 0xFFBE28A0, INK_LIGHT, 0xFF006EC8, INK_LIGHT,
-            0xFF0096FA, INK_DARK, INK_DARK, INK_DARK, 0xFF32D304, 0xFFE10505};
+            0xFF0055D8, 0xFF0055D8, INK_LIGHT, 0xFFA50000, INK_LIGHT,
+            0xFF5749C6, INK_LIGHT, INK_DARK, INK_DARK, 0xFF5749C6, 0xFFE10505};
     private static final int[] KALEIDOSCOPE_DARK = {
             0xFF091E23, 0xFF043379, 0xFF0A2832, 0xFF5749C6, 0xFF275464, 0xFF6EC8FA, 0xFF43486C,
-            0xFF08D5FC, 0xFF16B0FB, INK_DARK, 0xFFC878E6, INK_DARK,
-            0xFFC391F9, INK_DARK, INK_LIGHT, 0xFFB6B2FC, 0xFF64C904, 0xFFFA0000};
+            0xFF238DFF, 0xFF238DFF, INK_DARK, 0xFFFF3838, INK_DARK,
+            0xFF8768FF, INK_DARK, INK_LIGHT, 0xFFB6B2FC, 0xFF8768FF, 0xFFFA0000};
 
     // The pastel sheet: peach, pink and dusty blue, with mauves and the photo's aqua. Nothing on
     // it is darker than L* 44, so the dark page is derived and the dark cards are that dusky
@@ -378,6 +382,8 @@ public final class AlphaPalette {
         public final int companion;
         public final int controlOnPage;
         public final int controlOnPanel;
+        /** A control on a raised material's brighter satin face. */
+        public final int controlOnHighlightedPanel;
         public final int companionOnTrack;
         public final int statusOnPage;
         /** Fill of an ordinary preference row. The panel. */
@@ -401,7 +407,8 @@ public final class AlphaPalette {
         private Tokens(int page, int panel, int inset, int text, int secondary, int disabled,
                 int divider, int boundary, int track, int onStrong, int switchThumb,
                 int onCompanion, int primary,
-                int companion, int controlOnPage, int controlOnPanel, int companionOnTrack,
+                int companion, int controlOnPage, int controlOnPanel,
+                int controlOnHighlightedPanel, int companionOnTrack,
                 int statusOnPage, int rowPanel, int selectedPanel, int statusChip,
                 int onStatusChip, int primaryChip, int onPrimaryChip, int error, int onError,
                 int accent3, double labelContrast, int onActive, int onControlOnPage,
@@ -432,6 +439,7 @@ public final class AlphaPalette {
             this.companion = companion;
             this.controlOnPage = controlOnPage;
             this.controlOnPanel = controlOnPanel;
+            this.controlOnHighlightedPanel = controlOnHighlightedPanel;
             this.companionOnTrack = companionOnTrack;
             this.statusOnPage = statusOnPage;
             this.rowPanel = rowPanel;
@@ -508,6 +516,13 @@ public final class AlphaPalette {
                 }
             }
         }
+        if (STYLE_KALEIDOSCOPE.equals(palette)) {
+            // Consider the former primary magenta, secondary blue and dark cyan after blue/red
+            // become the defaults. Only fills distinct in both appearances are offered.
+            extra.add(0xFFA51989);
+            extra.add(0xFF006EC8);
+            extra.add(0xFF08D5FC);
+        }
         while (chosen.size() < ACCENT_TONE_MAX) {
             int best = 0;
             float bestGap = ACCENT_TONE_GAP;
@@ -583,18 +598,25 @@ public final class AlphaPalette {
             float contrast) {
         final String palette = canonical(style);
         final int[] base = sheet(palette, night);
+        final int[] light = sheet(palette, false);
         final int[] authored = Arrays.copyOf(base, base.length);
         final int[] tones = accentTones(palette);
         final int customPrimary = customAccent(tones, primary, defaultPrimaryTone(palette));
         final int customSecondary = customAccent(tones, secondary, defaultSecondaryTone(palette));
         if (customPrimary != 0) {
-            authored[CONTROL] = customPrimary;
-            authored[CONTROL_ON_PAGE] = customPrimary;
+            // A chosen Kaleidoscope red uses the sheet's vivid night red on either row, not
+            // the generic light-red seed mixed toward white into pink.
+            final int chosen = STYLE_KALEIDOSCOPE.equals(palette) && night
+                    && customPrimary == light[COMPANION] ? base[COMPANION] : customPrimary;
+            authored[CONTROL] = chosen;
+            authored[CONTROL_ON_PAGE] = chosen;
         }
         if (customSecondary != 0) {
-            authored[COMPANION] = customSecondary;
+            final int chosen = STYLE_KALEIDOSCOPE.equals(palette) && night
+                    && customSecondary == light[CONTROL] ? base[CONTROL] : customSecondary;
+            authored[COMPANION] = chosen;
         }
-        final int lightPage = lightPage(sheet(palette, false)[PAGE]);
+        final int lightPage = lightPage(light[PAGE]);
         final int page = night ? darkPage(authored[PAGE], lightPage) : lightPage;
         final int panel = panel(authored[PANEL], night);
         final int level = contrastLevel(contrast);
@@ -617,6 +639,9 @@ public final class AlphaPalette {
                 sheet[COMPANION],
                 sheet[CONTROL_ON_PAGE],
                 sheet[CONTROL],
+                fit(sheet[CONTROL], new int[]{panel,
+                                mix(panel, night ? 255 : 0, 20)},
+                        CONTROL_CONTRAST[level] + 0.5, LABEL_CONTRAST[level], 0),
                 sheet[COMPANION],
                 sheet[STATUS],
                 panel,
@@ -1227,6 +1252,8 @@ public final class AlphaPalette {
                 return tokens.controlOnPanel;
             case "control_on_page":
                 return tokens.controlOnPage;
+            case "control_on_highlighted_panel":
+                return tokens.controlOnHighlightedPanel;
             case "on_control":
                 return tokens.onStrong;
             case "on_control_on_page":

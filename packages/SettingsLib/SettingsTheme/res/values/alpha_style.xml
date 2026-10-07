@@ -16,6 +16,8 @@
     <!-- Stock with Monet and the Native shape, which is AOSP's look with no change. An object
          AOSP draws in colors no palette reaches is fixed only when this is false. -->
     <bool name="settingslib_aosp_look">@*android:bool/alpha_theme_aosp</bool>
+    <bool name="alpha_style_alloy">false</bool>
+    <color name="settingslib_alloy_control_on_panel">@*android:color/alpha_role_control_on_highlighted_panel</color>
     <bool name="alpha_style_atmos">false</bool>
     <bool name="alpha_style_atmos_solid">false</bool>
     <color name="alpha_atmos_bar">@android:color/transparent</color>

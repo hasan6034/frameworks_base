@@ -51,6 +51,9 @@
     <!-- Filled controls on the page -->
     <color name="system_alpha_control_on_page_light">@color/system_primary_light</color>
     <color name="system_alpha_control_on_page_dark">@color/system_primary_dark</color>
+    <!-- A selected control on a raised surface with a brighter satin highlight. -->
+    <color name="system_alpha_control_on_highlighted_panel_light">@color/system_primary_light</color>
+    <color name="system_alpha_control_on_highlighted_panel_dark">@color/system_primary_dark</color>
     <!-- Labels on a control -->
     <color name="system_alpha_on_control_light">@color/system_on_primary_light</color>
     <color name="system_alpha_on_control_dark">@color/system_on_primary_dark</color>
@@ -104,6 +107,7 @@
     <color name="alpha_role_disabled">@color/system_alpha_disabled_light</color>
     <color name="alpha_role_control">@color/system_alpha_control_light</color>
     <color name="alpha_role_control_on_page">@color/system_alpha_control_on_page_light</color>
+    <color name="alpha_role_control_on_highlighted_panel">@color/system_alpha_control_on_highlighted_panel_light</color>
     <color name="alpha_role_on_control">@color/system_alpha_on_control_light</color>
     <color name="alpha_role_switch_thumb">@color/system_alpha_switch_thumb_light</color>
     <color name="alpha_role_companion">@color/system_alpha_companion_light</color>
@@ -193,6 +197,8 @@
          Style overlays reference these resources. Stock + native retains AOSP's own corners;
          an explicit Stock shape preset also overrides its framework corner slots. -->
     <dimen name="alpha_shape_group">16dp</dimen>
+    <!-- The search bar: the group corner plus 4dp. Stock's own search knob stays the 40dp pill. -->
+    <dimen name="alpha_shape_search">20dp</dimen>
     <dimen name="alpha_shape_button">12dp</dimen>
     <dimen name="alpha_shape_dialog">32dp</dimen>
     <dimen name="alpha_shape_control">12dp</dimen>

@@ -55,13 +55,6 @@ public class SettingsCheckBox extends CheckBox {
         if (resources == null || !materialBox(getButtonDrawable())) {
             return;
         }
-        int shapeButton = resources.getDimensionPixelSize(R.dimen.settingslib_shape_button_radius);
-        int nativeButton = resources.getDimensionPixelSize(R.dimen.settingslib_shape_native_button);
-        if (shapeButton == nativeButton) {
-            return;
-        }
-        float density = resources.getDisplayMetrics().density;
-        int radius = resources.getDimensionPixelSize(R.dimen.settingslib_shape_control_radius);
         ColorStateList tint = getButtonTintList();
         if (tint == null) {
             int id = resources.getIdentifier("control_checkable_material", "color", "android");
@@ -72,6 +65,29 @@ public class SettingsCheckBox extends CheckBox {
         if (tint == null) {
             return;
         }
+        if (resources.getBoolean(R.bool.alpha_style_alloy)) {
+            // Alloy's raised satin face is brighter than the flat panel. Keep the original
+            // unchecked and disabled states; only the enabled checked fill needs this role.
+            int enabled = android.R.attr.state_enabled;
+            int checked = android.R.attr.state_checked;
+            int selected = resources.getColor(R.color.settingslib_alloy_control_on_panel,
+                    getContext().getTheme());
+            tint = new ColorStateList(new int[][] {
+                    {-enabled, checked}, {-enabled}, {checked}, {}
+            }, new int[] {
+                    tint.getColorForState(new int[] {checked}, tint.getDefaultColor()),
+                    tint.getColorForState(new int[] {}, tint.getDefaultColor()),
+                    selected, tint.getDefaultColor()
+            });
+            setButtonTintList(tint);
+        }
+        int shapeButton = resources.getDimensionPixelSize(R.dimen.settingslib_shape_button_radius);
+        int nativeButton = resources.getDimensionPixelSize(R.dimen.settingslib_shape_native_button);
+        if (shapeButton == nativeButton) {
+            return;
+        }
+        float density = resources.getDisplayMetrics().density;
+        int radius = resources.getDimensionPixelSize(R.dimen.settingslib_shape_control_radius);
         Box box = new Box(Math.round(CANVAS_DP * density), Math.round(BOX_DP * density),
                 Math.round(STROKE_DP * density), radius);
         setButtonDrawable(box);

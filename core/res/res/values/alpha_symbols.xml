@@ -38,6 +38,8 @@
     <java-symbol type="color" name="system_alpha_control_dark" />
     <java-symbol type="color" name="system_alpha_control_on_page_light" />
     <java-symbol type="color" name="system_alpha_control_on_page_dark" />
+    <java-symbol type="color" name="system_alpha_control_on_highlighted_panel_light" />
+    <java-symbol type="color" name="system_alpha_control_on_highlighted_panel_dark" />
     <java-symbol type="color" name="system_alpha_on_control_light" />
     <java-symbol type="color" name="system_alpha_on_control_dark" />
     <java-symbol type="color" name="system_alpha_switch_thumb_light" />
@@ -77,6 +79,7 @@
     <java-symbol type="color" name="alpha_role_disabled" />
     <java-symbol type="color" name="alpha_role_control" />
     <java-symbol type="color" name="alpha_role_control_on_page" />
+    <java-symbol type="color" name="alpha_role_control_on_highlighted_panel" />
     <java-symbol type="color" name="alpha_role_on_control" />
     <java-symbol type="color" name="alpha_role_switch_thumb" />
     <java-symbol type="color" name="alpha_role_companion" />
@@ -122,6 +125,7 @@
     <java-symbol type="dimen" name="alpha_style_progress_radius" />
     <java-symbol type="dimen" name="alpha_style_progress_gap" />
     <java-symbol type="dimen" name="alpha_shape_group" />
+    <java-symbol type="dimen" name="alpha_shape_search" />
     <java-symbol type="dimen" name="alpha_shape_button" />
     <java-symbol type="dimen" name="alpha_shape_dialog" />
     <java-symbol type="dimen" name="alpha_shape_control" />

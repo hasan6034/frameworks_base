@@ -190,8 +190,12 @@ public class CollapsingToolbarDelegate {
             // look keeps them.
             if (useCollapsingToolbar && mIsExpressiveTheme && !context.getResources().getBoolean(
                     com.android.settingslib.widget.theme.R.bool.settingslib_aosp_look)) {
-                mToolbar.setPopupTheme(
-                        com.android.settingslib.widget.theme.R.style.Theme_SettingsBase_Expressive);
+                final boolean alloy = context.getResources().getBoolean(
+                        com.android.settingslib.widget.theme.R.bool.alpha_style_alloy);
+                mToolbar.setPopupTheme(alloy
+                        ? com.android.settingslib.widget.theme.R.style
+                                .Theme_SettingsBase_Expressive_AlloyPopup
+                        : com.android.settingslib.widget.theme.R.style.Theme_SettingsBase_Expressive);
             }
             final ActionBar actionBar = mHostCallback.setActionBar(mToolbar);
             // Enable title and home button by default
