@@ -41,6 +41,20 @@ data class SettingsStyle(
     val groupLine: Color = Color.Unspecified,
     val groupDividerLine: Color = Color.Unspecified,
     val groupHighlight: Color = Color.Unspecified,
+    val channel: Boolean = false,
+    val channelLaneWidth: Dp = 56.dp,
+    val channelBandWidth: Dp = 6.dp,
+    val channelContentGap: Dp = 16.dp,
+    val channelGlyphSize: Dp = 24.dp,
+    val channelContrastFloor: Double = 4.5,
+    val summary: Color = Color.Unspecified,
+    val track: Color = Color.Unspecified,
+    val boundary: Color = Color.Unspecified,
+    val switchThumb: Color = Color.Unspecified,
+    val disabledControl: Color = Color.Unspecified,
+    val switchTrackRadius: Dp = 16.dp,
+    val switchThumbRadius: Dp = 12.dp,
+    val card: Color = Color.Unspecified,
     val glass: Boolean = false,
     val groupLedge: Dp = 0.dp,
     val groupLedgeColor: Color = Color.Unspecified,
@@ -135,7 +149,23 @@ private fun Context.getSettingsStyle(): SettingsStyle {
     val trayEdge = localColor("alpha_alloy_tray_edge")
     val alloy = trayEdge.alpha > 0f
     val buttonRadius = androidDp("alpha_style_expressive_button_radius", default.buttonRadius)
+    val channel = localBool("settingslib_channel_groups")
+    val contrast = getSystemService(android.app.UiModeManager::class.java)?.contrast ?: 0f
     return SettingsStyle(
+        channel = channel,
+        channelLaneWidth = localDp("settingslib_channel_lane_width", default.channelLaneWidth),
+        channelBandWidth = localDp("settingslib_channel_band_width", default.channelBandWidth),
+        channelContentGap = localDp("settingslib_channel_content_gap", default.channelContentGap),
+        channelGlyphSize = localDp("settingslib_channel_glyph_size", default.channelGlyphSize),
+        channelContrastFloor = if (contrast > 0.5f) 7.0 else if (contrast > 0f) 5.5 else 4.5,
+        summary = androidColor("alpha_role_sub"),
+        track = androidColor("alpha_role_track"),
+        card = localColor("alpha_card").takeOrElse { androidColor("alpha_role_panel") },
+        boundary = androidColor("alpha_role_boundary"),
+        switchThumb = androidColor("alpha_role_switch_thumb"),
+        disabledControl = androidColor("alpha_role_disabled_control"),
+        switchTrackRadius = androidDp("alpha_shape_switch_track", default.switchTrackRadius),
+        switchThumbRadius = androidDp("alpha_shape_switch_thumb", default.switchThumbRadius),
         groupRadius = androidDp("alpha_style_group_radius", default.groupRadius),
         groupJointRadius = androidDp("alpha_style_group_joint_radius", default.groupJointRadius),
         groupGap = androidDp("alpha_style_group_gap", default.groupGap),
@@ -144,7 +174,7 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         groupDividerInsetIcon =
             androidDp("alpha_style_group_divider_inset_icon", default.groupDividerInsetIcon),
         groupDividerInset = androidDp("alpha_style_group_divider_inset", default.groupDividerInset),
-        groupFill = if (glass) localColor("alpha_atmos_glass")
+        groupFill = if (channel) androidColor("alpha_role_panel") else if (glass) localColor("alpha_atmos_glass")
             else androidColor("alpha_choice_group_fill"),
         groupLine = if (glass) localColor("alpha_atmos_edge") else androidColor("alpha_role_line"),
         groupDividerLine = if (glass) localColor("alpha_atmos_divider") else Color.Unspecified,
@@ -181,7 +211,7 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         sliderThumbWidth = androidDp("alpha_style_slider_thumb_width", default.sliderThumbWidth),
         sliderThumbHeight = androidDp("alpha_style_slider_thumb_height", default.sliderThumbHeight),
         sliderThumbGap = androidDp("alpha_style_slider_thumb_gap", default.sliderThumbGap),
-        page = if (glass) Color.Transparent else Color.Unspecified,
+        page = if (channel) androidColor("alpha_role_page") else if (glass) Color.Transparent else Color.Unspecified,
         bar = if (glass) localColor("alpha_atmos_bar") else Color.Unspecified,
         categoryTitle = androidColor("alpha_choice_category_title"),
         categoryTab = androidInt("alpha_style_category_tab"),
@@ -205,7 +235,7 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         barActions = androidColor("alpha_choice_bar_actions"),
         buttons =
             buttonRadius
-                .takeIf { it < PillRadius }
+                .takeIf { channel || it < PillRadius }
                 ?.let {
                     SettingsButtonStyle(
                         shape = RoundedCornerShape(it),
@@ -224,6 +254,11 @@ fun SettingsStyle.cornerOr(fallback: Shape, radius: Dp): Shape =
 /** Filled-button colours. A painted face is transparent so the face shows through. */
 @Composable
 fun SettingsStyle.filledButtonColors(): ButtonColors {
+    if (channel) return ButtonDefaults.buttonColors(
+        containerColor = control, contentColor = onControl,
+        disabledContainerColor = disabledSurface,
+        disabledContentColor = text.copy(alpha = 0.38f),
+    )
     if (!paintsFilledButtons()) return ButtonDefaults.buttonColors()
     val content = (if (groupLedge > 0.dp && !alloy && atmosDialog.alpha == 0f) onControl else text)
         .takeOrElse { MaterialTheme.colorScheme.onPrimary }
@@ -248,6 +283,12 @@ private fun Context.androidDp(name: String, default: Dp): Dp {
     val id = resources.getIdentifier(name, "dimen", "android")
     if (id == 0) return default
     return (resources.getDimension(id) / resources.displayMetrics.density).dp
+}
+
+private fun Context.localDp(name: String, default: Dp): Dp {
+    @SuppressLint("DiscouragedApi")
+    val id = resources.getIdentifier(name, "dimen", packageName)
+    return if (id == 0) default else (resources.getDimension(id) / resources.displayMetrics.density).dp
 }
 
 private fun Context.androidColor(name: String): Color = namedColor(name, "android")

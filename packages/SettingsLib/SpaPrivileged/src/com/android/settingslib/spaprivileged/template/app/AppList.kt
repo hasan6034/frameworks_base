@@ -182,6 +182,7 @@ private fun <T : AppRecord> AppListModel<T>.AppListWidget(
                 header = header,
                 footer = footer,
                 groupTitle = { index -> getGroupTitle(option, list[index].record) },
+                hasIcon = { true },
             ) { index: Int ->
                 val appEntry = list[index]
                 val summary = getSummary(option, appEntry.record) ?: { "" }

@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
+import com.android.settingslib.spa.framework.theme.channelContainer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.navigation.compose.NavHost
@@ -51,11 +52,13 @@ fun SettingsDialogCard(
     title: String,
     content: @Composable () -> Unit,
 ) {
+    val style = LocalSettingsStyle.current
     Card(
+        modifier = Modifier.channelContainer(style, style.popupRadius, style.groupFill),
         shape = LocalSettingsStyle.current.cornerOr(
             SettingsShape.CornerExtraLarge1, LocalSettingsStyle.current.popupRadius),
         colors = CardDefaults.cardColors(
-            containerColor = LocalSettingsStyle.current.atmosDialog
+            containerColor = if (style.channel) style.groupFill else LocalSettingsStyle.current.atmosDialog
                 .takeIf { it.alpha > 0f } ?: AlertDialogDefaults.containerColor,
         ),
     ) {

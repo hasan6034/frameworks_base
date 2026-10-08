@@ -17,12 +17,14 @@
 package com.android.settingslib.spa.widget.scaffold
 
 import androidx.appcompat.R
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +32,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.channelContainer
 
 /**
  * Scope for the children of [MoreOptionsAction].
@@ -58,7 +64,16 @@ fun MoreOptionsAction(
     var expanded by rememberSaveable { mutableStateOf(false) }
     MoreOptionsActionButton { expanded = true }
     val onDismiss = { expanded = false }
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
+        modifier = Modifier.channelContainer(LocalSettingsStyle.current,
+            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.groupFill),
+        shape = if (LocalSettingsStyle.current.channel)
+            RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
+        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+            else MenuDefaults.containerColor,
+        tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.TonalElevation,
+        shadowElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.ShadowElevation,
+    ) {
         val moreOptionsScope = remember(this) {
             object : MoreOptionsScope() {
                 override fun dismiss() {

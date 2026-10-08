@@ -69,7 +69,7 @@ private fun BackAction(contentDescription: String, onClick: () -> Unit) {
     val style = LocalSettingsStyle.current
     // Alloy and Atmos replace the toolbar back glyph's face. Stock and Terrace keep AOSP's
     // tonal button at the button corner.
-    if ((style.alloy || style.atmosButton.alpha > 0f) && style.paintsIconButtons()) {
+    if ((style.channel || style.alloy || style.atmosButton.alpha > 0f) && style.paintsIconButtons()) {
         Box(
             Modifier
                 .size(40.dp)

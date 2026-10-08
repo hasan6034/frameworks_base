@@ -19,11 +19,12 @@ package com.android.settingslib.spa.widget.editor
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.channelContainer
 
 internal interface DropdownTextBoxScope {
     fun dismiss()
@@ -63,7 +66,7 @@ internal fun DropdownTextBox(
             .padding(SettingsDimension.menuFieldPadding)
             .width(Width),
     ) {
-        OutlinedTextField(
+        SettingsOutlinedField(
             // The `menuAnchor` modifier must be passed to the text field for correctness.
             modifier = Modifier
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -75,12 +78,19 @@ internal fun DropdownTextBox(
             singleLine = singleLine,
             readOnly = true,
             enabled = enabled,
-            isError = errorMessage != null,
+            errorMessage = errorMessage,
             supportingText = errorMessage?.let { { Text(text = it) } },
         )
         ExposedDropdownMenu(
             expanded = expanded,
-            modifier = Modifier.width(Width),
+            modifier = Modifier.width(Width).channelContainer(LocalSettingsStyle.current,
+                LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.groupFill),
+            shape = if (LocalSettingsStyle.current.channel)
+                RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
+            containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+                else MenuDefaults.containerColor,
+            tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.TonalElevation,
+            shadowElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.ShadowElevation,
             onDismissRequest = { expanded = false },
         ) { scope.content() }
     }

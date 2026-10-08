@@ -66,9 +66,23 @@ fun LazyCategory(
     header: @Composable () -> Unit = {},
     footer: @Composable () -> Unit = {},
     groupTitle: ((index: Int) -> String?)? = null,
+    // Describe all data, including offscreen items, so mixed groups keep one stable lane.
+    hasIcon: (index: Int) -> Boolean = { false },
     content: @Composable (index: Int) -> Unit,
 ) {
     val style = LocalSettingsStyle.current
+    val channelTitles = if (style.channel) List(count) { groupTitle?.invoke(it) } else emptyList()
+    val channelIcons = BooleanArray(count)
+    if (style.channel) {
+        var start = 0
+        while (start < count) {
+            var end = start + 1
+            while (end < count && channelTitles[end] == channelTitles[start]) end++
+            val icons = (start until end).any(hasIcon)
+            for (index in start until end) channelIcons[index] = icons
+            start = end
+        }
+    }
     val tabbed = isSpaExpressiveEnabled && style.categoryTab != 0
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -79,7 +93,7 @@ fun LazyCategory(
                 end = SettingsSpace.small1,
                 bottom = bottomPadding,
             ),
-        verticalArrangement = Arrangement.spacedBy(if (tabbed) style.groupGap else SettingsSpace.extraSmall1),
+        verticalArrangement = Arrangement.spacedBy(if (style.channel) 0.dp else if (tabbed) style.groupGap else SettingsSpace.extraSmall1),
         state = state,
     ) {
         item(contentType = "header") { header() }
@@ -87,6 +101,15 @@ fun LazyCategory(
         data class GroupTitles(val current: String?, val previous: String?, val next: String?)
 
         items(count = count, key = key) { index ->
+            if (style.channel) {
+                val first = index == 0 || channelTitles[index] != channelTitles[index - 1]
+                val last = index == count - 1 || channelTitles[index] != channelTitles[index + 1]
+                Column(Modifier.padding(top = if (first) SettingsSpace.small1 else 0.dp)) {
+                    if (first) channelTitles[index]?.takeIf { it.isNotEmpty() }?.let { CategoryTitle(it) }
+                    ChannelCategorySegment(first, last, channelIcons[index]) { content(index) }
+                }
+                return@items
+            }
             val groupTitles =
                 remember(groupTitle, index, count) {
                     GroupTitles(

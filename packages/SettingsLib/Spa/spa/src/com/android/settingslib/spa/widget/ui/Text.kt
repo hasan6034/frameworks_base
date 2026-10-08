@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -44,6 +46,7 @@ fun SettingsTitle(
 ) {
     Text(
         text = title,
+        color = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.text else Color.Unspecified,
         modifier = Modifier
             .padding(vertical = SettingsDimension.paddingTiny)
             .contentDescription(contentDescription),
@@ -95,7 +98,8 @@ fun SettingsBody(
         CharSequenceText(
             text = body,
             modifier = Modifier.contentDescription(contentDescription),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.summary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium,
             overflow = TextOverflow.Ellipsis,
             maxLines = maxLines,

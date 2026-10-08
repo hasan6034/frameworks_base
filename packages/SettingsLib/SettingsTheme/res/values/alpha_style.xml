@@ -16,6 +16,20 @@
     <!-- Stock with Monet and the Native shape, which is AOSP's look with no change. An object
          AOSP draws in colors no palette reaches is fixed only when this is false. -->
     <bool name="settingslib_aosp_look">@*android:bool/alpha_theme_aosp</bool>
+    <!-- Channel's adapter owns contiguous group segments; all other styles leave this off. -->
+    <bool name="settingslib_channel_groups">false</bool>
+    <item name="settingslib_channel_original" type="id" />
+    <dimen name="settingslib_channel_lane_width">56dp</dimen>
+    <dimen name="settingslib_channel_band_width">6dp</dimen>
+    <dimen name="settingslib_channel_content_gap">16dp</dimen>
+    <dimen name="settingslib_channel_glyph_size">24dp</dimen>
+    <dimen name="settingslib_channel_group_radius">@*android:dimen/alpha_shape_group</dimen>
+    <color name="settingslib_channel_panel">@*android:color/alpha_role_panel</color>
+    <color name="settingslib_channel_control">@*android:color/alpha_role_control</color>
+    <color name="settingslib_channel_text">@*android:color/alpha_role_sub</color>
+    <color name="settingslib_channel_active">@*android:color/alpha_role_active</color>
+    <color name="settingslib_channel_line">@*android:color/alpha_role_line</color>
+    <color name="settingslib_channel_ripple">@*android:color/alpha_role_ripple</color>
     <bool name="alpha_style_alloy">false</bool>
     <color name="settingslib_alloy_control_on_panel">@*android:color/alpha_role_control_on_highlighted_panel</color>
     <bool name="alpha_style_atmos">false</bool>

@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.android.settingslib.spa.framework.theme.channelContainer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -85,15 +86,20 @@ fun SettingsBannerContent(
     containerColor: Color = Color.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val style = LocalSettingsStyle.current
+    val face = containerColor.takeOrElse {
+        if (style.channel) style.card else MaterialTheme.colorScheme.surface
+    }
     Card(
         shape = if (isSpaExpressiveEnabled) {
             LocalSettingsStyle.current.cornerOr(CornerExtraLarge1, LocalSettingsStyle.current.bannerRadius)
         } else CornerExtraSmall2,
         colors =
             CardDefaults.cardColors(
-                containerColor = containerColor.takeOrElse { MaterialTheme.colorScheme.surface }
+                containerColor = face
             ),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
+            .channelContainer(style, style.bannerRadius, face),
         content = content,
     )
 }

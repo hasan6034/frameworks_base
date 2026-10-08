@@ -58,7 +58,7 @@ fun SettingsSlider(
             else MaterialTheme.colorScheme.onSurface,
         activeTrackColor = if (styled) style.control.takeOrElse { MaterialTheme.colorScheme.primary }
             else MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+        inactiveTrackColor = if (style.channel) style.track else if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
             else MaterialTheme.colorScheme.surfaceVariant,
         disabledActiveTrackColor = if (styled) style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
             else MaterialTheme.colorScheme.surfaceVariant,

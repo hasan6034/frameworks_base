@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.android.settingslib.spa.framework.theme.channelContainer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,8 +118,15 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
                 onDismissRequest = { expanded = false },
                 modifier =
                     Modifier
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .channelContainer(LocalSettingsStyle.current,
+                            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.groupFill)
+                        .background(if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+                            else MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = SettingsSpace.extraSmall4),
+                containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+                    else MenuDefaults.containerColor,
+                tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.TonalElevation,
+                shadowElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.ShadowElevation,
                 offset = DpOffset(0.dp, SettingsSpace.extraSmall2),
                 shape = LocalSettingsStyle.current.cornerOr(
                     SettingsShape.CornerLarge1, LocalSettingsStyle.current.popupRadius),

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +49,7 @@ fun SettingsTextFieldPassword(
     onTextChange: (String) -> Unit,
 ) {
     var visibility by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    SettingsOutlinedField(
         modifier = Modifier
             .padding(SettingsDimension.menuFieldPadding)
             .fillMaxWidth(),

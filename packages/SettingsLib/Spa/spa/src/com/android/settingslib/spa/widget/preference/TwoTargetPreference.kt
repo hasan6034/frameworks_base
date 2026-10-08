@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsOpacity.alphaForEnabled
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -51,7 +52,7 @@ internal fun TwoTargetPreference(
         modifier =
             Modifier.fillMaxWidth()
                 .then(
-                    if (isSpaExpressiveEnabled)
+                    if (isSpaExpressiveEnabled && !LocalSettingsStyle.current.channel)
                         Modifier.background(MaterialTheme.colorScheme.surfaceBright)
                     else Modifier
                 )

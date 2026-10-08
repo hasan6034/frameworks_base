@@ -32,6 +32,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.android.settingslib.spa.framework.theme.channelContainer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,7 +99,18 @@ private fun AlertDialogPresenter.SettingsAlertDialog(
 ) {
     AlertDialog(
         onDismissRequest = ::close,
-        modifier = Modifier.width(getDialogWidth()),
+        modifier = Modifier.width(getDialogWidth()).channelContainer(
+            LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
+            LocalSettingsStyle.current.groupFill),
+        shape = if (LocalSettingsStyle.current.channel)
+            RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
+        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+            else AlertDialogDefaults.containerColor,
+        tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else AlertDialogDefaults.TonalElevation,
+        titleContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.text
+            else AlertDialogDefaults.titleContentColor,
+        textContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.summary
+            else AlertDialogDefaults.textContentColor,
         confirmButton = {
             confirmButton?.let { if (isSpaExpressiveEnabled) ConfirmButton(it) else Button(it) }
         },

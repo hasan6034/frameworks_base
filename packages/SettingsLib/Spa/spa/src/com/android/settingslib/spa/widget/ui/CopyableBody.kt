@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +37,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.channelContainer
 
 @Composable
 fun CopyableBody(body: String) {
@@ -60,6 +64,14 @@ fun CopyableBody(body: String) {
             expanded = expanded,
             onDismissRequest = { expanded = false },
             offset = dpOffset,
+            modifier = Modifier.channelContainer(LocalSettingsStyle.current,
+                LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.groupFill),
+            shape = if (LocalSettingsStyle.current.channel)
+            RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
+        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+            else MenuDefaults.containerColor,
+        tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.TonalElevation,
+        shadowElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.ShadowElevation,
         ) {
             DropdownMenuTitle(body)
             DropdownMenuCopy(body) { expanded = false }

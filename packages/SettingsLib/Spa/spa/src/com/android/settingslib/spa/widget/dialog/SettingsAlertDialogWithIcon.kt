@@ -27,6 +27,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.filledButtonColors
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.android.settingslib.spa.framework.theme.channelContainer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.DialogProperties
@@ -51,7 +56,18 @@ fun SettingsAlertDialogWithIcon(
                 modifier = Modifier.size(SettingsSize.medium1),
             )
         },
-        modifier = Modifier.width(getDialogWidth()),
+        modifier = Modifier.width(getDialogWidth()).channelContainer(
+            LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
+            LocalSettingsStyle.current.groupFill),
+        shape = if (LocalSettingsStyle.current.channel)
+            RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
+        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+            else AlertDialogDefaults.containerColor,
+        tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else AlertDialogDefaults.TonalElevation,
+        titleContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.text
+            else AlertDialogDefaults.titleContentColor,
+        textContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.summary
+            else AlertDialogDefaults.textContentColor,
         confirmButton = { confirmButton?.let { Button(it) } },
         dismissButton = dismissButton?.let { { OutlinedButton(it) } },
         title = title?.let { { CenterRow { SettingsAlertDialogTitle(it) } } },
@@ -62,9 +78,14 @@ fun SettingsAlertDialogWithIcon(
 
 @Composable
 private fun Button(button: AlertDialogButton) {
+    val style = LocalSettingsStyle.current
     Button(
         onClick = { button.onClick() },
-        shape = LocalSettingsStyle.current.buttons?.shape ?: ButtonDefaults.shape,
+        // AOSP's icon dialog ignores enabled. Only Channel paints this face, so only Channel
+        // takes the styled colors: the others' transparent face needs styleFilledFace.
+        enabled = if (style.channel) button.enabled else true,
+        colors = if (style.channel) style.filledButtonColors() else ButtonDefaults.buttonColors(),
+        shape = style.buttons?.shape ?: ButtonDefaults.shape,
     ) {
         Text(button.text)
     }
@@ -72,12 +93,15 @@ private fun Button(button: AlertDialogButton) {
 
 @Composable
 private fun OutlinedButton(button: AlertDialogButton) {
-    val buttons = LocalSettingsStyle.current.buttons
+    val style = LocalSettingsStyle.current
+    val buttons = style.buttons
+    val enabled = if (style.channel) button.enabled else true
     OutlinedButton(
         onClick = { button.onClick() },
+        enabled = enabled,
         shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
         colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
-        border = buttons?.outlinedBorder(enabled = true) ?: ButtonDefaults.outlinedButtonBorder(),
+        border = buttons?.outlinedBorder(enabled = enabled) ?: ButtonDefaults.outlinedButtonBorder(),
     ) {
         Text(button.text)
     }

@@ -91,6 +91,10 @@ fun Category(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalSettingsStyle.current.channel) {
+        ChannelCategory(title, modifier, content)
+        return
+    }
     var displayTitle by remember { mutableStateOf(false) }
     val style = LocalSettingsStyle.current
     if (isSpaExpressiveEnabled && style.categoryTab != 0 && !title.isNullOrEmpty()) {

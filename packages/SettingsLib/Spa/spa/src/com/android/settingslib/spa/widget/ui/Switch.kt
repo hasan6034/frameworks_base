@@ -42,6 +42,11 @@ internal fun SettingsSwitch(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val style = LocalSettingsStyle.current
+    if (style.channel) {
+        ChannelSwitch(checked == true, checked != null && changeable(), contentDescription,
+            wrapOnSwitchWithLog(onCheckedChange), interactionSource)
+        return
+    }
     val colors =
         SwitchDefaults.colors().let {
             if (style.buttons == null) {

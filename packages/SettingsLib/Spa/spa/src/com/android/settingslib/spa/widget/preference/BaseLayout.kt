@@ -28,6 +28,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import com.android.settingslib.spa.widget.ui.LocalChannelGroup
+import com.android.settingslib.spa.widget.ui.LocalChannelLane
+import com.android.settingslib.spa.widget.ui.channelRow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +71,10 @@ internal fun BaseLayout(
     widget: @Composable () -> Unit = {},
 ) {
     val style = LocalSettingsStyle.current
+    val channel = style.channel && LocalIsInCategory.current
+    val channelGroup = LocalChannelGroup.current
+    val channelLane = LocalChannelLane.current ?: (channelGroup?.hasIcons == true || icon != null)
+    val registration = if (channel) channelRow(icon != null) else Modifier
     val fill = style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
     val line = style.groupDividerLine.takeOrElse {
         style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
@@ -74,13 +83,17 @@ internal fun BaseLayout(
     Row(
         modifier =
             modifier
+                .then(registration)
                 .fillMaxWidth()
                 .semantics(mergeDescendants = true) {}
                 .thenIf(isSpaExpressiveEnabled) {
                     Modifier.heightIn(min = SettingsDimension.preferenceMinHeight)
                 }
                 .thenIf(isSpaExpressiveEnabled && LocalIsInCategory.current) {
-                    if (style.alloy) {
+                    if (channel) {
+                        // The category owns the opaque face and continuous lane; keep ripple/search.
+                        Modifier.highlightBackground()
+                    } else if (style.alloy) {
                         Modifier.alloyRow(style, enabled())
                     } else Modifier.highlightBackground(
                         originalColor = fill,
@@ -106,7 +119,16 @@ internal fun BaseLayout(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val alphaModifier = Modifier.alphaForEnabled(enabled())
-        BaseIcon(icon, alphaModifier, paddingStart)
+        if (channel) {
+            if (channelLane) {
+                Box(alphaModifier.width(style.channelLaneWidth), contentAlignment = Alignment.Center) {
+                    if (icon != null) Box(Modifier.size(style.channelGlyphSize)) {
+                        CompositionLocalProvider(LocalContentColor provides style.text) { icon() }
+                    }
+                }
+                Spacer(Modifier.width(style.channelContentGap))
+            } else Spacer(Modifier.width(style.channelBandWidth + style.channelContentGap))
+        } else BaseIcon(icon, alphaModifier, paddingStart)
         Titles(
             title = title,
             titleContentDescription = titleContentDescription,

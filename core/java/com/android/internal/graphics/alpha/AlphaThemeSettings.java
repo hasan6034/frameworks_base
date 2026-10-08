@@ -54,6 +54,8 @@ public final class AlphaThemeSettings {
     public static final String STYLE_TERRACE = "com.alpha.theme.style.terrace";
     /** Opaque satin faces and recessed wells, independent of palette. */
     public static final String STYLE_ALLOY = "com.alpha.theme.style.alloy";
+    /** Flat joined faces with a continuous leading lane. */
+    public static final String STYLE_CHANNEL = "com.alpha.theme.style.channel";
     /** Smoked glass over an in-window backdrop, independent of palette. */
     public static final String STYLE_ATMOS = "com.alpha.theme.style.atmos";
     /** Internal opaque variant of Atmos; the fallback trigger is selected separately. */
@@ -293,7 +295,7 @@ public final class AlphaThemeSettings {
             return STYLE_TERRACE;
         }
         if (STYLE_STOCK.equals(style) || STYLE_TERRACE.equals(style)
-                || STYLE_ALLOY.equals(style) || STYLE_ATMOS.equals(style)
+                || STYLE_ALLOY.equals(style) || STYLE_CHANNEL.equals(style) || STYLE_ATMOS.equals(style)
                 || STYLE_ATMOS_SOLID.equals(style)) {
             return style;
         }

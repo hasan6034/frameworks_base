@@ -196,8 +196,13 @@ public class SignalDrawable extends DrawableWrapper {
     }
 
     @Override
-    public void setTintList(ColorStateList tint) {
+    public void setTintList(@Nullable ColorStateList tint) {
         super.setTintList(tint);
+        // A cleared tint is null. The bars follow the wrapped icon; the dots keep
+        // the last explicit fill. Do not read the list until it is present.
+        if (tint == null) {
+            return;
+        }
         int colorForeground = mForegroundPaint.getColor();
         mForegroundPaint.setColor(tint.getDefaultColor());
         if (colorForeground != mForegroundPaint.getColor()) invalidateSelf();

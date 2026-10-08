@@ -65,6 +65,7 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
 
     private val mPreferenceGroup = preferenceGroup
     private var mItemPositionStates = intArrayOf()
+    private var mChannelIconLanes = booleanArrayOf()
     private var mNormalPaddingStart = 0
     private var mGroupPaddingStart = 0
     private var mNormalPaddingEnd = 0
@@ -130,16 +131,35 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
                 radio.setTag(R.id.settingslib_radio_original_tint, null)
             }
         }
+        ChannelPreferenceRows.restore(holder)
         super.onBindViewHolder(holder, position)
 
         if (SettingsThemeHelper.isExpressiveTheme(holder.itemView.context)) {
             updateBackground(holder, position)
             applyStyleColors(holder, position)
+            if (channelGroups() && mItemPositionStates.getOrNull(position) != 0) {
+                ChannelPreferenceRows.bind(holder, mItemPositionStates.getOrElse(position) { 0 },
+                    mChannelIconLanes.getOrElse(position) { false },
+                    getItem(position)?.icon != null, activatesRow(holder, position))
+            }
             (holder.itemView as? PreferenceCategoryHeader)?.bind(joinsCategory(position))
         }
         val preference = getItem(position)
         val footerData = preference?.key?.let { footerDataMap[it] }
         bindFooter(holder, footerData)
+    }
+
+    private fun channelGroups() = mPreferenceGroup.context.resources.getBoolean(
+        R.bool.settingslib_channel_groups)
+
+    override fun onPreferenceChange(preference: Preference) {
+        super.onPreferenceChange(preference)
+        if (channelGroups()) {
+            // An icon can change without a hierarchy change. Rebind its entire logical group,
+            // including rows outside the viewport; never infer width from attached children.
+            mHandler.removeCallbacks(syncRunnable)
+            mHandler.post(syncRunnable)
+        }
     }
 
     private fun updatePreferencesList() {
@@ -149,7 +169,23 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
 
         val oldItemPositionStates = mItemPositionStates
         mItemPositionStates = buildItemPositionStates()
-        if (categoryTabMode() != 0) {
+        if (channelGroups()) {
+            val flags = mItemPositionStates.map { state ->
+                when (state) {
+                    android.R.attr.state_first -> ChannelGroupPolicy.FIRST
+                    android.R.attr.state_last -> ChannelGroupPolicy.LAST
+                    android.R.attr.state_single -> ChannelGroupPolicy.FIRST or ChannelGroupPolicy.LAST
+                    android.R.attr.state_middle -> ChannelGroupPolicy.MIDDLE
+                    else -> 0
+                }
+            }.toIntArray()
+            val lanes = ChannelGroupPolicy.iconLanes(flags,
+                BooleanArray(itemCount) { getItem(it)?.icon != null })
+            val lanesChanged = !mChannelIconLanes.contentEquals(lanes)
+            mChannelIconLanes = lanes
+            if (lanesChanged) notifyItemRangeChanged(0, itemCount)
+            else notifyOnlyChangedItems(oldItemPositionStates, mItemPositionStates)
+        } else if (categoryTabMode() != 0) {
             // Category visibility/parent changes can alter the header join without changing
             // first/single position states. Rebind the small preference list after the sync.
             notifyItemRangeChanged(0, itemCount)

@@ -18,7 +18,6 @@ package com.android.settingslib.spa.widget.editor
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,7 +45,7 @@ fun SettingsOutlinedTextField(
         .padding(SettingsDimension.textFieldPadding),
     onTextChange: (String) -> Unit
 ) {
-    OutlinedTextField(
+    SettingsOutlinedField(
         modifier = modifier,
         value = value,
         onValueChange = onTextChange,
@@ -55,7 +54,7 @@ fun SettingsOutlinedTextField(
         },
         singleLine = singleLine,
         enabled = enabled,
-        isError = errorMessage != null,
+        errorMessage = errorMessage,
         supportingText = {
             if (errorMessage != null) {
                 Text(text = errorMessage)

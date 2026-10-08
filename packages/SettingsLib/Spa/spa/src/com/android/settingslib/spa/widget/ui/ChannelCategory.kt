@@ -1,0 +1,191 @@
+/* SPDX-FileCopyrightText: 2026 AlphaDroid
+ * SPDX-License-Identifier: Apache-2.0 */
+package com.android.settingslib.spa.widget.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.SettingsSpace
+import com.android.settingslib.spa.framework.theme.SettingsStyle
+import com.android.settingslib.spa.framework.theme.channelLane
+
+/** Eager categories observe every composed row, including mixed and dynamically hidden rows. */
+internal class ChannelGroup {
+    val icons = mutableStateMapOf<Any, Boolean>()
+    val bounds = mutableStateMapOf<Any, Rect>()
+    private val rows = mutableMapOf<Any, LayoutCoordinates>()
+    var coordinates: LayoutCoordinates? = null
+
+    fun position(token: Any, row: LayoutCoordinates) {
+        rows[token] = row
+        updateBounds()
+    }
+
+    fun remove(token: Any) {
+        rows.remove(token)
+        icons.remove(token)
+        bounds.remove(token)
+    }
+
+    fun updateBounds() {
+        val parent = coordinates ?: return
+        if (!parent.isAttached) return
+        for ((token, row) in rows) if (row.isAttached) {
+            val rect = parent.localBoundingBoxOf(row, clipBounds = false)
+            if (bounds[token] != rect) bounds[token] = rect
+        }
+    }
+
+    val hasIcons: Boolean
+        get() = icons.values.any { it }
+}
+
+internal val LocalChannelGroup = staticCompositionLocalOf<ChannelGroup?> { null }
+internal val LocalChannelLane = staticCompositionLocalOf<Boolean?> { null }
+
+/** Register only real row changes; equal reports cannot cause a recompose or idle redraw loop. */
+@Composable
+internal fun channelRow(icon: Boolean): Modifier {
+    val group = LocalChannelGroup.current ?: return Modifier
+    val token = remember { Any() }
+    SideEffect { if (group.icons[token] != icon) group.icons[token] = icon }
+    DisposableEffect(group, token) { onDispose { group.remove(token) } }
+    return Modifier.onGloballyPositioned { row -> group.position(token, row) }
+}
+
+@Composable
+internal fun ChannelCategory(
+    title: String?,
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val group = remember { ChannelGroup() }
+    val style = LocalSettingsStyle.current
+    var hasContent by remember { mutableStateOf(false) }
+    Column(
+        Modifier.padding(horizontal = SettingsSpace.small1, vertical = SettingsSpace.extraSmall4)
+    ) {
+        if (!title.isNullOrEmpty() && hasContent) CategoryTitle(title)
+        Column(
+            modifier
+                .fillMaxWidth()
+                .onGloballyPositioned {
+                    group.coordinates = it
+                    group.updateBounds()
+                    hasContent = it.size.height > 0
+                }
+                .clip(RoundedCornerShape(style.groupRadius))
+                .background(style.groupFill)
+                .drawBehind { drawLane(style, group.hasIcons) }
+                .drawWithContent {
+                    drawContent()
+                    // The group owns all dividers. No first-row line or rule through the icon lane.
+                    val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
+                    for (row in rows.dropLast(1)) drawDivider(style, group.hasIcons, row.bottom)
+                }
+        ) {
+            CompositionLocalProvider(
+                LocalIsInCategory provides true,
+                LocalChannelGroup provides group,
+                LocalChannelLane provides null,
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+/** Lazy metadata comes from the complete data set, never from the visible/recycled rows. */
+@Composable
+internal fun ChannelCategorySegment(
+    first: Boolean,
+    last: Boolean,
+    hasIcons: Boolean,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val style = LocalSettingsStyle.current
+    val top = if (first) style.groupRadius else 0.dp
+    val bottom = if (last) style.groupRadius else 0.dp
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(top, top, bottom, bottom))
+            .background(style.groupFill)
+            .drawBehind { drawLane(style, hasIcons) }
+            .drawWithContent {
+                drawContent()
+                if (!last) drawDivider(style, hasIcons, size.height)
+            }
+    ) {
+        CompositionLocalProvider(
+            LocalIsInCategory provides true,
+            LocalChannelGroup provides null,
+            LocalChannelLane provides hasIcons,
+        ) {
+            content()
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLane(
+    style: SettingsStyle,
+    icons: Boolean,
+) {
+    val width =
+        (if (icons) style.channelLaneWidth else style.channelBandWidth)
+            .toPx()
+            .coerceAtMost(size.width)
+    val color =
+        channelLane(style.groupFill, style.control, style.summary, style.channelContrastFloor)
+    drawRect(
+        color,
+        Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f),
+        Size(width, size.height),
+    )
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDivider(
+    style: SettingsStyle,
+    icons: Boolean,
+    bottom: Float,
+) {
+    val start =
+        (if (icons) style.channelLaneWidth else style.channelBandWidth).toPx() +
+            style.channelContentGap.toPx()
+    val end = size.width - style.channelContentGap.toPx()
+    if (end <= start) return
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    val y = bottom - 0.5.dp.toPx()
+    drawLine(
+        style.groupLine,
+        Offset(if (rtl) size.width - start else start, y),
+        Offset(if (rtl) size.width - end else end, y),
+        strokeWidth = 1.dp.toPx(),
+    )
+}
