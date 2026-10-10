@@ -3,6 +3,7 @@
 package com.android.settingslib.widget
 
 import android.app.UiModeManager
+import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.Canvas
@@ -14,7 +15,9 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
+import android.util.SparseBooleanArray
 import android.util.TypedValue
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -34,12 +37,16 @@ object ChannelPreferenceRows {
         val top = view.paddingTop
         val bottom = view.paddingBottom
         val visible = view.visibility
-        val margin = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.marginEnd
+        val marginStart = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.marginStart
+        val marginEnd = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.marginEnd
         fun restore() {
             view.layoutParams = view.layoutParams.apply {
                 width = this@SavedView.width
                 height = this@SavedView.height
-                if (this is ViewGroup.MarginLayoutParams && margin != null) marginEnd = margin
+                if (this is ViewGroup.MarginLayoutParams) {
+                    marginStart?.let { this.marginStart = it }
+                    marginEnd?.let { this.marginEnd = it }
+                }
             }
             view.minimumWidth = minWidth
             view.minimumHeight = minHeight
@@ -53,11 +60,19 @@ object ChannelPreferenceRows {
         val tint = row.backgroundTintList
         val padding = intArrayOf(row.paddingStart, row.paddingTop, row.paddingEnd, row.paddingBottom)
         val clip = row.clipToOutline
+        var moved: View? = null
+        var movedIndex = 0
         fun restore() {
             row.background = background
             row.backgroundTintList = tint
             row.setPaddingRelative(padding[0], padding[1], padding[2], padding[3])
             row.clipToOutline = clip
+            moved?.let { view ->
+                (view.parent as? ViewGroup)?.let {
+                    it.removeView(view)
+                    it.addView(view, minOf(movedIndex, it.childCount))
+                }
+            }
             children.forEach { it.restore() }
         }
     }
@@ -69,10 +84,57 @@ object ChannelPreferenceRows {
         row.setTag(R.id.settingslib_channel_original, null)
     }
 
-    fun bind(holder: PreferenceViewHolder, position: Int, icons: Boolean,
-             hasIcon: Boolean, selected: Boolean) {
-        if (position == 0 || holder.itemView !is DrawableStateLayout) return
-        bindRow(holder, position, icons, hasIcon, selected, false)
+    private val iconSides = SparseBooleanArray()
+
+    /**
+     * Whether a preference layout puts its icon frame at the row's start. A row can end with
+     * its icon instead, as the volume sliders do. Measured once per layout, left to right, on
+     * an unbound copy.
+     */
+    @JvmStatic
+    fun iconLeads(context: Context, layout: Int): Boolean {
+        val known = iconSides.indexOfKey(layout)
+        if (known >= 0) return iconSides.valueAt(known)
+        return measureIconSide(context, layout).also { iconSides.put(layout, it) }
+    }
+
+    private fun measureIconSide(context: Context, layout: Int): Boolean {
+        val width = 1000
+        return try {
+            val sample = LayoutInflater.from(context).inflate(layout, null, false)
+            val frame = sample.findViewById<View>(androidx.preference.R.id.icon_frame)
+                ?: sample.findViewById(android.R.id.icon_frame) ?: return true
+            frame.visibility = View.VISIBLE
+            sample.layoutDirection = View.LAYOUT_DIRECTION_LTR
+            sample.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            sample.layout(0, 0, width, sample.measuredHeight)
+            var center = frame.width / 2f
+            var view: View? = frame
+            while (view != null && view !== sample) {
+                center += view.left
+                view = view.parent as? View
+            }
+            center < width / 2f
+        } catch (e: RuntimeException) {
+            // A layout that can't stand alone is taken to lead with its icon, as every row was.
+            true
+        }
+    }
+
+    /**
+     * The group's lane [trails] when its icons end their rows, as the volume sliders' do: it
+     * runs down the row's end, where those icons are, as a start lane does in a mirrored
+     * locale. [iconLeads] says which side the row's own icon frame is on; a frame on the
+     * other side from the lane keeps its place. A [hosted] row, a [ChannelLaneHost], draws
+     * its own lane and content inset.
+     */
+    fun bind(holder: PreferenceViewHolder, position: Int, icons: Boolean, trails: Boolean,
+             hasIcon: Boolean, selected: Boolean, iconLeads: Boolean, hosted: Boolean) {
+        if (position == 0) return
+        // Ordinary LinearLayout rows, such as the sliders, belong to the group as well: left
+        // out, they keep a card without the group's lane or band and its content inset.
+        bindRow(holder, position, icons, trails, hasIcon, selected, false, iconLeads, hosted)
     }
 
     /** Homepage glyphs are unplated by their owner before using the same group geometry. */
@@ -80,14 +142,16 @@ object ChannelPreferenceRows {
     fun bindHomepage(holder: PreferenceViewHolder, position: Int, icons: Boolean,
                      hasIcon: Boolean, selected: Boolean) {
         if (position == 0) return
-        bindRow(holder, position, icons, hasIcon, selected, true)
+        bindRow(holder, position, icons, false, hasIcon, selected, true, true, false)
     }
 
     private fun bindRow(holder: PreferenceViewHolder, position: Int, icons: Boolean,
-                        hasIcon: Boolean, selected: Boolean, homepage: Boolean) {
+                        trails: Boolean, hasIcon: Boolean, selected: Boolean, homepage: Boolean,
+                        iconLeads: Boolean, hosted: Boolean) {
         val row = holder.itemView
         val context = row.context
         val res = row.resources
+        val filament = res.getBoolean(R.bool.settingslib_filament_groups)
         fun dimen(id: Int) = res.getDimensionPixelSize(id)
         fun themeInset(attr: Int): Int {
             val value = TypedValue()
@@ -100,19 +164,38 @@ object ChannelPreferenceRows {
             else R.dimen.settingslib_channel_band_width)
         val gap = dimen(R.dimen.settingslib_channel_content_gap)
         val glyph = dimen(R.dimen.settingslib_channel_glyph_size)
-        val frame = holder.findViewById(androidx.preference.R.id.icon_frame)
-            ?: holder.findViewById(android.R.id.icon_frame)
-        val icon = holder.findViewById(android.R.id.icon) as? ImageView
-        row.setTag(R.id.settingslib_channel_original, Original(row,
-            listOfNotNull(frame, icon).distinct().map { SavedView(it) }))
+        val inLane = iconLeads != trails
+        val slot = (lane - glyph) / 2
+        // A trailing frame beside a start lane stays the layout's own. A start frame beside a
+        // trailing lane holds no icon, or the group's lane would lead.
+        val frame = if (!iconLeads && !trails) null
+            else holder.findViewById(androidx.preference.R.id.icon_frame)
+                ?: holder.findViewById(android.R.id.icon_frame)
+        val icon = if (!inLane) null else holder.findViewById(android.R.id.icon) as? ImageView
+        val original = Original(row, listOfNotNull(frame, icon).distinct().map { SavedView(it) })
+        row.setTag(R.id.settingslib_channel_original, original)
         if (frame != null) {
-            frame.visibility = if (icons) View.VISIBLE else View.GONE
+            frame.visibility = if (icons && inLane) View.VISIBLE else View.GONE
             frame.minimumWidth = glyph
             frame.minimumHeight = glyph
             frame.setPadding(0, 0, 0, 0)
             frame.layoutParams = frame.layoutParams.apply {
                 width = glyph
-                if (this is ViewGroup.MarginLayoutParams) marginEnd = (lane - glyph) / 2 + gap
+                if (this is ViewGroup.MarginLayoutParams) {
+                    if (trails) marginStart = slot + gap else marginEnd = slot + gap
+                }
+            }
+        }
+        // A control that leads its row, as a selector's radio does, would take the lane from
+        // the icon: the icon moves to the row's start and the control follows it.
+        val parent = frame?.parent as? ViewGroup
+        if (icons && iconLeads && parent != null && parent === row) {
+            val index = parent.indexOfChild(frame)
+            if ((0 until index).any { parent.getChildAt(it).visibility == View.VISIBLE }) {
+                original.moved = frame
+                original.movedIndex = index
+                parent.removeViewAt(index)
+                parent.addView(frame, 0)
             }
         }
         if (icons && icon != null) {
@@ -120,9 +203,10 @@ object ChannelPreferenceRows {
             icon.layoutParams = icon.layoutParams.apply { width = glyph; height = glyph }
             // Tint a copy of a vector glyph. Pushing the tint through the ImageView
             // sticks, and clearing it calls setTintList(null). A signal icon is a
-            // layer whose bars reject that and lose their own tint.
+            // layer whose bars reject that and lose their own tint. A trailing icon is
+            // swapped in place by its row, as a slider mutes, so it keeps its own tint.
             val source = icon.drawable
-            if (!homepage && source is android.graphics.drawable.VectorDrawable) {
+            if (!homepage && !trails && source is android.graphics.drawable.VectorDrawable) {
                 val normal = context.getColorStateList(R.color.settingslib_preference_icon_tint)
                 val copy = source.constantState?.newDrawable(res, context.theme)?.mutate()
                     ?: source.mutate()
@@ -132,7 +216,12 @@ object ChannelPreferenceRows {
                 icon.setImageDrawable(copy)
             }
         }
-        val contentStart = if (icons && frame != null) (lane - glyph) / 2 else lane + gap
+        val laneInset = when {
+            hosted -> if (trails) lane else 0
+            icons && frame != null && inLane -> slot
+            else -> lane + gap
+        }
+        val openInset = if (hosted) 0 else gap
         row.backgroundTintList = null
         row.clipToOutline = false
         val panel = context.getColor(R.color.settingslib_channel_panel)
@@ -149,26 +238,46 @@ object ChannelPreferenceRows {
             amount = (amount - 0.01f).coerceAtLeast(0f)
             laneColor = ColorUtils.blendARGB(panel, control, amount)
         }
-        val rtl = row.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val face = if (selected) context.getColor(R.color.settingslib_channel_active) else panel
         val radius = res.getDimension(R.dimen.settingslib_channel_group_radius)
         val line = context.getColor(R.color.settingslib_channel_line)
         val stroke = res.displayMetrics.density
-        fun segment(mask: Boolean) = Segment(position, rtl, outerStart.toFloat(),
+        // Resolve the actual glyph center at draw time: summaries can change row height,
+        // and some native layouts top-align the icon instead of centering it.
+        val iconRef = java.lang.ref.WeakReference(icon)
+        val rowRef = java.lang.ref.WeakReference(row)
+        val glyphCenter: () -> Float? = {
+            val target = iconRef.get()
+            val root = rowRef.get()
+            if (target == null || root == null || target.height == 0) null else {
+                var y = target.height / 2f
+                var view: View? = target
+                while (view != null && view !== root) {
+                    y += view.top - view.scrollY
+                    view = view.parent as? View
+                }
+                if (view === root) y else null
+            }
+        }
+        fun segment(mask: Boolean) = Segment(position, outerStart.toFloat(),
             outerEnd.toFloat(), lane.toFloat(), gap.toFloat(), radius, face, laneColor,
-            line, control, stroke, mask)
+            line, control, stroke, mask, filament, icons, trails, hasIcon, glyph.toFloat(),
+            glyphCenter)
         // Clearing the tint leaves mHasTintList set, so setBackground mutates this ripple.
         // The segment has to clone; a child with no constant state is reused while it
         // already belongs to the ripple, and that shared owner is the homepage flicker.
         row.background = RippleDrawable(context.getColorStateList(R.color.settingslib_channel_ripple),
             segment(false), segment(true))
-        row.setPaddingRelative(outerStart + contentStart, 0, outerEnd + gap, 0)
+        row.setPaddingRelative(outerStart + if (trails) openInset else laneInset, 0,
+            outerEnd + if (trails) laneInset else openInset, 0)
     }
 
     private class Segment(
-        val position: Int, val rtl: Boolean, val start: Float, val end: Float,
+        val position: Int, val start: Float, val end: Float,
         val lane: Float, val gap: Float, val radius: Float, val face: Int, val laneColor: Int,
         val line: Int, val control: Int, val stroke: Float, val mask: Boolean,
+        val filament: Boolean, val icons: Boolean, val trails: Boolean, val hasIcon: Boolean,
+        val glyph: Float, val glyphCenter: () -> Float?,
     ) : Drawable() {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val path = Path()
@@ -186,7 +295,12 @@ object ChannelPreferenceRows {
             return true
         }
         override fun getConstantState(): Drawable.ConstantState = SegmentState(this)
+        override fun onLayoutDirectionChanged(layoutDirection: Int) = true
         override fun draw(canvas: Canvas) {
+            // The row resolves its direction once attached, after it was bound; its background
+            // gets the resolved direction then.
+            val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val laneRight = rtl != trails
             rect.set(bounds.left + if (rtl) end else start, bounds.top.toFloat(),
                 bounds.right - if (rtl) start else end, bounds.bottom.toFloat())
             if (rect.width() <= 0 || rect.height() <= 0) return
@@ -205,15 +319,28 @@ object ChannelPreferenceRows {
             canvas.drawPath(path, paint)
             if (mask) return
             val save = canvas.save()
-            canvas.clipPath(path)
-            paint.color = laneColor
+            if (!filament) canvas.clipPath(path)
+            paint.color = if (filament) line else laneColor
             paint.alpha = drawAlpha
-            canvas.drawRect(if (rtl) rect.right - lane else rect.left, rect.top,
-                if (rtl) rect.right else rect.left + lane, rect.bottom, paint)
+            if (filament) {
+                val x = if (laneRight) rect.right - lane / 2 else rect.left + lane / 2
+                val y = glyphCenter()?.coerceIn(rect.top, rect.bottom) ?: rect.centerY()
+                val top = if (first && icons) y else rect.top
+                val bottom = if (last && icons) y else rect.bottom
+                paint.strokeWidth = stroke
+                if (hasIcon) {
+                    val halfSlot = glyph / 2 + 4 * stroke
+                    if (y - halfSlot > top) canvas.drawLine(x, top, x, y - halfSlot, paint)
+                    if (bottom > y + halfSlot) canvas.drawLine(x, y + halfSlot, x, bottom, paint)
+                } else canvas.drawLine(x, top, x, bottom, paint)
+            } else {
+                canvas.drawRect(if (laneRight) rect.right - lane else rect.left, rect.top,
+                    if (laneRight) rect.right else rect.left + lane, rect.bottom, paint)
+            }
             if (!last) {
                 paint.color = line
-                canvas.drawRect(rect.left + if (rtl) gap else lane + gap,
-                    rect.bottom - stroke, rect.right - if (rtl) lane + gap else gap,
+                canvas.drawRect(rect.left + if (laneRight) gap else lane + gap,
+                    rect.bottom - stroke, rect.right - if (laneRight) lane + gap else gap,
                     rect.bottom, paint)
             }
             if (state.contains(android.R.attr.state_focused) ||
@@ -234,7 +361,6 @@ object ChannelPreferenceRows {
     /** Snapshot so a ripple mutate clones the face instead of aliasing the live one. */
     private class SegmentState(segment: Segment) : Drawable.ConstantState() {
         private val position = segment.position
-        private val rtl = segment.rtl
         private val start = segment.start
         private val end = segment.end
         private val lane = segment.lane
@@ -246,13 +372,20 @@ object ChannelPreferenceRows {
         private val control = segment.control
         private val stroke = segment.stroke
         private val mask = segment.mask
+        private val filament = segment.filament
+        private val icons = segment.icons
+        private val trails = segment.trails
+        private val hasIcon = segment.hasIcon
+        private val glyph = segment.glyph
+        private val glyphCenter = segment.glyphCenter
         private val alpha = segment.drawAlpha
 
         override fun newDrawable(): Drawable = newDrawable(null)
 
         override fun newDrawable(res: Resources?): Drawable =
-            Segment(position, rtl, start, end, lane, gap, radius, face, laneColor,
-                line, control, stroke, mask).also { it.drawAlpha = alpha }
+            Segment(position, start, end, lane, gap, radius, face, laneColor,
+                line, control, stroke, mask, filament, icons, trails, hasIcon, glyph,
+                glyphCenter).also { it.drawAlpha = alpha }
 
         override fun getChangingConfigurations() = 0
     }

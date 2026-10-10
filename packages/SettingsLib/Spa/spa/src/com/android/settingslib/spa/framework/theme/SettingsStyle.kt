@@ -42,6 +42,8 @@ data class SettingsStyle(
     val groupDividerLine: Color = Color.Unspecified,
     val groupHighlight: Color = Color.Unspecified,
     val channel: Boolean = false,
+    val filament: Boolean = false,
+    val panel: Color = Color.Unspecified,
     val channelLaneWidth: Dp = 56.dp,
     val channelBandWidth: Dp = 6.dp,
     val channelContentGap: Dp = 16.dp,
@@ -76,6 +78,7 @@ data class SettingsStyle(
     val inset: Color = Color.Unspecified,
     val text: Color = Color.Unspecified,
     val disabledSurface: Color = Color.Unspecified,
+    val onDisabledSurface: Color = Color.Unspecified,
     val disabledTrack: Color = Color.Unspecified,
     val atmosButton: Color = Color.Unspecified,
     val atmosButtonEdge: Color = Color.Unspecified,
@@ -150,9 +153,12 @@ private fun Context.getSettingsStyle(): SettingsStyle {
     val alloy = trayEdge.alpha > 0f
     val buttonRadius = androidDp("alpha_style_expressive_button_radius", default.buttonRadius)
     val channel = localBool("settingslib_channel_groups")
+    val filament = localBool("settingslib_filament_groups")
     val contrast = getSystemService(android.app.UiModeManager::class.java)?.contrast ?: 0f
     return SettingsStyle(
         channel = channel,
+        filament = filament,
+        panel = if (channel) androidColor("alpha_role_panel") else Color.Unspecified,
         channelLaneWidth = localDp("settingslib_channel_lane_width", default.channelLaneWidth),
         channelBandWidth = localDp("settingslib_channel_band_width", default.channelBandWidth),
         channelContentGap = localDp("settingslib_channel_content_gap", default.channelContentGap),
@@ -174,7 +180,8 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         groupDividerInsetIcon =
             androidDp("alpha_style_group_divider_inset_icon", default.groupDividerInsetIcon),
         groupDividerInset = androidDp("alpha_style_group_divider_inset", default.groupDividerInset),
-        groupFill = if (channel) androidColor("alpha_role_panel") else if (glass) localColor("alpha_atmos_glass")
+        groupFill = if (filament) androidColor("alpha_role_page")
+            else if (channel) androidColor("alpha_role_panel") else if (glass) localColor("alpha_atmos_glass")
             else androidColor("alpha_choice_group_fill"),
         groupLine = if (glass) localColor("alpha_atmos_edge") else androidColor("alpha_role_line"),
         groupDividerLine = if (glass) localColor("alpha_atmos_divider") else Color.Unspecified,
@@ -203,6 +210,7 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         inset = androidColor("alpha_role_inset"),
         text = androidColor("alpha_role_text"),
         disabledSurface = androidColor("alpha_role_disabled_surface"),
+        onDisabledSurface = androidColor("alpha_role_on_disabled_surface"),
         disabledTrack = androidColor("alpha_role_disabled_track"),
         atmosButton = localColor("alpha_atmos_button"),
         atmosButtonEdge = localColor("alpha_atmos_button_edge"),

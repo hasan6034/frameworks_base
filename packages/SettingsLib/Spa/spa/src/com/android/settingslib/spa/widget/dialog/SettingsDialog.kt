@@ -54,11 +54,11 @@ fun SettingsDialogCard(
 ) {
     val style = LocalSettingsStyle.current
     Card(
-        modifier = Modifier.channelContainer(style, style.popupRadius, style.groupFill),
+        modifier = Modifier.channelContainer(style, style.popupRadius, style.panel),
         shape = LocalSettingsStyle.current.cornerOr(
             SettingsShape.CornerExtraLarge1, LocalSettingsStyle.current.popupRadius),
         colors = CardDefaults.cardColors(
-            containerColor = if (style.channel) style.groupFill else LocalSettingsStyle.current.atmosDialog
+            containerColor = if (style.channel) style.panel else LocalSettingsStyle.current.atmosDialog
                 .takeIf { it.alpha > 0f } ?: AlertDialogDefaults.containerColor,
         ),
     ) {

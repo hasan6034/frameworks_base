@@ -39,6 +39,17 @@ class PreferenceCategoryHeader @JvmOverloads constructor(
 
     override fun onFinishInflate() {
         super.onFinishInflate()
+        if (resources.getBoolean(R.bool.settingslib_filament_groups)) {
+            findViewById<TextView>(android.R.id.title)?.apply {
+                val density = resources.displayMetrics.density
+                val marker = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(context.getColor(R.color.settingslib_channel_control))
+                    setSize((20 * density).toInt(), (2 * density).toInt())
+                }
+                setCompoundDrawablesRelativeWithIntrinsicBounds(marker, null, null, null)
+                compoundDrawablePadding = (16 * density).toInt()
+            }
+        }
         if (mode == 0) return
         backgroundTintList = null
         background = null

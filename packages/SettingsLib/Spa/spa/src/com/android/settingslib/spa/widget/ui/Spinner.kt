@@ -119,11 +119,11 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
                 modifier =
                     Modifier
                         .channelContainer(LocalSettingsStyle.current,
-                            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.groupFill)
-                        .background(if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+                            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel)
+                        .background(if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.panel
                             else MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = SettingsSpace.extraSmall4),
-                containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+                containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.panel
                     else MenuDefaults.containerColor,
                 tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.TonalElevation,
                 shadowElevation = if (LocalSettingsStyle.current.channel) 0.dp else MenuDefaults.ShadowElevation,

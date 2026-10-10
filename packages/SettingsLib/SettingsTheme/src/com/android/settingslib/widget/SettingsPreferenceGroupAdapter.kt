@@ -66,6 +66,7 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
     private val mPreferenceGroup = preferenceGroup
     private var mItemPositionStates = intArrayOf()
     private var mChannelIconLanes = booleanArrayOf()
+    private var mChannelTrailingLanes = booleanArrayOf()
     private var mNormalPaddingStart = 0
     private var mGroupPaddingStart = 0
     private var mNormalPaddingEnd = 0
@@ -132,15 +133,24 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
             }
         }
         ChannelPreferenceRows.restore(holder)
+        // A row that lays itself out takes its group's lane before its content is bound. Its
+        // icon leads, so beside a trailing lane it has none.
+        val trails = mChannelTrailingLanes.getOrElse(position) { false }
+        (getItem(position) as? ChannelLaneHost)?.setChannelLane(
+            if (channelGroups() && (mItemPositionStates.getOrNull(position) ?: 0) != 0)
+                mChannelIconLanes.getOrElse(position) { false } && !trails else null)
         super.onBindViewHolder(holder, position)
 
         if (SettingsThemeHelper.isExpressiveTheme(holder.itemView.context)) {
             updateBackground(holder, position)
             applyStyleColors(holder, position)
             if (channelGroups() && mItemPositionStates.getOrNull(position) != 0) {
+                val preference = getItem(position)
                 ChannelPreferenceRows.bind(holder, mItemPositionStates.getOrElse(position) { 0 },
-                    mChannelIconLanes.getOrElse(position) { false },
-                    getItem(position)?.icon != null, activatesRow(holder, position))
+                    mChannelIconLanes.getOrElse(position) { false }, trails,
+                    if (trails) trailingIcon(preference) else leadingIcon(preference),
+                    activatesRow(holder, position), iconLeads(preference),
+                    preference is ChannelLaneHost)
             }
             (holder.itemView as? PreferenceCategoryHeader)?.bind(joinsCategory(position))
         }
@@ -151,6 +161,15 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
 
     private fun channelGroups() = mPreferenceGroup.context.resources.getBoolean(
         R.bool.settingslib_channel_groups)
+
+    private fun iconLeads(preference: Preference?) = preference == null ||
+        ChannelPreferenceRows.iconLeads(preference.context, preference.layoutResource)
+
+    private fun leadingIcon(preference: Preference?) =
+        preference?.icon != null && iconLeads(preference)
+
+    private fun trailingIcon(preference: Preference?) =
+        preference?.icon != null && !iconLeads(preference)
 
     override fun onPreferenceChange(preference: Preference) {
         super.onPreferenceChange(preference)
@@ -179,10 +198,18 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
                     else -> 0
                 }
             }.toIntArray()
-            val lanes = ChannelGroupPolicy.iconLanes(flags,
-                BooleanArray(itemCount) { getItem(it)?.icon != null })
-            val lanesChanged = !mChannelIconLanes.contentEquals(lanes)
+            // A group's lane runs on the side its icons are on: the start, or the end when
+            // every icon in the group ends its row, as the volume sliders' do.
+            val leading = ChannelGroupPolicy.iconLanes(flags,
+                BooleanArray(itemCount) { leadingIcon(getItem(it)) })
+            val trailing = ChannelGroupPolicy.iconLanes(flags,
+                BooleanArray(itemCount) { trailingIcon(getItem(it)) })
+            val lanes = BooleanArray(itemCount) { leading[it] || trailing[it] }
+            val trails = BooleanArray(itemCount) { !leading[it] && trailing[it] }
+            val lanesChanged = !mChannelIconLanes.contentEquals(lanes) ||
+                !mChannelTrailingLanes.contentEquals(trails)
             mChannelIconLanes = lanes
+            mChannelTrailingLanes = trails
             if (lanesChanged) notifyItemRangeChanged(0, itemCount)
             else notifyOnlyChangedItems(oldItemPositionStates, mItemPositionStates)
         } else if (categoryTabMode() != 0) {
@@ -422,9 +449,32 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
             val paddingTop = v.paddingTop
             val paddingBottom = v.paddingBottom
             v.setBackgroundResource(backgroundRes)
+            // A style's group background can pad wider than the group padding, as Alloy's rim
+            // does. A grouped row moves in by the difference: a group-padded row then matches a
+            // DrawableStateLayout row above, and a hosted Compose row's own inset follows.
+            val stylePadding = Rect()
+            if (takesStyleInset(position) &&
+                    v.resources.getBoolean(R.bool.alpha_style_applied) &&
+                    v.background?.getPadding(stylePadding) == true) {
+                v.setPadding(
+                    paddingStart + maxOf(0, stylePadding.left - mGroupPaddingStart),
+                    paddingTop,
+                    paddingEnd + maxOf(0, stylePadding.right - mGroupPaddingEnd),
+                    paddingBottom,
+                )
+                return
+            }
             // Restore the preserved vertical padding and apply the calculated horizontal padding.
             v.setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom)
         }
+    }
+
+    /** Rows inside a group's background; [getStartEndPadding] pads each side alike. */
+    private fun takesStyleInset(position: Int): Boolean {
+        val item = getItem(position)
+        return mItemPositionStates.getOrElse(position) { 0 } != 0 &&
+            item !is OnScreenWidgetMixin &&
+            !(item is NormalPaddingMixin && item is GroupSectionDividerMixin)
     }
 
     private fun getStartEndPadding(position: Int): Pair<Int, Int> {

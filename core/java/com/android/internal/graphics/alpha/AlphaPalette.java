@@ -348,6 +348,102 @@ public final class AlphaPalette {
     private static final int[] ACCENT_INDEXES = {
             CONTROL, CONTROL_ON_PAGE, COMPANION, STATUS, ACCENT3, ACTIVE};
 
+    /**
+     * Authored accent pairs, independent of the quiet surface sheets above. Each row is
+     * {stored choice key, light seed, dark seed}; the first two rows are the defaults.
+     * Keys retain every previously offered choice so an upgrade keeps the user's selection.
+     * The displayed swatch is resolved from the pair, never from the key. Both picker rows
+     * use the same pair: choosing a red as companion must not turn it into a pink.
+     *
+     * Hues follow the reference photographs and their sheets. Dusk keeps gentler blue,
+     * mauve and peach accents; its containers remain pastel. The four deliberately subdued
+     * palettes keep their original sheets and resolver path.
+     */
+    private static final int[][] DAHLIA_ACCENTS = {
+            {0xFF731A17, 0xFFC42024, 0xFFE92F32},
+            {0xFFA69C79, 0xFF5C5120, 0xFFB6A039},
+            {0xFFA50110, 0xFF9E0C28, 0xFFFF4860},
+            {0xFF72631A, 0xFF8D7000, 0xFFC4A400},
+            {0xFF352C00, 0xFF7D4816, 0xFFC47B2B}};
+    private static final int[][] TOMATO_ACCENTS = {
+            {0xFFC02813, 0xFFC02813, 0xFFF04A24},
+            {0xFF897D52, 0xFF6D761D, 0xFFACBD38},
+            {0xFF90344C, 0xFFB1285B, 0xFFE74F88},
+            {0xFF874F3F, 0xFFA04C24, 0xFFD77A3C},
+            {0xFF982718, 0xFF8F2013, 0xFFFF6B4A},
+            {0xFFF18A31, 0xFFC15A00, 0xFFF18A31}};
+    private static final int[][] SILHOUETTE_ACCENTS = {
+            {0xFF4C74A4, 0xFF275FAB, 0xFF398BDF},
+            {0xFF449CA4, 0xFF087D85, 0xFF21AFB8},
+            {0xFF7C9C8C, 0xFF36745D, 0xFF55B78E},
+            {0xFF003236, 0xFF00555C, 0xFF008D9A},
+            {0xFF243859, 0xFF273F83, 0xFF5474C7},
+            {0xFF4E72D5, 0xFF4E59C6, 0xFF7A81F5}};
+    private static final int[][] SUNSET_ACCENTS = {
+            {0xFFA7500E, 0xFFA66D00, 0xFFEBA612},
+            {0xFF194777, 0xFF0454B4, 0xFF268CF0},
+            {0xFF672D00, 0xFF854011, 0xFFD57624},
+            {0xFF806516, 0xFF897100, 0xFFC9AA12},
+            {0xFF392A00, 0xFF685518, 0xFFA48A31},
+            {0xFF3C8474, 0xFF247C68, 0xFF35AA8A}};
+    private static final int[][] SUMMER_ACCENTS = {
+            {0xFF285FAB, 0xFF285FAB, 0xFF248DED},
+            {0xFF35848C, 0xFF007A82, 0xFF12B7BE},
+            {0xFF003236, 0xFF00585E, 0xFF009699},
+            {0xFF004260, 0xFF00678C, 0xFF16ABD9},
+            {0xFF36507C, 0xFF344C9C, 0xFF617ED9}};
+    private static final int[][] EVERGREEN_ACCENTS = {
+            {0xFF145404, 0xFF246B0B, 0xFF73C92A},
+            {0xFF385C8C, 0xFF245CAA, 0xFF438DF0},
+            {0xFF6CAE1E, 0xFF4F7C08, 0xFF9CCD27},
+            {0xFF405F3A, 0xFF2E6240, 0xFF42A86C},
+            {0xFF0063B9, 0xFF007499, 0xFF17AFE5}};
+    private static final int[][] BLOSSOM_ACCENTS = {
+            {0xFF8C1E82, 0xFF9D218E, 0xFFD74ACB},
+            {0xFF5F4A32, 0xFF99552E, 0xFFDD894F},
+            {0xFFB16242, 0xFFB15247, 0xFFDE7668},
+            {0xFF9D6D30, 0xFF9D6D30, 0xFFD6A443},
+            {0xFF318383, 0xFF147A70, 0xFF37AD9F},
+            {0xFF74426B, 0xFF723F93, 0xFFA76CCD}};
+    private static final int[][] KALEIDOSCOPE_ACCENTS = {
+            {0xFF0055D8, 0xFF0055D8, 0xFF238DFF},
+            {0xFFA50000, 0xFFA50000, 0xFFFF3838},
+            {0xFF006EC8, 0xFF006EAA, 0xFF009DDC},
+            {0xFF00276C, 0xFF3645C6, 0xFF576FF8},
+            {0xFF8768FF, 0xFF693CCD, 0xFF9460FF},
+            {0xFFA51989, 0xFFA51989, 0xFFE14CCC}};
+    private static final int[][] DUSK_ACCENTS = {
+            {0xFF487C98, 0xFF276C90, 0xFF469FCC},
+            {0xFF8282A0, 0xFF755DA6, 0xFFAB83D8},
+            {0xFFB36046, 0xFFB36046, 0xFFE78B6B},
+            {0xFF006E76, 0xFF00787F, 0xFF37B3B8},
+            {0xFF0080AC, 0xFF005F82, 0xFF25ABD5},
+            {0xFF6F71B1, 0xFF555EB0, 0xFF8490DF}};
+
+    private static int[][] authoredAccents(String palette) {
+        switch (palette) {
+            case STYLE_DAHLIA: return DAHLIA_ACCENTS;
+            case STYLE_TOMATO: return TOMATO_ACCENTS;
+            case STYLE_SILHOUETTE: return SILHOUETTE_ACCENTS;
+            case STYLE_SUNSET: return SUNSET_ACCENTS;
+            case STYLE_SUMMER: return SUMMER_ACCENTS;
+            case STYLE_EVERGREEN: return EVERGREEN_ACCENTS;
+            case STYLE_BLOSSOM: return BLOSSOM_ACCENTS;
+            case STYLE_KALEIDOSCOPE: return KALEIDOSCOPE_ACCENTS;
+            case STYLE_DUSK: return DUSK_ACCENTS;
+            default: return null;
+        }
+    }
+
+    private static int pairedAccent(int[][] pairs, int stored, int defaultRow, boolean night) {
+        for (int[] pair : pairs) {
+            if (stored != 0 && (stored & 0xFFFFFF) == (pair[0] & 0xFFFFFF)) {
+                return pair[night ? 2 : 1];
+            }
+        }
+        return pairs[defaultRow][night ? 2 : 1];
+    }
+
     private AlphaPalette() {}
 
     public static final class Tokens {
@@ -476,22 +572,22 @@ public final class AlphaPalette {
     }
 
     /**
-     * Accent colors from this palette, shared by the primary and the secondary. A palette
-     * offers five or six when that many stay apart, and three or four when it does not.
-     * Empty for Monet.
-     *
-     * <p>The light sheet's control and companion are always included. Choosing either of those
-     * leaves that role on the authored sheet, night color included. The other entries are accent
-     * swatches from the sheet, or steps of those hues when the sheet has too few. Each one stays
-     * a different chip on both the primary and the secondary row, in light theme and in dark.
-     * Page, panel, track, ink and the derived error are not offered. A stored color outside
-     * this list does not recolor the preset.
+     * Persistent accent-choice keys, shared by primary and secondary; empty for Monet.
+     * Resolve a key to display its swatch: the key itself is not the appearance's color.
+     * Authored pairs offer five or six choices with the defaults first. Subdued palettes
+     * keep their generated fan of sheet hues. Unrecognized keys select the role default.
      */
     public static int[] accentTones(String style) {
         if (usesMonet(style)) {
             return new int[0];
         }
         final String palette = canonical(style);
+        final int[][] pairs = authoredAccents(palette);
+        if (pairs != null) {
+            final int[] tones = new int[pairs.length];
+            for (int i = 0; i < pairs.length; i++) tones[i] = pairs[i][0];
+            return tones;
+        }
         final int[] light = sheet(palette, false);
         final int[] dark = sheet(palette, true);
         final int[] lightBeds = lightAccentBeds(light);
@@ -515,13 +611,6 @@ public final class AlphaPalette {
                     extra.add(color);
                 }
             }
-        }
-        if (STYLE_KALEIDOSCOPE.equals(palette)) {
-            // Consider the former primary magenta, secondary blue and dark cyan after blue/red
-            // become the defaults. Only fills distinct in both appearances are offered.
-            extra.add(0xFFA51989);
-            extra.add(0xFF006EC8);
-            extra.add(0xFF08D5FC);
         }
         while (chosen.size() < ACCENT_TONE_MAX) {
             int best = 0;
@@ -561,20 +650,24 @@ public final class AlphaPalette {
         return tones;
     }
 
-    /** The light sheet's control. Choosing it leaves the primary on the authored sheet. */
+    /** Stable key of the authored primary default. Zero also selects this pair. */
     public static int defaultPrimaryTone(String style) {
         if (usesMonet(style)) {
             return 0;
         }
-        return 0xFF000000 | sheet(canonical(style), false)[CONTROL];
+        final int[][] pairs = authoredAccents(canonical(style));
+        return pairs != null ? pairs[0][0]
+                : 0xFF000000 | sheet(canonical(style), false)[CONTROL];
     }
 
-    /** The light sheet's companion. Choosing it leaves the secondary on the authored sheet. */
+    /** Stable key of the authored secondary default. Zero also selects this pair. */
     public static int defaultSecondaryTone(String style) {
         if (usesMonet(style)) {
             return 0;
         }
-        return 0xFF000000 | sheet(canonical(style), false)[COMPANION];
+        final int[][] pairs = authoredAccents(canonical(style));
+        return pairs != null ? pairs[1][0]
+                : 0xFF000000 | sheet(canonical(style), false)[COMPANION];
     }
 
     /** True when {@code color} is one of {@link #accentTones}. */
@@ -589,10 +682,10 @@ public final class AlphaPalette {
     }
 
     /**
-     * Complete the authored preset at the requested contrast. A primary or secondary replaces
-     * that role's seed only when {@link #accentTones} contains it and it is not the role's
-     * authored default. The primary then also replaces the page-control seed, so one choice
-     * owns both fills. Any other stored color leaves the sheet unchanged.
+     * Complete the preset at the requested contrast. Authored accent pairs share their
+     * appearance-specific seed on both picker rows. Subdued palettes retain their sheet
+     * defaults and generated choices. An unrecognized stored key selects the role default.
+     * Accent selection never changes the surface sheet.
      */
     public static Tokens resolve(String style, int primary, int secondary, boolean night,
             float contrast) {
@@ -600,27 +693,26 @@ public final class AlphaPalette {
         final int[] base = sheet(palette, night);
         final int[] light = sheet(palette, false);
         final int[] authored = Arrays.copyOf(base, base.length);
-        final int[] tones = accentTones(palette);
-        final int customPrimary = customAccent(tones, primary, defaultPrimaryTone(palette));
-        final int customSecondary = customAccent(tones, secondary, defaultSecondaryTone(palette));
-        if (customPrimary != 0) {
-            // A chosen Kaleidoscope red uses the sheet's vivid night red on either row, not
-            // the generic light-red seed mixed toward white into pink.
-            final int chosen = STYLE_KALEIDOSCOPE.equals(palette) && night
-                    && customPrimary == light[COMPANION] ? base[COMPANION] : customPrimary;
-            authored[CONTROL] = chosen;
-            authored[CONTROL_ON_PAGE] = chosen;
-        }
-        if (customSecondary != 0) {
-            final int chosen = STYLE_KALEIDOSCOPE.equals(palette) && night
-                    && customSecondary == light[CONTROL] ? base[CONTROL] : customSecondary;
-            authored[COMPANION] = chosen;
+        final int[][] pairs = authoredAccents(palette);
+        if (pairs != null) {
+            authored[CONTROL] = pairedAccent(pairs, primary, 0, night);
+            authored[CONTROL_ON_PAGE] = authored[CONTROL];
+            authored[COMPANION] = pairedAccent(pairs, secondary, 1, night);
+        } else {
+            final int[] tones = accentTones(palette);
+            final int customPrimary = customAccent(tones, primary, defaultPrimaryTone(palette));
+            final int customSecondary = customAccent(tones, secondary, defaultSecondaryTone(palette));
+            if (customPrimary != 0) {
+                authored[CONTROL] = customPrimary;
+                authored[CONTROL_ON_PAGE] = customPrimary;
+            }
+            if (customSecondary != 0) authored[COMPANION] = customSecondary;
         }
         final int lightPage = lightPage(light[PAGE]);
         final int page = night ? darkPage(authored[PAGE], lightPage) : lightPage;
         final int panel = panel(authored[PANEL], night);
         final int level = contrastLevel(contrast);
-        final int[] sheet = complete(authored, page, panel, night, level);
+        final int[] sheet = complete(authored, page, panel, night, level, pairs != null);
         final int onControl = sheet[ON_CONTROL];
         return new Tokens(
                 page,
@@ -639,9 +731,9 @@ public final class AlphaPalette {
                 sheet[COMPANION],
                 sheet[CONTROL_ON_PAGE],
                 sheet[CONTROL],
-                fit(sheet[CONTROL], new int[]{panel,
+                fitAccent(sheet[CONTROL], new int[]{panel,
                                 mix(panel, night ? 255 : 0, 20)},
-                        CONTROL_CONTRAST[level] + 0.5, LABEL_CONTRAST[level], 0),
+                        CONTROL_CONTRAST[level] + 0.5, LABEL_CONTRAST[level], pairs != null),
                 sheet[COMPANION],
                 sheet[STATUS],
                 panel,
@@ -1029,7 +1121,8 @@ public final class AlphaPalette {
     }
 
     /** Final 8-bit colors, solved against the surfaces that actually host them. */
-    private static int[] complete(int[] authored, int page, int panel, boolean night, int level) {
+    private static int[] complete(int[] authored, int page, int panel, boolean night,
+            int level, boolean chromaticAccents) {
         final int[] c = java.util.Arrays.copyOf(authored, 26);
         final double label = LABEL_CONTRAST[level];
         final double state = CONTROL_CONTRAST[level];
@@ -1045,12 +1138,12 @@ public final class AlphaPalette {
         c[BOUNDARY] = neutral(beds, state, night ? 160 : 90);
         c[LINE] = neutral(new int[]{page, panel}, 1.5 + level * 0.25, night ? 90 : 170);
         c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, SELECTED_CONTRAST, label, c[TEXT]);
-        c[CONTROL] = fit(authored[CONTROL], beds, state, label, 0);
+        c[CONTROL] = fitAccent(authored[CONTROL], beds, state, label, chromaticAccents);
         c[ON_CONTROL] = ink(c[CONTROL]);
-        c[CONTROL_ON_PAGE] = fit(authored[CONTROL_ON_PAGE], new int[]{page, panel},
-                state, label, 0);
+        c[CONTROL_ON_PAGE] = fitAccent(authored[CONTROL_ON_PAGE], new int[]{page, panel},
+                state, label, chromaticAccents);
         c[ON_CONTROL_ON_PAGE] = ink(c[CONTROL_ON_PAGE]);
-        c[COMPANION] = fit(authored[COMPANION], beds, state, label, 0);
+        c[COMPANION] = fitAccent(authored[COMPANION], beds, state, label, chromaticAccents);
         c[ON_COMPANION] = ink(c[COMPANION]);
         c[STATUS] = fit(authored[STATUS], new int[]{page, panel}, 1.3,
                 label, 0);
@@ -1165,6 +1258,33 @@ public final class AlphaPalette {
             if (night ? luminance <= 0.07 : luminance >= 0.45) return color;
         }
         throw new IllegalArgumentException("No inset surface");
+    }
+
+    /**
+     * Keep the authored accent when it clears both floors. Otherwise move its perceptual
+     * lightness, retaining hue and requesting its original chroma within the sRGB gamut.
+     * Mixing white into a dark red makes pink; changing lightness this way keeps it red.
+     * Neutral labels may switch between black and white. Surface and subdued-palette fitting
+     * deliberately retain the older solver. Higher accessibility contrast still wins.
+     */
+    private static int fitAccent(int seed, int[] backgrounds, double floor, double label,
+            boolean chromatic) {
+        if (!chromatic) return fit(seed, backgrounds, floor, label, 0);
+        if (clears(seed, backgrounds, floor)
+                && ColorUtils.calculateContrast(ink(seed), seed) >= label) return seed;
+        final Cam cam = Cam.fromInt(seed);
+        final float start = CamUtils.lstarFromInt(seed);
+        for (float delta = 0.5f; delta <= 100f; delta += 0.5f) {
+            for (int direction : new int[]{-1, 1}) {
+                final float lightness = start + direction * delta;
+                if (lightness < 0f || lightness > 100f) continue;
+                final int color = Cam.getInt(cam.getHue(), cam.getChroma(), lightness);
+                if (clears(color, backgrounds, floor)
+                        && ColorUtils.calculateContrast(ink(color), color) >= label) return color;
+            }
+        }
+        // Only pathological contrast/bed combinations reach the neutral endpoint search.
+        return fit(seed, backgrounds, floor, label, 0);
     }
 
     /**

@@ -70,6 +70,20 @@ internal class ChannelGroup {
 internal val LocalChannelGroup = staticCompositionLocalOf<ChannelGroup?> { null }
 internal val LocalChannelLane = staticCompositionLocalOf<Boolean?> { null }
 
+/**
+ * A preference in a native row of a native Channel group: its row takes the group's icon
+ * [lane], as in a [ChannelCategory], and leaves the face and the line to the native row.
+ */
+@Composable
+fun ChannelHostedRow(lane: Boolean, content: @Composable () -> Unit) {
+    if (!LocalSettingsStyle.current.channel) return content()
+    CompositionLocalProvider(
+        LocalIsInCategory provides true,
+        LocalChannelLane provides lane,
+        content = content,
+    )
+}
+
 /** Register only real row changes; equal reports cannot cause a recompose or idle redraw loop. */
 @Composable
 internal fun channelRow(icon: Boolean): Modifier {
@@ -101,9 +115,16 @@ internal fun ChannelCategory(
                     group.updateBounds()
                     hasContent = it.size.height > 0
                 }
-                .clip(RoundedCornerShape(style.groupRadius))
+                .then(if (style.filament) Modifier else Modifier.clip(RoundedCornerShape(style.groupRadius)))
                 .background(style.groupFill)
-                .drawBehind { drawLane(style, group.hasIcons) }
+                .drawBehind {
+                    if (style.filament) {
+                        val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
+                        val top = if (group.hasIcons) rows.firstOrNull()?.center?.y ?: 0f else 0f
+                        val bottom = if (group.hasIcons) rows.lastOrNull()?.center?.y ?: size.height else size.height
+                        drawFilament(style, group.hasIcons, top, bottom)
+                    } else drawLane(style, group.hasIcons)
+                }
                 .drawWithContent {
                     drawContent()
                     // The group owns all dividers. No first-row line or rule through the icon lane.
@@ -135,9 +156,14 @@ internal fun ChannelCategorySegment(
     val bottom = if (last) style.groupRadius else 0.dp
     Box(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(top, top, bottom, bottom))
+            .then(if (style.filament) Modifier else Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)))
             .background(style.groupFill)
-            .drawBehind { drawLane(style, hasIcons) }
+            .drawBehind {
+                if (style.filament) drawFilament(style, hasIcons,
+                    if (first && hasIcons) size.height / 2 else 0f,
+                    if (last && hasIcons) size.height / 2 else size.height)
+                else drawLane(style, hasIcons)
+            }
             .drawWithContent {
                 drawContent()
                 if (!last) drawDivider(style, hasIcons, size.height)
@@ -188,4 +214,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDivider(
         Offset(if (rtl) size.width - end else end, y),
         strokeWidth = 1.dp.toPx(),
     )
+}
+
+/** One shared line; each real icon slot paints its page-colored interruption above it. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilament(
+    style: SettingsStyle, icons: Boolean, top: Float, bottom: Float,
+) {
+    val lane = (if (icons) style.channelLaneWidth else style.channelBandWidth).toPx()
+    val x = if (layoutDirection == LayoutDirection.Rtl) size.width - lane / 2 else lane / 2
+    drawLine(style.groupLine, Offset(x, top), Offset(x, bottom), strokeWidth = 1.dp.toPx())
 }

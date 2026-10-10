@@ -20,6 +20,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +61,17 @@ import com.android.settingslib.spa.widget.preference.PreferenceModel
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CategoryTitle(title: String) {
+    val style = LocalSettingsStyle.current
+    if (style.filament) {
+        Row(Modifier.padding(start = SettingsSpace.extraSmall4, end = SettingsSpace.extraSmall4,
+                top = SettingsSpace.small3, bottom = SettingsSpace.extraSmall4),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(20.dp, 2.dp).background(style.control))
+            Text(title, modifier = Modifier.padding(start = 16.dp), color = style.summary,
+                style = MaterialTheme.typography.labelLarge)
+        }
+        return
+    }
     Text(
         text = title,
         modifier =

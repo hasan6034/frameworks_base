@@ -5,6 +5,8 @@ package com.android.settingslib.spa.framework.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +41,7 @@ internal fun channelLane(face: Color, accent: Color, ink: Color, floor: Double):
 /** Container band only. Draw after a Material Surface, which paints its own opaque face. */
 internal fun Modifier.channelContainer(style: SettingsStyle, radius: Dp, face: Color): Modifier {
     if (!style.channel) return this
+    if (style.filament) return border(1.dp, style.groupLine, RoundedCornerShape(radius))
     val lane = channelLane(face, style.control, style.summary, style.channelContrastFloor)
     return clip(RoundedCornerShape(radius)).drawWithContent {
         drawContent()

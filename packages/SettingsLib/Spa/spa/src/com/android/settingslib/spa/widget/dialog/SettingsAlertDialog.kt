@@ -101,10 +101,10 @@ private fun AlertDialogPresenter.SettingsAlertDialog(
         onDismissRequest = ::close,
         modifier = Modifier.width(getDialogWidth()).channelContainer(
             LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
-            LocalSettingsStyle.current.groupFill),
+            LocalSettingsStyle.current.panel),
         shape = if (LocalSettingsStyle.current.channel)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
-        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.groupFill
+        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.panel
             else AlertDialogDefaults.containerColor,
         tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else AlertDialogDefaults.TonalElevation,
         titleContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.text

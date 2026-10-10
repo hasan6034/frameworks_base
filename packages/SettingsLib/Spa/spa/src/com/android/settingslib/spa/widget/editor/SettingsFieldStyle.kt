@@ -15,6 +15,8 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -114,6 +116,29 @@ internal fun SettingsOutlinedField(
             keyboardOptions = keyboardOptions,
             singleLine = singleLine,
             shape = shape,
+        )
+        return
+    }
+    if (style.filament) {
+        TextField(
+            value = value, onValueChange = onValueChange,
+            modifier = modifier.semantics { if (errorMessage != null) error(errorMessage) },
+            enabled = enabled, readOnly = readOnly, label = label, placeholder = placeholder,
+            trailingIcon = trailingIcon, supportingText = supportingText, isError = isError,
+            visualTransformation = visualTransformation, keyboardOptions = keyboardOptions,
+            singleLine = singleLine,
+            shape = RoundedCornerShape(topStart = style.faceRadius, topEnd = style.faceRadius),
+            colors = TextFieldDefaults.colors(
+                focusedTextColor = style.text, unfocusedTextColor = style.text,
+                errorTextColor = style.text,
+                focusedContainerColor = style.panel, unfocusedContainerColor = style.panel,
+                errorContainerColor = style.panel, disabledContainerColor = style.disabledSurface,
+                disabledTextColor = style.onDisabledSurface, disabledLabelColor = style.onDisabledSurface,
+                disabledIndicatorColor = style.disabledTrack,
+                focusedIndicatorColor = style.control, unfocusedIndicatorColor = style.boundary,
+                focusedLabelColor = style.control, unfocusedLabelColor = style.summary,
+                cursorColor = style.control,
+            ),
         )
         return
     }

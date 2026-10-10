@@ -16,6 +16,8 @@
 
 package com.android.settingslib.spa.widget.preference
 
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -121,9 +123,14 @@ internal fun BaseLayout(
         val alphaModifier = Modifier.alphaForEnabled(enabled())
         if (channel) {
             if (channelLane) {
-                Box(alphaModifier.width(style.channelLaneWidth), contentAlignment = Alignment.Center) {
-                    if (icon != null) Box(Modifier.size(style.channelGlyphSize)) {
-                        CompositionLocalProvider(LocalContentColor provides style.text) { icon() }
+                Box((if (style.filament) Modifier else alphaModifier).width(style.channelLaneWidth),
+                    contentAlignment = Alignment.Center) {
+                    if (icon != null) Box(Modifier
+                        .then(if (style.filament) Modifier.background(style.page).padding(4.dp) else Modifier)
+                        .size(style.channelGlyphSize)) {
+                        CompositionLocalProvider(LocalContentColor provides style.text) {
+                            Box(if (style.filament) alphaModifier else Modifier) { icon() }
+                        }
                     }
                 }
                 Spacer(Modifier.width(style.channelContentGap))
