@@ -84,6 +84,8 @@ fun LazyCategory(
         }
     }
     val tabbed = isSpaExpressiveEnabled && style.categoryTab != 0
+    // Dashboard's group is one edged card, which the panel draws segment by segment.
+    val carded = isSpaExpressiveEnabled && style.dashboard
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding =
@@ -93,7 +95,8 @@ fun LazyCategory(
                 end = SettingsSpace.small1,
                 bottom = bottomPadding,
             ),
-        verticalArrangement = Arrangement.spacedBy(if (style.channel) 0.dp else if (tabbed) style.groupGap else SettingsSpace.extraSmall1),
+        verticalArrangement = Arrangement.spacedBy(if (style.channel) 0.dp
+            else if (tabbed || carded) style.groupGap else SettingsSpace.extraSmall1),
         state = state,
     ) {
         item(contentType = "header") { header() }
@@ -121,14 +124,14 @@ fun LazyCategory(
             val isFirstInGroup = index == 0 || groupTitles.current != groupTitles.previous
             val isLastInGroup = index == count - 1 || groupTitles.current != groupTitles.next
 
-            if (tabbed) {
+            if (tabbed || carded) {
                 Column(Modifier.padding(top = if (isFirstInGroup) SettingsSpace.small1
                         else 0.dp)) {
                     if (isFirstInGroup) groupTitles.current?.takeIf { it.isNotEmpty() }?.let {
-                        CategoryTab(it)
+                        if (tabbed) CategoryTab(it) else CategoryTitle(it)
                     }
                     CategoryPanel(isFirstInGroup, isLastInGroup,
-                        hasTitle = !groupTitles.current.isNullOrEmpty()) {
+                        hasTitle = tabbed && !groupTitles.current.isNullOrEmpty()) {
                         CompositionLocalProvider(LocalIsInCategory provides true) { content(index) }
                     }
                 }

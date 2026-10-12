@@ -401,8 +401,9 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
                 parent.context.getColor(R.color.settingslib_preference_row_divider_color)
             dividerPaint.color = line
             // The color stays opaque. Terrace's category outline reads it. The stroke
-            // itself is a little translucent.
-            dividerPaint.alpha = Color.alpha(line) * 7 / 10
+            // takes the style's opacity.
+            dividerPaint.alpha = (Color.alpha(line) *
+                res.getFloat(R.dimen.settingslib_preference_row_divider_alpha)).roundToInt()
             val insetIcon = res.getDimension(R.dimen.settingslib_preference_divider_inset_icon)
             val inset = res.getDimension(R.dimen.settingslib_preference_divider_inset)
             val rtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -433,8 +434,9 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
                             else iconMid < child.width / 2f
                         // Subpages keep the fixed icon inset. The homepage icon column is
                         // wider, so its line starts at the column when that runs past 56dp.
+                        // A style whose line spans the row (an inset of 0) spans it there too.
                         var clear = insetIcon
-                        if (homepage != null) {
+                        if (homepage != null && insetIcon > 0f) {
                             val pastIcon = if (onStart) {
                                 if (rtl) child.width - paddingStart - iconStart
                                 else iconEnd - paddingStart

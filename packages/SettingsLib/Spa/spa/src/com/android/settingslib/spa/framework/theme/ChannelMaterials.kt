@@ -38,8 +38,12 @@ internal fun channelLane(face: Color, accent: Color, ink: Color, floor: Double):
     return face
 }
 
-/** Container band only. Draw after a Material Surface, which paints its own opaque face. */
+/**
+ * Container band only. Draw after a Material Surface, which paints its own opaque face.
+ * Dashboard's containers are edged like its cards.
+ */
 internal fun Modifier.channelContainer(style: SettingsStyle, radius: Dp, face: Color): Modifier {
+    if (style.dashboard) return border(1.dp, style.groupEdge, RoundedCornerShape(radius))
     if (!style.channel) return this
     if (style.filament) return border(1.dp, style.groupLine, RoundedCornerShape(radius))
     val lane = channelLane(face, style.control, style.summary, style.channelContrastFloor)

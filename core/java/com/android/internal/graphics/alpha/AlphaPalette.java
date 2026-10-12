@@ -19,8 +19,8 @@ import java.util.Arrays;
 
 /**
  * Alpha color tokens. Dahlia, Tomato, Storm, Silhouette, Sunset, Summer, Evergreen,
- * Snowflake, Blossom, Misty, Dandelion, Kaleidoscope, and Dusk use this palette. Monet does
- * not.
+ * Snowflake, Blossom, Misty, Dandelion, Kaleidoscope, Dusk, and Dashboard use this palette.
+ * Monet does not.
  *
  * <p>Authored sheets anchor each palette. Completion pairs neutral foregrounds and controls
  * against their final surfaces at the system contrast level. A stored primary or secondary
@@ -30,6 +30,10 @@ import java.util.Arrays;
  * Text on that control stays black or white.
  * The page and the panel stay within bounds: the page near white or near black, the panel a
  * light or dark tone that is not saturated. A swatch outside them keeps its hue and moves inside.
+ *
+ * <p>Dashboard is pinned: it is a design study's colors as drawn. Its surfaces and edge hold at
+ * every contrast level, and its inks, divider and accents at standard contrast. Higher contrast
+ * completes the inks and accents against those surfaces, as for any sheet.
  *
  * <p>{@link #STYLE_GENTLE}, {@link #STYLE_PALE}, {@link #STYLE_HYBRID}, and {@link #STYLE_VIVID}
  * are retired ids. Reads of them resolve as Storm, Storm, Silhouette, and Tomato.
@@ -57,6 +61,7 @@ public final class AlphaPalette {
     public static final String STYLE_DANDELION = "alpha_dandelion";
     public static final String STYLE_KALEIDOSCOPE = "alpha_kaleidoscope";
     public static final String STYLE_DUSK = "alpha_dusk";
+    public static final String STYLE_DASHBOARD = "alpha_dashboard";
     public static final String STYLE_MONET = "monet";
 
     /** Retired. Reads as {@link #STYLE_STORM}. */
@@ -80,7 +85,8 @@ public final class AlphaPalette {
      */
     public static final String[] THEME_ROLES = {
             "alpha_page", "alpha_panel", "alpha_active", "alpha_on_active", "alpha_inset",
-            "alpha_track", "alpha_line", "alpha_boundary", "alpha_text", "alpha_action_text",
+            "alpha_track", "alpha_line", "alpha_edge", "alpha_boundary", "alpha_text",
+            "alpha_action_text",
             "alpha_category_title", "alpha_sub",
             "alpha_disabled", "alpha_control", "alpha_control_on_page",
             "alpha_control_on_highlighted_panel", "alpha_on_control",
@@ -274,6 +280,21 @@ public final class AlphaPalette {
             0xFFFEC2B0, 0xFFFBC7B9, INK_DARK, 0xFFAAE6E6, INK_DARK,
             0xFFE4A3A3, INK_DARK, INK_LIGHT, 0xFFFBC7B9, 0xFF64C8D2, 0};
 
+    // The dashboard study (design/settings-dashboard-materials-2026-10-11), pinned: page, cards,
+    // fields and plates, ink, sub, the row divider, accent and its label, companion and success.
+    // The selected row starts from the study's accent tint on a card; track, boundary and error
+    // are completed as for any sheet. The study has no third hue, so accent3 is the companion.
+    private static final int[] DASHBOARD_LIGHT = {
+            0xFFF5F7FB, 0xFFFFFFFF, 0xFFEDF2F8, 0xFFDDE6F2, 0xFFCCCCCC, 0xFF9DAAB5, 0xFFD2DBE2,
+            0xFF245CAA, 0xFF245CAA, 0xFFFFFFFF, 0xFF654FA1, INK_LIGHT,
+            0xFF176947, INK_LIGHT, 0xFF17212A, 0xFF52606D, 0xFF654FA1, 0};
+    private static final int[] DASHBOARD_DARK = {
+            0xFF0D1318, 0xFF18212A, 0xFF202C36, 0xFF27374C, 0xFF303030, 0xFF3A4650, 0xFF2A343C,
+            0xFF75A9FF, 0xFF75A9FF, 0xFF09213E, 0xFFA990FF, INK_DARK,
+            0xFF75DDB9, INK_DARK, 0xFFF0F4F7, 0xFFBEC7D0, 0xFFA990FF, 0};
+    /** The study's card perimeter, light and dark. Decorative: it has no contrast floor. */
+    private static final int[] DASHBOARD_EDGE = {0xFF9DAAB5, 0xFF3A4650};
+
     private static final int DISABLED = 18;
     private static final int ON_ACTIVE = 19;
     private static final int ON_CONTROL_ON_PAGE = 20;
@@ -282,6 +303,9 @@ public final class AlphaPalette {
     private static final int ON_DISABLED_SURFACE = 23;
     private static final int DISABLED_TRACK = 24;
     private static final int ON_DISABLED_TRACK = 25;
+    /** A pinned sheet keeps these as drawn at standard contrast. */
+    private static final int[] PINNED_INKS = {
+            TEXT, SUB, LINE, CONTROL, CONTROL_ON_PAGE, COMPANION, STATUS};
 
     private static final double[] LABEL_CONTRAST = {4.5, 5.5, 7.0};
     /** Disabled labels read at this contrast on the page and on the panel. */
@@ -293,6 +317,11 @@ public final class AlphaPalette {
      * palette's side of the panel at high contrast, and flipped it to near white or near black.
      */
     public static final double SELECTED_CONTRAST = 1.5;
+    /**
+     * A container's perimeter against the page and the panel: a step firmer than the divider.
+     * Decorative, so it has no label or control floor.
+     */
+    private static final double EDGE_CONTRAST = 1.8;
     /**
      * A sheet's light ground at least this light and no more tinted than this is near white as
      * it stands: the loosest are Sunset's #D7DCC8 (L* 86.9) and Summer's #D9E9EF (chroma 11.8).
@@ -419,6 +448,10 @@ public final class AlphaPalette {
             {0xFF006E76, 0xFF00787F, 0xFF37B3B8},
             {0xFF0080AC, 0xFF005F82, 0xFF25ABD5},
             {0xFF6F71B1, 0xFF555EB0, 0xFF8490DF}};
+    // Only the study's accent and companion until the pairs are tuned for this palette.
+    private static final int[][] DASHBOARD_ACCENTS = {
+            {0xFF245CAA, 0xFF245CAA, 0xFF75A9FF},
+            {0xFF654FA1, 0xFF654FA1, 0xFFA990FF}};
 
     private static int[][] authoredAccents(String palette) {
         switch (palette) {
@@ -431,6 +464,7 @@ public final class AlphaPalette {
             case STYLE_BLOSSOM: return BLOSSOM_ACCENTS;
             case STYLE_KALEIDOSCOPE: return KALEIDOSCOPE_ACCENTS;
             case STYLE_DUSK: return DUSK_ACCENTS;
+            case STYLE_DASHBOARD: return DASHBOARD_ACCENTS;
             default: return null;
         }
     }
@@ -456,6 +490,8 @@ public final class AlphaPalette {
         /** Disabled labels and glyphs. A gray, not a sheet swatch. */
         public final int disabled;
         public final int divider;
+        /** A container's perimeter. */
+        public final int edge;
         public final int boundary;
         public final int track;
         public final int onActive;
@@ -509,7 +545,7 @@ public final class AlphaPalette {
                 int onStatusChip, int primaryChip, int onPrimaryChip, int error, int onError,
                 int accent3, double labelContrast, int onActive, int onControlOnPage,
                 int onTrack, int disabledSurface, int onDisabledSurface, int disabledTrack,
-                int onDisabledTrack, int disabledControl) {
+                int onDisabledTrack, int disabledControl, int edge) {
             this.page = page;
             this.panel = panel;
             this.inset = inset;
@@ -517,6 +553,7 @@ public final class AlphaPalette {
             this.secondary = secondary;
             this.disabled = disabled;
             this.divider = divider;
+            this.edge = edge;
             this.boundary = boundary;
             this.track = track;
             this.onActive = onActive;
@@ -708,11 +745,18 @@ public final class AlphaPalette {
             }
             if (customSecondary != 0) authored[COMPANION] = customSecondary;
         }
+        final boolean pinned = STYLE_DASHBOARD.equals(palette);
         final int lightPage = lightPage(light[PAGE]);
-        final int page = night ? darkPage(authored[PAGE], lightPage) : lightPage;
-        final int panel = panel(authored[PANEL], night);
+        final int page = pinned ? authored[PAGE]
+                : night ? darkPage(authored[PAGE], lightPage) : lightPage;
+        final int panel = pinned ? authored[PANEL] : panel(authored[PANEL], night);
         final int level = contrastLevel(contrast);
-        final int[] sheet = complete(authored, page, panel, night, level, pairs != null);
+        final int[] sheet = complete(authored, page, panel, night, level, pairs != null, pinned);
+        if (pinned && level == 0) {
+            // The drawn label belongs to the drawn accent; a chosen companion keeps its ink.
+            if (sheet[CONTROL] == base[CONTROL]) sheet[ON_CONTROL] = base[ON_CONTROL];
+            if (sheet[CONTROL_ON_PAGE] == base[CONTROL]) sheet[ON_CONTROL_ON_PAGE] = base[ON_CONTROL];
+        }
         final int onControl = sheet[ON_CONTROL];
         return new Tokens(
                 page,
@@ -749,7 +793,10 @@ public final class AlphaPalette {
                 sheet[ON_TRACK], sheet[DISABLED_SURFACE], sheet[ON_DISABLED_SURFACE],
                 sheet[DISABLED_TRACK], sheet[ON_DISABLED_TRACK],
                 neutral(new int[]{sheet[DISABLED_TRACK]}, 1.5 + level * 0.1,
-                        night ? 88 : 158));
+                        night ? 88 : 158),
+                pinned ? DASHBOARD_EDGE[night ? 1 : 0]
+                        : neutral(new int[]{page, panel}, EDGE_CONTRAST + level * 0.25,
+                                night ? 100 : 160));
     }
 
     /**
@@ -797,6 +844,8 @@ public final class AlphaPalette {
                 return night ? KALEIDOSCOPE_DARK : KALEIDOSCOPE_LIGHT;
             case STYLE_DUSK:
                 return night ? DUSK_DARK : DUSK_LIGHT;
+            case STYLE_DASHBOARD:
+                return night ? DASHBOARD_DARK : DASHBOARD_LIGHT;
             default:
                 return night ? TOMATO_DARK : TOMATO_LIGHT;
         }
@@ -1120,16 +1169,19 @@ public final class AlphaPalette {
                 Math.max(minLstar, Math.min(lstar, maxLstar)));
     }
 
-    /** Final 8-bit colors, solved against the surfaces that actually host them. */
+    /**
+     * Final 8-bit colors, solved against the surfaces that actually host them. A pinned sheet's
+     * inset is its own, and at standard contrast its inks and accents are as drawn.
+     */
     private static int[] complete(int[] authored, int page, int panel, boolean night,
-            int level, boolean chromaticAccents) {
+            int level, boolean chromaticAccents, boolean pinned) {
         final int[] c = java.util.Arrays.copyOf(authored, 26);
         final double label = LABEL_CONTRAST[level];
         final double state = CONTROL_CONTRAST[level];
         c[PAGE] = page;
         c[PANEL] = panel;
         // Keep authored inset hue, but remove mid-tone beds that swallow controls and text.
-        c[INSET] = inset(authored[INSET], night);
+        c[INSET] = pinned ? authored[INSET] : inset(authored[INSET], night);
         // Track hue must not compete with the progress/control hue.
         c[TRACK] = night ? 0xFF303030 : 0xFFCCCCCC;
         final int[] beds = {page, panel, c[INSET], c[TRACK]};
@@ -1157,6 +1209,15 @@ public final class AlphaPalette {
                 night ? 170 : 110);
         c[ON_DISABLED_TRACK] = neutral(new int[]{c[DISABLED_TRACK], page, panel},
                 Math.max(label, state), night ? 170 : 110);
+        if (pinned && level == 0) {
+            for (int index : PINNED_INKS) c[index] = authored[index];
+            c[ON_ACTIVE] = c[TEXT];
+            c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, SELECTED_CONTRAST, label, c[TEXT]);
+            c[ON_CONTROL] = ink(c[CONTROL]);
+            c[ON_CONTROL_ON_PAGE] = ink(c[CONTROL_ON_PAGE]);
+            c[ON_COMPANION] = ink(c[COMPANION]);
+            c[ON_STATUS] = ink(c[STATUS]);
+        }
         return c;
     }
 
@@ -1358,6 +1419,8 @@ public final class AlphaPalette {
                 return tokens.track;
             case "line":
                 return tokens.divider;
+            case "edge":
+                return tokens.edge;
             case "boundary":
                 return tokens.boundary;
             case "category_title":

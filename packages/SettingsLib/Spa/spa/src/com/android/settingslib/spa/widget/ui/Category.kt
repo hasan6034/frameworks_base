@@ -152,7 +152,8 @@ fun Category(
                             .thenIf(style.groupBorder > 0.dp) {
                                 Modifier.border(
                                     style.groupBorder,
-                                    if (style.alloy) style.alloyTrayEdge else groupLine,
+                                    if (style.alloy) style.alloyTrayEdge
+                                    else style.groupEdge.takeOrElse { groupLine },
                                     groupShape,
                                 )
                             }.thenIf(style.glass) {

@@ -6,7 +6,8 @@
 package com.android.internal.graphics.alpha;
 
 /** Outer-corner policy shared by object styles, independent of their materials and colors.
- * Native keeps each style's current geometry; the other presets choose shared corners.
+ * Native keeps each style's current geometry; the other presets choose shared corners. Under
+ * Native, Dashboard draws its study's corners: see {@link #radiusDp(String, int, String)}.
  * @hide
  */
 public final class AlphaShapePolicy {
@@ -51,6 +52,10 @@ public final class AlphaShapePolicy {
     private static final int[] SOFT_DP = {24, 16, 32, 20, 99, 99};
     private static final int[] ROUND_DP = {32, 99, 40, 28, 99, 99};
     private static final int[] ADAPTIVE_DP = {20, 99, 28, 14, 99, 99};
+    // The settings dashboard study's 14px card, 10px plate and 11px search field, at the ×1.4
+    // its type and touch targets take. It draws no button, dialog, tooltip or bar corner.
+    private static final int[] DASHBOARD_NATIVE_DP = {20, 12, 32, 14, 28, 28};
+    private static final int DASHBOARD_NATIVE_SEARCH = 15;
 
     private AlphaShapePolicy() {}
 
@@ -67,6 +72,22 @@ public final class AlphaShapePolicy {
 
     public static String resourceName(int index) {
         return RESOURCES[index];
+    }
+
+    /**
+     * As {@link #radiusDp(String, int)} for the style overlay {@code style}. Under Native,
+     * Dashboard takes its own group, control and search corners; its search field is less round
+     * than its cards. Every other preset is shared.
+     */
+    public static int radiusDp(String policy, int index, String style) {
+        if (!AlphaThemeSettings.STYLE_DASHBOARD.equals(style)
+                || !NATIVE.equals(knownName(policy))
+                || index == SWITCH_TRACK || index == SWITCH_THUMB) {
+            return radiusDp(policy, index);
+        }
+        if (index == GROUP_FILL) return DASHBOARD_NATIVE_DP[GROUP] - 1;
+        if (index == SEARCH) return DASHBOARD_NATIVE_SEARCH;
+        return DASHBOARD_NATIVE_DP[index];
     }
 
     public static int radiusDp(String policy, int index) {

@@ -126,7 +126,9 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
     val fill = if (style.alloy) style.alloyTray
         else style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
     val line = if (style.alloy) style.alloyTrayEdge
-        else style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+        else style.groupEdge.takeOrElse {
+            style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+        }
     // Glass rows paint their own coat, so the panel must not paint a second one.
     val face = if (style.glass) Modifier.clip(shape) else Modifier.clip(shape).background(fill)
     return face.drawWithContent {

@@ -87,10 +87,12 @@ fun SettingsCardContent(
 ) {
     val style = LocalSettingsStyle.current
     val face = containerColor.takeOrElse {
-        if (style.channel) style.card else MaterialTheme.colorScheme.surface
+        if (style.dashboard) style.panel
+        else if (style.channel) style.card else MaterialTheme.colorScheme.surface
     }
     Card(
-        shape = if (style.channel) androidx.compose.foundation.shape.RoundedCornerShape(style.cardRadius)
+        shape = if (style.paintsContainers)
+            androidx.compose.foundation.shape.RoundedCornerShape(style.cardRadius)
             else CornerExtraSmall2,
         colors = CardDefaults.cardColors(
             containerColor = face,

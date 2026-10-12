@@ -13865,7 +13865,8 @@ public final class Settings {
          * {@code alpha_silhouette}, {@code alpha_sunset}, {@code alpha_summer},
          * {@code alpha_evergreen}, {@code alpha_snowflake}, {@code alpha_blossom},
          * {@code alpha_misty}, {@code alpha_dandelion}, {@code alpha_kaleidoscope},
-         * {@code alpha_dusk}) are fixed sheets and do not run Monet color generation.
+         * {@code alpha_dusk}, {@code alpha_dashboard}) are fixed sheets and do not run Monet
+         * color generation.
          * Retired {@code alpha_gentle} and {@code alpha_pale} read as Storm,
          * {@code alpha_hybrid} as Silhouette, and {@code alpha_vivid} as Tomato.
          * {@code monet} runs the Monet engine and its own theme styles.

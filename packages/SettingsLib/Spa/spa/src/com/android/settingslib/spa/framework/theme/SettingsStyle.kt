@@ -43,6 +43,10 @@ data class SettingsStyle(
     val groupHighlight: Color = Color.Unspecified,
     val channel: Boolean = false,
     val filament: Boolean = false,
+    /** Dashboard: groups and containers are edged cards on the panel, without Channel's lanes. */
+    val dashboard: Boolean = false,
+    /** The group perimeter, where it isn't the hairline between rows. */
+    val groupEdge: Color = Color.Unspecified,
     val panel: Color = Color.Unspecified,
     val channelLaneWidth: Dp = 56.dp,
     val channelBandWidth: Dp = 6.dp,
@@ -102,7 +106,11 @@ data class SettingsStyle(
     val barActions: Color = Color.Unspecified,
     val buttons: SettingsButtonStyle? = null,
     val switchTrack: Color = Color.Unspecified,
-)
+) {
+    /** Dialogs, menus and cards are painted on the panel with no elevation. */
+    val paintsContainers: Boolean
+        get() = channel || dashboard
+}
 
 /**
  * The style's buttons, when it draws its own; null under Stock, where SPA draws AOSP's. [label]
@@ -154,11 +162,14 @@ private fun Context.getSettingsStyle(): SettingsStyle {
     val buttonRadius = androidDp("alpha_style_expressive_button_radius", default.buttonRadius)
     val channel = localBool("settingslib_channel_groups")
     val filament = localBool("settingslib_filament_groups")
+    val dashboard = localBool("settingslib_dashboard_groups")
     val contrast = getSystemService(android.app.UiModeManager::class.java)?.contrast ?: 0f
     return SettingsStyle(
         channel = channel,
         filament = filament,
-        panel = if (channel) androidColor("alpha_role_panel") else Color.Unspecified,
+        dashboard = dashboard,
+        groupEdge = if (dashboard) androidColor("alpha_role_edge") else Color.Unspecified,
+        panel = if (channel || dashboard) androidColor("alpha_role_panel") else Color.Unspecified,
         channelLaneWidth = localDp("settingslib_channel_lane_width", default.channelLaneWidth),
         channelBandWidth = localDp("settingslib_channel_band_width", default.channelBandWidth),
         channelContentGap = localDp("settingslib_channel_content_gap", default.channelContentGap),

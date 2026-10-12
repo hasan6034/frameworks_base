@@ -20,6 +20,8 @@
     <!-- Shared contiguous group metadata; Filament selects a line renderer. -->
     <bool name="settingslib_channel_groups">false</bool>
     <bool name="settingslib_filament_groups">false</bool>
+    <!-- Dashboard: SPA paints groups, fields and containers as the style's edged cards. -->
+    <bool name="settingslib_dashboard_groups">false</bool>
     <item name="settingslib_channel_original" type="id" />
     <dimen name="settingslib_channel_lane_width">56dp</dimen>
     <dimen name="settingslib_channel_band_width">6dp</dimen>
@@ -51,6 +53,8 @@
     <dimen name="settingslib_preference_divider_inset_icon">56dp</dimen>
     <dimen name="settingslib_preference_divider_inset">16dp</dimen>
     <color name="settingslib_preference_row_divider_color">@color/settingslib_materialColorOutlineVariant</color>
+    <!-- The divider's opacity over its color. -->
+    <item name="settingslib_preference_row_divider_alpha" type="dimen" format="float">0.7</item>
     <!-- The ledge the list draws below a group, as if the group's card stood on it; a height of
          0 draws none and adds no space. -->
     <dimen name="settingslib_preference_group_ledge">0dp</dimen>

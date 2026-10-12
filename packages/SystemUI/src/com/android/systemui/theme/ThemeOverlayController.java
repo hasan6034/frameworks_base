@@ -708,7 +708,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         mShapeOverlay = newFabricatedOverlay("alpha_shape");
         for (int i = 0; i < AlphaShapePolicy.resourceCount(); i++) {
             setShapeDimension(AlphaShapePolicy.resourceName(i),
-                    AlphaShapePolicy.radiusDp(policy, i));
+                    AlphaShapePolicy.radiusDp(policy, i, selection.styleOverlay));
         }
         final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
         if (!nativeShape || selection.styleOverlay != null || selection.alphaPalette) {

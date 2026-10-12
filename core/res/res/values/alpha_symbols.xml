@@ -26,6 +26,8 @@
     <java-symbol type="color" name="system_alpha_track_dark" />
     <java-symbol type="color" name="system_alpha_line_light" />
     <java-symbol type="color" name="system_alpha_line_dark" />
+    <java-symbol type="color" name="system_alpha_edge_light" />
+    <java-symbol type="color" name="system_alpha_edge_dark" />
     <java-symbol type="color" name="system_alpha_boundary_light" />
     <java-symbol type="color" name="system_alpha_boundary_dark" />
     <java-symbol type="color" name="system_alpha_text_light" />
@@ -73,6 +75,7 @@
     <java-symbol type="color" name="alpha_role_inset" />
     <java-symbol type="color" name="alpha_role_track" />
     <java-symbol type="color" name="alpha_role_line" />
+    <java-symbol type="color" name="alpha_role_edge" />
     <java-symbol type="color" name="alpha_role_boundary" />
     <java-symbol type="color" name="alpha_role_text" />
     <java-symbol type="color" name="alpha_role_sub" />

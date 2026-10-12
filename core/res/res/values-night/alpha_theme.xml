@@ -12,6 +12,7 @@
     <color name="alpha_role_inset">@color/system_alpha_inset_dark</color>
     <color name="alpha_role_track">@color/system_alpha_track_dark</color>
     <color name="alpha_role_line">@color/system_alpha_line_dark</color>
+    <color name="alpha_role_edge">@color/system_alpha_edge_dark</color>
     <color name="alpha_role_boundary">@color/system_alpha_boundary_dark</color>
     <color name="alpha_role_text">@color/system_alpha_text_dark</color>
     <color name="alpha_role_action_text">@color/system_alpha_action_text_dark</color>

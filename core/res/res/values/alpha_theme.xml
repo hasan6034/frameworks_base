@@ -27,6 +27,9 @@
     <!-- Dividers and group borders -->
     <color name="system_alpha_line_light">@color/system_outline_variant_light</color>
     <color name="system_alpha_line_dark">@color/system_outline_variant_dark</color>
+    <!-- A container's perimeter: decorative, a step firmer than the divider -->
+    <color name="system_alpha_edge_light">@color/system_outline_variant_light</color>
+    <color name="system_alpha_edge_dark">@color/system_outline_variant_dark</color>
     <!-- Edges a control needs to be seen -->
     <color name="system_alpha_boundary_light">@color/system_outline_light</color>
     <color name="system_alpha_boundary_dark">@color/system_outline_dark</color>
@@ -99,6 +102,7 @@
     <color name="alpha_role_inset">@color/system_alpha_inset_light</color>
     <color name="alpha_role_track">@color/system_alpha_track_light</color>
     <color name="alpha_role_line">@color/system_alpha_line_light</color>
+    <color name="alpha_role_edge">@color/system_alpha_edge_light</color>
     <color name="alpha_role_boundary">@color/system_alpha_boundary_light</color>
     <color name="alpha_role_text">@color/system_alpha_text_light</color>
     <color name="alpha_role_action_text">@color/system_alpha_action_text_light</color>

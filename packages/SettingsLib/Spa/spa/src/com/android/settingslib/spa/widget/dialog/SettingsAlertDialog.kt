@@ -102,14 +102,19 @@ private fun AlertDialogPresenter.SettingsAlertDialog(
         modifier = Modifier.width(getDialogWidth()).channelContainer(
             LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
             LocalSettingsStyle.current.panel),
-        shape = if (LocalSettingsStyle.current.channel)
+        shape = if (LocalSettingsStyle.current.paintsContainers)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
-        containerColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.panel
+        containerColor =
+            if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.panel
             else AlertDialogDefaults.containerColor,
-        tonalElevation = if (LocalSettingsStyle.current.channel) 0.dp else AlertDialogDefaults.TonalElevation,
-        titleContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.text
+        tonalElevation =
+            if (LocalSettingsStyle.current.paintsContainers) 0.dp
+            else AlertDialogDefaults.TonalElevation,
+        titleContentColor =
+            if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.text
             else AlertDialogDefaults.titleContentColor,
-        textContentColor = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.summary
+        textContentColor =
+            if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.summary
             else AlertDialogDefaults.textContentColor,
         confirmButton = {
             confirmButton?.let { if (isSpaExpressiveEnabled) ConfirmButton(it) else Button(it) }

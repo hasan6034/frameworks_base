@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -71,6 +72,27 @@ private fun channelFieldColors(style: SettingsStyle): TextFieldColors =
         // Material's semantic error colors and supporting-text behavior remain intact.
     )
 
+/** Dashboard's field: its search field's material, inset with a hairline, the control on focus. */
+@Composable
+private fun dashboardFieldColors(style: SettingsStyle): TextFieldColors =
+    OutlinedTextFieldDefaults.colors(
+        focusedTextColor = style.text,
+        unfocusedTextColor = style.text,
+        errorTextColor = style.text,
+        disabledTextColor = style.onDisabledSurface,
+        focusedContainerColor = style.inset,
+        unfocusedContainerColor = style.inset,
+        errorContainerColor = style.inset,
+        disabledContainerColor = style.disabledSurface,
+        focusedBorderColor = style.control,
+        unfocusedBorderColor = style.groupLine,
+        disabledBorderColor = style.onDisabledSurface,
+        focusedLabelColor = style.control,
+        unfocusedLabelColor = style.summary,
+        disabledLabelColor = style.onDisabledSurface,
+        cursorColor = style.control,
+    )
+
 private class FieldFrame {
     var root: LayoutCoordinates? = null
     var container: LayoutCoordinates? = null
@@ -79,7 +101,8 @@ private class FieldFrame {
 /**
  * Material's outlined text field. Channel keeps Material's decoration, label and edge but paints
  * the face and the leading plane itself: Material cuts the floating label's notch out of the whole
- * container, fill included, which would open a hole of page color in a filled face.
+ * container, fill included, which would open a hole of page color in a filled face. Dashboard
+ * paints its inset face the same way, without the plane.
  */
 @Composable
 internal fun SettingsOutlinedField(
@@ -100,7 +123,7 @@ internal fun SettingsOutlinedField(
 ) {
     val style = LocalSettingsStyle.current
     val isError = errorMessage != null
-    if (!style.channel) {
+    if (!style.channel && !style.dashboard) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -142,7 +165,7 @@ internal fun SettingsOutlinedField(
         )
         return
     }
-    val colors = channelFieldColors(style)
+    val colors = if (style.dashboard) dashboardFieldColors(style) else channelFieldColors(style)
     val edgeOnly = colors.copy(
         focusedContainerColor = Color.Transparent,
         unfocusedContainerColor = Color.Transparent,
@@ -153,7 +176,8 @@ internal fun SettingsOutlinedField(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val face = colors.containerColor(enabled, isError, focused)
-    val lane = channelLane(face, style.control, style.summary, style.channelContrastFloor)
+    val lane = if (style.dashboard) Color.Unspecified
+        else channelLane(face, style.control, style.summary, style.channelContrastFloor)
     val textStyle = LocalTextStyle.current.let {
         it.merge(TextStyle(color = it.color.takeOrElse { colors.textColor(enabled, isError, focused) }))
     }
@@ -204,6 +228,7 @@ internal fun SettingsOutlinedField(
                             translate(bounds.left, bounds.top) {
                                 clipPath(Path().apply { addOutline(outline) }) {
                                     drawRect(face, size = bounds.size)
+                                    if (lane.isUnspecified) return@clipPath
                                     val width =
                                         style.channelBandWidth.toPx().coerceAtMost(bounds.width)
                                     val start =

@@ -57,6 +57,8 @@ public final class AlphaThemeSettings {
     /** Flat joined faces with a continuous leading lane. */
     public static final String STYLE_CHANNEL = "com.alpha.theme.style.channel";
     public static final String STYLE_FILAMENT = "com.alpha.theme.style.filament";
+    /** The settings dashboard study: solid cards with fine edges, and a dashboard homepage. */
+    public static final String STYLE_DASHBOARD = "com.alpha.theme.style.dashboard";
     /** Smoked glass over an in-window backdrop, independent of palette. */
     public static final String STYLE_ATMOS = "com.alpha.theme.style.atmos";
     /** Internal opaque variant of Atmos; the fallback trigger is selected separately. */
@@ -297,7 +299,7 @@ public final class AlphaThemeSettings {
         }
         if (STYLE_STOCK.equals(style) || STYLE_TERRACE.equals(style)
                 || STYLE_ALLOY.equals(style) || STYLE_CHANNEL.equals(style) || STYLE_FILAMENT.equals(style)
-                || STYLE_ATMOS.equals(style)
+                || STYLE_DASHBOARD.equals(style) || STYLE_ATMOS.equals(style)
                 || STYLE_ATMOS_SOLID.equals(style)) {
             return style;
         }
@@ -333,7 +335,8 @@ public final class AlphaThemeSettings {
                 || AlphaPalette.STYLE_MISTY.equals(palette)
                 || AlphaPalette.STYLE_DANDELION.equals(palette)
                 || AlphaPalette.STYLE_KALEIDOSCOPE.equals(palette)
-                || AlphaPalette.STYLE_DUSK.equals(palette)) {
+                || AlphaPalette.STYLE_DUSK.equals(palette)
+                || AlphaPalette.STYLE_DASHBOARD.equals(palette)) {
             return palette;
         }
         if (!TextUtils.isEmpty(palette)) {

@@ -58,8 +58,9 @@ fun SettingsDialogCard(
         shape = LocalSettingsStyle.current.cornerOr(
             SettingsShape.CornerExtraLarge1, LocalSettingsStyle.current.popupRadius),
         colors = CardDefaults.cardColors(
-            containerColor = if (style.channel) style.panel else LocalSettingsStyle.current.atmosDialog
-                .takeIf { it.alpha > 0f } ?: AlertDialogDefaults.containerColor,
+            containerColor = if (style.paintsContainers) style.panel
+                else LocalSettingsStyle.current.atmosDialog
+                    .takeIf { it.alpha > 0f } ?: AlertDialogDefaults.containerColor,
         ),
     ) {
         Column(modifier = Modifier.padding(vertical = SettingsDimension.itemPaddingAround)) {
