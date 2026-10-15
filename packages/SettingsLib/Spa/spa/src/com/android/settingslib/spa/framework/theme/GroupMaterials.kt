@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -183,6 +184,7 @@ internal fun Modifier.outlinedFace(edge: Color, radius: Dp): Modifier = drawBehi
 /** Alloy's raised icon, Atmos's coat, or Terrace's outline. Stock keeps AOSP's button. */
 internal fun Modifier.styleIconFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
     style.alloy -> bevelFace(style, style.buttonRadius, style.groupFill, enabled)
+    style.glassPanes -> dashboardGlassCoat(style, enabled)
     style.atmosButton.alpha > 0f -> atmosCoat(
         style.atmosButton,
         if (enabled) style.atmosButtonEdge else style.disabledTrack,
@@ -199,6 +201,7 @@ internal fun Modifier.styleIconFace(style: SettingsStyle, enabled: Boolean): Mod
 /** A filled button's face. Dialogs use Atmos's dialog coat; Terrace stands on its ledge. */
 internal fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
     style.alloy -> bevelFace(style, style.buttonRadius, style.control, enabled)
+    style.glassPanes -> dashboardGlassAccent(style, enabled)
     style.atmosDialog.alpha > 0f -> atmosCoat(
         style.atmosDialog,
         if (enabled) style.atmosButtonEdge else style.disabledTrack,
@@ -208,6 +211,41 @@ internal fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): M
     style.groupLedge > 0.dp -> terraceFilled(style, enabled)
     else -> this
 }
+
+/** Dashboard glass's accent action: the accent lit by its satin, its edge and its glint. */
+internal fun Modifier.dashboardGlassAccent(style: SettingsStyle, enabled: Boolean): Modifier =
+    drawBehind {
+        val accent = style.control
+        if (!enabled || !accent.isSpecified) return@drawBehind
+        val corner = CornerRadius(style.buttonRadius.toPx(), style.buttonRadius.toPx())
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                listOf(style.atmosAccentSatin.compositeOver(accent), accent)),
+            cornerRadius = corner,
+        )
+        drawRoundRect(
+            style.atmosAccentEdge.compositeOver(accent),
+            cornerRadius = corner, style = Stroke(1.dp.toPx()),
+        )
+        drawRoundRect(
+            style.atmosAccentGlint, size = Size(size.width, 1.dp.toPx()), cornerRadius = corner,
+        )
+    }
+
+/** Dashboard glass's secondary action: the coat, its sheen, a top highlight and its edge. */
+internal fun Modifier.dashboardGlassCoat(style: SettingsStyle, enabled: Boolean): Modifier =
+    drawBehind {
+        val corner = CornerRadius(style.buttonRadius.toPx(), style.buttonRadius.toPx())
+        if (enabled) {
+            drawRoundRect(style.atmosButton, cornerRadius = corner)
+            drawRoundRect(style.atmosButtonSheen, cornerRadius = corner)
+            drawRoundRect(
+                style.groupHighlight, size = Size(size.width, 1.dp.toPx()),
+                cornerRadius = corner,
+            )
+        }
+        drawRoundRect(style.atmosButtonEdge, cornerRadius = corner, style = Stroke(1.dp.toPx()))
+    }
 
 internal fun SettingsStyle.paintsIconButtons(): Boolean =
     alloy || atmosButton.alpha > 0f || buttons != null

@@ -48,8 +48,23 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
     ): View {
-        return super.onCreateView(inflater, container, savedInstanceState)
+        val root = super.onCreateView(inflater, container, savedInstanceState)
+        if (showsWindowPage()) root.setBackgroundColor(Color.TRANSPARENT)
+        return root
     }
+
+    override fun onCreateRecyclerView(
+        inflater: LayoutInflater, parent: ViewGroup, savedInstanceState: Bundle?
+    ): RecyclerView {
+        val list = super.onCreateRecyclerView(inflater, parent, savedInstanceState)
+        if (showsWindowPage()) list.setBackgroundColor(Color.TRANSPARENT)
+        return list
+    }
+
+    /** Atmos and Dashboard glass paint the window. The list has to stay clear of that page. */
+    private fun showsWindowPage(): Boolean =
+        resources.getBoolean(R.bool.alpha_style_atmos) ||
+            resources.getBoolean(R.bool.settingslib_dashboard_glass)
 
     @CallSuper
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -397,8 +412,10 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
             val res = parent.resources
             val height = res.getDimension(R.dimen.settingslib_preference_row_divider_height)
             if (height <= 0f) return
-            val line =
-                parent.context.getColor(R.color.settingslib_preference_row_divider_color)
+            // The homepage glass board sets an ink hairline while blur is on. A missing tag,
+            // and every other list, keeps the style's divider color.
+            val line = parent.getTag(R.id.settingslib_row_divider_override) as? Int
+                ?: parent.context.getColor(R.color.settingslib_preference_row_divider_color)
             dividerPaint.color = line
             // The color stays opaque. Terrace's category outline reads it. The stroke
             // takes the style's opacity.

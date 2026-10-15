@@ -62,9 +62,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
@@ -72,6 +75,7 @@ import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -84,6 +88,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.android.settingslib.spa.framework.theme.LocalPageBackdrop
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSpace
@@ -193,9 +198,12 @@ private fun topAppBarColors() =
     if (isSpaExpressiveEnabled) {
         TopAppBarColors(
             // Over Atmos's lit page the open bar is clear and the collapsed one its bar coat.
-            containerColor = LocalSettingsStyle.current.page.takeOrElse {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
+            // Over a host's page the open bar is clear too; the collapsed one paints that page.
+            containerColor =
+                if (LocalPageBackdrop.current != null) Color.Transparent
+                else LocalSettingsStyle.current.page.takeOrElse {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
             scrolledContainerColor = LocalSettingsStyle.current.bar.takeOrElse {
                 MaterialTheme.colorScheme.surfaceContainer
             },
@@ -309,7 +317,7 @@ private fun SingleRowTopAppBar(
     // Compose a Surface with a TopAppBarLayout content.
     Box(
         modifier =
-            Modifier.drawBehind { drawRect(color = colors.scrolledContainerColor) }
+            Modifier.barFill({ colors.scrolledContainerColor }, { 1f })
                 .semantics { isTraversalGroup = true }
                 .pointerInput(Unit) {}
     ) {
@@ -334,6 +342,26 @@ private fun SingleRowTopAppBar(
             titleScaleDisabled = titleScaleDisabled,
         )
     }
+}
+
+/**
+ * The bar's fill: [color], or, when the host paints the page behind SPA, the part of that page
+ * under the bar at [alpha], so content scrolling under the bar stays covered.
+ */
+@Composable
+private fun Modifier.barFill(color: () -> Color, alpha: () -> Float): Modifier {
+    val backdrop = LocalPageBackdrop.current
+    var windowAt by remember { mutableStateOf(Offset.Zero) }
+    if (backdrop == null) return drawBehind { drawRect(color = color()) }
+    return onGloballyPositioned { windowAt = it.positionInWindow() }
+        .drawBehind {
+            val shown = alpha()
+            if (shown <= 0f) return@drawBehind
+            drawIntoCanvas {
+                backdrop.draw(it.nativeCanvas, windowAt.x, windowAt.y, size.width, size.height,
+                    shown)
+            }
+        }
 }
 
 /**
@@ -439,7 +467,7 @@ private fun TwoRowsTopAppBar(
         modifier =
             modifier
                 .then(appBarDragModifier)
-                .drawBehind { drawRect(color = appBarContainerColor()) }
+                .barFill(appBarContainerColor, colorTransitionFraction)
                 .semantics { isTraversalGroup = true }
                 .pointerInput(Unit) {}
     ) {

@@ -55,13 +55,15 @@ fun SettingsDialogCard(
     val style = LocalSettingsStyle.current
     Card(
         modifier = Modifier.channelContainer(style, style.popupRadius, style.panel),
-        shape = LocalSettingsStyle.current.cornerOr(
-            SettingsShape.CornerExtraLarge1, LocalSettingsStyle.current.popupRadius),
+        shape = if (style.glassPanes)
+            androidx.compose.foundation.shape.RoundedCornerShape(style.popupRadius)
+            else style.cornerOr(SettingsShape.CornerExtraLarge1, style.popupRadius),
         colors = CardDefaults.cardColors(
             containerColor = if (style.paintsContainers) style.panel
                 else LocalSettingsStyle.current.atmosDialog
                     .takeIf { it.alpha > 0f } ?: AlertDialogDefaults.containerColor,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = style.popupElevation),
     ) {
         Column(modifier = Modifier.padding(vertical = SettingsDimension.itemPaddingAround)) {
             Box(modifier = Modifier.padding(SettingsDimension.dialogItemPadding)) {

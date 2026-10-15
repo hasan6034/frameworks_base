@@ -16,6 +16,7 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.view.View;
 import android.view.Window;
 
 import com.android.settingslib.widget.theme.R;
@@ -27,8 +28,6 @@ public final class AtmosBackdropDrawable extends Drawable {
     private final int mCompanion;
     private final boolean mSolid;
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private RadialGradient mAccentGlow;
-    private RadialGradient mCompanionGlow;
 
     private AtmosBackdropDrawable(int page, int accent, int companion, boolean solid) {
         mPage = page;
@@ -43,12 +42,11 @@ public final class AtmosBackdropDrawable extends Drawable {
     }
 
     /**
-     * The fill of a bar that content scrolls under: the page, nearly opaque, so a row passing
-     * under a title never competes with it. There is no blur to separate them. Atmos Solid fills
-     * the bar completely.
+     * The collapsed bar. It paints the decor page, clipped to {@code host}, so the open toolbar
+     * can stay clear and the collapsed one still matches the wash behind it.
      */
-    public static int barColor(Context context) {
-        return context.getColor(R.color.alpha_atmos_bar);
+    public static Drawable scrim(Activity activity, View host) {
+        return new Scrim(activity, host);
     }
 
     /** Replaces the window fill. Callers still clear any view that paints over the decor. */
@@ -71,17 +69,6 @@ public final class AtmosBackdropDrawable extends Drawable {
         return id != 0 ? context.getColor(id) : Color.TRANSPARENT;
     }
 
-    @Override
-    protected void onBoundsChange(Rect bounds) {
-        super.onBoundsChange(bounds);
-        if (mSolid || bounds.isEmpty()) return;
-        final float radius = Math.max(bounds.width(), bounds.height()) * 0.50f;
-        mAccentGlow = glow(bounds.left + bounds.width() * 0.94f,
-                bounds.top + bounds.height() * 0.08f, radius, mAccent, 0.27f);
-        mCompanionGlow = glow(bounds.left + bounds.width() * 0.04f,
-                bounds.top + bounds.height() * 0.68f, radius, mCompanion, 0.25f);
-    }
-
     private static RadialGradient glow(float x, float y, float radius, int color, float strength) {
         final int center = Color.argb(Math.round(255 * strength), Color.red(color),
                 Color.green(color), Color.blue(color));
@@ -89,19 +76,24 @@ public final class AtmosBackdropDrawable extends Drawable {
                 Shader.TileMode.CLAMP);
     }
 
+    /** Page, then the accent glow, then the companion glow. The size is the full page. */
+    private static void paint(Canvas canvas, float left, float top, float width, float height,
+            int page, int accent, int companion, boolean solid, Paint paint) {
+        canvas.drawColor(page);
+        if (solid || width <= 0f || height <= 0f) return;
+        final float radius = Math.max(width, height) * 0.50f;
+        paint.setShader(glow(left + width * 0.94f, top + height * 0.08f, radius, accent, 0.27f));
+        canvas.drawCircle(left + width * 0.94f, top + height * 0.08f, radius, paint);
+        paint.setShader(glow(left + width * 0.04f, top + height * 0.68f, radius, companion, 0.25f));
+        canvas.drawCircle(left + width * 0.04f, top + height * 0.68f, radius, paint);
+        paint.setShader(null);
+    }
+
     @Override
     public void draw(Canvas canvas) {
-        canvas.drawColor(mPage);
-        if (mSolid || mAccentGlow == null || mCompanionGlow == null) return;
         final Rect bounds = getBounds();
-        final float radius = Math.max(bounds.width(), bounds.height()) * 0.50f;
-        mPaint.setShader(mAccentGlow);
-        canvas.drawCircle(bounds.left + bounds.width() * 0.94f,
-                bounds.top + bounds.height() * 0.08f, radius, mPaint);
-        mPaint.setShader(mCompanionGlow);
-        canvas.drawCircle(bounds.left + bounds.width() * 0.04f,
-                bounds.top + bounds.height() * 0.68f, radius, mPaint);
-        mPaint.setShader(null);
+        paint(canvas, bounds.left, bounds.top, bounds.width(), bounds.height(),
+                mPage, mAccent, mCompanion, mSolid, mPaint);
     }
 
     @Override
@@ -116,5 +108,63 @@ public final class AtmosBackdropDrawable extends Drawable {
     @Override
     public int getOpacity() {
         return PixelFormat.OPAQUE;
+    }
+
+    /** A slice of the decor page. Alpha fades the collapsed bar in. The decor page stays opaque. */
+    private static final class Scrim extends Drawable {
+        private final Activity mActivity;
+        private final View mHost;
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] mHostAt = new int[2];
+        private final int[] mPageAt = new int[2];
+        private int mAlpha = 255;
+
+        private Scrim(Activity activity, View host) {
+            mActivity = activity;
+            mHost = host;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            if (mAlpha == 0) return;
+            final View page = mActivity.getWindow().getDecorView();
+            if (page.getWidth() <= 0 || page.getHeight() <= 0) return;
+            mHost.getLocationInWindow(mHostAt);
+            page.getLocationInWindow(mPageAt);
+            final int shiftX = mHostAt[0] - mPageAt[0];
+            final int shiftY = mHostAt[1] - mPageAt[1];
+            final int saved = mAlpha < 255
+                    ? canvas.saveLayerAlpha((float) getBounds().left, getBounds().top,
+                            getBounds().right, getBounds().bottom, mAlpha)
+                    : canvas.save();
+            canvas.clipRect(getBounds());
+            canvas.translate(-shiftX, -shiftY);
+            paint(canvas, 0f, 0f, page.getWidth(), page.getHeight(),
+                    role(mActivity, "page"), role(mActivity, "control"),
+                    role(mActivity, "companion"),
+                    mActivity.getResources().getBoolean(R.bool.alpha_style_atmos_solid), mPaint);
+            canvas.restoreToCount(saved);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            if (mAlpha == alpha) return;
+            mAlpha = alpha;
+            invalidateSelf();
+        }
+
+        @Override
+        public int getAlpha() {
+            return mAlpha;
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return mAlpha < 255 ? PixelFormat.TRANSLUCENT : PixelFormat.OPAQUE;
+        }
     }
 }

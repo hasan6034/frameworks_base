@@ -21,6 +21,7 @@ import static android.text.Layout.HYPHENATION_FREQUENCY_NORMAL_FAST;
 import android.app.ActionBar;
 import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.Color;
@@ -136,6 +137,11 @@ public class CollapsingToolbarDelegate {
         boolean useCollapsingToolbar =
                 mUseCollapsingToolbar || Build.VERSION.SDK_INT < Build.VERSION_CODES.S;
         Context context = (activity != null) ? activity : inflater.getContext();
+        // Alerts and Cloud media pass the activity. Permission manager hosts this toolbar in a
+        // fragment, and that path does not, so the page wash would never attach.
+        if (activity == null) {
+            activity = hostActivity(context);
+        }
         mIsExpressiveTheme = SettingsThemeHelper.isExpressiveTheme(context);
         if (useCollapsingToolbar) {
             if (mIsExpressiveTheme) {
@@ -170,7 +176,9 @@ public class CollapsingToolbarDelegate {
         }
 
         initCollapsingToolbar(mCollapsingToolbarLayout, mAppBarLayout);
-        if (activity != null && AtmosBackdropDrawable.isAtmos(activity)) {
+        if (activity != null && GlassPageDrawable.isGlass(activity)) {
+            applyGlass(activity, useCollapsingToolbar);
+        } else if (activity != null && AtmosBackdropDrawable.isAtmos(activity)) {
             applyAtmos(activity, useCollapsingToolbar);
         }
         mContentFrameLayout = view.findViewById(R.id.content_frame);
@@ -225,19 +233,48 @@ public class CollapsingToolbarDelegate {
         return view;
     }
 
-    // Atmos's glass is the list over its lit page. The open toolbar shows the page, and the
-    // content scrim, the bar's fill, fades in as the bar collapses over the list.
-    private void applyAtmos(Activity activity, boolean collapsing) {
-        AtmosBackdropDrawable.attach(activity);
-        final int bar = AtmosBackdropDrawable.barColor(activity);
+    /** The activity behind a context, when a fragment inflates the toolbar without one. */
+    private static Activity hostActivity(Context context) {
+        while (context instanceof ContextWrapper) {
+            if (context instanceof Activity) {
+                return (Activity) context;
+            }
+            context = ((ContextWrapper) context).getBaseContext();
+        }
+        return null;
+    }
+
+    // Dashboard glass is the list over its wash. The open toolbar shows the page. The
+    // collapsed bar paints the part of that page it covers. Permission manager, emergency
+    // alerts and Cloud media reach this through the shared toolbar.
+    private void applyGlass(Activity activity, boolean collapsing) {
+        GlassPageDrawable.attach(activity);
         if (!collapsing) {
-            mAppBarLayout.setBackgroundColor(bar);
+            mAppBarLayout.setBackground(GlassPageDrawable.scrim(activity, mAppBarLayout));
             return;
         }
         mAppBarLayout.setBackgroundColor(Color.TRANSPARENT);
         if (mCollapsingToolbarLayout != null) {
             mCollapsingToolbarLayout.setBackgroundColor(Color.TRANSPARENT);
-            mCollapsingToolbarLayout.setContentScrimColor(bar);
+            mCollapsingToolbarLayout.setContentScrim(
+                    GlassPageDrawable.scrim(activity, mCollapsingToolbarLayout));
+            mCollapsingToolbarLayout.setStatusBarScrimColor(Color.TRANSPARENT);
+        }
+    }
+
+    // Atmos's glass is the list over its lit page. The open toolbar shows the page. The
+    // collapsed bar paints the part of that page it covers.
+    private void applyAtmos(Activity activity, boolean collapsing) {
+        AtmosBackdropDrawable.attach(activity);
+        if (!collapsing) {
+            mAppBarLayout.setBackground(AtmosBackdropDrawable.scrim(activity, mAppBarLayout));
+            return;
+        }
+        mAppBarLayout.setBackgroundColor(Color.TRANSPARENT);
+        if (mCollapsingToolbarLayout != null) {
+            mCollapsingToolbarLayout.setBackgroundColor(Color.TRANSPARENT);
+            mCollapsingToolbarLayout.setContentScrim(
+                    AtmosBackdropDrawable.scrim(activity, mCollapsingToolbarLayout));
             mCollapsingToolbarLayout.setStatusBarScrimColor(Color.TRANSPARENT);
         }
     }

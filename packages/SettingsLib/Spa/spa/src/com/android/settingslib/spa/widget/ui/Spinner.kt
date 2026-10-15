@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
@@ -121,15 +122,20 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
                     Modifier
                         .channelContainer(style, style.popupRadius, style.panel)
                         .background(if (style.paintsContainers) style.panel
+                            else if (style.glassPanes) style.popupFill
                             else MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = SettingsSpace.extraSmall4),
                 containerColor = if (style.paintsContainers) style.panel
+                    else if (style.glassPanes) style.popupFill
                     else MenuDefaults.containerColor,
-                tonalElevation = if (style.paintsContainers) 0.dp else MenuDefaults.TonalElevation,
-                shadowElevation = if (style.paintsContainers) 0.dp
-                    else MenuDefaults.ShadowElevation,
+                tonalElevation = if (style.paintsContainerFaces) 0.dp
+                    else MenuDefaults.TonalElevation,
+                shadowElevation = if (style.glassPanes) style.popupElevation
+                    else if (style.paintsContainers) 0.dp else MenuDefaults.ShadowElevation,
                 offset = DpOffset(0.dp, SettingsSpace.extraSmall2),
-                shape = style.cornerOr(SettingsShape.CornerLarge1, style.popupRadius),
+                shape = if (style.glassPanes)
+                    RoundedCornerShape(style.popupRadius)
+                else style.cornerOr(SettingsShape.CornerLarge1, style.popupRadius),
             ) {
                 val contentDesOfSelected = stringResource(R.string.spa_spinner_selected_item)
                 for (option in options) {

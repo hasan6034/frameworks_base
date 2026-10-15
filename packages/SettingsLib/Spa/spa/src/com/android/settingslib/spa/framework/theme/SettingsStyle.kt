@@ -6,6 +6,7 @@
 package com.android.settingslib.spa.framework.theme
 
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -13,14 +14,19 @@ import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.android.settingslib.spa.framework.compose.rememberContext
 
 /**
  * The system style's values for SPA's objects: the framework's alpha_style_* knobs and
@@ -45,6 +51,8 @@ data class SettingsStyle(
     val filament: Boolean = false,
     /** Dashboard: groups and containers are edged cards on the panel, without Channel's lanes. */
     val dashboard: Boolean = false,
+    /** Dashboard glass keeps its clear page, with glass panes only when transparency is allowed. */
+    val dashboardGlass: Boolean = false,
     /** The group perimeter, where it isn't the hairline between rows. */
     val groupEdge: Color = Color.Unspecified,
     val panel: Color = Color.Unspecified,
@@ -87,6 +95,15 @@ data class SettingsStyle(
     val atmosButton: Color = Color.Unspecified,
     val atmosButtonEdge: Color = Color.Unspecified,
     val atmosDialog: Color = Color.Unspecified,
+    val atmosWell: Color = Color.Unspecified,
+    val atmosCard: Color = Color.Unspecified,
+    val atmosSwitchEdge: Color = Color.Unspecified,
+    val atmosButtonSheen: Color = Color.Unspecified,
+    val atmosAccentEdge: Color = Color.Unspecified,
+    val atmosAccentGlint: Color = Color.Unspecified,
+    val atmosAccentSatin: Color = Color.Unspecified,
+    val cardElevation: Dp = 0.dp,
+    val popupElevation: Dp = 0.dp,
     val sliderTrackHeight: Dp = 16.dp,
     val sliderThumbWidth: Dp = 4.dp,
     val sliderThumbHeight: Dp = 44.dp,
@@ -107,9 +124,21 @@ data class SettingsStyle(
     val buttons: SettingsButtonStyle? = null,
     val switchTrack: Color = Color.Unspecified,
 ) {
+    /** Dashboard glass while transparency is allowed: its glass panes, popups and controls. */
+    val glassPanes: Boolean
+        get() = dashboardGlass && glass
+
     /** Dialogs, menus and cards are painted on the panel with no elevation. */
     val paintsContainers: Boolean
-        get() = channel || dashboard
+        get() = channel || dashboard && !glassPanes
+
+    /** Dialogs, menus and cards take the style's face: the panel, or Dashboard glass's coats. */
+    val paintsContainerFaces: Boolean
+        get() = paintsContainers || glassPanes
+
+    /** Glass popups need the heavier pane coat; opaque styles use their regular panel. */
+    val popupFill: Color
+        get() = if (glassPanes) atmosDialog else panel
 }
 
 /**
@@ -149,13 +178,35 @@ data class SettingsButtonStyle(
 val LocalSettingsStyle = staticCompositionLocalOf { SettingsStyle() }
 
 @Composable
-internal fun rememberSettingsStyle(): SettingsStyle = rememberContext(Context::getSettingsStyle)
+internal fun rememberSettingsStyle(): SettingsStyle {
+    val context = LocalContext.current
+    val uiModeManager = context.getSystemService(UiModeManager::class.java)
+    var contrast by remember(context) {
+        mutableStateOf(uiModeManager?.contrast ?: 0f)
+    }
+    DisposableEffect(context, uiModeManager) {
+        val contrastListener = UiModeManager.ContrastChangeListener { newContrast ->
+            contrast = newContrast
+        }
+        uiModeManager?.addContrastChangeListener(context.mainExecutor, contrastListener)
+        onDispose { uiModeManager?.removeContrastChangeListener(contrastListener) }
+    }
+    return remember(context, contrast) { context.getSettingsStyle(contrast) }
+}
 
-private fun Context.getSettingsStyle(): SettingsStyle {
+private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
     val default = SettingsStyle()
     // Atmos's glass: the host lights the page behind a clear SPA page, and the Settings
     // overlay's coats paint the panes. Its solid variant keeps the opaque values.
-    val glass = localBool("alpha_style_atmos") && !localBool("alpha_style_atmos_solid")
+    val atmosGlass = localBool("alpha_style_atmos") && !localBool("alpha_style_atmos_solid")
+    val dashboardGlass = localBool("settingslib_dashboard_glass")
+    // Dashboard glass draws no blur, so only contrast above medium turns it solid, as it turns
+    // Atmos into Atmos Solid.
+    val glass = atmosGlass || dashboardGlass && contrast <= 0.5f
+    val glassPanes = dashboardGlass && glass
+    // Solid Dashboard glass draws opaque Dashboard. Every other style reads its overlay's
+    // coats, which Atmos Solid makes opaque.
+    val glassFallback = dashboardGlass && !glass
     // Alloy's Settings overlay supplies the rim. Transparent means another style.
     val trayEdge = localColor("alpha_alloy_tray_edge")
     val alloy = trayEdge.alpha > 0f
@@ -163,13 +214,14 @@ private fun Context.getSettingsStyle(): SettingsStyle {
     val channel = localBool("settingslib_channel_groups")
     val filament = localBool("settingslib_filament_groups")
     val dashboard = localBool("settingslib_dashboard_groups")
-    val contrast = getSystemService(android.app.UiModeManager::class.java)?.contrast ?: 0f
     return SettingsStyle(
         channel = channel,
         filament = filament,
         dashboard = dashboard,
+        dashboardGlass = dashboardGlass,
         groupEdge = if (dashboard) androidColor("alpha_role_edge") else Color.Unspecified,
-        panel = if (channel || dashboard) androidColor("alpha_role_panel") else Color.Unspecified,
+        panel = if (glassPanes) localColor("alpha_atmos_glass")
+            else if (channel || dashboard) androidColor("alpha_role_panel") else Color.Unspecified,
         channelLaneWidth = localDp("settingslib_channel_lane_width", default.channelLaneWidth),
         channelBandWidth = localDp("settingslib_channel_band_width", default.channelBandWidth),
         channelContentGap = localDp("settingslib_channel_content_gap", default.channelContentGap),
@@ -177,7 +229,7 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         channelContrastFloor = if (contrast > 0.5f) 7.0 else if (contrast > 0f) 5.5 else 4.5,
         summary = androidColor("alpha_role_sub"),
         track = androidColor("alpha_role_track"),
-        card = localColor("alpha_card").takeOrElse { androidColor("alpha_role_panel") },
+        card = androidColor("alpha_role_panel"),
         boundary = androidColor("alpha_role_boundary"),
         switchThumb = androidColor("alpha_role_switch_thumb"),
         disabledControl = androidColor("alpha_role_disabled_control"),
@@ -192,7 +244,9 @@ private fun Context.getSettingsStyle(): SettingsStyle {
             androidDp("alpha_style_group_divider_inset_icon", default.groupDividerInsetIcon),
         groupDividerInset = androidDp("alpha_style_group_divider_inset", default.groupDividerInset),
         groupFill = if (filament) androidColor("alpha_role_page")
-            else if (channel) androidColor("alpha_role_panel") else if (glass) localColor("alpha_atmos_glass")
+            else if (channel) androidColor("alpha_role_panel")
+            else if (glass) localColor("alpha_atmos_glass")
+            else if (dashboardGlass) androidColor("alpha_role_panel")
             else androidColor("alpha_choice_group_fill"),
         groupLine = if (glass) localColor("alpha_atmos_edge") else androidColor("alpha_role_line"),
         groupDividerLine = if (glass) localColor("alpha_atmos_divider") else Color.Unspecified,
@@ -223,14 +277,31 @@ private fun Context.getSettingsStyle(): SettingsStyle {
         disabledSurface = androidColor("alpha_role_disabled_surface"),
         onDisabledSurface = androidColor("alpha_role_on_disabled_surface"),
         disabledTrack = androidColor("alpha_role_disabled_track"),
-        atmosButton = localColor("alpha_atmos_button"),
-        atmosButtonEdge = localColor("alpha_atmos_button_edge"),
-        atmosDialog = localColor("alpha_atmos_dialog"),
+        atmosButton = if (glassFallback) Color.Unspecified else localColor("alpha_atmos_button"),
+        atmosButtonEdge =
+            if (glassFallback) Color.Unspecified else localColor("alpha_atmos_button_edge"),
+        atmosDialog = if (glassFallback) Color.Unspecified else localColor("alpha_atmos_dialog"),
+        atmosCard = if (glassPanes) localColor("alpha_atmos_card") else Color.Unspecified,
+        atmosWell = if (glassPanes) localColor("alpha_atmos_well") else Color.Unspecified,
+        atmosSwitchEdge =
+            if (glassPanes) localColor("alpha_atmos_switch_edge") else Color.Unspecified,
+        atmosButtonSheen =
+            if (glassPanes) localColor("alpha_atmos_button_sheen") else Color.Unspecified,
+        atmosAccentEdge =
+            if (glassPanes) localColor("alpha_atmos_accent_edge") else Color.Unspecified,
+        atmosAccentGlint =
+            if (glassPanes) localColor("alpha_atmos_accent_glint") else Color.Unspecified,
+        atmosAccentSatin =
+            if (glassPanes) localColor("alpha_atmos_accent_satin") else Color.Unspecified,
+        cardElevation = if (glassPanes) 4.dp else 0.dp,
+        popupElevation =
+            if (glassPanes) localDp("settingslib_dialog_elevation", 12.dp) else 0.dp,
         sliderTrackHeight = androidDp("alpha_style_slider_track_height", default.sliderTrackHeight),
         sliderThumbWidth = androidDp("alpha_style_slider_thumb_width", default.sliderThumbWidth),
         sliderThumbHeight = androidDp("alpha_style_slider_thumb_height", default.sliderThumbHeight),
         sliderThumbGap = androidDp("alpha_style_slider_thumb_gap", default.sliderThumbGap),
-        page = if (channel) androidColor("alpha_role_page") else if (glass) Color.Transparent else Color.Unspecified,
+        page = if (channel) androidColor("alpha_role_page")
+            else if (glass || dashboardGlass) Color.Transparent else Color.Unspecified,
         bar = if (glass) localColor("alpha_atmos_bar") else Color.Unspecified,
         categoryTitle = androidColor("alpha_choice_category_title"),
         categoryTab = androidInt("alpha_style_category_tab"),
@@ -262,7 +333,8 @@ private fun Context.getSettingsStyle(): SettingsStyle {
                         outline = androidColor("alpha_choice_button_outline"),
                     )
                 },
-        switchTrack = androidColor("alpha_choice_switch_track"),
+        switchTrack = if (glassPanes) localColor("alpha_atmos_switch_track")
+            else androidColor("alpha_choice_switch_track"),
     )
 }
 
@@ -273,8 +345,10 @@ fun SettingsStyle.cornerOr(fallback: Shape, radius: Dp): Shape =
 /** Filled-button colours. A painted face is transparent so the face shows through. */
 @Composable
 fun SettingsStyle.filledButtonColors(): ButtonColors {
-    if (channel) return ButtonDefaults.buttonColors(
-        containerColor = control, contentColor = onControl,
+    if (channel || glassPanes) return ButtonDefaults.buttonColors(
+        // Dashboard glass paints its accent face behind a clear button.
+        containerColor = if (glassPanes) Color.Transparent else control,
+        contentColor = onControl,
         disabledContainerColor = disabledSurface,
         disabledContentColor = text.copy(alpha = 0.38f),
     )
@@ -292,7 +366,8 @@ fun SettingsStyle.filledButtonColors(): ButtonColors {
 /** The page behind SPA's content: clear over Atmos's lit page, otherwise AOSP's. */
 @Composable
 fun settingsPageColor(): Color =
-    LocalSettingsStyle.current.page.takeOrElse { MaterialTheme.colorScheme.settingsBackground }
+    if (LocalPageBackdrop.current != null) Color.Transparent
+    else LocalSettingsStyle.current.page.takeOrElse { MaterialTheme.colorScheme.settingsBackground }
 
 /** AOSP's buttons are pills: the button radius knob's value under Stock. */
 private val PillRadius = 360.dp

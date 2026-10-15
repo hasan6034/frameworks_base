@@ -51,6 +51,8 @@ import com.android.settingslib.spa.framework.compose.LocalNavController
 import com.android.settingslib.spa.framework.compose.NavControllerWrapperImpl
 import com.android.settingslib.spa.framework.compose.animatedComposable
 import com.android.settingslib.spa.framework.compose.localNavController
+import com.android.settingslib.spa.framework.theme.LocalPageBackdrop
+import com.android.settingslib.spa.framework.theme.PageBackdrop
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.util.PageLogger
 import com.android.settingslib.spa.framework.util.getDestination
@@ -85,19 +87,25 @@ open class BrowseActivity : ComponentActivity() {
         enableEdgeToEdge()
         spaEnvironment.logger.message(TAG, "onCreate", category = LogCategory.FRAMEWORK)
 
+        val backdrop = pageBackdrop()
         setContent {
-            SettingsTheme {
-                val sppRepository by spaEnvironment.pageProviderRepository
-                BrowseContent(
-                    sppRepository = sppRepository,
-                    isPageEnabled = ::isPageEnabled,
-                    initialIntent = intent,
-                )
+            CompositionLocalProvider(LocalPageBackdrop provides backdrop) {
+                SettingsTheme {
+                    val sppRepository by spaEnvironment.pageProviderRepository
+                    BrowseContent(
+                        sppRepository = sppRepository,
+                        isPageEnabled = ::isPageEnabled,
+                        initialIntent = intent,
+                    )
+                }
             }
         }
     }
 
     open fun isPageEnabled(page: SettingsPage) = page.isEnabled()
+
+    /** The page this activity paints behind SPA, or null to let SPA paint its own. */
+    open fun pageBackdrop(): PageBackdrop? = null
 }
 
 @VisibleForTesting

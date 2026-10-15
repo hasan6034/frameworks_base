@@ -76,11 +76,12 @@ public final class AlphaShapePolicy {
 
     /**
      * As {@link #radiusDp(String, int)} for the style overlay {@code style}. Under Native,
-     * Dashboard takes its own group, control and search corners; its search field is less round
-     * than its cards. Every other preset is shared.
+     * Dashboard and Dashboard glass take the study's group, control and search corners; the
+     * search field is less round than the cards. Every other preset is shared.
      */
     public static int radiusDp(String policy, int index, String style) {
-        if (!AlphaThemeSettings.STYLE_DASHBOARD.equals(style)
+        if ((!AlphaThemeSettings.STYLE_DASHBOARD.equals(style)
+                && !AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(style))
                 || !NATIVE.equals(knownName(policy))
                 || index == SWITCH_TRACK || index == SWITCH_THUMB) {
             return radiusDp(policy, index);

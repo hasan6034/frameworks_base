@@ -59,6 +59,11 @@ public final class AlphaThemeSettings {
     public static final String STYLE_FILAMENT = "com.alpha.theme.style.filament";
     /** The settings dashboard study: solid cards with fine edges, and a dashboard homepage. */
     public static final String STYLE_DASHBOARD = "com.alpha.theme.style.dashboard";
+    /**
+     * The same homepage with translucent cards over a blurred page. It draws the solid
+     * Dashboard faces when window blur is off or contrast is above medium.
+     */
+    public static final String STYLE_DASHBOARD_GLASS = "com.alpha.theme.style.dashboardglass";
     /** Smoked glass over an in-window backdrop, independent of palette. */
     public static final String STYLE_ATMOS = "com.alpha.theme.style.atmos";
     /** Internal opaque variant of Atmos; the fallback trigger is selected separately. */
@@ -299,7 +304,8 @@ public final class AlphaThemeSettings {
         }
         if (STYLE_STOCK.equals(style) || STYLE_TERRACE.equals(style)
                 || STYLE_ALLOY.equals(style) || STYLE_CHANNEL.equals(style) || STYLE_FILAMENT.equals(style)
-                || STYLE_DASHBOARD.equals(style) || STYLE_ATMOS.equals(style)
+                || STYLE_DASHBOARD.equals(style) || STYLE_DASHBOARD_GLASS.equals(style)
+                || STYLE_ATMOS.equals(style)
                 || STYLE_ATMOS_SOLID.equals(style)) {
             return style;
         }

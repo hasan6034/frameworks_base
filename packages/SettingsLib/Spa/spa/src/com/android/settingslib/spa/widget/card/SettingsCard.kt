@@ -87,16 +87,18 @@ fun SettingsCardContent(
 ) {
     val style = LocalSettingsStyle.current
     val face = containerColor.takeOrElse {
-        if (style.dashboard) style.panel
+        if (style.glassPanes) style.atmosCard
+        else if (style.dashboard) style.panel
         else if (style.channel) style.card else MaterialTheme.colorScheme.surface
     }
     Card(
-        shape = if (style.paintsContainers)
+        shape = if (style.paintsContainerFaces)
             androidx.compose.foundation.shape.RoundedCornerShape(style.cardRadius)
             else CornerExtraSmall2,
         colors = CardDefaults.cardColors(
             containerColor = face,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = style.cardElevation),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 1.dp)

@@ -88,7 +88,8 @@ fun SettingsBannerContent(
 ) {
     val style = LocalSettingsStyle.current
     val face = containerColor.takeOrElse {
-        if (style.dashboard) style.panel
+        if (style.glassPanes) style.atmosCard
+        else if (style.dashboard) style.panel
         else if (style.channel) style.card else MaterialTheme.colorScheme.surface
     }
     Card(
@@ -99,6 +100,7 @@ fun SettingsBannerContent(
             CardDefaults.cardColors(
                 containerColor = face
             ),
+        elevation = CardDefaults.cardElevation(defaultElevation = style.cardElevation),
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
             .channelContainer(style, style.bannerRadius, face),
         content = content,

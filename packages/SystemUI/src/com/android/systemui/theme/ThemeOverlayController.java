@@ -912,10 +912,18 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         final String selectedStyle = AlphaThemeSettings.read(mContext.getContentResolver(),
                 currentUser).styleOverlay;
         // Above medium contrast, Atmos drops its glows and translucent coats for its solid
-        // variant. The selection stays Atmos, so lowering the contrast brings the glass back.
-        final String styleOverlay =
-                AlphaThemeSettings.STYLE_ATMOS.equals(selectedStyle) && mContrast > 0.5
-                        ? AlphaThemeSettings.STYLE_ATMOS_SOLID : selectedStyle;
+        // variant, and Dashboard glass's subpages take opaque Dashboard's faces. The selection
+        // stays, so lowering the contrast brings the glass back.
+        final String styleOverlay;
+        if (mContrast <= 0.5) {
+            styleOverlay = selectedStyle;
+        } else if (AlphaThemeSettings.STYLE_ATMOS.equals(selectedStyle)) {
+            styleOverlay = AlphaThemeSettings.STYLE_ATMOS_SOLID;
+        } else if (AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(selectedStyle)) {
+            styleOverlay = AlphaThemeSettings.STYLE_DASHBOARD;
+        } else {
+            styleOverlay = selectedStyle;
+        }
         if (styleOverlay != null) {
             ThemeOverlayApplier.ALPHA_STYLE_PACKAGE_SUFFIXES.forEach((category, suffix) ->
                     categoryToPackage.put(category, new OverlayIdentifier(styleOverlay + suffix)));

@@ -22,6 +22,11 @@
     <bool name="settingslib_filament_groups">false</bool>
     <!-- Dashboard: SPA paints groups, fields and containers as the style's edged cards. -->
     <bool name="settingslib_dashboard_groups">false</bool>
+    <!-- Dashboard glass: the homepage paints translucent cards. Subpages keep the solid groups
+         until they take this flag. Off unless that style's overlay turns it on. -->
+    <bool name="settingslib_dashboard_glass">false</bool>
+    <!-- Homepage list tag: an ARGB hairline that replaces the row divider color while set. -->
+    <item name="settingslib_row_divider_override" type="id" />
     <item name="settingslib_channel_original" type="id" />
     <dimen name="settingslib_channel_lane_width">56dp</dimen>
     <dimen name="settingslib_channel_band_width">6dp</dimen>

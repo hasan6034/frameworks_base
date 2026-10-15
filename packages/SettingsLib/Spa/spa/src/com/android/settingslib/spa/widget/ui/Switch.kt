@@ -42,9 +42,10 @@ internal fun SettingsSwitch(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val style = LocalSettingsStyle.current
-    if (style.channel) {
+    if (style.channel || style.glassPanes) {
         ChannelSwitch(checked == true, checked != null && changeable(), contentDescription,
-            wrapOnSwitchWithLog(onCheckedChange), interactionSource)
+            wrapOnSwitchWithLog(onCheckedChange), interactionSource,
+            dashboardGlass = style.glassPanes)
         return
     }
     val colors =
@@ -61,8 +62,11 @@ internal fun SettingsSwitch(
                     uncheckedThumbColor = style.text.takeOrElse { it.uncheckedThumbColor },
                     disabledCheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledCheckedTrackColor },
                     disabledUncheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledUncheckedTrackColor },
-                    disabledCheckedThumbColor = style.disabledSurface.takeOrElse { it.disabledCheckedThumbColor },
-                    disabledUncheckedThumbColor = style.disabledSurface.takeOrElse { it.disabledUncheckedThumbColor },
+                    disabledCheckedThumbColor = style.disabledControl.takeOrElse { it.disabledCheckedThumbColor },
+                    disabledUncheckedThumbColor = style.disabledControl.takeOrElse { it.disabledUncheckedThumbColor },
+                    disabledUncheckedBorderColor = style.disabledControl.takeOrElse { it.disabledUncheckedBorderColor },
+                    disabledCheckedIconColor = style.disabledTrack.takeOrElse { it.disabledCheckedIconColor },
+                    disabledUncheckedIconColor = style.disabledTrack.takeOrElse { it.disabledUncheckedIconColor },
                 )
             }
         }

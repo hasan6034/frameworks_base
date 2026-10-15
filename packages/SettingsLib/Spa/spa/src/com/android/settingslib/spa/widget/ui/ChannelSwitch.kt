@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -31,6 +34,7 @@ internal fun ChannelSwitch(
     description: String?,
     onCheckedChange: ((Boolean) -> Unit)?,
     interactionSource: MutableInteractionSource,
+    dashboardGlass: Boolean = false,
 ) {
     val style = LocalSettingsStyle.current
     val focused by interactionSource.collectIsFocusedAsState()
@@ -46,7 +50,37 @@ internal fun ChannelSwitch(
                 indication = ripple(),
                 onValueChange = onCheckedChange,
             )
-    Canvas(Modifier.size(52.dp, 48.dp).then(interaction).contentDescription(description)) {
+    val canvasSize = if (dashboardGlass) Modifier.size(48.dp, 48.dp)
+        else Modifier.size(52.dp, 48.dp)
+    Canvas(canvasSize.then(interaction).contentDescription(description)) {
+        if (dashboardGlass) {
+            val track = if (!enabled) style.disabledTrack
+                else if (checked) style.control else style.switchTrack
+            val trackTop = 10.dp.toPx()
+            val trackHeight = 28.dp.toPx()
+            drawRoundRect(track, Offset(0f, trackTop),
+                Size(48.dp.toPx(), trackHeight), CornerRadius(style.switchTrackRadius.toPx()))
+            val edge = if (!enabled) style.disabledControl
+                else if (checked) style.control else style.atmosSwitchEdge
+            if (edge.isSpecified) drawRoundRect(
+                edge, Offset(.5.dp.toPx(), trackTop + .5.dp.toPx()),
+                Size(47.dp.toPx(), 27.dp.toPx()),
+                CornerRadius((style.switchTrackRadius.toPx() - .5.dp.toPx()).coerceAtLeast(0f)),
+                style = Stroke(1.dp.toPx()),
+            )
+            val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - position else position
+            val x = (4 + 20 * fraction).dp.toPx()
+            val y = 14.dp.toPx()
+            if (!enabled) drawRoundRect(style.disabledControl, Offset(x, y),
+                Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()))
+            else if (checked) drawRoundRect(style.onControl, Offset(x, y),
+                Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()))
+            else drawRoundRect(
+                Brush.verticalGradient(listOf(Color.White, style.text)), Offset(x, y),
+                Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()),
+            )
+            return@Canvas
+        }
         val track =
             if (!enabled) style.disabledTrack else if (checked) style.control else style.track
         val thumb =

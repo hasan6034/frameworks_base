@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -99,23 +100,26 @@ private fun AlertDialogPresenter.SettingsAlertDialog(
 ) {
     AlertDialog(
         onDismissRequest = ::close,
-        modifier = Modifier.width(getDialogWidth()).channelContainer(
+        modifier = Modifier.width(getDialogWidth()).shadow(
+            LocalSettingsStyle.current.popupElevation,
+            RoundedCornerShape(LocalSettingsStyle.current.popupRadius),
+        ).channelContainer(
             LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
             LocalSettingsStyle.current.panel),
-        shape = if (LocalSettingsStyle.current.paintsContainers)
+        shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
         containerColor =
-            if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.panel
-            else AlertDialogDefaults.containerColor,
+            if (LocalSettingsStyle.current.paintsContainerFaces)
+                LocalSettingsStyle.current.popupFill else AlertDialogDefaults.containerColor,
         tonalElevation =
-            if (LocalSettingsStyle.current.paintsContainers) 0.dp
+            if (LocalSettingsStyle.current.paintsContainerFaces) 0.dp
             else AlertDialogDefaults.TonalElevation,
         titleContentColor =
-            if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.text
-            else AlertDialogDefaults.titleContentColor,
+            if (LocalSettingsStyle.current.paintsContainerFaces)
+                LocalSettingsStyle.current.text else AlertDialogDefaults.titleContentColor,
         textContentColor =
-            if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.summary
-            else AlertDialogDefaults.textContentColor,
+            if (LocalSettingsStyle.current.paintsContainerFaces)
+                LocalSettingsStyle.current.summary else AlertDialogDefaults.textContentColor,
         confirmButton = {
             confirmButton?.let { if (isSpaExpressiveEnabled) ConfirmButton(it) else Button(it) }
         },

@@ -85,16 +85,17 @@ internal fun DropdownTextBox(
             expanded = expanded,
             modifier = Modifier.width(Width).channelContainer(LocalSettingsStyle.current,
                 LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel),
-            shape = if (LocalSettingsStyle.current.paintsContainers)
+            shape = if (LocalSettingsStyle.current.paintsContainerFaces)
                 RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
             containerColor =
-                if (LocalSettingsStyle.current.paintsContainers) LocalSettingsStyle.current.panel
-                else MenuDefaults.containerColor,
+                if (LocalSettingsStyle.current.paintsContainerFaces)
+                    LocalSettingsStyle.current.popupFill else MenuDefaults.containerColor,
             tonalElevation =
-                if (LocalSettingsStyle.current.paintsContainers) 0.dp
+                if (LocalSettingsStyle.current.paintsContainerFaces) 0.dp
                 else MenuDefaults.TonalElevation,
             shadowElevation =
-                if (LocalSettingsStyle.current.paintsContainers) 0.dp
+                if (LocalSettingsStyle.current.glassPanes) LocalSettingsStyle.current.popupElevation
+                else if (LocalSettingsStyle.current.paintsContainers) 0.dp
                 else MenuDefaults.ShadowElevation,
             onDismissRequest = { expanded = false },
         ) { scope.content() }
