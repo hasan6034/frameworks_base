@@ -181,25 +181,32 @@ internal fun Modifier.outlinedFace(edge: Color, radius: Dp): Modifier = drawBehi
  * Terrace's filled button. The ledge is the same 3dp as the group ledge, drawn inside the
  * button: the inset colour below, the control colour above it.
  */
-/** Alloy's raised icon, Atmos's coat, or Terrace's outline. Stock keeps AOSP's button. */
-internal fun Modifier.styleIconFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
-    style.alloy -> bevelFace(style, style.buttonRadius, style.groupFill, enabled)
-    style.glassPanes -> dashboardGlassCoat(style, enabled)
+/**
+ * Alloy's raised icon, Atmos's coat, or Terrace's outline, at [radius]. Stock keeps AOSP's
+ * button. An app's own tiles take it at the shape's control corner.
+ */
+fun Modifier.styleIconFace(
+    style: SettingsStyle,
+    enabled: Boolean,
+    radius: Dp = style.buttonRadius,
+): Modifier = when {
+    style.alloy -> bevelFace(style, radius, style.groupFill, enabled)
+    style.glassPanes -> dashboardGlassCoat(style, enabled, radius)
     style.atmosButton.alpha > 0f -> atmosCoat(
         style.atmosButton,
         if (enabled) style.atmosButtonEdge else style.disabledTrack,
-        style.buttonRadius,
+        radius,
         enabled,
     )
     style.buttons != null -> outlinedFace(
         if (enabled) style.buttons.outline else style.disabledTrack,
-        style.buttonRadius,
+        radius,
     )
     else -> this
 }
 
 /** A filled button's face. Dialogs use Atmos's dialog coat; Terrace stands on its ledge. */
-internal fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
+fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
     style.alloy -> bevelFace(style, style.buttonRadius, style.control, enabled)
     style.glassPanes -> dashboardGlassAccent(style, enabled)
     style.atmosDialog.alpha > 0f -> atmosCoat(
@@ -233,9 +240,13 @@ internal fun Modifier.dashboardGlassAccent(style: SettingsStyle, enabled: Boolea
     }
 
 /** Dashboard glass's secondary action: the coat, its sheen, a top highlight and its edge. */
-internal fun Modifier.dashboardGlassCoat(style: SettingsStyle, enabled: Boolean): Modifier =
+internal fun Modifier.dashboardGlassCoat(
+    style: SettingsStyle,
+    enabled: Boolean,
+    radius: Dp = style.buttonRadius,
+): Modifier =
     drawBehind {
-        val corner = CornerRadius(style.buttonRadius.toPx(), style.buttonRadius.toPx())
+        val corner = CornerRadius(radius.toPx(), radius.toPx())
         if (enabled) {
             drawRoundRect(style.atmosButton, cornerRadius = corner)
             drawRoundRect(style.atmosButtonSheen, cornerRadius = corner)
@@ -247,7 +258,8 @@ internal fun Modifier.dashboardGlassCoat(style: SettingsStyle, enabled: Boolean)
         drawRoundRect(style.atmosButtonEdge, cornerRadius = corner, style = Stroke(1.dp.toPx()))
     }
 
-internal fun SettingsStyle.paintsIconButtons(): Boolean =
+/** Whether [styleIconFace] paints a face, rather than leaving AOSP's button. */
+fun SettingsStyle.paintsIconButtons(): Boolean =
     alloy || atmosButton.alpha > 0f || buttons != null
 
 internal fun SettingsStyle.paintsFilledButtons(): Boolean =

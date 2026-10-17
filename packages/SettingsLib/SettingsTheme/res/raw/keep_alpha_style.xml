@@ -4,6 +4,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <!-- Only a style overlay overrides the marker, and an app that never shows a settings page
-     reads none of these, so shrinking would drop them. -->
+     reads none of these, so shrinking would drop them. SPA reads every one by name, so an app
+     whose only settings pages are SPA's would drop them too. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@bool/settingslib_channel_groups,@bool/settingslib_filament_groups,@bool/settingslib_dashboard_groups,@bool/settingslib_dashboard_glass,@bool/alpha_style_applied,@bool/alpha_style_alloy,@bool/alpha_style_atmos,@bool/alpha_style_atmos_solid,@color/alpha_atmos_bar" />
+    tools:keep="@bool/settingslib_channel_groups,@bool/settingslib_filament_groups,@bool/settingslib_dashboard_groups,@bool/settingslib_dashboard_glass,@bool/alpha_style_applied,@bool/alpha_style_alloy,@bool/alpha_style_atmos,@bool/alpha_style_atmos_solid,@color/alpha_atmos_bar,@color/settingslib_preference_category_tab_fill,@color/settingslib_preference_category_tab_label,@color/settingslib_preference_category_tab_edge,@dimen/settingslib_channel_lane_width,@dimen/settingslib_channel_band_width,@dimen/settingslib_channel_content_gap,@dimen/settingslib_channel_glyph_size,@dimen/settingslib_dialog_elevation" />

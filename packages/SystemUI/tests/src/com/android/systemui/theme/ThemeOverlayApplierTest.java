@@ -164,7 +164,7 @@ public class ThemeOverlayApplierTest extends SysuiTestCase {
                                 THEMEPICKER_PACKAGE, OVERLAY_CATEGORY_ICON_THEME_PICKER, true)));
 
         OverlayInfo launcherTargetInfo = new OverlayInfo("packageName", LAUNCHER_PACKAGE,
-                null, null, "/", 0, 0, 0, false);
+                null, null, "/", OverlayInfo.STATE_DISABLED, 0, 0, false);
         when(mOverlayManager.getOverlayInfo(any(OverlayIdentifier.class), any()))
                 .thenAnswer(answer -> {
                     if (mGetOverlayInfoEnabled) {

@@ -114,7 +114,10 @@ public class ThemeOverlayApplier implements Dumpable {
     private static final List<Pair<String, String>> ALPHA_STYLE_SETTINGSLIB_APPS = List.of(
             Pair.create(".cellbroadcast", "com.android.cellbroadcastreceiver.module"),
             Pair.create(".mediaprovider", "com.android.providers.media.module"),
-            Pair.create(".permissioncontroller", "com.android.permissioncontroller"));
+            Pair.create(".permissioncontroller", "com.android.permissioncontroller"),
+            Pair.create(".updater", "com.alpha.updater"),
+            Pair.create(".doze", "org.lineageos.settings.doze"),
+            Pair.create(".search", "com.android.settings.intelligence"));
     /**
      * A style's overlay for each target, by category: the style's package plus a suffix. A
      * style may leave a target out; an overlay that isn't installed is skipped.
@@ -339,6 +342,11 @@ public class ThemeOverlayApplier implements Dumpable {
                     + currentUser);
             return;
         }
+        if (missingTarget(overlayInfo)) {
+            Log.i(TAG, "Won't enable " + identifier + ", its target isn't installed for user"
+                    + currentUser);
+            return;
+        }
 
         transaction.setEnabled(identifier, enabled, currentUser);
         if (currentUser != UserHandle.SYSTEM.getIdentifier()
@@ -355,8 +363,19 @@ public class ThemeOverlayApplier implements Dumpable {
         }
 
         for (UserHandle userHandle : managedProfiles) {
+            if (missingTarget(mOverlayManager.getOverlayInfo(identifier, userHandle))) {
+                continue;
+            }
             transaction.setEnabled(identifier, enabled, userHandle.getIdentifier());
         }
+    }
+
+    /**
+     * Whether the overlay's target isn't installed for its user, as the Updater in the private
+     * space. OMS refuses the whole transaction when one of its requests names such an overlay.
+     */
+    private static boolean missingTarget(OverlayInfo overlayInfo) {
+        return overlayInfo != null && overlayInfo.state == OverlayInfo.STATE_MISSING_TARGET;
     }
 
     /**

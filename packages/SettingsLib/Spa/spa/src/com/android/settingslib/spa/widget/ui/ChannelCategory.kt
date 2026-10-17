@@ -179,7 +179,7 @@ internal fun ChannelCategorySegment(
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLane(
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLane(
     style: SettingsStyle,
     icons: Boolean,
 ) {
@@ -217,7 +217,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDivider(
 }
 
 /** One shared line; each real icon slot paints its page-colored interruption above it. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilament(
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFilament(
     style: SettingsStyle, icons: Boolean, top: Float, bottom: Float,
 ) {
     val lane = (if (icons) style.channelLaneWidth else style.channelBandWidth).toPx()
