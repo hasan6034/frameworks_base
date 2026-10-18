@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- Liquid glass for a pop-up drawn in code, such as SPA's dialogs: the caller tints the coat. -->
+<drawable xmlns:android="http://schemas.android.com/apk/res/android"
+    class="com.android.internal.graphics.drawable.LiquidGlassDrawable"
+    android:fillColor="@color/alpha_role_panel"
+    android:radius="@dimen/alpha_style_popup_radius" />

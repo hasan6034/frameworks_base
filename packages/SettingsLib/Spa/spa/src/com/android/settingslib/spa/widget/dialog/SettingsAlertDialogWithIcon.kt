@@ -33,7 +33,9 @@ import com.android.settingslib.spa.framework.theme.styleFilledFace
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.android.settingslib.spa.framework.theme.channelContainer
+import com.android.settingslib.spa.framework.theme.liquidGlass
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.DialogProperties
@@ -63,11 +65,13 @@ fun SettingsAlertDialogWithIcon(
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius),
         ).channelContainer(
             LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
-            LocalSettingsStyle.current.panel),
+            LocalSettingsStyle.current.panel,
+        ).liquidGlass(LocalSettingsStyle.current, LocalSettingsStyle.current.panel),
         shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
         containerColor =
-            if (LocalSettingsStyle.current.paintsContainerFaces)
+            if (LocalSettingsStyle.current.glassPanes) Color.Transparent
+            else if (LocalSettingsStyle.current.paintsContainerFaces)
                 LocalSettingsStyle.current.popupFill else AlertDialogDefaults.containerColor,
         tonalElevation =
             if (LocalSettingsStyle.current.paintsContainerFaces) 0.dp

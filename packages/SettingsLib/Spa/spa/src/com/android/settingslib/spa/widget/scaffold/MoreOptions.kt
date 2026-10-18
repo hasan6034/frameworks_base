@@ -33,10 +33,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.channelContainer
+import com.android.settingslib.spa.framework.theme.liquidGlass
 
 /**
  * Scope for the children of [MoreOptionsAction].
@@ -66,11 +68,13 @@ fun MoreOptionsAction(
     val onDismiss = { expanded = false }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
         modifier = Modifier.channelContainer(LocalSettingsStyle.current,
-            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel),
+            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel)
+            .liquidGlass(LocalSettingsStyle.current, LocalSettingsStyle.current.panel),
         shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
         containerColor =
-            if (LocalSettingsStyle.current.paintsContainerFaces)
+            if (LocalSettingsStyle.current.glassPanes) Color.Transparent
+            else if (LocalSettingsStyle.current.paintsContainerFaces)
                 LocalSettingsStyle.current.popupFill else MenuDefaults.containerColor,
         tonalElevation =
             if (LocalSettingsStyle.current.paintsContainerFaces) 0.dp

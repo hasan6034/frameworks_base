@@ -35,12 +35,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.android.settingslib.spa.framework.theme.channelContainer
+import com.android.settingslib.spa.framework.theme.liquidGlass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
@@ -105,11 +107,13 @@ private fun AlertDialogPresenter.SettingsAlertDialog(
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius),
         ).channelContainer(
             LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
-            LocalSettingsStyle.current.panel),
+            LocalSettingsStyle.current.panel,
+        ).liquidGlass(LocalSettingsStyle.current, LocalSettingsStyle.current.panel),
         shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
         containerColor =
-            if (LocalSettingsStyle.current.paintsContainerFaces)
+            if (LocalSettingsStyle.current.glassPanes) Color.Transparent
+            else if (LocalSettingsStyle.current.paintsContainerFaces)
                 LocalSettingsStyle.current.popupFill else AlertDialogDefaults.containerColor,
         tonalElevation =
             if (LocalSettingsStyle.current.paintsContainerFaces) 0.dp
