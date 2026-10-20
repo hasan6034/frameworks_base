@@ -44,8 +44,6 @@
     <java-symbol type="color" name="system_alpha_control_on_highlighted_panel_dark" />
     <java-symbol type="color" name="system_alpha_on_control_light" />
     <java-symbol type="color" name="system_alpha_on_control_dark" />
-    <java-symbol type="color" name="system_alpha_switch_thumb_light" />
-    <java-symbol type="color" name="system_alpha_switch_thumb_dark" />
     <java-symbol type="color" name="system_alpha_companion_light" />
     <java-symbol type="color" name="system_alpha_companion_dark" />
     <java-symbol type="color" name="system_alpha_on_companion_light" />
@@ -84,7 +82,6 @@
     <java-symbol type="color" name="alpha_role_control_on_page" />
     <java-symbol type="color" name="alpha_role_control_on_highlighted_panel" />
     <java-symbol type="color" name="alpha_role_on_control" />
-    <java-symbol type="color" name="alpha_role_switch_thumb" />
     <java-symbol type="color" name="alpha_role_companion" />
     <java-symbol type="color" name="alpha_role_on_companion" />
     <java-symbol type="color" name="alpha_role_status" />

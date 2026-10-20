@@ -23,8 +23,8 @@ import java.util.Locale;
  *
  * <p>The style is an overlay package in the {@link #KEY_STYLE} theme category, or
  * {@link #STYLE_STOCK} for none. Shape defaults to native per-style geometry. The palette is
- * Monet, or one of the Alpha palettes with its color pair. The last Alpha palette and pair are
- * kept while Monet is chosen.
+ * Monet, or one of the Alpha palettes with one of its accents and one of its container neutrals.
+ * The last Alpha palette and its choices are kept while Monet is chosen.
  *
  * <p>A work profile follows its parent user, because the theme overlays are applied to the
  * parent's managed profiles.
@@ -42,8 +42,8 @@ public final class AlphaThemeSettings {
     public static final String KEY_PALETTE = "android.theme.customization.alpha_palette";
     public static final String KEY_COLOR_PRIMARY =
             "android.theme.customization.alpha_color_primary";
-    public static final String KEY_COLOR_COMPANION =
-            "android.theme.customization.alpha_color_companion";
+    /** The container neutral, an index into the palette's {@link AlphaPalette#NEUTRALS}. */
+    public static final String KEY_NEUTRAL = "android.theme.customization.alpha_neutral";
     private static final String KEY_VERSION = "android.theme.customization.alpha_theme_version";
 
     /** No style overlay: AOSP's objects. */
@@ -85,7 +85,7 @@ public final class AlphaThemeSettings {
     private static final String MONET_SOURCE_LOCK = "lock_wallpaper";
 
     private static final String DEFAULT_STYLE = STYLE_TERRACE;
-    private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_TOMATO;
+    private static final String DEFAULT_PALETTE = AlphaPalette.STYLE_EMBER;
 
     private AlphaThemeSettings() {}
 
@@ -99,17 +99,19 @@ public final class AlphaThemeSettings {
         public final boolean alphaPalette;
         /** The Alpha palette, kept while Monet is chosen. One of the {@code AlphaPalette} ids. */
         public final String palette;
+        /** The accent's key; its companion follows it. */
         public final int primary;
-        public final int companion;
+        /** The container neutral, 0 to {@link AlphaPalette#NEUTRALS} - 1. */
+        public final int neutral;
 
-        Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette, int primary,
-                int companion) {
+        Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette,
+                int primary, int neutral) {
             this.styleOverlay = styleOverlay;
             this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
             this.palette = palette;
             this.primary = primary;
-            this.companion = companion;
+            this.neutral = neutral;
         }
 
         /** The palette id, or {@link AlphaPalette#STYLE_MONET} while Monet is chosen. */
@@ -201,11 +203,14 @@ public final class AlphaThemeSettings {
         });
     }
 
-    /** Sets one member of the Alpha color pair. */
-    public static boolean setPairColor(ContentResolver resolver, int userId, boolean companion,
-            int color) {
-        return update(resolver, userId, json -> json.put(
-                companion ? KEY_COLOR_COMPANION : KEY_COLOR_PRIMARY, toHex(color)));
+    /** Chooses the accent by its key. Its companion follows. */
+    public static boolean setAccent(ContentResolver resolver, int userId, int color) {
+        return update(resolver, userId, json -> json.put(KEY_COLOR_PRIMARY, toHex(color)));
+    }
+
+    /** Chooses the container neutral, 0 to {@link AlphaPalette#NEUTRALS} - 1. */
+    public static boolean setNeutral(ContentResolver resolver, int userId, int neutral) {
+        return update(resolver, userId, json -> json.put(KEY_NEUTRAL, knownNeutral(neutral)));
     }
 
     private interface Edit {
@@ -261,8 +266,6 @@ public final class AlphaThemeSettings {
                 json.put(KEY_PALETTE, monet ? DEFAULT_PALETTE : knownPalette(legacyStyle));
                 json.put(KEY_COLOR_PRIMARY,
                         toHex(parseInt(legacyPrimary, AlphaPalette.DEFAULT_PRIMARY)));
-                json.put(KEY_COLOR_COMPANION,
-                        toHex(parseInt(legacyCompanion, AlphaPalette.DEFAULT_SECONDARY)));
             } else if (json.has(MONET_COLOR_SOURCE) || json.has(MONET_SYSTEM_PALETTE)) {
                 json.put(KEY_STYLE, DEFAULT_STYLE);
                 json.put(KEY_PALETTE_SOURCE, SOURCE_MONET);
@@ -274,9 +277,6 @@ public final class AlphaThemeSettings {
             }
             if (!json.has(KEY_COLOR_PRIMARY)) {
                 json.put(KEY_COLOR_PRIMARY, toHex(AlphaPalette.DEFAULT_PRIMARY));
-            }
-            if (!json.has(KEY_COLOR_COMPANION)) {
-                json.put(KEY_COLOR_COMPANION, toHex(AlphaPalette.DEFAULT_SECONDARY));
             }
             json.put(KEY_VERSION, VERSION);
         } catch (JSONException e) {
@@ -294,7 +294,7 @@ public final class AlphaThemeSettings {
                 AlphaShapePolicy.knownName(json.optString(KEY_SHAPE, AlphaShapePolicy.NATIVE)),
                 alphaPalette, palette,
                 parseColor(json.optString(KEY_COLOR_PRIMARY), AlphaPalette.DEFAULT_PRIMARY),
-                parseColor(json.optString(KEY_COLOR_COMPANION), AlphaPalette.DEFAULT_SECONDARY));
+                knownNeutral(json.optInt(KEY_NEUTRAL, 0)));
     }
 
     /** Unknown or retired style ids never reach OverlayManager as arbitrary package names. */
@@ -316,39 +316,23 @@ public final class AlphaThemeSettings {
     }
 
     /**
-     * Retired ids map to a successor so an existing record leaves the old blues:
-     * Gentle and Pale become Storm, Hybrid becomes Silhouette, Vivid becomes Tomato.
-     * An unknown id falls back to Tomato, the fresh-install default.
+     * Retired ids map to their successor (see {@link AlphaPalette}), so an existing record keeps
+     * a palette close to the one it had. An unknown id falls back to the fresh-install default.
      */
     private static String knownPalette(String palette) {
-        if (AlphaPalette.STYLE_GENTLE.equals(palette) || AlphaPalette.STYLE_PALE.equals(palette)) {
-            return AlphaPalette.STYLE_STORM;
-        }
-        if (AlphaPalette.STYLE_HYBRID.equals(palette)) {
-            return AlphaPalette.STYLE_SILHOUETTE;
-        }
-        if (AlphaPalette.STYLE_VIVID.equals(palette)) {
-            return AlphaPalette.STYLE_TOMATO;
-        }
-        if (AlphaPalette.STYLE_DAHLIA.equals(palette) || AlphaPalette.STYLE_TOMATO.equals(palette)
-                || AlphaPalette.STYLE_STORM.equals(palette)
-                || AlphaPalette.STYLE_SILHOUETTE.equals(palette)
-                || AlphaPalette.STYLE_SUNSET.equals(palette)
-                || AlphaPalette.STYLE_SUMMER.equals(palette)
-                || AlphaPalette.STYLE_EVERGREEN.equals(palette)
-                || AlphaPalette.STYLE_SNOWFLAKE.equals(palette)
-                || AlphaPalette.STYLE_BLOSSOM.equals(palette)
-                || AlphaPalette.STYLE_MISTY.equals(palette)
-                || AlphaPalette.STYLE_DANDELION.equals(palette)
-                || AlphaPalette.STYLE_KALEIDOSCOPE.equals(palette)
-                || AlphaPalette.STYLE_DUSK.equals(palette)
-                || AlphaPalette.STYLE_DASHBOARD.equals(palette)) {
-            return palette;
+        final String known = AlphaPalette.known(palette);
+        if (known != null) {
+            return known;
         }
         if (!TextUtils.isEmpty(palette)) {
             Log.w(TAG, "Unknown palette " + palette + ", using " + DEFAULT_PALETTE);
         }
         return DEFAULT_PALETTE;
+    }
+
+    /** A neutral outside the palette's choices reads as its first. */
+    private static int knownNeutral(int neutral) {
+        return neutral >= 0 && neutral < AlphaPalette.NEUTRALS ? neutral : 0;
     }
 
     private static JSONObject readJson(ContentResolver resolver, int userId) {

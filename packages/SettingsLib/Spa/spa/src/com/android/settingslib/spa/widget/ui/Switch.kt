@@ -54,6 +54,23 @@ internal fun SettingsSwitch(
                 it.copy(
                     uncheckedTrackColor = style.switchTrack.takeOrElse { it.uncheckedTrackColor }
                 )
+            } else if (style.switchRail) {
+                it.copy(
+                    checkedTrackColor = style.switchTrack.takeOrElse { it.checkedTrackColor },
+                    checkedBorderColor = style.control.takeOrElse { it.checkedBorderColor },
+                    checkedThumbColor = style.control.takeOrElse { it.checkedThumbColor },
+                    checkedIconColor = style.onControl.takeOrElse { it.checkedIconColor },
+                    uncheckedTrackColor = style.switchTrack.takeOrElse { it.uncheckedTrackColor },
+                    uncheckedThumbColor = style.text.takeOrElse { it.uncheckedThumbColor },
+                    disabledCheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledCheckedTrackColor },
+                    disabledUncheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledUncheckedTrackColor },
+                    disabledCheckedThumbColor = style.disabledControl.takeOrElse { it.disabledCheckedThumbColor },
+                    disabledUncheckedThumbColor = style.disabledControl.takeOrElse { it.disabledUncheckedThumbColor },
+                    disabledCheckedBorderColor = style.disabledControl.takeOrElse { it.disabledCheckedBorderColor },
+                    disabledUncheckedBorderColor = style.disabledControl.takeOrElse { it.disabledUncheckedBorderColor },
+                    disabledCheckedIconColor = style.disabledTrack.takeOrElse { it.disabledCheckedIconColor },
+                    disabledUncheckedIconColor = style.disabledTrack.takeOrElse { it.disabledUncheckedIconColor },
+                )
             } else {
                 it.copy(
                     checkedTrackColor = style.control.takeOrElse { it.checkedTrackColor },

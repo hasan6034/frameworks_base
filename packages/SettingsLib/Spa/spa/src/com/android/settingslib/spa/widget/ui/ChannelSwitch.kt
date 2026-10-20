@@ -54,8 +54,8 @@ internal fun ChannelSwitch(
         else Modifier.size(52.dp, 48.dp)
     Canvas(canvasSize.then(interaction).contentDescription(description)) {
         if (dashboardGlass) {
-            val track = if (!enabled) style.disabledTrack
-                else if (checked) style.control else style.switchTrack
+            // Alloy's switch: the track keeps its coat, and the accent is its edge and handle.
+            val track = if (!enabled) style.disabledTrack else style.switchTrack
             val trackTop = 10.dp.toPx()
             val trackHeight = 28.dp.toPx()
             drawRoundRect(track, Offset(0f, trackTop),
@@ -73,7 +73,7 @@ internal fun ChannelSwitch(
             val y = 14.dp.toPx()
             if (!enabled) drawRoundRect(style.disabledControl, Offset(x, y),
                 Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()))
-            else if (checked) drawRoundRect(style.onControl, Offset(x, y),
+            else if (checked) drawRoundRect(style.control, Offset(x, y),
                 Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()))
             else drawRoundRect(
                 Brush.verticalGradient(listOf(Color.White, style.text)), Offset(x, y),
@@ -85,7 +85,7 @@ internal fun ChannelSwitch(
             if (!enabled) style.disabledTrack else if (checked) style.control else style.track
         val thumb =
             if (!enabled) style.disabledControl
-            else if (checked) style.switchThumb else style.boundary
+            else if (checked) style.onControl else style.boundary
         val glyph =
             if (!enabled) style.disabledTrack else if (checked) style.control else style.track
         drawRoundRect(

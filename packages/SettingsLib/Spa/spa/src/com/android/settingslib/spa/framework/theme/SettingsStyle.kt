@@ -64,7 +64,11 @@ data class SettingsStyle(
     val summary: Color = Color.Unspecified,
     val track: Color = Color.Unspecified,
     val boundary: Color = Color.Unspecified,
-    val switchThumb: Color = Color.Unspecified,
+    /**
+     * Alloy's switch, which Atmos and Dashboard draw too: the checked track keeps its unchecked
+     * fill inside an accent edge, and the accent moves to the handle.
+     */
+    val switchRail: Boolean = false,
     val disabledControl: Color = Color.Unspecified,
     val switchTrackRadius: Dp = 16.dp,
     val switchThumbRadius: Dp = 12.dp,
@@ -231,7 +235,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         track = androidColor("alpha_role_track"),
         card = androidColor("alpha_role_panel"),
         boundary = androidColor("alpha_role_boundary"),
-        switchThumb = androidColor("alpha_role_switch_thumb"),
+        switchRail = localBool("alpha_style_atmos") || dashboard,
         disabledControl = androidColor("alpha_role_disabled_control"),
         switchTrackRadius = androidDp("alpha_shape_switch_track", default.switchTrackRadius),
         switchThumbRadius = androidDp("alpha_shape_switch_thumb", default.switchThumbRadius),

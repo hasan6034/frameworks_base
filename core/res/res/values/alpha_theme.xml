@@ -60,10 +60,6 @@
     <!-- Labels on a control -->
     <color name="system_alpha_on_control_light">@color/system_on_primary_light</color>
     <color name="system_alpha_on_control_dark">@color/system_on_primary_dark</color>
-    <!-- Checked switch thumb. Monet keeps the label on primary. An Alpha palette overlays this;
-         the completed on-control pair supplies the checked handle. -->
-    <color name="system_alpha_switch_thumb_light">@color/system_on_primary_light</color>
-    <color name="system_alpha_switch_thumb_dark">@color/system_on_primary_dark</color>
     <!-- Informational progress -->
     <color name="system_alpha_companion_light">@color/system_tertiary_light</color>
     <color name="system_alpha_companion_dark">@color/system_tertiary_dark</color>
@@ -113,7 +109,6 @@
     <color name="alpha_role_control_on_page">@color/system_alpha_control_on_page_light</color>
     <color name="alpha_role_control_on_highlighted_panel">@color/system_alpha_control_on_highlighted_panel_light</color>
     <color name="alpha_role_on_control">@color/system_alpha_on_control_light</color>
-    <color name="alpha_role_switch_thumb">@color/system_alpha_switch_thumb_light</color>
     <color name="alpha_role_companion">@color/system_alpha_companion_light</color>
     <color name="alpha_role_on_companion">@color/system_alpha_on_companion_light</color>
     <color name="alpha_role_status">@color/system_alpha_status_light</color>
