@@ -23,6 +23,11 @@ import com.android.settingslib.widget.theme.R;
 
 /** The fixed, in-window light behind Atmos's translucent settings objects. */
 public final class AtmosBackdropDrawable extends Drawable {
+    /** The accent glow's opacity at its centre. */
+    private static final float ACCENT_GLOW = 0.27f;
+    /** The companion glow's opacity at its centre. */
+    private static final float COMPANION_GLOW = 0.25f;
+
     private final int mPage;
     private final int mAccent;
     private final int mCompanion;
@@ -39,6 +44,24 @@ public final class AtmosBackdropDrawable extends Drawable {
     /** Whether the Atmos style's overlay is applied to this app. */
     public static boolean isAtmos(Context context) {
         return context.getResources().getBoolean(R.bool.alpha_style_atmos);
+    }
+
+    /**
+     * The page under each glow at its centre, the furthest the backdrop moves from the page
+     * whatever the window's shape: where the glows meet, neither is at full strength. Empty for
+     * Atmos Solid, which has no glows.
+     */
+    public static int[] glowPeaks(Context context) {
+        if (context.getResources().getBoolean(R.bool.alpha_style_atmos_solid)) return new int[0];
+        final int page = role(context, "page");
+        return new int[] {over(role(context, "control"), ACCENT_GLOW, page),
+                over(role(context, "companion"), COMPANION_GLOW, page)};
+    }
+
+    private static int over(int color, float alpha, int page) {
+        return Color.rgb(Math.round(Color.red(color) * alpha + Color.red(page) * (1 - alpha)),
+                Math.round(Color.green(color) * alpha + Color.green(page) * (1 - alpha)),
+                Math.round(Color.blue(color) * alpha + Color.blue(page) * (1 - alpha)));
     }
 
     /**
@@ -82,9 +105,11 @@ public final class AtmosBackdropDrawable extends Drawable {
         canvas.drawColor(page);
         if (solid || width <= 0f || height <= 0f) return;
         final float radius = Math.max(width, height) * 0.50f;
-        paint.setShader(glow(left + width * 0.94f, top + height * 0.08f, radius, accent, 0.27f));
+        paint.setShader(glow(left + width * 0.94f, top + height * 0.08f, radius, accent,
+                ACCENT_GLOW));
         canvas.drawCircle(left + width * 0.94f, top + height * 0.08f, radius, paint);
-        paint.setShader(glow(left + width * 0.04f, top + height * 0.68f, radius, companion, 0.25f));
+        paint.setShader(glow(left + width * 0.04f, top + height * 0.68f, radius, companion,
+                COMPANION_GLOW));
         canvas.drawCircle(left + width * 0.04f, top + height * 0.68f, radius, paint);
         paint.setShader(null);
     }
