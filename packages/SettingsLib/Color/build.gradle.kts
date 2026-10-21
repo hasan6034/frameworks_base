@@ -24,8 +24,13 @@ android {
 
     sourceSets {
         sourceSets.getByName("main") {
+            java.setSrcDirs(listOf("src"))
             res.setSrcDirs(listOf("res"))
             manifest.srcFile("AndroidManifest.xml")
         }
     }
+}
+
+dependencies {
+    implementation("androidx.core:core:1.20.0-alpha01")
 }

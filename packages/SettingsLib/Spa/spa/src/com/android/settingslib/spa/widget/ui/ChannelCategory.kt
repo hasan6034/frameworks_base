@@ -188,7 +188,7 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLane(
             .toPx()
             .coerceAtMost(size.width)
     val color =
-        channelLane(style.groupFill, style.control, style.summary, style.channelContrastFloor)
+        channelLane(style.groupFill, style.accent, style.summary, style.channelContrastFloor)
     drawRect(
         color,
         Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f),

@@ -29,6 +29,7 @@
     <color name="alpha_role_on_status">@color/system_alpha_on_status_dark</color>
     <color name="alpha_role_chip">@color/system_alpha_chip_dark</color>
     <color name="alpha_role_on_chip">@color/system_alpha_on_chip_dark</color>
+    <color name="alpha_role_accent">@color/system_alpha_accent_dark</color>
     <color name="alpha_role_ripple">@color/system_alpha_ripple_dark</color>
     <color name="alpha_role_error">@color/system_alpha_error_dark</color>
     <color name="alpha_role_on_error">@color/system_alpha_on_error_dark</color>

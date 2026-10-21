@@ -19,6 +19,7 @@ android_library {
     ],
     resource_dirs: ["res"],
     static_libs: [
+        "SettingsLibColor",
         "aconfig_settingstheme_exported_flags_java_lib",
         "androidx.preference_preference",
         "com.google.android.material_material",

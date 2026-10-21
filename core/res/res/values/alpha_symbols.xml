@@ -56,6 +56,8 @@
     <java-symbol type="color" name="system_alpha_chip_dark" />
     <java-symbol type="color" name="system_alpha_on_chip_light" />
     <java-symbol type="color" name="system_alpha_on_chip_dark" />
+    <java-symbol type="color" name="system_alpha_accent_light" />
+    <java-symbol type="color" name="system_alpha_accent_dark" />
     <java-symbol type="color" name="system_alpha_ripple_light" />
     <java-symbol type="color" name="system_alpha_ripple_dark" />
     <java-symbol type="color" name="system_alpha_error_light" />
@@ -88,6 +90,7 @@
     <java-symbol type="color" name="alpha_role_on_status" />
     <java-symbol type="color" name="alpha_role_chip" />
     <java-symbol type="color" name="alpha_role_on_chip" />
+    <java-symbol type="color" name="alpha_role_accent" />
     <java-symbol type="color" name="alpha_role_ripple" />
     <java-symbol type="color" name="alpha_role_error" />
     <java-symbol type="color" name="alpha_role_on_error" />

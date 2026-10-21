@@ -21,8 +21,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceViewHolder
+import com.android.settingslib.color.TintColors
 import com.android.settingslib.widget.theme.R
 
 /** Contiguous, opaque segments of a Channel group. Only first/last rows have outer corners. */
@@ -85,6 +85,21 @@ object ChannelPreferenceRows {
     }
 
     private val iconSides = SparseBooleanArray()
+
+    /**
+     * The lane behind a row's glyph: the authored accent washed 12% into [face], as
+     * ChannelPlaneDrawable draws its band. Where that leaves the glyph under the contrast level's
+     * floor, or under what it has on the face if that is less, the wash darkens or lightens away
+     * from the glyph and keeps its hue; it never fades back into the face.
+     */
+    @JvmStatic
+    fun laneColor(context: Context, face: Int): Int {
+        val ink = context.getColor(R.color.settingslib_channel_text)
+        val contrast = context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f
+        val floor = if (contrast > 0.5f) 7.0 else if (contrast > 0f) 5.5 else 4.5
+        return TintColors.withInk(context.getColor(R.color.settingslib_channel_accent),
+            0.12f, face, ink, floor)
+    }
 
     /**
      * Whether a preference layout puts its icon frame at the row's start. A row can end with
@@ -225,19 +240,8 @@ object ChannelPreferenceRows {
         row.backgroundTintList = null
         row.clipToOutline = false
         val panel = context.getColor(R.color.settingslib_channel_panel)
-        val ink = context.getColor(R.color.settingslib_channel_text)
         val control = context.getColor(R.color.settingslib_channel_control)
-        // A quiet accent wash, the same 0.12 ChannelPlaneDrawable uses on containers.
-        // Never reduce normal glyph contrast below its original floor.
-        val contrast = context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f
-        val floor = minOf(if (contrast > 0.5f) 7.0 else if (contrast > 0f) 5.5 else 4.5,
-            ColorUtils.calculateContrast(ink, panel))
-        var amount = 0.12f
-        var laneColor = ColorUtils.blendARGB(panel, control, amount)
-        while (amount > 0f && ColorUtils.calculateContrast(ink, laneColor) < floor) {
-            amount = (amount - 0.01f).coerceAtLeast(0f)
-            laneColor = ColorUtils.blendARGB(panel, control, amount)
-        }
+        val laneColor = laneColor(context, panel)
         val face = if (selected) context.getColor(R.color.settingslib_channel_active) else panel
         val radius = res.getDimension(R.dimen.settingslib_channel_group_radius)
         val line = context.getColor(R.color.settingslib_channel_line)

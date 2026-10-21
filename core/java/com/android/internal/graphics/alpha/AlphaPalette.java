@@ -117,6 +117,8 @@ public final class AlphaPalette {
             "alpha_companion", "alpha_on_companion", "alpha_status", "alpha_on_status",
             "alpha_chip", "alpha_on_chip", "alpha_ripple", "alpha_error", "alpha_on_error",
             "alpha_error_container", "alpha_on_error_container",
+
+            "alpha_accent",
     };
 
     private static final int INK_DARK = 0xFF1B1B1B;
@@ -359,6 +361,13 @@ public final class AlphaPalette {
         public final int onCompanion;
         public final int primary;
         public final int companion;
+        /**
+         * The accent and its companion as the palette authors them for this mode, the same at
+         * every contrast level: the seed of a tint. {@link #primary} and {@link #companion} are
+         * fitted as fills.
+         */
+        public final int authoredPrimary;
+        public final int authoredCompanion;
         public final int controlOnPage;
         public final int controlOnPanel;
         /** A control on a raised material's brighter satin face. */
@@ -392,7 +401,8 @@ public final class AlphaPalette {
                 int onStatusChip, int primaryChip, int onPrimaryChip, int error, int onError,
                 int accent3, double labelContrast, int onActive, int onControlOnPage,
                 int onTrack, int disabledSurface, int onDisabledSurface, int disabledTrack,
-                int onDisabledTrack, int disabledControl, int edge) {
+                int onDisabledTrack, int disabledControl, int edge, int authoredPrimary,
+                int authoredCompanion) {
             this.page = page;
             this.panel = panel;
             this.inset = inset;
@@ -416,6 +426,8 @@ public final class AlphaPalette {
             this.onCompanion = onCompanion;
             this.primary = primary;
             this.companion = companion;
+            this.authoredPrimary = authoredPrimary;
+            this.authoredCompanion = authoredCompanion;
             this.controlOnPage = controlOnPage;
             this.controlOnPanel = controlOnPanel;
             this.controlOnHighlightedPanel = controlOnHighlightedPanel;
@@ -565,7 +577,8 @@ public final class AlphaPalette {
                         night ? 88 : 158),
                 pinned ? DASHBOARD_INKS[mode][INK_EDGE]
                         : neutral(new int[]{page, panel}, EDGE_CONTRAST + level * 0.25,
-                                night ? 100 : 160));
+                                night ? 100 : 160),
+                accent[mode], accent[2 + mode]);
     }
 
     /** The accent whose key is {@code primary}, or the palette's default. */
@@ -912,6 +925,8 @@ public final class AlphaPalette {
                 return tokens.primaryChip;
             case "on_chip":
                 return tokens.onPrimaryChip;
+            case "accent":
+                return tokens.authoredPrimary;
             case "ripple":
                 return night ? 0x33FFFFFF : 0x1F000000;
             case "error":

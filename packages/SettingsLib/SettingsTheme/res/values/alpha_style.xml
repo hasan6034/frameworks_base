@@ -38,6 +38,7 @@
     <dimen name="settingslib_channel_group_radius">@*android:dimen/alpha_shape_group</dimen>
     <color name="settingslib_channel_panel">@*android:color/alpha_role_panel</color>
     <color name="settingslib_channel_control">@*android:color/alpha_role_control</color>
+    <color name="settingslib_channel_accent">@*android:color/alpha_role_accent</color>
     <color name="settingslib_channel_text">@*android:color/alpha_role_sub</color>
     <color name="settingslib_channel_active">@*android:color/alpha_role_active</color>
     <color name="settingslib_channel_line">@*android:color/alpha_role_line</color>

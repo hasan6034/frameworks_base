@@ -95,6 +95,8 @@ data class SettingsStyle(
     val bannerRadius: Dp = 28.dp,
     val popupRadius: Dp = 24.dp,
     val control: Color = Color.Unspecified,
+    /** The accent as authored, the seed of the Channel lanes' wash. */
+    val accent: Color = Color.Unspecified,
     val onControl: Color = Color.Unspecified,
     val inset: Color = Color.Unspecified,
     val text: Color = Color.Unspecified,
@@ -281,6 +283,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         bannerRadius = androidDp("alpha_style_banner_radius", default.bannerRadius),
         popupRadius = androidDp("alpha_style_popup_radius", default.popupRadius),
         control = androidColor("alpha_role_control"),
+        accent = androidColor("alpha_role_accent"),
         onControl = androidColor("alpha_role_on_control"),
         inset = androidColor("alpha_role_inset"),
         text = androidColor("alpha_role_text"),

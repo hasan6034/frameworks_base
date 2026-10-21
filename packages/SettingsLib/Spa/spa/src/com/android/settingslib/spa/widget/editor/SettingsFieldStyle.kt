@@ -177,7 +177,7 @@ internal fun SettingsOutlinedField(
     val focused by interactionSource.collectIsFocusedAsState()
     val face = colors.containerColor(enabled, isError, focused)
     val lane = if (style.dashboard) Color.Unspecified
-        else channelLane(face, style.control, style.summary, style.channelContrastFloor)
+        else channelLane(face, style.accent, style.summary, style.channelContrastFloor)
     val textStyle = LocalTextStyle.current.let {
         it.merge(TextStyle(color = it.color.takeOrElse { colors.textColor(enabled, isError, focused) }))
     }
