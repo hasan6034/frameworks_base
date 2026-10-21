@@ -69,6 +69,11 @@ data class SettingsStyle(
      * fill inside an accent edge, and the accent moves to the handle.
      */
     val switchRail: Boolean = false,
+    /**
+     * The style draws its own switch, as its View switch does: the track at
+     * [switchTrackRadius] and a fixed handle at [switchThumbRadius], not Material's pill.
+     */
+    val switchShapes: Boolean = false,
     val disabledControl: Color = Color.Unspecified,
     val switchTrackRadius: Dp = 16.dp,
     val switchThumbRadius: Dp = 12.dp,
@@ -235,7 +240,8 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         track = androidColor("alpha_role_track"),
         card = androidColor("alpha_role_panel"),
         boundary = androidColor("alpha_role_boundary"),
-        switchRail = localBool("alpha_style_atmos") || dashboard,
+        switchRail = alloy || localBool("alpha_style_atmos") || dashboard,
+        switchShapes = localBool("settingslib_switch_shapes"),
         disabledControl = androidColor("alpha_role_disabled_control"),
         switchTrackRadius = androidDp("alpha_shape_switch_track", default.switchTrackRadius),
         switchThumbRadius = androidDp("alpha_shape_switch_thumb", default.switchThumbRadius),
@@ -337,7 +343,10 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
                         outline = androidColor("alpha_choice_button_outline"),
                     )
                 },
-        switchTrack = if (glassPanes) localColor("alpha_atmos_switch_track")
+        // A rail's track is the style's own: Atmos's coat, Alloy's well.
+        switchTrack = if (glassPanes || localBool("alpha_style_atmos"))
+                localColor("alpha_atmos_switch_track")
+            else if (alloy) androidColor("alpha_role_inset")
             else androidColor("alpha_choice_switch_track"),
     )
 }

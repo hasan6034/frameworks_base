@@ -25,6 +25,9 @@
     <!-- Dashboard glass: the homepage paints translucent cards. Subpages keep the solid groups
          until they take this flag. Off unless that style's overlay turns it on. -->
     <bool name="settingslib_dashboard_glass">false</bool>
+    <!-- The style draws its own switch: the track at the switch-track corner and a fixed handle
+         at the handle corner. SPA then draws the same switch instead of Material's pill. -->
+    <bool name="settingslib_switch_shapes">false</bool>
     <!-- Homepage list tag: an ARGB hairline that replaces the row divider color while set. -->
     <item name="settingslib_row_divider_override" type="id" />
     <item name="settingslib_channel_original" type="id" />

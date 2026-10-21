@@ -48,6 +48,11 @@ internal fun SettingsSwitch(
             dashboardGlass = style.glassPanes)
         return
     }
+    if (style.switchShapes) {
+        StyleSwitch(checked == true, checked != null && changeable(), contentDescription,
+            wrapOnSwitchWithLog(onCheckedChange), interactionSource)
+        return
+    }
     val colors =
         SwitchDefaults.colors().let {
             if (style.buttons == null) {

@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.unit.Dp
@@ -93,55 +95,67 @@ internal fun Modifier.bevelFace(
     radius: Dp,
     fill: Color,
     enabled: Boolean,
-): Modifier = drawBehind {
-    if (!fill.isSpecified) return@drawBehind
-    val radiusPx = radius.toPx()
-    val corner = CornerRadius(radiusPx, radiusPx)
-    drawRoundRect(fill, cornerRadius = corner)
-    val highlight = style.alloyRimHighlight
-    val shadow = style.alloyRimShadow
-    if (highlight.isSpecified && shadow.isSpecified) {
-        drawRoundRect(
-            brush = Brush.verticalGradient(listOf(highlight, shadow)),
-            cornerRadius = corner,
+): Modifier = drawBehind { drawBevelFace(style, Offset.Zero, size, radius.toPx(), fill, enabled) }
+
+/** [bevelFace] for a face of [faceSize] at [topLeft], such as a switch's track or handle. */
+internal fun DrawScope.drawBevelFace(
+    style: SettingsStyle,
+    topLeft: Offset,
+    faceSize: Size,
+    radiusPx: Float,
+    fill: Color,
+    enabled: Boolean,
+) {
+    if (!fill.isSpecified) return
+    translate(topLeft.x, topLeft.y) {
+        val corner = CornerRadius(radiusPx, radiusPx)
+        drawRoundRect(fill, size = faceSize, cornerRadius = corner)
+        val highlight = style.alloyRimHighlight
+        val shadow = style.alloyRimShadow
+        if (highlight.isSpecified && shadow.isSpecified) {
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(highlight, shadow), 0f, faceSize.height),
+                size = faceSize,
+                cornerRadius = corner,
+            )
+        }
+        val rim = AlloyBevel.Rim.toPx()
+        val inner = (radiusPx - rim).coerceAtLeast(0f)
+        val innerSize = Size(
+            (faceSize.width - rim * 2).coerceAtLeast(0f),
+            (faceSize.height - rim * 2).coerceAtLeast(0f),
         )
-    }
-    val rim = AlloyBevel.Rim.toPx()
-    val inner = (radiusPx - rim).coerceAtLeast(0f)
-    val innerSize = Size(
-        (size.width - rim * 2).coerceAtLeast(0f),
-        (size.height - rim * 2).coerceAtLeast(0f),
-    )
-    val satin = if (enabled) satinEndpoints(fill, style.alloyInk, style.alloySatin) else null
-    if (satin != null) {
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(satin.first, satin.second),
-                start = Offset(size.width - rim, rim),
-                end = Offset(rim, size.height - rim),
-            ),
-            topLeft = Offset(rim, rim),
-            size = innerSize,
-            cornerRadius = CornerRadius(inner, inner),
-        )
-    } else {
-        drawRoundRect(
-            fill,
-            topLeft = Offset(rim, rim),
-            size = innerSize,
-            cornerRadius = CornerRadius(inner, inner),
-        )
-    }
-    val outline = style.alloyOutline
-    if (outline.isSpecified && rim > 0f) {
-        val half = rim / 2f
-        drawRoundRect(
-            outline,
-            topLeft = Offset(half, half),
-            size = Size(size.width - rim, size.height - rim),
-            cornerRadius = CornerRadius((radiusPx - half).coerceAtLeast(0f)),
-            style = Stroke(rim),
-        )
+        val satin = if (enabled) satinEndpoints(fill, style.alloyInk, style.alloySatin) else null
+        if (satin != null) {
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(satin.first, satin.second),
+                    start = Offset(faceSize.width - rim, rim),
+                    end = Offset(rim, faceSize.height - rim),
+                ),
+                topLeft = Offset(rim, rim),
+                size = innerSize,
+                cornerRadius = CornerRadius(inner, inner),
+            )
+        } else {
+            drawRoundRect(
+                fill,
+                topLeft = Offset(rim, rim),
+                size = innerSize,
+                cornerRadius = CornerRadius(inner, inner),
+            )
+        }
+        val outline = style.alloyOutline
+        if (outline.isSpecified && rim > 0f) {
+            val half = rim / 2f
+            drawRoundRect(
+                outline,
+                topLeft = Offset(half, half),
+                size = Size(faceSize.width - rim, faceSize.height - rim),
+                cornerRadius = CornerRadius((radiusPx - half).coerceAtLeast(0f)),
+                style = Stroke(rim),
+            )
+        }
     }
 }
 
