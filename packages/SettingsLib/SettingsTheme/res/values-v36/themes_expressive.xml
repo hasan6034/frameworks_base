@@ -17,6 +17,8 @@
 
 <resources>
     <style name="Theme.SettingsBase.Expressive">
+        <item name="android:colorControlActivated">@color/settingslib_control_activated</item>
+
         <!-- Set up background color -->
         <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainer</item>
 
@@ -77,6 +79,7 @@
 
     <style name="Theme.AlertDialog.SettingsLib.Expressive">
         <item name="colorAccent">@color/settingslib_materialColorPrimary</item>
+        <item name="colorControlActivated">@color/settingslib_control_activated_compat</item>
         <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainerHigh</item>
         <!-- The background drawable reads the framework attr. AppCompat's unqualified
              dialogCornerRadius alone does not supply it for Stock. -->
@@ -93,6 +96,7 @@
 
     <style name="Theme.DeviceDefault.AlertDialog.SettingsLib.Expressive" parent="@style/Theme.DeviceDefault.Dialog.Alert.DayNight">
         <item name="android:colorAccent">@color/settingslib_materialColorPrimary</item>
+        <item name="android:colorControlActivated">@color/settingslib_control_activated</item>
         <item name="android:colorBackground">@color/settingslib_materialColorSurfaceContainerHigh</item>
         <item name="android:windowBackground">@drawable/settingslib_dialog_background</item>
         <item name="android:dialogPreferredPadding">@dimen/settingslib_expressive_space_small4</item>

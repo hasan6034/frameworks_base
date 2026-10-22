@@ -793,9 +793,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 mContext.getContentResolver(), mUserTracker.getUserId());
         final float contrast = (float) mContrast;
         final AlphaPalette.Tokens light = AlphaPalette.resolve(selection.palette,
-                selection.primary, selection.neutral, false, contrast);
+                selection.primary, selection.neutral, false, contrast, selection.styleOverlay);
         final AlphaPalette.Tokens dark = AlphaPalette.resolve(selection.palette,
-                selection.primary, selection.neutral, true, contrast);
+                selection.primary, selection.neutral, true, contrast, selection.styleOverlay);
 
         mAccentOverlay = newFabricatedOverlay("accent");
         assignAlphaColors(mAccentOverlay, DynamicColors.getAllAccentPalette(), light, dark);

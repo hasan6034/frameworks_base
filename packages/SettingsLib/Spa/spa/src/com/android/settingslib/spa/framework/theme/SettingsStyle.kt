@@ -12,7 +12,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CheckboxColors
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButtonColors
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -97,6 +101,10 @@ data class SettingsStyle(
     val control: Color = Color.Unspecified,
     /** The accent as authored, the seed of the Channel lanes' wash. */
     val accent: Color = Color.Unspecified,
+    /** The accent as a mark with no label: radios, checks, filled tracks, focus edges. */
+    val mark: Color = Color.Unspecified,
+    /** A glyph inside the mark, such as a checkbox's check. */
+    val onMark: Color = Color.Unspecified,
     val onControl: Color = Color.Unspecified,
     val inset: Color = Color.Unspecified,
     val text: Color = Color.Unspecified,
@@ -146,6 +154,22 @@ data class SettingsStyle(
     /** Dialogs, menus and cards take the style's face: the panel, or Dashboard glass's coats. */
     val paintsContainerFaces: Boolean
         get() = paintsContainers || glassPanes
+
+    /** A style's radios are its mark, as its View radios are; Stock keeps Material's. */
+    @Composable
+    fun radioButtonColors(): RadioButtonColors =
+        if (buttons == null) RadioButtonDefaults.colors()
+        else RadioButtonDefaults.colors(
+            selectedColor = mark.takeOrElse { MaterialTheme.colorScheme.primary })
+
+    /** A style's checkboxes are its mark, with the mark's own check ink. */
+    @Composable
+    fun checkboxColors(): CheckboxColors =
+        if (buttons == null) CheckboxDefaults.colors()
+        else CheckboxDefaults.colors(
+            checkedColor = mark.takeOrElse { MaterialTheme.colorScheme.primary },
+            checkmarkColor = onMark.takeOrElse { MaterialTheme.colorScheme.onPrimary },
+        )
 
     /** Glass popups need the heavier pane coat; opaque styles use their regular panel. */
     val popupFill: Color
@@ -209,7 +233,8 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
     val default = SettingsStyle()
     // Atmos's glass: the host lights the page behind a clear SPA page, and the Settings
     // overlay's coats paint the panes. Its solid variant keeps the opaque values.
-    val atmosGlass = localBool("alpha_style_atmos") && !localBool("alpha_style_atmos_solid")
+    val atmos = localBool("alpha_style_atmos")
+    val atmosGlass = atmos && !localBool("alpha_style_atmos_solid")
     val dashboardGlass = localBool("settingslib_dashboard_glass")
     // Dashboard glass draws no blur, so only contrast above medium turns it solid, as it turns
     // Atmos into Atmos Solid.
@@ -242,7 +267,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         track = androidColor("alpha_role_track"),
         card = androidColor("alpha_role_panel"),
         boundary = androidColor("alpha_role_boundary"),
-        switchRail = alloy || localBool("alpha_style_atmos") || dashboard,
+        switchRail = alloy || atmos || dashboard,
         switchShapes = localBool("settingslib_switch_shapes"),
         disabledControl = androidColor("alpha_role_disabled_control"),
         switchTrackRadius = androidDp("alpha_shape_switch_track", default.switchTrackRadius),
@@ -284,6 +309,10 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         popupRadius = androidDp("alpha_style_popup_radius", default.popupRadius),
         control = androidColor("alpha_role_control"),
         accent = androidColor("alpha_role_accent"),
+        mark = androidColor(if (atmos || dashboardGlass)
+            "alpha_role_glass_mark" else "alpha_role_mark"),
+        onMark = androidColor(if (atmos || dashboardGlass)
+            "alpha_role_on_glass_mark" else "alpha_role_on_mark"),
         onControl = androidColor("alpha_role_on_control"),
         inset = androidColor("alpha_role_inset"),
         text = androidColor("alpha_role_text"),
@@ -369,13 +398,14 @@ fun SettingsStyle.filledButtonColors(): ButtonColors {
         disabledContentColor = text.copy(alpha = 0.38f),
     )
     if (!paintsFilledButtons()) return ButtonDefaults.buttonColors()
-    val content = (if (groupLedge > 0.dp && !alloy && atmosDialog.alpha == 0f) onControl else text)
+    val content = (if (alloy || (groupLedge > 0.dp && atmosDialog.alpha == 0f)) onControl else text)
         .takeOrElse { MaterialTheme.colorScheme.onPrimary }
     return ButtonDefaults.buttonColors(
         containerColor = Color.Transparent,
         contentColor = content,
         disabledContainerColor = Color.Transparent,
-        disabledContentColor = content.copy(alpha = 0.38f),
+        disabledContentColor = if (alloy || groupLedge > 0.dp) onDisabledSurface
+            else content.copy(alpha = 0.38f),
     )
 }
 

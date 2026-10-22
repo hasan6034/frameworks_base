@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.util.wrapOnSwitchWithLog
 
 @Composable
@@ -29,12 +30,14 @@ internal fun SettingsCheckbox(
     onCheckedChange: ((newChecked: Boolean) -> Unit)? = null,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
+    val colors = LocalSettingsStyle.current.checkboxColors()
     if (checked != null) {
         Checkbox(
             checked = checked,
             onCheckedChange = wrapOnSwitchWithLog(onCheckedChange),
             enabled = changeable(),
             interactionSource = interactionSource,
+            colors = colors,
         )
     } else {
         Checkbox(
@@ -42,6 +45,7 @@ internal fun SettingsCheckbox(
             onCheckedChange = null,
             enabled = false,
             interactionSource = interactionSource,
+            colors = colors,
         )
     }
 }

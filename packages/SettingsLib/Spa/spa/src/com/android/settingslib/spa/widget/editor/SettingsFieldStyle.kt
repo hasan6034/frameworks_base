@@ -63,12 +63,12 @@ private fun channelFieldColors(style: SettingsStyle): TextFieldColors =
         unfocusedContainerColor = style.groupFill,
         errorContainerColor = style.groupFill,
         disabledContainerColor = style.groupFill,
-        focusedBorderColor = style.control,
+        focusedBorderColor = style.mark,
         unfocusedBorderColor = style.boundary,
         disabledBorderColor = style.disabledControl,
         focusedLabelColor = style.control,
         unfocusedLabelColor = style.summary,
-        cursorColor = style.control,
+        cursorColor = style.mark,
         // Material's semantic error colors and supporting-text behavior remain intact.
     )
 
@@ -84,13 +84,13 @@ private fun dashboardFieldColors(style: SettingsStyle): TextFieldColors =
         unfocusedContainerColor = if (style.glassPanes) style.atmosWell else style.inset,
         errorContainerColor = if (style.glassPanes) style.atmosWell else style.inset,
         disabledContainerColor = style.disabledSurface,
-        focusedBorderColor = style.control,
+        focusedBorderColor = style.mark,
         unfocusedBorderColor = style.groupLine,
         disabledBorderColor = style.onDisabledSurface,
         focusedLabelColor = style.control,
         unfocusedLabelColor = style.summary,
         disabledLabelColor = style.onDisabledSurface,
-        cursorColor = style.control,
+        cursorColor = style.mark,
     )
 
 private class FieldFrame {
@@ -158,9 +158,9 @@ internal fun SettingsOutlinedField(
                 errorContainerColor = style.panel, disabledContainerColor = style.disabledSurface,
                 disabledTextColor = style.onDisabledSurface, disabledLabelColor = style.onDisabledSurface,
                 disabledIndicatorColor = style.disabledTrack,
-                focusedIndicatorColor = style.control, unfocusedIndicatorColor = style.boundary,
+                focusedIndicatorColor = style.mark, unfocusedIndicatorColor = style.boundary,
                 focusedLabelColor = style.control, unfocusedLabelColor = style.summary,
-                cursorColor = style.control,
+                cursorColor = style.mark,
             ),
         )
         return

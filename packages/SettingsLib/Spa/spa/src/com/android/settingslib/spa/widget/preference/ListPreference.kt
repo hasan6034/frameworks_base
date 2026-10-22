@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.widget.dialog.SettingsDialog
 import com.android.settingslib.spa.widget.ui.SettingsBody
@@ -132,7 +133,8 @@ private fun Radio(
             .padding(SettingsDimension.dialogItemPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        RadioButton(selected = selected, onClick = null, enabled = enabled,
+            colors = LocalSettingsStyle.current.radioButtonColors())
         Spacer(modifier = Modifier.width(SettingsDimension.itemPaddingEnd))
         Column {
             SettingsDialogItem(text = option.text, enabled = enabled)

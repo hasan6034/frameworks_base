@@ -53,14 +53,15 @@ internal fun StyleSwitch(
                 onValueChange = onCheckedChange,
             )
     Canvas(Modifier.size(52.dp, 48.dp).then(interaction).contentDescription(description)) {
-        // A rail keeps the track's fill when checked; the accent is its edge and handle.
+        // A rail keeps the track's fill when checked; the accent is its edge and handle, as
+        // marks. Otherwise the checked track is a fill and the handle its label.
         val rail = style.switchRail
         val track =
             if (!enabled) style.disabledTrack
             else if (checked && !rail) style.control else style.switchTrack
         val handle =
             if (!enabled) style.disabledControl
-            else if (checked) (if (rail) style.control else style.onControl) else style.boundary
+            else if (checked) (if (rail) style.mark else style.onControl) else style.boundary
         val trackTopLeft = Offset(0f, 8.dp.toPx())
         val trackSize = Size(52.dp.toPx(), 32.dp.toPx())
         val trackRadius = style.switchTrackRadius.toPx()
@@ -73,7 +74,7 @@ internal fun StyleSwitch(
             // checked track's outline is the accent. The key is flat inside its rim, so it takes
             // no satin.
             drawBevelFace(style, trackTopLeft, trackSize, trackRadius, track, enabled)
-            if (enabled && checked) drawEdge(style.control, trackTopLeft, trackSize, trackRadius)
+            if (enabled && checked) drawEdge(style.mark, trackTopLeft, trackSize, trackRadius)
             drawBevelFace(style, handleTopLeft, handleSize, handleRadius, handle, enabled = false)
             return@Canvas
         }
@@ -81,7 +82,7 @@ internal fun StyleSwitch(
         val edge =
             if (rail) {
                 if (!enabled) style.disabledControl
-                else if (checked) style.control else style.boundary
+                else if (checked) style.mark else style.boundary
             } else {
                 if (checked) Color.Unspecified
                 else if (!enabled) style.disabledControl else style.boundary

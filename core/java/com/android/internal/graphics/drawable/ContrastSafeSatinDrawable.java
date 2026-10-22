@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 
 import com.android.internal.graphics.ColorUtils;
+import com.android.internal.graphics.alpha.AlphaPalette;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -50,12 +51,25 @@ public class ContrastSafeSatinDrawable extends GradientDrawable {
     }
 
     private static int endpoint(int face, int foreground, int light, float strength) {
-        final double floor = contrastFloor(ColorUtils.calculateContrast(foreground, face));
+        final boolean fillLabel = foreground == Color.WHITE || foreground == Color.BLACK;
+        final double floor = fillLabel
+                ? labelFloor(AlphaPalette.fillLabelContrast(foreground, face))
+                : contrastFloor(ColorUtils.calculateContrast(foreground, face));
         for (int alpha = Math.round(255 * strength); alpha > 0; alpha--) {
             final int candidate = ColorUtils.blendARGB(face, light, alpha / 255f);
-            if (ColorUtils.calculateContrast(foreground, candidate) >= floor) return candidate;
+            final double contrast = fillLabel
+                    ? AlphaPalette.fillLabelContrast(foreground, candidate)
+                    : ColorUtils.calculateContrast(foreground, candidate);
+            if (contrast >= floor) return candidate;
         }
         return face;
+    }
+
+    private static double labelFloor(double actual) {
+        for (double tier : new double[] {75.0, 67.5, 54.0}) {
+            if (actual >= tier) return tier;
+        }
+        return actual;
     }
 
     /** Keep the palette's standard, medium or high contrast tier, not its exact excess. */

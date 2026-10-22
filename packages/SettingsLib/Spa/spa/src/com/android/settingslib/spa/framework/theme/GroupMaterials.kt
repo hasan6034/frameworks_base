@@ -95,7 +95,8 @@ internal fun Modifier.bevelFace(
     radius: Dp,
     fill: Color,
     enabled: Boolean,
-): Modifier = drawBehind { drawBevelFace(style, Offset.Zero, size, radius.toPx(), fill, enabled) }
+    ink: Color = style.alloyInk,
+): Modifier = drawBehind { drawBevelFace(style, Offset.Zero, size, radius.toPx(), fill, enabled, ink) }
 
 /** [bevelFace] for a face of [faceSize] at [topLeft], such as a switch's track or handle. */
 internal fun DrawScope.drawBevelFace(
@@ -105,6 +106,7 @@ internal fun DrawScope.drawBevelFace(
     radiusPx: Float,
     fill: Color,
     enabled: Boolean,
+    ink: Color = style.alloyInk,
 ) {
     if (!fill.isSpecified) return
     translate(topLeft.x, topLeft.y) {
@@ -125,7 +127,7 @@ internal fun DrawScope.drawBevelFace(
             (faceSize.width - rim * 2).coerceAtLeast(0f),
             (faceSize.height - rim * 2).coerceAtLeast(0f),
         )
-        val satin = if (enabled) satinEndpoints(fill, style.alloyInk, style.alloySatin) else null
+        val satin = if (enabled) satinEndpoints(fill, ink, style.alloySatin) else null
         if (satin != null) {
             drawRoundRect(
                 brush = Brush.linearGradient(
@@ -221,7 +223,12 @@ fun Modifier.styleIconFace(
 
 /** A filled button's face. Dialogs use Atmos's dialog coat; Terrace stands on its ledge. */
 fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
-    style.alloy -> bevelFace(style, style.buttonRadius, style.control, enabled)
+    style.alloy -> bevelFace(
+        style, style.buttonRadius,
+        if (enabled) style.control else style.disabledSurface,
+        enabled,
+        if (enabled) style.onControl else style.onDisabledSurface,
+    )
     style.glassPanes -> dashboardGlassAccent(style, enabled)
     style.atmosDialog.alpha > 0f -> atmosCoat(
         style.atmosDialog,
@@ -239,9 +246,10 @@ internal fun Modifier.dashboardGlassAccent(style: SettingsStyle, enabled: Boolea
         val accent = style.control
         if (!enabled || !accent.isSpecified) return@drawBehind
         val corner = CornerRadius(style.buttonRadius.toPx(), style.buttonRadius.toPx())
+        val satin = endpoint(accent, style.onControl, Color.White, style.atmosAccentSatin.alpha)
         drawRoundRect(
             brush = Brush.verticalGradient(
-                listOf(style.atmosAccentSatin.compositeOver(accent), accent)),
+                listOf(satin, accent)),
             cornerRadius = corner,
         )
         drawRoundRect(
@@ -309,14 +317,39 @@ private fun satinEndpoints(face: Color, ink: Color, strength: Float): Pair<Color
 }
 
 private fun endpoint(face: Color, ink: Color, light: Color, strength: Float): Color {
-    val floor = contrastFloor(contrast(ink, face))
+    val fillLabel = ink == Color.White || ink == Color.Black
+    val floor = if (fillLabel) labelFloor(labelContrast(ink, face))
+        else contrastFloor(contrast(ink, face))
     var alpha = Math.round(255f * strength.coerceIn(0f, 1f))
     while (alpha > 0) {
         val candidate = blend(face, light, alpha / 255f)
-        if (contrast(ink, candidate) >= floor) return candidate
+        val actual = if (fillLabel) labelContrast(ink, candidate) else contrast(ink, candidate)
+        if (actual >= floor) return candidate
         alpha--
     }
     return face
+}
+
+private fun labelFloor(actual: Double): Double {
+    for (tier in doubleArrayOf(75.0, 67.5, 54.0)) if (actual >= tier) return tier
+    return actual
+}
+
+private fun labelContrast(ink: Color, face: Color): Double {
+    val foreground = screenLuminance(ink)
+    val background = screenLuminance(face)
+    if (kotlin.math.abs(background - foreground) < 0.0005) return 0.0
+    val sapc = if (background > foreground)
+        (background.pow(0.56) - foreground.pow(0.57)) * 1.14
+    else (foreground.pow(0.62) - background.pow(0.65)) * 1.14
+    return if (sapc < 0.1) 0.0 else (sapc - 0.027) * 100
+}
+
+private fun screenLuminance(color: Color): Double {
+    val y = 0.2126729 * color.red.toDouble().pow(2.4)
+        + 0.7151522 * color.green.toDouble().pow(2.4)
+        + 0.0721750 * color.blue.toDouble().pow(2.4)
+    return if (y > 0.022) y else y + (0.022 - y).pow(1.414)
 }
 
 private fun contrastFloor(actual: Double): Double {

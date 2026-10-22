@@ -61,7 +61,7 @@ internal fun ChannelSwitch(
             drawRoundRect(track, Offset(0f, trackTop),
                 Size(48.dp.toPx(), trackHeight), CornerRadius(style.switchTrackRadius.toPx()))
             val edge = if (!enabled) style.disabledControl
-                else if (checked) style.control else style.atmosSwitchEdge
+                else if (checked) style.mark else style.atmosSwitchEdge
             if (edge.isSpecified) drawRoundRect(
                 edge, Offset(.5.dp.toPx(), trackTop + .5.dp.toPx()),
                 Size(47.dp.toPx(), 27.dp.toPx()),
@@ -73,7 +73,7 @@ internal fun ChannelSwitch(
             val y = 14.dp.toPx()
             if (!enabled) drawRoundRect(style.disabledControl, Offset(x, y),
                 Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()))
-            else if (checked) drawRoundRect(style.control, Offset(x, y),
+            else if (checked) drawRoundRect(style.mark, Offset(x, y),
                 Size(20.dp.toPx(), 20.dp.toPx()), CornerRadius(style.switchThumbRadius.toPx()))
             else drawRoundRect(
                 Brush.verticalGradient(listOf(Color.White, style.text)), Offset(x, y),
@@ -96,7 +96,7 @@ internal fun ChannelSwitch(
         )
         if (!checked || focused) {
             val edge =
-                if (focused && enabled) style.control
+                if (focused && enabled) style.mark
                 else if (enabled) style.boundary else style.disabledControl
             drawRoundRect(
                 edge,

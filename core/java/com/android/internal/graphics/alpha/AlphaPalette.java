@@ -25,10 +25,13 @@ import java.util.Arrays;
  * user picks a palette, one of its accents and one of its neutrals; the companion follows the
  * accent. The page and the neutral are drawn and hold at every contrast level. Completion pairs
  * neutral foregrounds with those surfaces and fits the accents to them at the system contrast
- * level; an accent that already clears its floors keeps its drawn color. A field sits a step
+ * level. One accent serves filled controls and marks on the selected material. Its minimum
+ * visibility has a fixed minimum; higher contrast darkens white-foreground fills where possible
+ * and strengthens neutral text and boundaries. A field sits a step
  * into its neutral, a selected row is the accent tinted into it, and success is one green for
- * every palette. A label on a colored fill is white wherever white reads, otherwise black: the label
- * flips before the fill moves, and the fill moves only in lightness, never toward gray.
+ * every palette. Normal prefers white foregrounds wherever they read; stronger contrast darkens their shared
+ * accent where its state-bearing surfaces allow it. Text, thumbs and icons use the same ink. Fitting requests the authored hue and chroma
+ * while moving lightness within the available gamut.
  *
  * <p>Dashboard's first neutral and first accent are a design study's colors. On that
  * neutral the palette is pinned: at standard contrast its inks, edge and accents hold as drawn.
@@ -118,7 +121,8 @@ public final class AlphaPalette {
             "alpha_chip", "alpha_on_chip", "alpha_ripple", "alpha_error", "alpha_on_error",
             "alpha_error_container", "alpha_on_error_container",
 
-            "alpha_accent",
+            "alpha_accent", "alpha_mark", "alpha_on_mark", "alpha_glass_mark",
+            "alpha_on_glass_mark",
     };
 
     private static final int INK_DARK = 0xFF1B1B1B;
@@ -162,12 +166,13 @@ public final class AlphaPalette {
     private static final int ON_DISABLED_TRACK = 23;
     private static final double[] LABEL_CONTRAST = {4.5, 5.5, 7.0};
     /**
-     * A black or white label on a colored fill, as APCA lightness contrast (Lc). The WCAG 2 ratio
-     * prefers black on saturated mid-tones such as a vivid red, where white reads better; APCA
-     * agrees with the eye. Standard sits a little under APCA's 60 for content text, so every
-     * curated fill carries its label as drawn; 75 is APCA's counterpart of 7:1.
+     * Minimum for foregrounds on the curated accent, in APCA Lc. Higher contrast prefers
+     * the targets below where darkening the shared accent preserves state visibility. Neutral content text has its own contrast ladder above.
      */
-    private static final double[] FILL_LABEL_LC = {54.0, 67.5, 75.0};
+    private static final double FILL_LABEL_LC = 54.0;
+    private static final double[] PREFERRED_FILL_LABEL_LC = {54.0, 67.5, 75.0};
+    /** A shared accent must remain identifiable on its actual state-bearing surfaces. */
+    private static final double ACCENT_CONTRAST = 3.0;
     /** Disabled labels read at this contrast on the page and on the panel. */
     public static final double DISABLED_CONTRAST = 4.5;
     private static final double[] CONTROL_CONTRAST = {3.0, 3.5, 4.5};
@@ -364,13 +369,23 @@ public final class AlphaPalette {
         /**
          * The accent and its companion as the palette authors them for this mode, the same at
          * every contrast level: the seed of a tint. {@link #primary} and {@link #companion} are
-         * fitted as fills.
+         * shared across the selected material's controls.
          */
         public final int authoredPrimary;
         public final int authoredCompanion;
+        /**
+         * The same accent as {@link #controlOnPanel}, used by radios, checks, sliders and
+         * focus edges. Its glyph uses {@link #onMark}, the same foreground as a button's text.
+         */
+        public final int mark;
+        /** A glyph drawn inside the mark, such as a checkbox's check: black or white. */
+        public final int onMark;
+        /** Compatibility role for glass consumers; the material shares one accent. */
+        public final int glassMark;
+        public final int onGlassMark;
         public final int controlOnPage;
         public final int controlOnPanel;
-        /** A control on a raised material's brighter satin face. */
+        /** The mark on a raised material's brighter satin face. */
         public final int controlOnHighlightedPanel;
         public final int companionOnTrack;
         public final int statusOnPage;
@@ -402,7 +417,8 @@ public final class AlphaPalette {
                 int accent3, double labelContrast, int onActive, int onControlOnPage,
                 int onTrack, int disabledSurface, int onDisabledSurface, int disabledTrack,
                 int onDisabledTrack, int disabledControl, int edge, int authoredPrimary,
-                int authoredCompanion) {
+                int authoredCompanion, int mark, int onMark, int glassMark,
+                int onGlassMark) {
             this.page = page;
             this.panel = panel;
             this.inset = inset;
@@ -428,6 +444,10 @@ public final class AlphaPalette {
             this.companion = companion;
             this.authoredPrimary = authoredPrimary;
             this.authoredCompanion = authoredCompanion;
+            this.mark = mark;
+            this.onMark = onMark;
+            this.glassMark = glassMark;
+            this.onGlassMark = onGlassMark;
             this.controlOnPage = controlOnPage;
             this.controlOnPanel = controlOnPanel;
             this.controlOnHighlightedPanel = controlOnHighlightedPanel;
@@ -463,7 +483,7 @@ public final class AlphaPalette {
         final UiModeManager uiModeManager = context.getSystemService(UiModeManager.class);
         final float contrast = uiModeManager != null ? uiModeManager.getContrast() : 0f;
         return resolve(selection.palette, selection.primary, selection.neutral, night,
-                contrast);
+                contrast, selection.styleOverlay);
     }
 
     /**
@@ -518,6 +538,15 @@ public final class AlphaPalette {
      */
     public static Tokens resolve(String style, int primary, int neutral, boolean night,
             float contrast) {
+        return resolve(style, primary, neutral, night, contrast, null);
+    }
+
+    /** Resolves one shared accent against the selected material, including its solid fallback. */
+    public static Tokens resolve(String style, int primary, int neutral, boolean night,
+            float contrast, String material) {
+        final boolean glass = AlphaThemeSettings.STYLE_ATMOS.equals(material)
+                || AlphaThemeSettings.STYLE_ATMOS_SOLID.equals(material)
+                || AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(material);
         final String canonical = canonical(style);
         final Palette palette = palette(canonical);
         final int mode = night ? 1 : 0;
@@ -537,9 +566,13 @@ public final class AlphaPalette {
         authored[CONTROL_ON_PAGE] = accent[mode];
         authored[COMPANION] = accent[2 + mode];
         authored[STATUS] = SUCCESS[mode];
-        final int[] sheet = complete(authored, night, level, pinned);
+        final int[] sheet = complete(authored, night, level, pinned, glass,
+                AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(material),
+                AlphaThemeSettings.STYLE_ALLOY.equals(material));
         final int onControl = sheet[ON_CONTROL];
         final int error = error(sheet[CONTROL], page, panel, sheet[INSET], night, level);
+        final int mark = sheet[CONTROL];
+        final int glassMark = mark;
         return new Tokens(
                 page,
                 panel,
@@ -556,9 +589,7 @@ public final class AlphaPalette {
                 sheet[COMPANION],
                 sheet[CONTROL_ON_PAGE],
                 sheet[CONTROL],
-                fitAccent(sheet[CONTROL], new int[]{panel,
-                                mix(panel, night ? 255 : 0, 20)},
-                        CONTROL_CONTRAST[level] + 0.5, FILL_LABEL_LC[level]),
+                mark,
                 sheet[COMPANION],
                 sheet[STATUS],
                 panel,
@@ -578,7 +609,8 @@ public final class AlphaPalette {
                 pinned ? DASHBOARD_INKS[mode][INK_EDGE]
                         : neutral(new int[]{page, panel}, EDGE_CONTRAST + level * 0.25,
                                 night ? 100 : 160),
-                accent[mode], accent[2 + mode]);
+                accent[mode], accent[2 + mode], mark, onControl, glassMark,
+                onControl);
     }
 
     /** The accent whose key is {@code primary}, or the palette's default. */
@@ -671,10 +703,11 @@ public final class AlphaPalette {
      * inset are final already. At standard contrast a pinned palette's inks and accents are as
      * drawn.
      */
-    private static int[] complete(int[] authored, boolean night, int level, boolean pinned) {
+    private static int[] complete(int[] authored, boolean night, int level, boolean pinned,
+            boolean glass, boolean dashboardGlass, boolean satin) {
         final int[] c = Arrays.copyOf(authored, authored.length);
         final double label = LABEL_CONTRAST[level];
-        final double fillLabel = FILL_LABEL_LC[level];
+        final double fillLabel = FILL_LABEL_LC;
         final double state = CONTROL_CONTRAST[level];
         final int page = c[PAGE];
         final int panel = c[PANEL];
@@ -686,15 +719,12 @@ public final class AlphaPalette {
         c[BOUNDARY] = neutral(beds, state, night ? 160 : 90);
         c[LINE] = neutral(new int[]{page, panel}, 1.5 + level * 0.25, night ? 90 : 170);
         c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, SELECTED_CONTRAST, label, c[TEXT]);
-        c[CONTROL] = fitAccent(authored[CONTROL], beds, state, fillLabel);
-        c[ON_CONTROL] = ink(c[CONTROL]);
-        c[CONTROL_ON_PAGE] = fitAccent(authored[CONTROL_ON_PAGE], new int[]{page, panel},
-                state, fillLabel);
-        c[ON_CONTROL_ON_PAGE] = ink(c[CONTROL_ON_PAGE]);
-        c[COMPANION] = fitAccent(authored[COMPANION], beds, state, fillLabel);
-        c[ON_COMPANION] = ink(c[COMPANION]);
+        // Selected radio rows already use onActive, not the accent. Alloy's raised face
+        // does carry accent marks, so include its actual highlight only for that material.
+        final int[] accentBeds = satin ? append(beds, mix(panel, night ? 255 : 0, 20)) : beds;
+        c[CONTROL] = fitAccent(authored[CONTROL], accentBeds, ACCENT_CONTRAST, fillLabel);
+        c[COMPANION] = fitAccent(authored[COMPANION], accentBeds, ACCENT_CONTRAST, fillLabel);
         c[STATUS] = fitAccent(authored[STATUS], new int[]{page, panel}, 1.3, fillLabel);
-        c[ON_STATUS] = ink(c[STATUS]);
         c[ON_ACTIVE] = c[TEXT];
         c[ON_TRACK] = neutral(new int[]{c[TRACK]}, label, night ? 250 : 18);
         c[DISABLED_SURFACE] = night ? 0xFF353535 : 0xFFD0D0D0;
@@ -704,13 +734,27 @@ public final class AlphaPalette {
                 night ? 170 : 110);
         c[ON_DISABLED_TRACK] = neutral(new int[]{c[DISABLED_TRACK], page, panel},
                 Math.max(label, state), night ? 170 : 110);
+        if (glass) completeGlassAccents(c, authored, night, dashboardGlass);
+        final int[] sharedBeds = glass
+                ? glassBeds(page, panel, c[INSET], c[TRACK], c[CONTROL], c[COMPANION],
+                        c[STATUS], authored[CONTROL], night, dashboardGlass)
+                : accentBeds;
+        c[CONTROL] = strengthenAccent(c[CONTROL], sharedBeds, level);
+        c[COMPANION] = strengthenAccent(c[COMPANION], sharedBeds, level);
+        c[CONTROL_ON_PAGE] = c[CONTROL];
+        c[ON_CONTROL] = ink(c[CONTROL]);
+        c[ON_CONTROL_ON_PAGE] = c[ON_CONTROL];
+        c[ON_COMPANION] = ink(c[COMPANION]);
+        c[ON_STATUS] = ink(c[STATUS]);
         if (pinned && level == 0) {
             final int[] inks = DASHBOARD_INKS[night ? 1 : 0];
             c[TEXT] = inks[INK_TEXT];
             c[SUB] = inks[INK_SUB];
             c[LINE] = inks[INK_LINE];
-            for (int index : new int[] {CONTROL, CONTROL_ON_PAGE, COMPANION, STATUS}) {
-                c[index] = authored[index];
+            if (!glass) {
+                for (int index : new int[] {CONTROL, CONTROL_ON_PAGE, COMPANION, STATUS}) {
+                    c[index] = authored[index];
+                }
             }
             c[ON_ACTIVE] = c[TEXT];
             c[ACTIVE] = fit(authored[ACTIVE], new int[]{panel}, SELECTED_CONTRAST, label, c[TEXT]);
@@ -722,14 +766,142 @@ public final class AlphaPalette {
         return c;
     }
 
+    /** The shared accent also colors the backdrop's glows, so fit their final composite. */
+    private static void completeGlassAccents(int[] c, int[] authored, boolean night,
+            boolean dashboardGlass) {
+        int darkest = 0xFFFFFFFF;
+        int lightest = 0xFF000000;
+        for (int pass = 0; pass < 32; pass++) {
+            final int[] surfaces = glassBeds(c[PAGE], c[PANEL], c[INSET], c[TRACK],
+                    c[CONTROL], c[COMPANION], c[STATUS], authored[CONTROL], night,
+                    dashboardGlass);
+            // Retain extrema from earlier passes, avoiding oscillation at an 8-bit boundary.
+            for (int surface : surfaces) {
+                if (ColorUtils.calculateLuminance(surface)
+                        < ColorUtils.calculateLuminance(darkest)) darkest = surface;
+                if (ColorUtils.calculateLuminance(surface)
+                        > ColorUtils.calculateLuminance(lightest)) lightest = surface;
+            }
+            final int[] endpoints = {darkest, lightest};
+            // The sampling margin covers positions between the page's sampled points.
+            final int control = fitAccent(authored[CONTROL], endpoints,
+                    ACCENT_CONTRAST + 0.05, FILL_LABEL_LC);
+            final int companion = fitAccent(authored[COMPANION], endpoints,
+                    ACCENT_CONTRAST + 0.05, FILL_LABEL_LC);
+            if (control == c[CONTROL] && companion == c[COMPANION]) return;
+            c[CONTROL] = control;
+            c[COMPANION] = companion;
+        }
+        throw new IllegalArgumentException("Glass accent did not converge");
+    }
+
     /**
      * Opaque neutral ink, never a sampled palette hue: white wherever it reads at the standard
      * fill label floor, otherwise whichever of black and white reads better.
      */
     private static int ink(int background) {
         final double white = apca(0xFFFFFFFF, background);
-        return white >= FILL_LABEL_LC[0] || white >= apca(0xFF000000, background)
+        return white >= FILL_LABEL_LC || white >= apca(0xFF000000, background)
                 ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    private static int[] append(int[] colors, int color) {
+        final int[] result = Arrays.copyOf(colors, colors.length + 1);
+        result[colors.length] = color;
+        return result;
+    }
+
+    /**
+     * A white foreground gains contrast by darkening its shared fill. Stop before the accent
+     * loses visibility on a state-bearing surface; never bleach it to force a black foreground.
+     * Light fills that need dark ink keep that pair, including intentional pastels.
+     */
+    private static int strengthenAccent(int base, int[] backgrounds, int level) {
+        if (level == 0 || ink(base) != 0xFFFFFFFF) return base;
+        final double target = PREFERRED_FILL_LABEL_LC[level];
+        double bestContrast = apca(0xFFFFFFFF, base);
+        if (bestContrast >= target) return base;
+        final Cam cam = Cam.fromInt(base);
+        final float start = CamUtils.lstarFromInt(base);
+        int best = base;
+        for (float delta = 0.25f; delta <= start; delta += 0.25f) {
+            final int candidate = Cam.getInt(cam.getHue(), cam.getChroma(), start - delta);
+            // Do not jump through a low-contrast band to the other side of the background.
+            if (!clears(candidate, backgrounds, ACCENT_CONTRAST)) break;
+            final double value = apca(0xFFFFFFFF, candidate);
+            if (value > bestContrast) {
+                best = candidate;
+                bestContrast = value;
+            }
+            if (bestContrast >= target) break;
+        }
+        return best;
+    }
+
+    /** Reachable faces of the selected material, including its opaque High fallback. */
+    private static int[] glassBeds(int page, int panel, int inset, int track, int control,
+            int companion, int status, int authored, boolean night, boolean dashboardGlass) {
+        final int[] bounds = {0xFFFFFFFF, 0xFF000000};
+        if (!dashboardGlass) {
+            for (int a = 0; a <= 10; a++) {
+                for (int c = 0; c <= 10; c++) {
+                    if (a != 0 && c != 0 && a + c > 8) continue;
+                    int backdrop = over(companion, c * 0.025,
+                            over(control, a * 0.027, page));
+                    includeGlassFace(bounds, panel, inset, authored, 0.40, backdrop);
+                }
+            }
+        } else {
+            // GlassPageDrawable's normalized page covers portrait, landscape and tablet.
+            for (int y = 0; y <= 80; y++) {
+                for (int x = 0; x <= 60; x++) {
+                    double fx = (double) x / 60;
+                    double fy = (double) y / 80;
+                    int backdrop = page;
+                    backdrop = glassGlow(backdrop, status, fx, fy,
+                            0.96, 0.62, 0.92, 0.38, 0.70, night ? 0.30 : 0.20);
+                    backdrop = glassGlow(backdrop, control, fx, fy,
+                            -0.08, 0.24, 0.80, 0.32, 0.72, night ? 0.44 : 0.24);
+                    backdrop = glassGlow(backdrop, companion, fx, fy,
+                            0.76, -0.04, 0.88, 0.38, 0.68, night ? 0.56 : 0.30);
+                    includeGlassFace(bounds, panel, inset, authored, night ? 0.58 : 0.50,
+                            backdrop);
+                }
+            }
+        }
+        return new int[]{page, panel, inset, track, over(authored, 0.12, panel),
+                bounds[0], bounds[1]};
+    }
+
+    private static int glassGlow(int background, int foreground, double x, double y,
+            double centerX, double centerY, double radiusX, double radiusY,
+            double fade, double peak) {
+        double d = Math.hypot((x - centerX) / radiusX,
+                (y - centerY) / radiusY);
+        return d >= fade ? background : over(foreground, peak * (1 - d / fade), background);
+    }
+
+    private static void includeGlassFace(int[] bounds, int panel, int inset, int authored,
+            double coat, int backdrop) {
+        int pane = over(panel, coat, backdrop);
+        for (int face : new int[]{pane, over(inset, coat, backdrop), over(authored, 0.12, pane)}) {
+            if (ColorUtils.calculateLuminance(face) < ColorUtils.calculateLuminance(bounds[0])) {
+                bounds[0] = face;
+            }
+            if (ColorUtils.calculateLuminance(face) > ColorUtils.calculateLuminance(bounds[1])) {
+                bounds[1] = face;
+            }
+        }
+    }
+
+    private static int over(int foreground, double alpha, int background) {
+        int color = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int front = (foreground >>> shift) & 255;
+            int back = (background >>> shift) & 255;
+            color |= Math.round((float) (front * alpha + back * (1 - alpha))) << shift;
+        }
+        return color;
     }
 
     /**
@@ -746,6 +918,11 @@ public final class AlphaPalette {
         }
         final double sapc = (Math.pow(foreground, 0.62) - Math.pow(ground, 0.65)) * 1.14;
         return sapc < 0.1 ? 0 : (sapc - 0.027) * 100;
+    }
+
+    /** The filled-label measure also used by the framework's satin material. */
+    public static double fillLabelContrast(int text, int background) {
+        return apca(text, background);
     }
 
     /** APCA's screen luminance: a plain 2.4 exponent, soft-clamped near black. */
@@ -792,7 +969,7 @@ public final class AlphaPalette {
      * Keep the authored fill when it clears its beds and its black or white label reads on it
      * ({@code label} in Lc). Otherwise move its perceptual lightness, retaining hue and requesting
      * its original chroma within the sRGB gamut: mixing white into a dark red makes pink, and
-     * mixing toward gray washes it out. Higher accessibility contrast still wins.
+     * mixing toward gray washes it out. Fit only when the shared readability floor needs it.
      */
     private static int fitAccent(int seed, int[] backgrounds, double floor, double label) {
         if (clears(seed, backgrounds, floor) && apca(ink(seed), seed) >= label) return seed;
@@ -927,6 +1104,14 @@ public final class AlphaPalette {
                 return tokens.onPrimaryChip;
             case "accent":
                 return tokens.authoredPrimary;
+            case "mark":
+                return tokens.mark;
+            case "on_mark":
+                return tokens.onMark;
+            case "glass_mark":
+                return tokens.glassMark;
+            case "on_glass_mark":
+                return tokens.onGlassMark;
             case "ripple":
                 return night ? 0x33FFFFFF : 0x1F000000;
             case "error":
@@ -1120,7 +1305,7 @@ public final class AlphaPalette {
             if (ColorUtils.calculateContrast(color, page) >= LABEL_CONTRAST[level]
                     && ColorUtils.calculateContrast(color, panel) >= CONTROL_CONTRAST[level]
                     && ColorUtils.calculateContrast(color, inset) >= CONTROL_CONTRAST[level]
-                    && apca(ink(color), color) >= FILL_LABEL_LC[level]) {
+                    && apca(ink(color), color) >= PREFERRED_FILL_LABEL_LC[level]) {
                 return color;
             }
         }

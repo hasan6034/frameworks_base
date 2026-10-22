@@ -81,6 +81,17 @@
     <!-- The accent as authored, the same at every contrast level: the seed of a wash -->
     <color name="system_alpha_accent_light">@color/system_primary_light</color>
     <color name="system_alpha_accent_dark">@color/system_primary_dark</color>
+    <!-- The accent as a mark with no label: radios, checks, filled tracks, focus edges -->
+    <color name="system_alpha_mark_light">@color/system_primary_light</color>
+    <color name="system_alpha_mark_dark">@color/system_primary_dark</color>
+    <!-- A glyph inside the mark -->
+    <color name="system_alpha_on_mark_light">@color/system_on_primary_light</color>
+    <color name="system_alpha_on_mark_dark">@color/system_on_primary_dark</color>
+    <!-- The same mark fitted to translucent glass panes and wells -->
+    <color name="system_alpha_glass_mark_light">@color/system_primary_light</color>
+    <color name="system_alpha_glass_mark_dark">@color/system_primary_dark</color>
+    <color name="system_alpha_on_glass_mark_light">@color/system_on_primary_light</color>
+    <color name="system_alpha_on_glass_mark_dark">@color/system_on_primary_dark</color>
     <!-- Pressed overlay -->
     <color name="system_alpha_ripple_light">@color/system_control_highlight_light</color>
     <color name="system_alpha_ripple_dark">@color/system_control_highlight_dark</color>
@@ -119,6 +130,10 @@
     <color name="alpha_role_chip">@color/system_alpha_chip_light</color>
     <color name="alpha_role_on_chip">@color/system_alpha_on_chip_light</color>
     <color name="alpha_role_accent">@color/system_alpha_accent_light</color>
+    <color name="alpha_role_mark">@color/system_alpha_mark_light</color>
+    <color name="alpha_role_on_mark">@color/system_alpha_on_mark_light</color>
+    <color name="alpha_role_glass_mark">@color/system_alpha_glass_mark_light</color>
+    <color name="alpha_role_on_glass_mark">@color/system_alpha_on_glass_mark_light</color>
     <color name="alpha_role_ripple">@color/system_alpha_ripple_light</color>
     <color name="alpha_role_error">@color/system_alpha_error_light</color>
     <color name="alpha_role_on_error">@color/system_alpha_on_error_light</color>

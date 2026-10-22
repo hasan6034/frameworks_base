@@ -62,9 +62,9 @@ internal fun SettingsSwitch(
             } else if (style.switchRail) {
                 it.copy(
                     checkedTrackColor = style.switchTrack.takeOrElse { it.checkedTrackColor },
-                    checkedBorderColor = style.control.takeOrElse { it.checkedBorderColor },
-                    checkedThumbColor = style.control.takeOrElse { it.checkedThumbColor },
-                    checkedIconColor = style.onControl.takeOrElse { it.checkedIconColor },
+                    checkedBorderColor = style.mark.takeOrElse { it.checkedBorderColor },
+                    checkedThumbColor = style.mark.takeOrElse { it.checkedThumbColor },
+                    checkedIconColor = style.onMark.takeOrElse { it.checkedIconColor },
                     uncheckedTrackColor = style.switchTrack.takeOrElse { it.uncheckedTrackColor },
                     uncheckedThumbColor = style.text.takeOrElse { it.uncheckedThumbColor },
                     disabledCheckedTrackColor = style.disabledTrack.takeOrElse { it.disabledCheckedTrackColor },
