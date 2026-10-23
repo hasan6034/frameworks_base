@@ -1012,9 +1012,10 @@ public final class AlphaPalette {
     }
 
     /**
-     * Opaque color for a system dynamic-color resource. {@code name} is the overlay token
-     * without the {@code system_} prefix or the {@code _light}/{@code _dark} suffix.
-     * Accent and neutral ramps follow the appearance. Role colors follow {@code night}.
+     * Color for a system dynamic-color resource, opaque except SystemUI's colors over its blur.
+     * {@code name} is the overlay token without the {@code system_} prefix or the
+     * {@code _light}/{@code _dark} suffix. Accent and neutral ramps follow the appearance. Role
+     * colors follow {@code night}.
      */
     public static int overlayColor(String name, boolean night, Tokens light, Tokens dark) {
         if (name.startsWith(THEME_ROLE_PREFIX)) {
@@ -1227,12 +1228,19 @@ public final class AlphaPalette {
             case "under_surface":
             case "shade_inactive":
             case "shade_disabled":
-            case "surface_effect_0":
-            case "surface_effect_1":
-            case "surface_effect_2":
-            case "surface_effect_3":
-            case "surface_effect_0_fallback":
                 return tokens.page;
+            // SystemUI's colors over its blur keep Monet's tones and opacities, taken from the
+            // selected container neutral: a gray neutral leaves the blur gray, the tint tints it.
+            case "surface_effect_0":
+                return night ? translucent(tokens.panel, 0.5) : readableVeil(tokens, 0.5);
+            case "surface_effect_1":
+                return translucent(tokens.panel, 0.54);
+            case "surface_effect_2":
+                return translucent(wash(tokens.panel, night ? 90f : 100f), night ? 0.15 : 0.32);
+            case "surface_effect_3":
+                return translucent(wash(tokens.panel, night ? 90f : 40f), night ? 0.10 : 0.15);
+            case "surface_effect_0_fallback":
+                return tokens.panel;
             case "surface_bright":
             case "surface_container_high":
             case "widget_background":
@@ -1279,6 +1287,31 @@ public final class AlphaPalette {
             return tokens.page;
         }
         return tokens.controlOnPanel;
+    }
+
+    private static int translucent(int color, double opacity) {
+        return ColorUtils.setAlphaComponent(color, (int) Math.round(opacity * 255));
+    }
+
+    /**
+     * The panel at {@code opacity}, or as much more as keeps text at its floor over a black
+     * backdrop. SystemUI dims what is behind its dialogs in light theme too, so the blur under
+     * a light panel can be nearly black.
+     */
+    private static int readableVeil(Tokens tokens, double opacity) {
+        for (int alpha = (int) Math.round(opacity * 255); alpha < 255; alpha++) {
+            if (ColorUtils.calculateContrast(tokens.text,
+                    over(tokens.panel, alpha / 255.0, 0xFF000000)) >= tokens.labelContrast) {
+                return ColorUtils.setAlphaComponent(tokens.panel, alpha);
+            }
+        }
+        return tokens.panel;
+    }
+
+    /** {@code neutral}'s hue and chroma at {@code lstar}. */
+    private static int wash(int neutral, float lstar) {
+        final Cam cam = Cam.fromInt(neutral);
+        return Cam.getInt(cam.getHue(), cam.getChroma(), lstar);
     }
 
     /** Neutral ink on the inverse surface. */
