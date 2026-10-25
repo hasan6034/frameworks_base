@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0
+-->
+<!-- The power menu's Emergency face: AOSP's action circle, which Emergency tints, kept apart
+     from the face a style gives the other actions. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="@color/materialColorSurfaceContainerHighest" />
+</shape>

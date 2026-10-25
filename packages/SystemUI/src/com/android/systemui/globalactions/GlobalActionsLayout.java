@@ -90,11 +90,11 @@ public abstract class GlobalActionsLayout extends MultiListLayout {
         }
     }
 
-    private void updateBackground(int color) {
+    protected void updateBackground(int color) {
         Drawable drawable = getListView().getBackground();
         if (drawable instanceof GradientDrawable gradientDrawable) {
             gradientDrawable.setColor(color);
-        } else {
+        } else if (drawable != null) {
             drawable.setTint(color);
         }
     }

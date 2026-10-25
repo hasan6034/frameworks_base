@@ -20,7 +20,6 @@ import android.view.accessibility.accessibilityManager
 import com.android.internal.logging.uiEventLogger
 import com.android.internal.widget.lockPatternUtils
 import com.android.keyguard.keyguardUpdateMonitor
-import com.android.systemui.animation.dialogTransitionAnimator
 import com.android.systemui.colorextraction.fakeSysuiColorExtractor
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryInteractor
 import com.android.systemui.kosmos.Kosmos
@@ -42,7 +41,7 @@ val Kosmos.actionsDialogLiteDelegateFactory:
             context,
             adapter,
             overflowAdapter,
-            powerAdapter,
+            usersAdapter,
             statusBarWindowController,
             keyguardShowing,
             onRefreshCallback,
@@ -51,7 +50,7 @@ val Kosmos.actionsDialogLiteDelegateFactory:
                 context,
                 adapter,
                 overflowAdapter,
-                powerAdapter,
+                usersAdapter,
                 statusBarWindowController,
                 keyguardShowing,
                 onRefreshCallback,
@@ -66,7 +65,6 @@ val Kosmos.actionsDialogLiteDelegateFactory:
                 lockPatternUtils,
                 fakeSelectedUserInteractor,
                 accessibilityManager,
-                dialogTransitionAnimator,
                 systemUIDialogDotFactory,
                 deviceEntryInteractor,
             )

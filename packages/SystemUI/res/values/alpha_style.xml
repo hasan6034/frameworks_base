@@ -8,4 +8,13 @@
          at least one resource before idmap2 applies it, so this is that resource, and
          `cmd overlay lookup` reads it back. -->
     <bool name="alpha_style_applied">false</bool>
+
+    <!-- The power menu's action glyphs, which a style sets to the foreground of its own
+         action-button face. -->
+    <color name="global_actions_lite_button_icon">@color/materialColorOnSurface</color>
+
+    <!-- The power menu's More popup rows. AOSP's are the device controls' dark rows; a style
+         sets them, with global_actions_popup_bg, to its own menu face in either appearance. -->
+    <color name="global_actions_popup_text">@color/control_primary_text</color>
+    <item type="drawable" name="global_actions_popup_item_bg">@drawable/controls_popup_item_background</item>
 </resources>

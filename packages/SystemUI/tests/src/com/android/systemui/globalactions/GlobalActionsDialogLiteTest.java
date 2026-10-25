@@ -108,6 +108,8 @@ import com.android.systemui.util.settings.FakeGlobalSettings;
 import com.android.systemui.util.settings.FakeSettings;
 import com.android.systemui.util.settings.SecureSettings;
 
+import org.lineageos.internal.util.PowerMenuLayout;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -171,6 +173,7 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     private FakeDeviceEntryRepository mFakeDeviceEntryRepository;
     private TestScope mTestScope;
     private GlobalActionsDialogLite.ActionsDialogLiteDelegate.Factory mDelegateFactory;
+    private int mMaxShownPowerItems;
 
     @Before
     public void setUp() throws Exception {
@@ -194,6 +197,9 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
         mKeyguardUpdateMonitor = kosmos.getKeyguardUpdateMonitor();
         mShadeController = kosmos.getFakeShadeController();
         mSecureSettings = new FakeSettings();
+        // Vertical keeps the configured order of the actions, which these tests check.
+        mSecureSettings.putIntForUser(Settings.Secure.ALPHA_POWER_MENU_LAYOUT,
+                PowerMenuLayout.VERTICAL, 0);
         mFakeGlobalSettings = kosmos.getFakeGlobalSettings();
         mKeyguardStateController = kosmos.getKeyguardStateController();
         mLockPatternUtils = kosmos.getLockPatternUtils();
@@ -255,7 +261,7 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
         OnBackInvokedDispatcher backInvokedDispatcher =
                 delegate.mCurrentDialog.getOnBackInvokedDispatcher();
         spyOn(backInvokedDispatcher);
-        delegate.show(null /* expandable */);
+        delegate.show();
         // Clear the dismiss override so we don't have behavior after dismissing the dialog
         delegate.mCurrentDialog.setDismissOverride(null);
         ArgumentCaptor<OnBackInvokedCallback> callbackCaptor =
@@ -301,7 +307,7 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
         OnBackInvokedDispatcher backInvokedDispatcher =
                 delegate.mCurrentDialog.getOnBackInvokedDispatcher();
         spyOn(backInvokedDispatcher);
-        delegate.show(null /* expandable */);
+        delegate.show();
         // Clear the dismiss override so we don't have behavior after dismissing the dialog
         delegate.mCurrentDialog.setDismissOverride(null);
         verifyLogPosted(GlobalActionsEvent.GA_POWER_MENU_OPEN, 0 /* position */);
@@ -521,7 +527,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 GlobalActionsDialogLite.ShutDownAction.class,
                 GlobalActionsDialogLite.RestartAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
 
         // Hide dialog
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -563,7 +568,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 GlobalActionsDialogLite.ShutDownAction.class,
                 GlobalActionsDialogLite.RestartAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
 
         // Hide dialog
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -605,7 +609,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 GlobalActionsDialogLite.ShutDownAction.class,
                 GlobalActionsDialogLite.RestartAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
 
         // Hide dialog
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -956,7 +959,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 GlobalActionsDialogLite.RestartAction.class,
                 GlobalActionsDialogLite.SystemUpdateAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
 
         // Hide dialog
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -995,7 +997,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
         assertNoItemsOfType(globalActionsDialogLite.mItems,
                 GlobalActionsDialogLite.SystemUpdateAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
 
         // Hide dialog
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -1146,7 +1147,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 GlobalActionsDialogLite.StandbyAction.class,
                 GlobalActionsDialogLite.ShutDownAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
     }
 
     @Test
@@ -1175,7 +1175,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
         assertNoItemsOfType(globalActionsDialogLite.mItems,
                 GlobalActionsDialogLite.StandbyAction.class);
         assertThat(globalActionsDialogLite.mOverflowItems).isEmpty();
-        assertThat(globalActionsDialogLite.mPowerItems).isEmpty();
 
         // Hide dialog
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -1719,16 +1718,13 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     }
 
     /**
-     * Sets the value of {@link GlobalActionsDialogLite#getMaxShownPowerItems} by setting up the
-     * {@link #mResources}.
+     * Sets the value of {@link GlobalActionsDialogLite#getMaxShownPowerItems} for the dialogs
+     * {@link #createGlobalActionsDialogLite} creates.
      *
      * @param value the value to set
      */
     private void setMaxShownPowerItems(int value) {
-        when(mResources.getInteger(com.android.systemui.res.R.integer.power_menu_lite_max_columns))
-                .thenReturn(value);
-        when(mResources.getInteger(com.android.systemui.res.R.integer.power_menu_lite_max_rows))
-                .thenReturn(1);
+        mMaxShownPowerItems = value;
     }
 
     /**
@@ -1785,6 +1781,7 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 mScreenshotHelper,
                 mDelegateFactory);
         globalActionsDialogLite.setZeroDialogPressDelayForTesting();
+        globalActionsDialogLite.setMaxShownPowerItemsForTesting(mMaxShownPowerItems);
         return globalActionsDialogLite;
     }
 }

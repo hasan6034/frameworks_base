@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- A vertical-stack action, which has no panel behind it. A style lays its face over the
+     panel's color here. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/materialColorSurfaceContainerHighest" />
+    <corners android:radius="@*android:dimen/alpha_shape_button" />
+</shape>

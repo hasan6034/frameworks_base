@@ -15156,6 +15156,13 @@ public final class Settings {
         public static final String ADVANCED_REBOOT = "advanced_reboot";
 
         /**
+         * Arrangement of the power menu's actions, one of
+         * {@code org.lineageos.internal.util.PowerMenuLayout}'s layouts.
+         * @hide
+         */
+        public static final String ALPHA_POWER_MENU_LAYOUT = "alpha_power_menu_layout";
+
+        /**
          * Network traffic indicator mode
          * 0 = Don't show network traffic indicator
          * 1 = Display up-stream traffic only

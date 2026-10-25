@@ -225,6 +225,9 @@
     <dimen name="alpha_shape_group_fill">15dp</dimen>
     <dimen name="alpha_shape_switch_track">12dp</dimen>
     <dimen name="alpha_shape_switch_thumb">8dp</dimen>
+    <!-- Not a shape knob: larger than half of any face's short side, so a face drawn with it
+         is a circle or a pill under every shape, as AOSP draws the power menu's actions. -->
+    <dimen name="alpha_full_radius">1000dp</dimen>
 
     <!-- Style choices: the role a part of an object uses. Each holds AOSP's pick, so the Stock
          style is AOSP's; a style overlay points it at a theme role instead. Compose theme roots
