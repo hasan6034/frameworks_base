@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.theme.PlatformTheme
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaSliderStyle
+import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.haptics.slider.SliderHapticFeedbackFilter
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.res.R
@@ -103,23 +105,31 @@ private fun VolumeDialogSlider(
             VolumeSliderDimensions.Horizontal
         },
 ) {
+    val style = alphaSliderStyle()
     val colors =
-        if (isVolumeDialogVertical) {
-            SliderDefaults.colors(
-                activeTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-        } else {
-            SliderDefaults.colors(
-                activeTickColor = MaterialTheme.colorScheme.onPrimary,
-                inactiveTickColor = MaterialTheme.colorScheme.onSurface,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-        }
+        style.foregroundColors(
+            if (isVolumeDialogVertical) {
+                SliderDefaults.colors(
+                    activeTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            } else {
+                SliderDefaults.colors(
+                    activeTickColor = MaterialTheme.colorScheme.onPrimary,
+                    inactiveTickColor = MaterialTheme.colorScheme.onSurface,
+                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            }
+        )
+    val thumbSize =
+        style.thumbSize(
+            DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
+            isVolumeDialogVertical,
+        )
     val collectedSliderStateModel by viewModel.state.collectAsStateWithLifecycle(null)
     val sliderStateModel = collectedSliderStateModel ?: return
     val interactionSource = remember { MutableInteractionSource() }
@@ -195,6 +205,7 @@ private fun VolumeDialogSlider(
                     )
                 },
                 trackSize = dimensions.trackSize,
+                trackCornerSize = style.trackCorner(dimensions.trackSize),
             )
         },
         thumb = { sliderState, interactions ->
@@ -202,8 +213,16 @@ private fun VolumeDialogSlider(
                 sliderState = sliderState,
                 interactionSource = interactions,
                 enabled = !sliderStateModel.isDisabled,
-                colors = colors,
-                thumbSize = DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
+                colors = style.thumbColors(colors, thumbSize),
+                thumbSize = thumbSize,
+                modifier =
+                    Modifier.alphaSliderThumb(
+                        style,
+                        thumbSize,
+                        colors,
+                        interactions,
+                        !sliderStateModel.isDisabled,
+                    ),
             )
         },
         accessibilityParams = AccessibilityParams(contentDescription = sliderStateModel.label),

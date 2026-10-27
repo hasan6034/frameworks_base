@@ -66,6 +66,9 @@ import com.android.compose.animation.Expandable
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.lifecycle.rememberViewModel
@@ -194,9 +197,10 @@ private fun IconButton(
     if (model == null) {
         return
     }
+    val buttonShape = alphaButtonShape(CircleShape)
     Expandable(
         color = Color.Unspecified,
-        shape = CircleShape,
+        shape = buttonShape,
         onClick = model.onClick,
         modifier =
             modifier
@@ -211,7 +215,7 @@ private fun IconButton(
         useModifierBasedImplementation = true,
     ) {
         val protectionColor =
-            if (useIconColorProtection) {
+            if (useIconColorProtection || isAlphaAlloy()) {
                 LocalAndroidColorScheme.current.surfaceEffect1
             } else {
                 Color.Transparent
@@ -219,7 +223,12 @@ private fun IconButton(
         Box(
             modifier =
                 Modifier.size(IconButtonDimensions.ColoredBackgroundSize)
-                    .background(color = protectionColor, shape = CircleShape),
+                    .background(color = protectionColor, shape = buttonShape)
+                    .alphaAlloySurface(
+                        buttonShape,
+                        protectionColor,
+                        MaterialTheme.colorScheme.onSurface,
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             ToolbarIcon(
@@ -243,7 +252,7 @@ private fun PowerMenuToggleButton(
             Color.Transparent
         }
 
-    val shape =
+    val nativeShape =
         RoundedCornerShape(
             topStart = PowerMenuToggleButtonConstants.DefaultCornerRadius,
             topEnd = PowerMenuToggleButtonConstants.DefaultCornerRadius,
@@ -256,6 +265,12 @@ private fun PowerMenuToggleButton(
                 },
         )
 
+    val shape = alphaButtonShape(nativeShape)
+    val materialFace =
+        if (viewModel.isSelected) bgColor else LocalAndroidColorScheme.current.surfaceEffect1
+    val materialInk =
+        if (viewModel.isSelected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurface
     val stateDescription = stringResource(viewModel.stateDescriptionRes)
 
     Row(
@@ -266,6 +281,7 @@ private fun PowerMenuToggleButton(
                 .focusable()
                 .clickable(role = Role.Button, onClick = viewModel.onClick)
                 .background(bgColor)
+                .alphaAlloySurface(shape, materialFace, materialInk, active = viewModel.isSelected)
                 .padding(
                     start = PowerMenuToggleButtonConstants.PaddingStart,
                     end = PowerMenuToggleButtonConstants.PaddingEnd,

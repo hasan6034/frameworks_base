@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirst
+import com.android.systemui.common.ui.compose.alphaSliderStyle
+import com.android.systemui.common.ui.compose.alphaSliderTrack
 import kotlin.math.min
 
 @Composable
@@ -65,13 +67,16 @@ fun SliderTrack(
     inactiveTrackEndIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val style = alphaSliderStyle()
+    val gapSize = style.gap(thumbTrackGapSize)
+    val iconGap = style.iconGap(thumbTrackGapSize)
     val measurePolicy =
-        remember(sliderState, isRtl, isVertical, thumbTrackGapSize) {
+        remember(sliderState, isRtl, isVertical, iconGap) {
             TrackMeasurePolicy(
                 sliderState = sliderState,
                 shouldMirrorIcons = !isVertical && isRtl || isVertical,
                 isVertical = isVertical,
-                gapSize = thumbTrackGapSize,
+                gapSize = iconGap,
             )
         }
     Layout(
@@ -79,12 +84,12 @@ fun SliderTrack(
         content = {
             SliderDefaults.Track(
                 sliderState = sliderState,
-                colors = colors,
+                colors = style.trackColors(colors),
                 enabled = isEnabled,
                 trackCornerSize = trackCornerSize,
-                trackInsideCornerSize = trackInsideCornerSize,
+                trackInsideCornerSize = style.insideCorner(trackInsideCornerSize),
                 drawStopIndicator = null,
-                thumbTrackGapSize = thumbTrackGapSize,
+                thumbTrackGapSize = gapSize,
                 drawTick = { _, _ -> },
                 modifier =
                     Modifier.then(
@@ -93,6 +98,14 @@ fun SliderTrack(
                             } else {
                                 Modifier.height(trackSize)
                             }
+                        )
+                        .alphaSliderTrack(
+                            style,
+                            sliderState,
+                            colors,
+                            isEnabled,
+                            trackCornerSize,
+                            isVertical,
                         )
                         .layoutId(Contents.Track),
             )

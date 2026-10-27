@@ -16,6 +16,8 @@
 
 package com.android.systemui.brightness.ui.compose
 
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaButtonShape
 import android.content.ContentResolver
 import android.content.Context
 import android.database.ContentObserver
@@ -105,12 +107,14 @@ import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.compose.AnimationSpecs.IconAppearSpec
 import com.android.systemui.brightness.ui.compose.AnimationSpecs.IconDisappearSpec
 import com.android.systemui.brightness.ui.compose.InternalDimensions.IconPadding
-import com.android.systemui.brightness.ui.compose.InternalDimensions.SliderTrackRoundedCorner
 import com.android.systemui.brightness.ui.compose.InternalDimensions.ThumbTrackGapSize
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.common.shared.colors.SystemUISliderColors
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.alphaSliderStyle
+import com.android.systemui.common.ui.compose.alphaSliderThumb
+import com.android.systemui.common.ui.compose.alphaSliderTrack
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
@@ -162,7 +166,11 @@ fun BrightnessSlider(
                 SeekableSliderTrackerConfig(),
             )
         }
-    val colors = SystemUISliderColors.Defaults
+    val style = alphaSliderStyle()
+    val colors = style.foregroundColors(SystemUISliderColors.Defaults)
+    val gap = style.gap(ThumbTrackGapSize)
+    val iconGap = style.iconGap(ThumbTrackGapSize)
+    val thumbSize = style.thumbSize(DpSize(dimensions.thumbWidth, dimensions.thumbHeight))
 
     // The value state is recreated every time gammaValue changes, so we recreate this derivedState
     // We have to use value as that's the value that changes when the user is dragging (gammaValue
@@ -284,8 +292,10 @@ fun BrightnessSlider(
             SliderDefaults.Thumb(
                 interactionSource = interactionSource,
                 enabled = enabled,
-                thumbSize = DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
-                colors = colors,
+                thumbSize = thumbSize,
+                colors = style.thumbColors(colors, thumbSize),
+                modifier =
+                    Modifier.alphaSliderThumb(style, thumbSize, colors, interactionSource, enabled),
             )
         },
         track = { sliderState ->
@@ -316,8 +326,10 @@ fun BrightnessSlider(
                 }
             }
 
+            val trackCorner = style.trackCorner(dimensions.trackHeight)
             SliderDefaults.Track(
                 sliderState = sliderState,
+                enabled = if (style.bevel != null) enabled else true,
                 modifier =
                     Modifier.motionTestValues {
                             iconActiveAlphaAnimatable.value exportAs
@@ -326,15 +338,15 @@ fun BrightnessSlider(
                                 BrightnessSliderMotionTestKeys.InactiveIconAlpha
                         }
                         .height(dimensions.trackHeight)
+                        .alphaSliderTrack(style, sliderState, colors, enabled, trackCorner)
                         .drawWithContent {
                             drawContent()
 
                             val yOffset = size.height / 2 - iconSize.toSize().height / 2
                             val activeTrackStart = 0f
                             val activeTrackEnd =
-                                size.width * sliderState.coercedValueAsFraction -
-                                    ThumbTrackGapSize.toPx()
-                            val inactiveTrackStart = activeTrackEnd + ThumbTrackGapSize.toPx() * 2
+                                size.width * sliderState.coercedValueAsFraction - iconGap.toPx()
+                            val inactiveTrackStart = activeTrackEnd + iconGap.toPx() * 2
                             val inactiveTrackEnd = size.width
 
                             val activeTrackWidth = activeTrackEnd - activeTrackStart
@@ -361,11 +373,11 @@ fun BrightnessSlider(
                                 )
                             }
                         },
-                trackCornerSize = SliderTrackRoundedCorner,
-                trackInsideCornerSize = 2.dp,
+                trackCornerSize = trackCorner,
+                trackInsideCornerSize = style.insideCorner(2.dp),
                 drawStopIndicator = null,
-                thumbTrackGapSize = ThumbTrackGapSize,
-                colors = colors,
+                thumbTrackGapSize = gap,
+                colors = style.trackColors(colors),
             )
         },
     )
@@ -438,12 +450,15 @@ private fun drawAutoBrightnessButton(
         R.drawable.ic_qs_brightness_auto_off
     }
 
+    val buttonShape = alphaButtonShape(CircleShape)
     IconButton(
+        shape = buttonShape,
         onClick = { coroutineScope.launch { onIconClick() } },
         modifier = Modifier
             .size(52.dp)
-            .clip(CircleShape)
+            .clip(buttonShape)
             .background(backgroundColor)
+            .alphaAlloySurface(buttonShape, backgroundColor, iconTint, active = autoMode)
     ) {
         Icon(
             painter = painterResource(painterRes),
@@ -527,7 +542,8 @@ fun BrightnessSliderContainer(
             modifier =
                 Modifier.borderOnFocus(
                         color = MaterialTheme.colorScheme.secondary,
-                        cornerSize = CornerSize(SliderTrackRoundedCorner),
+                        cornerSize =
+                            CornerSize(alphaSliderStyle().trackCorner(dimensions.trackHeight)),
                     )
                     .then(if (viewModel.showMirror) Modifier.drawInOverlay() else Modifier)
                     .sliderBackground(
@@ -593,7 +609,6 @@ data class BrightnessSliderDimensions(
 }
 
 private object InternalDimensions {
-    val SliderTrackRoundedCorner = 12.dp
     val IconPadding = 6.dp
     val ThumbTrackGapSize = 6.dp
 }

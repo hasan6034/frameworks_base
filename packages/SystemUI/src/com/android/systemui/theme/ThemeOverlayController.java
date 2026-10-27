@@ -711,6 +711,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                     AlphaShapePolicy.radiusDp(policy, i, selection.styleOverlay));
         }
         final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
+        mShapeOverlay.setResourceValue("android:bool/alpha_shape_native",
+                TypedValue.TYPE_INT_BOOLEAN, nativeShape ? 1 : 0, null);
         if (!nativeShape || selection.styleOverlay != null || selection.alphaPalette) {
             mShapeOverlay.setResourceValue("android:bool/alpha_theme_aosp",
                     TypedValue.TYPE_INT_BOOLEAN, 0, null);

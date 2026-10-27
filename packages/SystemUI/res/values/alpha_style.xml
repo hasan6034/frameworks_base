@@ -9,6 +9,20 @@
          `cmd overlay lookup` reads it back. -->
     <bool name="alpha_style_applied">false</bool>
 
+    <!-- Whether the style draws the brightness and volume sliders with Alloy's bevel
+         (AlphaSliderStyle). Read only while alpha_style_applied. -->
+    <bool name="alpha_slider_bevel">false</bool>
+
+    <!-- Alloy's bevel, which the Alloy overlay sets: the rim's highlight and shadow on the active
+         face and on the well and knob, their outlines, and the well's satin strength. -->
+    <color name="alpha_alloy_active_highlight">@android:color/transparent</color>
+    <color name="alpha_alloy_active_shadow">@android:color/transparent</color>
+    <color name="alpha_alloy_inactive_highlight">@android:color/transparent</color>
+    <color name="alpha_alloy_inactive_shadow">@android:color/transparent</color>
+    <color name="alpha_alloy_outline_active">@android:color/transparent</color>
+    <color name="alpha_alloy_outline_inactive">@android:color/transparent</color>
+    <item name="alpha_alloy_satin_strength" type="dimen" format="float">0</item>
+
     <!-- The power menu's action glyphs, which a style sets to the foreground of its own
          action-button face. -->
     <color name="global_actions_lite_button_icon">@color/materialColorOnSurface</color>

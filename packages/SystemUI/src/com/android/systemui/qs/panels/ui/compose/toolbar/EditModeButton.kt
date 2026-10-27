@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import com.android.compose.lifecycle.DisposableEffectWithLifecycle
+import com.android.compose.theme.LocalAndroidColorScheme
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.icons.Edit
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButtonDefaults.SpacingBetweenTooltipAndAnchor
@@ -146,11 +149,17 @@ fun EditModeButton(
                 }
             },
         ) {
+            val buttonShape = alphaButtonShape(RoundedCornerShape(CornerSize(28.dp)))
             IconButton(
                 onClick = viewModel::onButtonClick,
-                shape = RoundedCornerShape(CornerSize(28.dp)),
+                shape = buttonShape,
                 modifier =
                     Modifier.sysuiResTag("qs_edit_mode_button")
+                        .alphaAlloySurface(
+                            buttonShape,
+                            LocalAndroidColorScheme.current.surfaceEffect1,
+                            MaterialTheme.colorScheme.onSurface,
+                        )
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
                             cornerSize = CornerSize(24.dp),

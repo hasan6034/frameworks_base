@@ -18,7 +18,6 @@ package com.android.systemui.volume.dialog.ringer.ui.viewmodel
 
 import android.content.Context
 import com.android.internal.R as internalR
-import com.android.settingslib.Utils
 import com.android.systemui.res.R
 
 /** Models the UI state of ringer button */
@@ -32,10 +31,14 @@ data class RingerButtonUiModel(
         fun getUnselectedButton(context: Context): RingerButtonUiModel {
             return RingerButtonUiModel(
                 tintColor = context.getColor(internalR.color.materialColorOnSurface),
-                backgroundColor = context.getColor(
-                    internalR.color.materialColorSurfaceContainerHighest),
-                cornerRadius = context.resources.getDimensionPixelSize(
-                    R.dimen.volume_dialog_background_square_corner_radius),
+                backgroundColor =
+                    context.getColor(internalR.color.materialColorSurfaceContainerHighest),
+                cornerRadius =
+                    context.resources.getDimensionPixelSize(
+                        if (context.resources.getBoolean(internalR.bool.alpha_shape_native))
+                            R.dimen.volume_dialog_background_square_corner_radius
+                        else internalR.dimen.alpha_shape_control
+                    ),
             )
         }
 
@@ -43,8 +46,12 @@ data class RingerButtonUiModel(
             return RingerButtonUiModel(
                 tintColor = context.getColor(internalR.color.materialColorOnPrimary),
                 backgroundColor = context.getColor(internalR.color.materialColorPrimary),
-                cornerRadius = context.resources.getDimensionPixelSize(
-                    R.dimen.volume_dialog_ringer_selected_button_background_radius),
+                cornerRadius =
+                    context.resources.getDimensionPixelSize(
+                        if (context.resources.getBoolean(internalR.bool.alpha_shape_native))
+                            R.dimen.volume_dialog_ringer_selected_button_background_radius
+                        else internalR.dimen.alpha_shape_control
+                    ),
             )
         }
     }

@@ -149,6 +149,8 @@
          change, so an object that AOSP draws in colors no palette reaches keeps them. The theme
          coordinator clears it for any other selection. -->
     <bool name="alpha_theme_aosp">true</bool>
+    <!-- Native keeps each component’s own shape; other presets use the shared shape roles. -->
+    <bool name="alpha_shape_native">true</bool>
 
     <!-- Style knobs. Each holds AOSP's value for the object that reads it, so the Stock style is
          AOSP's Material 3 Expressive look. A style overlay in the

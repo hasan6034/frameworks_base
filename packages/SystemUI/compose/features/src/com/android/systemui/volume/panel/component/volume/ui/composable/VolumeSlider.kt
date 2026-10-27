@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.android.compose.PlatformSliderColors
 import com.android.systemui.common.shared.colors.SystemUISliderColors
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaSliderStyle
+import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.qs.ui.compose.borderOnFocus
@@ -56,7 +58,6 @@ import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.SliderState
-import com.android.systemui.volume.panel.component.volume.ui.composable.InternalDimensions.SliderTrackRoundedCorner
 import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
 import com.android.systemui.volume.ui.compose.slider.Haptics
 import com.android.systemui.volume.ui.compose.slider.Slider
@@ -78,12 +79,15 @@ fun VolumeSlider(
     dimensions: VolumeSliderDimensions = VolumeSliderDimensions.Defaults,
     materialSliderColors: SliderColors = SystemUISliderColors.Defaults,
 ) {
+    val style = alphaSliderStyle()
+    val resolvedColors = style.foregroundColors(materialSliderColors)
+    val thumbSize = style.thumbSize(DpSize(dimensions.thumbWidth, dimensions.thumbHeight))
     Column(
         modifier =
             modifier
                 .borderOnFocus(
                     color = MaterialTheme.colorScheme.secondary,
-                    cornerSize = CornerSize(SliderTrackRoundedCorner),
+                    cornerSize = CornerSize(style.trackCorner(dimensions.trackHeight)),
                 )
                 .animateContentSize()
     ) {
@@ -109,7 +113,7 @@ fun VolumeSlider(
                     valueRange = state.valueRange,
                     onValueChanged = onValueChange,
                     onValueChangeFinished = { onValueChangeFinished?.invoke() },
-                    colors = materialSliderColors,
+                    colors = resolvedColors,
                     isEnabled = state.isEnabled,
                     stepDistance = state.step,
                     accessibilityParams =
@@ -120,7 +124,7 @@ fun VolumeSlider(
                     track = { sliderState ->
                         SliderTrack(
                             sliderState = sliderState,
-                            colors = materialSliderColors,
+                            colors = resolvedColors,
                             isEnabled = state.isEnabled,
                             trackSize = dimensions.trackHeight,
                             activeTrackEndIcon =
@@ -163,7 +167,7 @@ fun VolumeSlider(
                                         )
                                     }
                                 },
-                            trackCornerSize = SliderTrackRoundedCorner,
+                            trackCornerSize = style.trackCorner(dimensions.trackHeight),
                         )
                     },
                     thumb = { sliderState, interactionSource ->
@@ -171,8 +175,16 @@ fun VolumeSlider(
                             sliderState = sliderState,
                             interactionSource = interactionSource,
                             enabled = state.isEnabled,
-                            colors = materialSliderColors,
-                            thumbSize = DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
+                            colors = style.thumbColors(resolvedColors, thumbSize),
+                            thumbSize = thumbSize,
+                            modifier =
+                                Modifier.alphaSliderThumb(
+                                    style,
+                                    thumbSize,
+                                    resolvedColors,
+                                    interactionSource,
+                                    state.isEnabled,
+                                ),
                         )
                     },
                     haptics =
@@ -224,10 +236,6 @@ object VolumeSlidersMotionTestKeys {
     const val ACTIVE_ICON_TAG = "Volume_Slider_activeStartIcon"
     const val INACTIVE_ICON_TAG = "Volume_Slider_inactiveStartIcon"
     const val DISABLED_MESSAGE_TAG = "disabledMessage"
-}
-
-private object InternalDimensions {
-    val SliderTrackRoundedCorner = 12.dp
 }
 
 data class VolumeSliderDimensions(

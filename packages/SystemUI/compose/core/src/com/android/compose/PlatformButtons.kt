@@ -66,6 +66,7 @@ fun PlatformOutlinedButton(
     enabled: Boolean = true,
     colors: ButtonColors = outlineButtonColors(),
     border: BorderStroke? = outlineButtonBorder(),
+    shape: Shape = ButtonDefaults.shape,
     content: @Composable RowScope.() -> Unit,
 ) {
     androidx.compose.material3.OutlinedButton(
@@ -73,6 +74,7 @@ fun PlatformOutlinedButton(
         enabled = enabled,
         colors = colors,
         border = border,
+        shape = shape,
         contentPadding = ButtonPaddings,
         onClick = onClick,
     ) {

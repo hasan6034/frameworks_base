@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.PlatformIconButton
 import com.android.compose.PlatformSliderColors
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.res.R
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.SliderViewModel
@@ -243,19 +247,23 @@ private fun RowScope.ExpandButton(
         enter = expandButtonEnterTransition(),
         exit = expandButtonExitTransition(),
     ) {
+        val buttonShape = alphaButtonShape(RoundedCornerShape(12.dp))
+        val face = MaterialTheme.colorScheme.surfaceContainerHighest
         PlatformIconButton(
             modifier =
-                Modifier.size(40.dp).semantics {
-                    role = Role.Switch
-                    stateDescription = expandButtonStateDescription
-                },
+                Modifier.size(40.dp)
+                    .alphaAlloySurface(buttonShape, face, MaterialTheme.colorScheme.onSurface)
+                    .semantics {
+                        role = Role.Switch
+                        stateDescription = expandButtonStateDescription
+                    },
             onClick = { onExpandedChanged(!isExpanded) },
             colors =
                 IconButtonDefaults.iconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    containerColor = if (isAlphaAlloy()) Color.Transparent else face,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
-            shape = RoundedCornerShape(12.dp),
+            shape = buttonShape,
             iconResource =
                 if (isExpanded) {
                     R.drawable.ic_arrow_down_24dp

@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -91,8 +92,10 @@ import androidx.compose.ui.unit.dp
 import com.android.compose.modifiers.size
 import com.android.compose.modifiers.thenIf
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
+import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaAlloySurface
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.flags.DesktopSizing
@@ -142,12 +145,20 @@ fun LargeTileContent(
         val animatedBackgroundColor by
             animateColorAsState(colors.iconBackground, label = "QSTileDualTargetBackgroundColor")
         val focusBorderColor = MaterialTheme.colorScheme.secondary
+        val material =
+            Modifier.alphaAlloySurface(
+                iconShape,
+                animatedBackgroundColor,
+                colors.icon,
+                active = colors.iconBackground == MaterialTheme.colorScheme.primary,
+            )
         Box(
             modifier =
                 Modifier.size(CommonTileDefaults.ToggleTargetSize).thenIf(isDualTarget) {
                     Modifier.borderOnFocus(color = focusBorderColor, iconShape.topEnd)
                         .clip(iconShape)
                         .drawBehind { drawRect(animatedBackgroundColor) }
+                        .then(material)
                         // apply the squish effect after the bg is drawn
                         .verticalSquish(squishiness)
                         .combinedClickable(
@@ -413,12 +424,22 @@ object CommonTileDefaults {
     val ActiveIconCornerRadius: Dp
         @Composable
         @ReadOnlyComposable
-        get() = dimensionResource(id = R.dimen.common_tile_default_active_icon_corner_radius)
+        get() =
+            if (booleanResource(InternalR.bool.alpha_shape_native)) {
+                dimensionResource(id = R.dimen.common_tile_default_active_icon_corner_radius)
+            } else {
+                dimensionResource(InternalR.dimen.alpha_shape_control)
+            }
 
     val ActiveTileCornerRadius: Dp
         @Composable
         @ReadOnlyComposable
-        get() = dimensionResource(id = R.dimen.common_tile_default_active_tile_corner_radius)
+        get() =
+            if (booleanResource(InternalR.bool.alpha_shape_native)) {
+                dimensionResource(id = R.dimen.common_tile_default_active_tile_corner_radius)
+            } else {
+                dimensionResource(InternalR.dimen.alpha_shape_button)
+            }
 
     val DualTargetEndPadding: Dp
         @Composable
@@ -428,12 +449,22 @@ object CommonTileDefaults {
     val InactiveIconCornerRadius: Dp
         @Composable
         @ReadOnlyComposable
-        get() = dimensionResource(id = R.dimen.common_tile_default_inactive_icon_corner_radius)
+        get() =
+            if (booleanResource(InternalR.bool.alpha_shape_native)) {
+                dimensionResource(id = R.dimen.common_tile_default_inactive_icon_corner_radius)
+            } else {
+                dimensionResource(InternalR.dimen.alpha_shape_control)
+            }
 
     val InactiveTileCornerRadius: Dp
         @Composable
         @ReadOnlyComposable
-        get() = dimensionResource(id = R.dimen.common_tile_default_inactive_tile_corner_radius)
+        get() =
+            if (booleanResource(InternalR.bool.alpha_shape_native)) {
+                dimensionResource(id = R.dimen.common_tile_default_inactive_tile_corner_radius)
+            } else {
+                dimensionResource(InternalR.dimen.alpha_shape_button)
+            }
 
     /** Dimensions for focus rings with wide corners */
     val TileDetailsEntryWideCornerRadius: Dp

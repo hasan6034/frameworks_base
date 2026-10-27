@@ -40,6 +40,8 @@ import com.android.compose.animation.Expandable
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileDetailsEntryWideCornerRadius
 import com.android.systemui.qs.ui.compose.borderOnFocus
 
@@ -55,6 +57,19 @@ fun VolumePanelButton(
     isEnabled: Boolean = true,
     semantics: SemanticsPropertyReceiver.() -> Unit = {},
 ) {
+    val buttonShape = alphaButtonShape(RoundedCornerShape(28.dp))
+    val face =
+        when {
+            !isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
+            isActive -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+    val ink =
+        when {
+            !isEnabled -> MaterialTheme.colorScheme.outline
+            isActive -> MaterialTheme.colorScheme.onPrimary
+            else -> MaterialTheme.colorScheme.onSurface
+        }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -75,7 +90,7 @@ fun VolumePanelButton(
                     isActive -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 },
-            shape = RoundedCornerShape(28.dp),
+            shape = buttonShape,
             contentColor =
                 when {
                     !isEnabled -> MaterialTheme.colorScheme.outline
@@ -85,7 +100,18 @@ fun VolumePanelButton(
             onClick = { onClick(it) },
         ) {
             icon?.let {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .alphaAlloySurface(
+                                buttonShape,
+                                face,
+                                ink,
+                                active = isActive,
+                                enabled = isEnabled,
+                            ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(modifier = Modifier.size(24.dp), icon = it)
                 }
             }

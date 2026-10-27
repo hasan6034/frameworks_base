@@ -36,6 +36,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,6 +92,9 @@ import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.footer.domain.model.FooterTextButtonModel
@@ -389,6 +393,9 @@ private fun IconButton(
     val colors = buttonColorsForModel(model)
     CircleExpandable(
         color = colors.background,
+        contentColor =
+            if (colors.icon == Color.Unspecified) MaterialTheme.colorScheme.onSurface
+            else colors.icon,
         onClick = model.onClick,
         modifier = modifier,
         useModifierBasedImplementation = useModifierBasedExpandable,
@@ -437,7 +444,7 @@ private fun NumberButton(
         Box(Modifier.size(FooterButtonHeight)) {
             Box(
                 Modifier.fillMaxSize()
-                    .clip(CircleShape)
+                    .clip(alphaButtonShape(CircleShape))
                     .indication(interactionSource, LocalIndication.current)
             ) {
                 Text(
@@ -472,21 +479,41 @@ private fun CircleExpandable(
     useModifierBasedImplementation: Boolean,
     content: @Composable (Expandable) -> Unit,
 ) {
+    val shape = alphaButtonShape(CircleShape)
+    val alloy = isAlphaAlloy()
     Expandable(
         color = color,
         contentColor = contentColor,
         borderStroke = borderStroke,
-        shape = CircleShape,
+        shape = shape,
         onClick = onClick,
         interactionSource = interactionSource,
         modifier =
             modifier.borderOnFocus(
                 color = MaterialTheme.colorScheme.secondary,
-                cornerSize = CornerSize(percent = 50),
+                cornerSize =
+                    if (shape is RoundedCornerShape) shape.topStart else CornerSize(percent = 50),
             ),
         useModifierBasedImplementation = useModifierBasedImplementation,
-        content = content,
-    )
+    ) { expandable ->
+        if (alloy) {
+            // Match Expandable's native 40dp face; its 48dp touch target stays outside this coat.
+            Box(
+                Modifier.defaultMinSize(FooterButtonHeight, FooterButtonHeight)
+                    .alphaAlloySurface(
+                        shape,
+                        color,
+                        contentColor,
+                        active = color == MaterialTheme.colorScheme.primary,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                content(expandable)
+            }
+        } else {
+            content(expandable)
+        }
+    }
 }
 
 /** A dot that indicates new changes. */

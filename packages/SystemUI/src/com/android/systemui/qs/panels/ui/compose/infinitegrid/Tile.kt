@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -75,6 +76,7 @@ import com.android.compose.animation.rememberExpandableController
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.LocalAndroidColorScheme
+import com.android.internal.R as InternalR
 import com.android.mechanics.compose.modifier.verticalFadeContentReveal
 import com.android.mechanics.compose.modifier.verticalTactileSurfaceReveal
 import com.android.mechanics.effects.VerticalTactileSurfaceRevealEffect
@@ -82,6 +84,8 @@ import com.android.systemui.Flags
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
@@ -306,7 +310,15 @@ fun ContentScope.Tile(
                     accessibilityUiState = uiState.accessibilityUiState,
                     iconOnly = iconOnly,
                     isDualTarget = isDualTarget,
-                    modifier = contentRevealModifier,
+                    modifier =
+                        contentRevealModifier.alphaAlloySurface(
+                            tileShape,
+                            animatedColor,
+                            colors.label,
+                            active =
+                                uiState.visualState == STATE_ACTIVE && (iconOnly || !isDualTarget),
+                            enabled = isClickable,
+                        ),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
                     if (iconOnly) {
@@ -419,6 +431,13 @@ fun SmallStaticTile(
         modifier
             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
             .background(colors.background)
+            .alphaAlloySurface(
+                TileDefaults.animateTileShapeAsState(uiState).value,
+                colors.background,
+                colors.label,
+                active = uiState.visualState == STATE_ACTIVE,
+                enabled = uiState.handlesMainClick,
+            )
             .size(TileHeight)
             .clickable(onClick = onClick)
     ) {
@@ -443,6 +462,13 @@ fun LargeStaticTile(
         modifier
             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
             .background(colors.background)
+            .alphaAlloySurface(
+                TileDefaults.animateTileShapeAsState(uiState).value,
+                colors.background,
+                colors.label,
+                active = uiState.visualState == STATE_ACTIVE,
+                enabled = uiState.handlesMainClick,
+            )
             .height(TileHeight)
             .clickable(onClick = onClick)
             .largeTilePadding()
@@ -552,7 +578,10 @@ private object TileDefaults {
     fun inactiveDualTargetTileColors(): TileColors =
         TileColors(
             background = LocalAndroidColorScheme.current.surfaceEffect1,
-            iconBackground = LocalAndroidColorScheme.current.surfaceEffect2,
+            // surfaceEffect2 is a translucent foreground wash, not an opaque face.
+            iconBackground =
+                if (isAlphaAlloy()) colorResource(InternalR.color.alpha_role_inset)
+                else LocalAndroidColorScheme.current.surfaceEffect2,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
             icon = MaterialTheme.colorScheme.onSurface,
@@ -572,6 +601,11 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun unavailableTileColors(): TileColors {
+        if (isAlphaAlloy()) {
+            val face = colorResource(InternalR.color.alpha_role_disabled_surface)
+            val ink = colorResource(InternalR.color.alpha_role_on_disabled_surface)
+            return TileColors(face, face, ink, ink, ink)
+        }
         val surfaceColor = MaterialTheme.colorScheme.surface.copy(alpha = .18f)
         val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .38f)
         return TileColors(
