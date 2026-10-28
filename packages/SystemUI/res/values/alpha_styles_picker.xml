@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <string name="alpha_style_stock">Stock</string>
+    <string name="alpha_style_terrace">Terrace</string>
+    <string name="alpha_style_alloy">Alloy</string>
+    <string name="alpha_style_atmos">Atmos</string>
+    <string name="alpha_shape_native">Native</string>
+    <string name="alpha_shape_rounded_square">Rounded square</string>
+    <string name="alpha_shape_soft">Soft</string>
+    <string name="alpha_shape_round">Round</string>
+    <string name="alpha_shape_tight">Tight</string>
+    <string name="alpha_shape_adaptive">Adaptive</string>
+    <string name="alpha_palette_monet">Monet</string>
+    <string name="alpha_palette_dahlia">Dahlia</string>
+    <string name="alpha_palette_ember">Ember</string>
+    <string name="alpha_palette_storm">Storm</string>
+    <string name="alpha_palette_silhouette">Silhouette</string>
+    <string name="alpha_palette_cobalt">Cobalt</string>
+    <string name="alpha_palette_evergreen">Evergreen</string>
+    <string name="alpha_palette_verdant">Verdant</string>
+    <string name="alpha_palette_snowflake">Snowflake</string>
+    <string name="alpha_palette_dandelion">Dandelion</string>
+    <string name="alpha_palette_kaleidoscope">Kaleidoscope</string>
+    <string name="alpha_palette_dashboard">Dashboard</string>
+    <string name="alpha_style_filament">Filament</string>
+    <string name="alpha_style_dashboard">Dashboard</string>
+    <string name="alpha_style_dashboard_glass">Dashboard glass</string>
+    <string name="alpha_style_channel">Channel</string>
+    <string name="quick_settings_alpha_styles_label">Alpha styles</string>
+    <string name="alpha_styles_scope">Changes apply across Settings and System UI.</string>
+    <string name="alpha_styles_style">Style</string>
+    <string name="alpha_styles_palette">Palette</string>
+    <string name="alpha_styles_accent">Accent</string>
+    <string name="alpha_styles_background">Background</string>
+    <string name="alpha_styles_background_soft">Soft gray</string>
+    <string name="alpha_styles_background_deep">Deep gray</string>
+    <string name="alpha_styles_background_tinted">Tinted</string>
+    <string name="alpha_styles_shape">Shape</string>
+    <string name="alpha_styles_accent_number">Accent %1$d</string>
+    <string name="alpha_styles_wallpaper">Uses wallpaper colors</string>
+    <string name="alpha_styles_failed">Couldn’t apply this choice. Try again.</string>
+    <string-array name="alpha_style_entries">
+        <item>@string/alpha_style_stock</item>
+        <item>@string/alpha_style_terrace</item>
+        <item>@string/alpha_style_alloy</item>
+        <item>@string/alpha_style_atmos</item>
+        <item>@string/alpha_style_channel</item>
+        <item>@string/alpha_style_filament</item>
+        <item>@string/alpha_style_dashboard</item>
+        <item>@string/alpha_style_dashboard_glass</item>
+    </string-array>
+    <string-array name="alpha_style_values" translatable="false">
+        <item>stock</item>
+        <item>com.alpha.theme.style.terrace</item>
+        <item>com.alpha.theme.style.alloy</item>
+        <item>com.alpha.theme.style.atmos</item>
+        <item>com.alpha.theme.style.channel</item>
+        <item>com.alpha.theme.style.filament</item>
+        <item>com.alpha.theme.style.dashboard</item>
+        <item>com.alpha.theme.style.dashboardglass</item>
+    </string-array>
+    <string-array name="alpha_shape_entries">
+        <item>@string/alpha_shape_tight</item>
+        <item>@string/alpha_shape_rounded_square</item>
+        <item>@string/alpha_shape_native</item>
+        <item>@string/alpha_shape_soft</item>
+        <item>@string/alpha_shape_round</item>
+        <item>@string/alpha_shape_adaptive</item>
+    </string-array>
+    <string-array name="alpha_shape_values" translatable="false">
+        <item>tight</item>
+        <item>rounded_square</item>
+        <item>native</item>
+        <item>soft</item>
+        <item>round</item>
+        <item>adaptive</item>
+    </string-array>
+    <string-array name="alpha_palette_entries">
+        <item>@string/alpha_palette_monet</item>
+        <item>@string/alpha_palette_dahlia</item>
+        <item>@string/alpha_palette_ember</item>
+        <item>@string/alpha_palette_storm</item>
+        <item>@string/alpha_palette_silhouette</item>
+        <item>@string/alpha_palette_cobalt</item>
+        <item>@string/alpha_palette_evergreen</item>
+        <item>@string/alpha_palette_verdant</item>
+        <item>@string/alpha_palette_snowflake</item>
+        <item>@string/alpha_palette_dandelion</item>
+        <item>@string/alpha_palette_kaleidoscope</item>
+        <item>@string/alpha_palette_dashboard</item>
+    </string-array>
+    <string-array name="alpha_palette_values" translatable="false">
+        <item>monet</item>
+        <item>alpha_dahlia</item>
+        <item>alpha_ember</item>
+        <item>alpha_storm</item>
+        <item>alpha_silhouette</item>
+        <item>alpha_cobalt</item>
+        <item>alpha_evergreen</item>
+        <item>alpha_verdant</item>
+        <item>alpha_snowflake</item>
+        <item>alpha_dandelion</item>
+        <item>alpha_kaleidoscope</item>
+        <item>alpha_dashboard</item>
+    </string-array>
+    <string name="alpha_styles_done">Done</string>
+
+    <!-- The Alpha styles dialog's field labels and dropdown fields. -->
+    <style name="AlphaStylesLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:fontFamily">@*android:string/config_bodyFontFamilyMedium</item>
+        <item name="android:textColor">@*android:color/alpha_role_text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Stands in for a swatch row under Monet, centred in the row's space. -->
+    <style name="AlphaStylesWallpaper">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center_vertical|start</item>
+        <item name="android:text">@string/alpha_styles_wallpaper</item>
+        <item name="android:textColor">@*android:color/alpha_role_sub</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="AlphaStylesField">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:background">@drawable/alpha_styles_field</item>
+        <item name="android:popupBackground">@drawable/alpha_styles_menu</item>
+        <item name="android:spinnerMode">dropdown</item>
+        <item name="android:dropDownWidth">match_parent</item>
+        <item name="android:dropDownVerticalOffset">4dp</item>
+    </style>
+</resources>

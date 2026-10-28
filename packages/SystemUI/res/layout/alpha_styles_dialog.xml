@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        style="@style/AlphaStylesLabel"
+        android:labelFor="@+id/alpha_styles_style"
+        android:text="@string/alpha_styles_style" />
+
+    <Spinner
+        android:id="@id/alpha_styles_style"
+        style="@style/AlphaStylesField" />
+
+    <TextView
+        style="@style/AlphaStylesLabel"
+        android:labelFor="@+id/alpha_styles_palette"
+        android:text="@string/alpha_styles_palette" />
+
+    <Spinner
+        android:id="@id/alpha_styles_palette"
+        style="@style/AlphaStylesField" />
+
+    <!-- Accent and background share a row where both fit, and stack where they don't. -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <LinearLayout
+            android:id="@+id/alpha_styles_accent_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/AlphaStylesLabel"
+                android:text="@string/alpha_styles_accent" />
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp">
+
+                <LinearLayout
+                    android:id="@+id/alpha_styles_accents"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+
+                <TextView
+                    android:id="@+id/alpha_styles_accent_wallpaper"
+                    style="@style/AlphaStylesWallpaper" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/alpha_styles_background_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/AlphaStylesLabel"
+                android:text="@string/alpha_styles_background" />
+
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp">
+
+                <LinearLayout
+                    android:id="@+id/alpha_styles_backgrounds"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+
+                <TextView
+                    android:id="@+id/alpha_styles_background_wallpaper"
+                    style="@style/AlphaStylesWallpaper" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <androidx.constraintlayout.helper.widget.Flow
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            app:constraint_referenced_ids="alpha_styles_accent_group,alpha_styles_background_group"
+            app:flow_horizontalBias="0"
+            app:flow_horizontalGap="24dp"
+            app:flow_horizontalStyle="packed"
+            app:flow_verticalAlign="top"
+            app:flow_wrapMode="chain"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <TextView
+        style="@style/AlphaStylesLabel"
+        android:labelFor="@+id/alpha_styles_shape"
+        android:text="@string/alpha_styles_shape" />
+
+    <Spinner
+        android:id="@id/alpha_styles_shape"
+        style="@style/AlphaStylesField" />
+</LinearLayout>
