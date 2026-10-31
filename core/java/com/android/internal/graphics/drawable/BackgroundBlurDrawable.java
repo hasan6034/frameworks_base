@@ -385,7 +385,9 @@ public final class BackgroundBlurDrawable extends Drawable {
                 }
                 frameRtUpdates.add(update);
 
-                if (mLastFrameNumber == frameNumber) {
+                // A window destroyed before it sent any regions reports frame 0, which also matches
+                // mLastFrameNumber's initial value.
+                if (mLastFrameBlurRegions != null && mLastFrameNumber == frameNumber) {
                     // The transaction for this frame has already been sent, so we have to manually
                     // trigger sending a transaction here in order to apply this position update
                     handleDispatchBlurTransactionLocked(frameNumber, mLastFrameBlurRegions, true);
