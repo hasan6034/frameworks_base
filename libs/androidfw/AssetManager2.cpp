@@ -1200,7 +1200,7 @@ base::expected<std::monostate, NullOrIOError> AssetManager2::ResolveReference(
       return {};
     }
 
-    combined_flags = result->flags;
+    combined_flags |= result->flags;
     resolve_resid = result->data;
   }
 }
