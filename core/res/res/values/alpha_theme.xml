@@ -151,6 +151,9 @@
     <bool name="alpha_theme_aosp">true</bool>
     <!-- Native keeps each component’s own shape; other presets use the shared shape roles. -->
     <bool name="alpha_shape_native">true</bool>
+    <!-- Whether the selected style blurs. Only a style with translucent faces sets it; under every
+         other style, Stock included, SystemUI draws the solid faces it uses when blur is off. -->
+    <bool name="alpha_style_blur">false</bool>
 
     <!-- Style knobs. Each holds AOSP's value for the object that reads it, so the Stock style is
          AOSP's Material 3 Expressive look. A style overlay in the

@@ -40,8 +40,9 @@ import com.android.compose.animation.Expandable
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
-import com.android.systemui.common.ui.compose.alphaAlloySurface
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileDetailsEntryWideCornerRadius
 import com.android.systemui.qs.ui.compose.borderOnFocus
 
@@ -85,11 +86,13 @@ fun VolumePanelButton(
                     .height(56.dp)
                     .semantics(properties = semantics),
             color =
-                when {
-                    !isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
-                    isActive -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                },
+                alphaSurfaceColor(
+                    when {
+                        !isEnabled -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        isActive -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                ),
             shape = buttonShape,
             contentColor =
                 when {
@@ -99,21 +102,19 @@ fun VolumePanelButton(
                 },
             onClick = { onClick(it) },
         ) {
-            icon?.let {
-                Box(
-                    modifier =
-                        Modifier.fillMaxSize()
-                            .alphaAlloySurface(
-                                buttonShape,
-                                face,
-                                ink,
-                                active = isActive,
-                                enabled = isEnabled,
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(modifier = Modifier.size(24.dp), icon = it)
-                }
+            Box(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .alphaStyleSurface(
+                            buttonShape,
+                            face,
+                            ink,
+                            active = isActive,
+                            enabled = isEnabled,
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                icon?.let { Icon(modifier = Modifier.size(24.dp), icon = it) }
             }
         }
         Text(

@@ -16,7 +16,8 @@
 
 package com.android.systemui.brightness.ui.compose
 
-import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import android.content.ContentResolver
 import android.content.Context
@@ -457,8 +458,8 @@ private fun drawAutoBrightnessButton(
         modifier = Modifier
             .size(52.dp)
             .clip(buttonShape)
-            .background(backgroundColor)
-            .alphaAlloySurface(buttonShape, backgroundColor, iconTint, active = autoMode)
+            .background(alphaSurfaceColor(backgroundColor))
+            .alphaStyleSurface(buttonShape, backgroundColor, iconTint, active = autoMode)
     ) {
         Icon(
             painter = painterResource(painterRes),

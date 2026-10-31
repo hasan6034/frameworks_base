@@ -17,9 +17,12 @@
 package com.android.systemui.window.data.repository
 
 import android.app.ActivityManager
+import android.content.res.Resources
 import android.os.SystemProperties
 import android.view.CrossWindowBlurListeners
+import com.android.internal.R as InternalR
 import com.android.systemui.common.coroutine.ChannelExt.trySendWithFailureLogging
+import com.android.systemui.common.ui.data.repository.ConfigurationRepository
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
@@ -33,6 +36,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 
 typealias BlurAppliedListener = Consumer<Int>
@@ -43,7 +50,10 @@ interface WindowRootViewBlurRepository {
 
     val scaleRequestedByShade: MutableStateFlow<Float>
 
-    /** Is blur supported based on settings toggle and battery power saver mode. */
+    /**
+     * Is blur supported based on settings toggle, battery power saver mode and whether the selected
+     * style blurs.
+     */
     val isBlurSupported: StateFlow<Boolean>
 
     var blurAppliedListener: BlurAppliedListener?
@@ -70,6 +80,8 @@ constructor(
     crossWindowBlurListeners: CrossWindowBlurListeners,
     @Main private val executor: Executor,
     @Application private val scope: CoroutineScope,
+    @Main private val resources: Resources,
+    @Main configurationRepository: ConfigurationRepository,
 ) : WindowRootViewBlurRepository {
 
     override val trackingShadeMotion = MutableStateFlow(false)
@@ -79,19 +91,28 @@ constructor(
     override val scaleRequestedByShade = MutableStateFlow(1.0f)
 
     override val isBlurSupported: StateFlow<Boolean> =
-        conflatedCallbackFlow {
-                val sendUpdate =
-                    Consumer<Boolean> { value: Boolean ->
-                        trySendWithFailureLogging(
-                            isBlurAllowed() && value,
-                            TAG,
-                            "unable to send blur enabled/disable state change",
-                        )
-                    }
-                crossWindowBlurListeners.addListener(executor, sendUpdate)
-                sendUpdate.accept(crossWindowBlurListeners.isCrossWindowBlurEnabled)
+        combine(
+                conflatedCallbackFlow {
+                    val sendUpdate =
+                        Consumer<Boolean> { value: Boolean ->
+                            trySendWithFailureLogging(
+                                isBlurAllowed() && value,
+                                TAG,
+                                "unable to send blur enabled/disable state change",
+                            )
+                        }
+                    crossWindowBlurListeners.addListener(executor, sendUpdate)
+                    sendUpdate.accept(crossWindowBlurListeners.isCrossWindowBlurEnabled)
 
-                awaitClose { crossWindowBlurListeners.removeListener(sendUpdate) }
+                    awaitClose { crossWindowBlurListeners.removeListener(sendUpdate) }
+                },
+                // A style change reaches SystemUI as a configuration change, without a restart.
+                configurationRepository.onAnyConfigurationChange
+                    .onStart { emit(Unit) }
+                    .map { resources.getBoolean(InternalR.bool.alpha_style_blur) }
+                    .distinctUntilChanged(),
+            ) { supported, styleBlurs ->
+                supported && styleBlurs
             } // stateIn because this is backed by a binder call.
             .stateIn(scope, SharingStarted.Eagerly, false)
 

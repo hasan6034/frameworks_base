@@ -498,10 +498,13 @@ constructor(
                 Utils.convertCornerRadiusBitmap(
                     mContext,
                     bitmap,
-                    mContext
-                        .getResources()
-                        .getDimensionPixelSize(R.dimen.media_output_dialog_icon_corner_radius)
-                        .toFloat(),
+                    mContext.alphaOutputArtworkCorner(
+                        bitmap,
+                        mContext
+                            .getResources()
+                            .getDimensionPixelSize(R.dimen.media_output_dialog_icon_corner_radius)
+                            .toFloat(),
+                    ),
                 )
             return IconCompat.createWithBitmap(roundBitmap)
         }

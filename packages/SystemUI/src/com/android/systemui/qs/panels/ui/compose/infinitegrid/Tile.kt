@@ -84,8 +84,10 @@ import com.android.systemui.Flags
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
-import com.android.systemui.common.ui.compose.alphaAlloySurface
-import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
+import com.android.systemui.common.ui.compose.isAlphaGlass
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
@@ -311,7 +313,7 @@ fun ContentScope.Tile(
                     iconOnly = iconOnly,
                     isDualTarget = isDualTarget,
                     modifier =
-                        contentRevealModifier.alphaAlloySurface(
+                        contentRevealModifier.alphaStyleSurface(
                             tileShape,
                             animatedColor,
                             colors.label,
@@ -375,9 +377,10 @@ private fun TileExpandable(
     modifier: Modifier = Modifier,
     content: @Composable (Expandable) -> Unit,
 ) {
+    val nativeColor: () -> Color = if (isAlphaGlass()) ({ Color.Transparent }) else color
     Expandable(
         expandable = expandable,
-        controller = rememberExpandableController(color = color, shape = shape),
+        controller = rememberExpandableController(color = nativeColor, shape = shape),
         modifier =
             modifier
                 .clip(shape)
@@ -430,8 +433,8 @@ fun SmallStaticTile(
     Box(
         modifier
             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
-            .background(colors.background)
-            .alphaAlloySurface(
+            .background(alphaSurfaceColor(colors.background))
+            .alphaStyleSurface(
                 TileDefaults.animateTileShapeAsState(uiState).value,
                 colors.background,
                 colors.label,
@@ -461,8 +464,8 @@ fun LargeStaticTile(
     Box(
         modifier
             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
-            .background(colors.background)
-            .alphaAlloySurface(
+            .background(alphaSurfaceColor(colors.background))
+            .alphaStyleSurface(
                 TileDefaults.animateTileShapeAsState(uiState).value,
                 colors.background,
                 colors.label,
@@ -580,7 +583,7 @@ private object TileDefaults {
             background = LocalAndroidColorScheme.current.surfaceEffect1,
             // surfaceEffect2 is a translucent foreground wash, not an opaque face.
             iconBackground =
-                if (isAlphaAlloy()) colorResource(InternalR.color.alpha_role_inset)
+                if (hasAlphaSurface()) colorResource(InternalR.color.alpha_role_inset)
                 else LocalAndroidColorScheme.current.surfaceEffect2,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
@@ -601,7 +604,7 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun unavailableTileColors(): TileColors {
-        if (isAlphaAlloy()) {
+        if (hasAlphaSurface()) {
             val face = colorResource(InternalR.color.alpha_role_disabled_surface)
             val ink = colorResource(InternalR.color.alpha_role_on_disabled_surface)
             return TileColors(face, face, ink, ink, ink)

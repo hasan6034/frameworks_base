@@ -36,7 +36,7 @@ import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import kotlin.math.roundToInt
 
 /**
- * A thick neutral track with the active part in the primary color and a neutral bar thumb. The
+ * A thick neutral track with the active part in the primary color and an on-accent thumb. The
  * gap around the thumb shows the row behind it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -54,8 +54,7 @@ fun SettingsSlider(
     val style = LocalSettingsStyle.current
     val styled = style.buttons != null
     val colors = SliderDefaults.colors(
-        thumbColor = if (styled) style.text.takeOrElse { MaterialTheme.colorScheme.onSurface }
-            else MaterialTheme.colorScheme.onSurface,
+        thumbColor = style.sliderThumb.takeOrElse { MaterialTheme.colorScheme.onSurface },
         activeTrackColor = if (styled) style.mark.takeOrElse { MaterialTheme.colorScheme.primary }
             else MaterialTheme.colorScheme.primary,
         inactiveTrackColor = if (style.channel) style.track else if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }

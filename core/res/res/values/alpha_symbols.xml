@@ -115,6 +115,7 @@
     <java-symbol type="dimen" name="alpha_style_menu_radius" />
     <java-symbol type="dimen" name="alpha_style_search_radius" />
     <java-symbol type="bool" name="alpha_theme_aosp" />
+    <java-symbol type="bool" name="alpha_style_blur" />
     <java-symbol type="bool" name="alpha_shape_native" />
     <java-symbol type="attr" name="alphaDatePickerDialogTheme" />
     <java-symbol type="attr" name="alphaTimePickerDialogTheme" />

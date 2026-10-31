@@ -66,9 +66,10 @@ import com.android.compose.animation.Expandable
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
-import com.android.systemui.common.ui.compose.alphaAlloySurface
 import com.android.systemui.common.ui.compose.alphaButtonShape
-import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.lifecycle.rememberViewModel
@@ -215,7 +216,7 @@ private fun IconButton(
         useModifierBasedImplementation = true,
     ) {
         val protectionColor =
-            if (useIconColorProtection || isAlphaAlloy()) {
+            if (useIconColorProtection || hasAlphaSurface()) {
                 LocalAndroidColorScheme.current.surfaceEffect1
             } else {
                 Color.Transparent
@@ -223,8 +224,8 @@ private fun IconButton(
         Box(
             modifier =
                 Modifier.size(IconButtonDimensions.ColoredBackgroundSize)
-                    .background(color = protectionColor, shape = buttonShape)
-                    .alphaAlloySurface(
+                    .background(color = alphaSurfaceColor(protectionColor), shape = buttonShape)
+                    .alphaStyleSurface(
                         buttonShape,
                         protectionColor,
                         MaterialTheme.colorScheme.onSurface,
@@ -280,8 +281,8 @@ private fun PowerMenuToggleButton(
                 .clip(shape)
                 .focusable()
                 .clickable(role = Role.Button, onClick = viewModel.onClick)
-                .background(bgColor)
-                .alphaAlloySurface(shape, materialFace, materialInk, active = viewModel.isSelected)
+                .background(alphaSurfaceColor(bgColor))
+                .alphaStyleSurface(shape, materialFace, materialInk, active = viewModel.isSelected)
                 .padding(
                     start = PowerMenuToggleButtonConstants.PaddingStart,
                     end = PowerMenuToggleButtonConstants.PaddingEnd,

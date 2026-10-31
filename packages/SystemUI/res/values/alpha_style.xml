@@ -12,6 +12,12 @@
     <!-- Whether the style draws the brightness and volume sliders with Alloy's bevel
          (AlphaSliderStyle). Read only while alpha_style_applied. -->
     <bool name="alpha_slider_bevel">false</bool>
+    <bool name="alpha_dashboard_glass">false</bool>
+    <bool name="alpha_media_style">false</bool>
+    <item name="alpha_glass_coat" type="dimen" format="float">1</item>
+    <item name="alpha_glass_well_share" type="dimen" format="float">0.5</item>
+    <item name="alpha_glass_reflection" type="dimen" format="float">0</item>
+    <item name="alpha_glass_glint" type="dimen" format="float">0</item>
 
     <!-- Alloy's bevel, which the Alloy overlay sets: the rim's highlight and shadow on the active
          face and on the well and knob, their outlines, and the well's satin strength. -->

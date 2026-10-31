@@ -24,9 +24,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -65,6 +67,8 @@ data class AlphaSliderStyle(
     val trackShape: Dp,
     val thumbShape: Dp,
     val bevel: AlphaSliderBevel?,
+    val thumbInk: Color = Color.Unspecified,
+    val glass: AlphaGlassMaterial? = null,
 ) {
     fun trackCorner(trackSize: Dp): Dp = min(trackShape, trackSize / 2)
 
@@ -87,12 +91,13 @@ data class AlphaSliderStyle(
 
     /** Whether the thumb is drawn here: M3 can only round it fully. */
     fun drawsThumb(thumb: DpSize): Boolean =
-        bevel != null || thumbShape < min(thumb.width, thumb.height) / 2
+        bevel != null || glass != null || thumbShape < min(thumb.width, thumb.height) / 2
 
     /** [colors] for M3's track, which leaves its faces to the bevel when there is one. */
     fun foregroundColors(colors: SliderColors): SliderColors =
-        if (bevel == null) colors
-        else
+        if (bevel == null) {
+            if (thumbInk == Color.Unspecified) colors else colors.copy(thumbColor = thumbInk)
+        } else
             colors.copy(
                 thumbColor = bevel.knob,
                 activeTickColor = bevel.knob,
@@ -100,7 +105,7 @@ data class AlphaSliderStyle(
             )
 
     fun trackColors(colors: SliderColors): SliderColors =
-        if (bevel == null) {
+        if (bevel == null && glass == null) {
             colors
         } else {
             colors.copy(
@@ -155,6 +160,10 @@ fun alphaSliderStyle(): AlphaSliderStyle {
         trackShape = dimensionResource(InternalR.dimen.alpha_shape_button),
         thumbShape = dimensionResource(InternalR.dimen.alpha_shape_control),
         bevel = if (styled && booleanResource(R.bool.alpha_slider_bevel)) alloyBevel() else null,
+        thumbInk =
+            if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
+            else Color.White,
+        glass = alphaGlassMaterial(),
     )
 }
 
@@ -168,7 +177,7 @@ private fun alloyBevel(): AlphaSliderBevel {
         well = well,
         wellInk = ink,
         wellSatin = satin,
-        knob = colorResource(InternalR.color.alpha_role_on_control),
+        knob = Color.White,
         disabledWell = colorResource(InternalR.color.alpha_role_disabled_track),
         disabledFace = colorResource(InternalR.color.alpha_role_disabled_control),
         activeLight =
@@ -199,6 +208,27 @@ fun Modifier.alphaSliderThumb(
     enabled: Boolean,
 ): Modifier {
     if (!style.drawsThumb(thumb)) return this
+    style.glass?.let { glass ->
+        return drawBehind {
+            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
+            drawRoundRect(
+                if (enabled) Color.White else colors.disabledThumbColor,
+                cornerRadius = CornerRadius(radius),
+            )
+            val rim = Rim.toPx()
+            drawRoundRect(
+                glass.edge,
+                topLeft = Offset(rim / 2, rim / 2),
+                size =
+                    Size(
+                        (size.width - rim).coerceAtLeast(0f),
+                        (size.height - rim).coerceAtLeast(0f),
+                    ),
+                cornerRadius = CornerRadius((radius - rim / 2).coerceAtLeast(0f)),
+                style = Stroke(rim),
+            )
+        }
+    }
     val bevel = style.bevel
     if (bevel == null) {
         return drawBehind {
@@ -242,6 +272,43 @@ fun Modifier.alphaSliderTrack(
     corner: Dp,
     vertical: Boolean = false,
 ): Modifier {
+    style.glass?.let { glass ->
+        return drawBehind {
+            val path =
+                Path().apply {
+                    addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(corner.toPx())))
+                }
+            val fraction = state.coercedValueAsFraction
+            val reversed = vertical || layoutDirection == LayoutDirection.Rtl
+            val length = if (vertical) size.height else size.width
+            val split = length * if (reversed) 1 - fraction else fraction
+            val gap = ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx()
+            fun segment(start: Float, end: Float, active: Boolean) {
+                if (end <= start) return
+                val rect =
+                    if (vertical) Rect(0f, start, size.width, end)
+                    else Rect(start, 0f, end, size.height)
+                clipRect(rect.left, rect.top, rect.right, rect.bottom) {
+                    drawGlassFace(
+                        path,
+                        glass,
+                        if (active) {
+                            if (enabled) colors.activeTrackColor
+                            else colors.disabledActiveTrackColor
+                        } else {
+                            if (enabled) glass.well else colors.disabledInactiveTrackColor
+                        },
+                        if (active) colors.activeTickColor else glass.text,
+                        active,
+                        enabled,
+                        well = !active,
+                    )
+                }
+            }
+            segment(0f, (split - gap).coerceIn(0f, length), !reversed)
+            segment((split + gap).coerceIn(0f, length), length, reversed)
+        }
+    }
     val bevel = style.bevel ?: return this
     return drawBehind {
         val radius = corner.toPx()

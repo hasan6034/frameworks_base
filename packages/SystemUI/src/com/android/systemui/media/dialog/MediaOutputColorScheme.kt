@@ -29,7 +29,7 @@ abstract class MediaOutputColorScheme {
 
         @JvmStatic
         fun fromSystemColors(context: Context): MediaOutputColorScheme {
-            return MediaOutputColorSchemeSystem(context)
+            return alphaOutputColorScheme(context)
         }
     }
 

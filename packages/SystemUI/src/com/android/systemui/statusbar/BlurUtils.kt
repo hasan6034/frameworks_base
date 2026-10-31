@@ -34,6 +34,7 @@ import android.view.SurfaceControl
 import android.view.SyncRtSurfaceTransactionApplier
 import android.view.ViewRootImpl
 import androidx.annotation.VisibleForTesting
+import com.android.internal.R as InternalR
 import com.android.systemui.Dumpable
 import com.android.systemui.Flags
 import com.android.systemui.dagger.SysUISingleton
@@ -48,7 +49,7 @@ import javax.inject.Inject
 open class BlurUtils
 @Inject
 constructor(
-    @Main resources: Resources,
+    @Main private val resources: Resources,
     blurConfig: BlurConfig,
     private val crossWindowBlurListeners: CrossWindowBlurListeners,
     dumpManager: DumpManager,
@@ -235,7 +236,7 @@ constructor(
     }
 
     /**
-     * If this device can render blurs.
+     * If this device can render blurs and the selected style blurs.
      *
      * @return {@code true} when supported.
      * @see android.view.SurfaceControl.Transaction#setBackgroundBlurRadius(SurfaceControl, int)
@@ -243,7 +244,8 @@ constructor(
     open fun supportsBlursOnWindows(): Boolean {
         return supportsBlursOnWindowsBase() &&
             crossWindowBlurListeners != null &&
-            crossWindowBlurListeners.isCrossWindowBlurEnabled
+            crossWindowBlurListeners.isCrossWindowBlurEnabled &&
+            resources.getBoolean(InternalR.bool.alpha_style_blur)
     }
 
     private fun supportsBlursOnWindowsBase(): Boolean {

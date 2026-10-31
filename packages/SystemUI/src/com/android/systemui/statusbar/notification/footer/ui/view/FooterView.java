@@ -327,8 +327,7 @@ public class FooterView extends StackScrollerDecorView {
                         historyBg.setAlpha(backgroundAlpha);
                     }
                 } else {
-                    scHigh = mContext.getColor(
-                            com.android.internal.R.color.materialColorSurfaceContainer);
+                    scHigh = mContext.getColor(com.android.internal.R.color.alpha_role_panel);
                 }
             } else {
                 scHigh = mContext.getColor(

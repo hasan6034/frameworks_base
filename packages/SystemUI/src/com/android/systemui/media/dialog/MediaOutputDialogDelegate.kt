@@ -91,6 +91,7 @@ constructor(
     private lateinit var mWarningSection: ViewGroup
     private lateinit var mWarningTextView: TextView
     private lateinit var mWarningFixButton: Button
+    private lateinit var mAlphaOutput: AlphaMediaOutput
     private var mDismissing = false
     private var currentDialog: SystemUIDialog? = null
 
@@ -151,6 +152,12 @@ constructor(
         mWarningSection = mDialogView.requireViewById(R.id.warning_section)
         mWarningTextView = mDialogView.requireViewById(R.id.warning_text)
         mWarningFixButton = mDialogView.requireViewById(R.id.warning_fix_button)
+        mAlphaOutput =
+            AlphaMediaOutput(mContext) {
+                refresh(true)
+                changeFooterColorForScroll()
+            }
+        mAlphaOutput.install(dialog, mDialogView)
 
         updateAppResourceIcon()
         mMediaMetadataSectionLayout.visibility =
@@ -214,10 +221,12 @@ constructor(
 
     override fun onStart(dialog: SystemUIDialog) {
         mMediaSwitchingController.start(this)
+        mAlphaOutput.start()
     }
 
     override fun onStop(dialog: SystemUIDialog) {
         mMediaSwitchingController.stop()
+        mAlphaOutput.stop()
         mOnDialogEventListener?.onStop(dialog)
         currentDialog = null
     }
@@ -240,7 +249,12 @@ constructor(
             val icon = headerIcon.toIcon(mContext)
             val iconSupportsColorExtraction =
                 icon.type == Icon.TYPE_BITMAP || icon.type == Icon.TYPE_ADAPTIVE_BITMAP
-            val useSystemColors = enableMediaOutputSwitcherEntryPointTheming() && mUseSystemColors
+            // An Alpha media style never takes album colours, whichever entry point opened this.
+            val alphaStyled =
+                mContext.resources.getBoolean(R.bool.alpha_style_applied) &&
+                    mContext.resources.getBoolean(R.bool.alpha_media_style)
+            val useSystemColors =
+                (enableMediaOutputSwitcherEntryPointTheming() && mUseSystemColors) || alphaStyled
             if (!iconSupportsColorExtraction || useSystemColors) {
                 // icon doesn't support getBitmap, use default value for color scheme
                 updateButtonBackgroundColorFilter()

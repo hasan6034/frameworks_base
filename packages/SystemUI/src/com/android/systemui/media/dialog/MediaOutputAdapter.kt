@@ -35,6 +35,7 @@ import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.recyclerview.widget.RecyclerView
+import com.android.internal.R as InternalR
 import com.android.settingslib.media.MediaDevice
 import com.android.systemui.FontStyles.GSF_TITLE_MEDIUM_EMPHASIZED
 import com.android.systemui.FontStyles.GSF_TITLE_SMALL
@@ -175,15 +176,34 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
 
         private val mButtonRippleBackground =
             AppCompatResources.getDrawable(
-                mContext,
-                R.drawable.media_output_dialog_item_button_ripple,
-            )
+                    mContext,
+                    R.drawable.media_output_dialog_item_button_ripple,
+                )
+                ?.withAlphaOutputCorner(mContext, InternalR.dimen.alpha_shape_control)
 
         private val mFixedVolumeContentBackground =
             AppCompatResources.getDrawable(
-                mContext,
-                R.drawable.media_output_dialog_item_fixed_volume_background,
-            )
+                    mContext,
+                    R.drawable.media_output_dialog_item_fixed_volume_background,
+                )
+                ?.withAlphaOutputCorner(mContext, InternalR.dimen.alpha_shape_button)
+
+        init {
+            for (button in listOf(mGroupButton, mOngoingSessionButton)) {
+                button.background =
+                    button.background?.withAlphaOutputCorner(
+                        mContext,
+                        InternalR.dimen.alpha_shape_control,
+                    )
+            }
+            mSlider.trackCornerSize =
+                mContext
+                    .alphaOutputCorner(
+                        mSlider.trackCornerSize.toFloat(),
+                        InternalR.dimen.alpha_shape_button,
+                    )
+                    .toInt()
+        }
 
         fun onBindDevice(mediaItem: DeviceMediaItem, position: Int) {
             resetViewState()
@@ -619,6 +639,14 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
         @VisibleForTesting
         val mExpandButton: ViewGroup = itemView.requireViewById(R.id.expand_button)
         private val mExpandButtonIcon: ImageView = itemView.requireViewById(R.id.expand_button_icon)
+
+        init {
+            mExpandButtonIcon.background =
+                mExpandButtonIcon.background?.withAlphaOutputCorner(
+                    mContext,
+                    InternalR.dimen.alpha_shape_control,
+                )
+        }
 
         fun onBind(
             groupDividerTitle: String?,

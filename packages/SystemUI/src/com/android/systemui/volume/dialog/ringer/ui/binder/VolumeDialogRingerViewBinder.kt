@@ -39,7 +39,7 @@ import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.internal.R as internalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
-import com.android.systemui.common.ui.drawable.applyAlphaAlloyBackground
+import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.ringer.ui.util.VolumeDialogRingerDrawerTransitionListener
@@ -320,7 +320,7 @@ constructor(
                         }
                     }
                 }
-                volumeDialogBackgroundView.applyAlphaAlloyBackground()
+                volumeDialogBackgroundView.applyAlphaStyleBackground()
             }
             .launchInTraced("VDRVB#ringerViewModel", this)
     }
@@ -483,7 +483,7 @@ constructor(
             backgroundShape().cornerRadius =
                 resources.getDimension(internalR.dimen.alpha_shape_control)
         }
-        applyAlphaAlloyBackground()
+        applyAlphaStyleBackground()
         setOnClickListener {
             viewModel.onRingerButtonClicked(buttonViewModel.ringerMode, isSelected)
         }
@@ -575,7 +575,7 @@ constructor(
     }
 
     private fun View.updateBackground() {
-        applyAlphaAlloyBackground()
+        applyAlphaStyleBackground()
         if (viewModel.showBlur && background is GradientDrawable) {
             val surfaceEffect = background as GradientDrawable
 

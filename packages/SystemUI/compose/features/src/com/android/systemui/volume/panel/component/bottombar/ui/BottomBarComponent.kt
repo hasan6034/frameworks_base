@@ -36,9 +36,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.android.compose.PlatformButton
 import com.android.compose.PlatformOutlinedButton
-import com.android.systemui.common.ui.compose.alphaAlloySurface
 import com.android.systemui.common.ui.compose.alphaButtonShape
-import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.volume.panel.component.bottombar.ui.viewmodel.BottomBarViewModel
 import com.android.systemui.volume.panel.dagger.scope.VolumePanelScope
@@ -53,7 +53,7 @@ class BottomBarComponent @Inject constructor(private val viewModel: BottomBarVie
     @Composable
     override fun VolumePanelComposeScope.Content(modifier: Modifier) {
         val shape = alphaButtonShape(ButtonDefaults.shape)
-        val alloy = isAlphaAlloy()
+        val styledSurface = hasAlphaSurface()
         val neutral = MaterialTheme.colorScheme.surfaceContainer
         val accent = MaterialTheme.colorScheme.primary
         Row(
@@ -61,17 +61,17 @@ class BottomBarComponent @Inject constructor(private val viewModel: BottomBarVie
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ButtonTouchTarget(alloy) {
+            ButtonTouchTarget(styledSurface) {
                 PlatformOutlinedButton(
                     onClick = viewModel::onSettingsClicked,
                     shape = shape,
-                    border = if (alloy) null else BorderStroke(1.dp, accent),
+                    border = if (styledSurface) null else BorderStroke(1.dp, accent),
                     colors =
                         ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ),
                     modifier =
-                        Modifier.alphaAlloySurface(
+                        Modifier.alphaStyleSurface(
                             shape,
                             neutral,
                             MaterialTheme.colorScheme.onSurface,
@@ -80,17 +80,17 @@ class BottomBarComponent @Inject constructor(private val viewModel: BottomBarVie
                     Text(text = stringResource(R.string.volume_panel_dialog_settings_button))
                 }
             }
-            ButtonTouchTarget(alloy) {
+            ButtonTouchTarget(styledSurface) {
                 PlatformButton(
                     onClick = viewModel::onDoneClicked,
                     shape = shape,
                     colors =
                         ButtonDefaults.buttonColors(
-                            containerColor = if (alloy) Color.Transparent else accent,
+                            containerColor = if (styledSurface) Color.Transparent else accent,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     modifier =
-                        Modifier.alphaAlloySurface(
+                        Modifier.alphaStyleSurface(
                             shape,
                             accent,
                             MaterialTheme.colorScheme.onPrimary,
@@ -106,8 +106,8 @@ class BottomBarComponent @Inject constructor(private val viewModel: BottomBarVie
 
 /** Keep M3's touch reservation outside the material's visible button face. */
 @Composable
-private fun ButtonTouchTarget(alloy: Boolean, content: @Composable () -> Unit) {
-    if (alloy) {
+private fun ButtonTouchTarget(styledSurface: Boolean, content: @Composable () -> Unit) {
+    if (styledSurface) {
         Box(Modifier.minimumInteractiveComponentSize(), contentAlignment = Alignment.Center) {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                 content()

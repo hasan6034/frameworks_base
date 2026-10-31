@@ -20,28 +20,32 @@ import android.view.View
 import com.android.systemui.res.R
 
 /** Keep the native drawable hierarchy and GradientDrawable's animated colour/corner API. */
-fun View.applyAlphaAlloyBackground() {
+fun View.applyAlphaStyleBackground() {
     if (
         !resources.getBoolean(R.bool.alpha_style_applied) ||
-            !resources.getBoolean(R.bool.alpha_slider_bevel)
+            !resources.getBoolean(R.bool.alpha_slider_bevel) &&
+                !resources.getBoolean(R.bool.alpha_dashboard_glass)
     )
         return
-    background = background?.mutate()?.withAlloyRim(context)
+    background = background?.mutate()?.withAlphaMaterial(context)
 }
 
-private fun Drawable.withAlloyRim(context: Context): Drawable =
+private fun Drawable.withAlphaMaterial(context: Context): Drawable =
     when (this) {
-        is AlphaAlloyBackground -> this
+        is AlphaAlloyBackground,
+        is AlphaGlassBackground -> this
         is GradientDrawable ->
             if (shape == GradientDrawable.RECTANGLE && color != null) {
-                AlphaAlloyBackground(context, this)
+                if (context.resources.getBoolean(R.bool.alpha_dashboard_glass))
+                    AlphaGlassBackground(context, this)
+                else AlphaAlloyBackground(context, this)
             } else this
-        is InsetDrawable -> apply { drawable = drawable?.withAlloyRim(context) }
+        is InsetDrawable -> apply { drawable = drawable?.withAlphaMaterial(context) }
         is LayerDrawable ->
             apply {
                 for (index in 0 until numberOfLayers) {
                     if (getId(index) != android.R.id.mask) {
-                        setDrawable(index, getDrawable(index).withAlloyRim(context))
+                        setDrawable(index, getDrawable(index).withAlphaMaterial(context))
                     }
                 }
             }

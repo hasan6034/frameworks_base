@@ -213,23 +213,6 @@ public final class AlphaThemeSettings {
         return update(resolver, userId, json -> json.put(KEY_NEUTRAL, knownNeutral(neutral)));
     }
 
-    /**
-     * Chooses an Alpha palette with its accent and container neutral in one write, so the system
-     * applies them together. Monet has neither, and goes through {@link #setPalette}.
-     */
-    public static boolean setColors(ContentResolver resolver, int userId, String palette,
-            int accent, int neutral) {
-        if (AlphaPalette.usesMonet(palette)) {
-            return setPalette(resolver, userId, palette);
-        }
-        return update(resolver, userId, json -> {
-            json.put(KEY_PALETTE_SOURCE, SOURCE_ALPHA);
-            json.put(KEY_PALETTE, knownPalette(palette));
-            json.put(KEY_COLOR_PRIMARY, toHex(accent));
-            json.put(KEY_NEUTRAL, knownNeutral(neutral));
-        });
-    }
-
     private interface Edit {
         void apply(JSONObject json) throws JSONException;
     }

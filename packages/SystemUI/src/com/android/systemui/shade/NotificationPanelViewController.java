@@ -1025,7 +1025,8 @@ public final class NotificationPanelViewController implements
                 statusBarStateIsNotKeyguard || qsExpanded || lockscreenShadeExpanded;
         debugLog("statusBarStateIsNotKeyguard=%s, qsExpanded=%s, lockscreenShadeExpanded=%s",
                 statusBarStateIsNotKeyguard, qsExpanded, lockscreenShadeExpanded);
-        if (isBouncerShowing && shouldBlurShade) {
+        if (isBouncerShowing && shouldBlurShade
+                && mWindowRootViewBlurInteractor.isBlurCurrentlySupported().getValue()) {
             if (mBlurRenderEffect == null) {
                 mBlurRenderEffect = RenderEffect.createBlurEffect(
                         mBlurConfig.getMaxBlurRadiusPx(),

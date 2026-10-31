@@ -95,7 +95,8 @@ import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
-import com.android.systemui.common.ui.compose.alphaAlloySurface
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.flags.DesktopSizing
@@ -144,9 +145,10 @@ fun LargeTileContent(
         val longPressLabel = longPressLabelSettings().takeIf { onLongClick != null }
         val animatedBackgroundColor by
             animateColorAsState(colors.iconBackground, label = "QSTileDualTargetBackgroundColor")
+        val plainBackground = alphaSurfaceColor(animatedBackgroundColor)
         val focusBorderColor = MaterialTheme.colorScheme.secondary
         val material =
-            Modifier.alphaAlloySurface(
+            Modifier.alphaStyleSurface(
                 iconShape,
                 animatedBackgroundColor,
                 colors.icon,
@@ -157,7 +159,7 @@ fun LargeTileContent(
                 Modifier.size(CommonTileDefaults.ToggleTargetSize).thenIf(isDualTarget) {
                     Modifier.borderOnFocus(color = focusBorderColor, iconShape.topEnd)
                         .clip(iconShape)
-                        .drawBehind { drawRect(animatedBackgroundColor) }
+                        .drawBehind { drawRect(plainBackground) }
                         .then(material)
                         // apply the squish effect after the bg is drawn
                         .verticalSquish(squishiness)

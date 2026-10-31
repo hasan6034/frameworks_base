@@ -92,9 +92,10 @@ import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
-import com.android.systemui.common.ui.compose.alphaAlloySurface
 import com.android.systemui.common.ui.compose.alphaButtonShape
-import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.footer.domain.model.FooterTextButtonModel
@@ -480,9 +481,9 @@ private fun CircleExpandable(
     content: @Composable (Expandable) -> Unit,
 ) {
     val shape = alphaButtonShape(CircleShape)
-    val alloy = isAlphaAlloy()
+    val styledSurface = hasAlphaSurface()
     Expandable(
-        color = color,
+        color = alphaSurfaceColor(color),
         contentColor = contentColor,
         borderStroke = borderStroke,
         shape = shape,
@@ -496,11 +497,11 @@ private fun CircleExpandable(
             ),
         useModifierBasedImplementation = useModifierBasedImplementation,
     ) { expandable ->
-        if (alloy) {
+        if (styledSurface) {
             // Match Expandable's native 40dp face; its 48dp touch target stays outside this coat.
             Box(
                 Modifier.defaultMinSize(FooterButtonHeight, FooterButtonHeight)
-                    .alphaAlloySurface(
+                    .alphaStyleSurface(
                         shape,
                         color,
                         contentColor,

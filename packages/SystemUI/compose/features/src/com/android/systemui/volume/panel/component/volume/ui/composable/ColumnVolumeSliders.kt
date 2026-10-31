@@ -58,9 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.PlatformIconButton
 import com.android.compose.PlatformSliderColors
-import com.android.systemui.common.ui.compose.alphaAlloySurface
 import com.android.systemui.common.ui.compose.alphaButtonShape
-import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.res.R
 import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.SliderViewModel
@@ -252,7 +252,7 @@ private fun RowScope.ExpandButton(
         PlatformIconButton(
             modifier =
                 Modifier.size(40.dp)
-                    .alphaAlloySurface(buttonShape, face, MaterialTheme.colorScheme.onSurface)
+                    .alphaStyleSurface(buttonShape, face, MaterialTheme.colorScheme.onSurface)
                     .semantics {
                         role = Role.Switch
                         stateDescription = expandButtonStateDescription
@@ -260,7 +260,7 @@ private fun RowScope.ExpandButton(
             onClick = { onExpandedChanged(!isExpanded) },
             colors =
                 IconButtonDefaults.iconButtonColors(
-                    containerColor = if (isAlphaAlloy()) Color.Transparent else face,
+                    containerColor = if (hasAlphaSurface()) Color.Transparent else face,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             shape = buttonShape,

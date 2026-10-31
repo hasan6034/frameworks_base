@@ -125,6 +125,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -159,11 +160,16 @@ import com.android.compose.gesture.overscrollToDismiss
 import com.android.compose.modifiers.height
 import com.android.compose.modifiers.thenIf
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
+import com.android.internal.R as InternalR
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.shared.model.asImageBitmap
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.byLayoutId
+import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.common.ui.compose.singleton
 import com.android.systemui.compose.modifiers.sysuiResTag
@@ -311,7 +317,7 @@ private fun CardCarouselContent(
         remember(behavior.isCarouselScrollFalseTouch) { mutableStateOf(false) }
     val isSwipingEnabled = behavior.isCarouselScrollingEnabled && !isFalseTouchDetected
 
-    val roundedCornerShape = remember { RoundedCornerShape(32.dp) }
+    val roundedCornerShape = alphaMediaShape(RoundedCornerShape(32.dp))
 
     Box(
         modifier =
@@ -357,18 +363,24 @@ private fun CardCarouselContent(
                             } else {
                                 MediaPresentationStyle.Thumbnail
                             }
-                        Card(
-                            mediaViewModel = viewModel,
-                            cardIndex = pageIndex,
-                            cardStyle = presentation,
-                            carouselStyle = presentationStyle,
-                            mediaSquishiness = mediaSquishiness,
-                            expansion = expansion,
-                            modifier =
-                                Modifier.maskClip(roundedCornerShape)
-                                    .fillMaxWidth()
-                                    .sysuiResTag(MediaRes.MEDIA_CONTROLS),
-                        )
+                        val artwork = viewModel.cards[pageIndex].background != null
+                        CompositionLocalProvider(
+                            LocalMediaInk provides alphaMediaInk(artwork),
+                            LocalMediaArtwork provides artwork,
+                        ) {
+                            Card(
+                                mediaViewModel = viewModel,
+                                cardIndex = pageIndex,
+                                cardStyle = presentation,
+                                carouselStyle = presentationStyle,
+                                mediaSquishiness = mediaSquishiness,
+                                expansion = expansion,
+                                modifier =
+                                    Modifier.maskClip(roundedCornerShape)
+                                        .fillMaxWidth()
+                                        .sysuiResTag(MediaRes.MEDIA_CONTROLS),
+                            )
+                        }
                     }
                 }
             }
@@ -427,7 +439,8 @@ private fun Card(
             transitions = Media.Transitions,
         )
 
-    val colorScheme = rememberAnimatedColorScheme(viewModel.colorScheme)
+    val colorScheme =
+        rememberAnimatedColorScheme(viewModel.colorScheme, viewModel.background != null)
 
     // Each time the presentation style changes, animate to the corresponding scene.
     LaunchedEffect(cardStyle) {
@@ -442,7 +455,7 @@ private fun Card(
                 modifier =
                     Modifier.matchParentSize()
                         .sysuiResTag(MediaRes.BACKGROUND)
-                        .clip(RoundedCornerShape(32.dp)),
+                        .clip(alphaMediaShape(RoundedCornerShape(32.dp))),
             )
         }
 
@@ -543,10 +556,20 @@ private fun Card(
 }
 
 @Composable
-private fun rememberAnimatedColorScheme(colorScheme: MediaColorScheme?): AnimatedColorScheme {
-    val primaryColor = colorScheme?.primary ?: MaterialTheme.colorScheme.primaryFixed
-    val onPrimaryColor = colorScheme?.onPrimary ?: MaterialTheme.colorScheme.onPrimaryFixed
-    val backgroundColor = colorScheme?.background ?: MaterialTheme.colorScheme.onSurface
+private fun rememberAnimatedColorScheme(
+    colorScheme: MediaColorScheme?,
+    hasArtwork: Boolean,
+): AnimatedColorScheme {
+    val styled = alphaMediaEnabled()
+    val primaryColor =
+        if (styled) colorResource(InternalR.color.alpha_role_control)
+        else colorScheme?.primary ?: MaterialTheme.colorScheme.primaryFixed
+    val onPrimaryColor =
+        if (styled) colorResource(InternalR.color.alpha_role_on_control)
+        else colorScheme?.onPrimary ?: MaterialTheme.colorScheme.onPrimaryFixed
+    val backgroundColor =
+        if (styled && !hasArtwork) colorResource(InternalR.color.alpha_role_panel)
+        else colorScheme?.background ?: MaterialTheme.colorScheme.onSurface
     val animatedPrimary by animateColorAsState(targetValue = primaryColor)
     val animatedOnPrimary by animateColorAsState(targetValue = onPrimaryColor)
     val animatedBackground by animateColorAsState(targetValue = backgroundColor)
@@ -669,7 +692,7 @@ private fun ContentScope.CardForegroundContent(
             Element(key = Media.Elements.AppIcon, modifier = modifier) {
                 Icon(
                     icon = viewModel.icon,
-                    tint = colorScheme.primary,
+                    tint = if (alphaMediaEnabled()) LocalMediaInk.current else colorScheme.primary,
                     modifier =
                         Modifier.align(Alignment.TopStart)
                             .padding(top = 16.dp, start = 16.dp)
@@ -781,7 +804,7 @@ private fun ContentScope.CardForegroundContent(
                     title = viewModel.title,
                     subtitle = viewModel.subtitle,
                     isExplicit = viewModel.isExplicit,
-                    color = Color.White,
+                    color = LocalMediaInk.current,
                     modifier = Modifier.weight(1f).padding(end = 8.dp).animateContentSize(),
                 )
 
@@ -837,7 +860,7 @@ private fun ContentScope.CardForegroundContent(
                     title = viewModel.title,
                     subtitle = viewModel.subtitle,
                     isExplicit = viewModel.isExplicit,
-                    color = Color.White,
+                    color = LocalMediaInk.current,
                     modifier = Modifier.weight(1f).padding(end = 8.dp).animateContentSize(),
                 )
 
@@ -897,6 +920,13 @@ private fun ContentScope.CompactCardForeground(
     viewModel: MediaCardViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val styled = alphaMediaEnabled()
+    val face =
+        if (styled) colorResource(InternalR.color.alpha_role_panel)
+        else MaterialTheme.colorScheme.surfaceContainer
+    val ink =
+        if (styled) colorResource(InternalR.color.alpha_role_text)
+        else MaterialTheme.colorScheme.onSurface
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -904,20 +934,17 @@ private fun ContentScope.CompactCardForeground(
             modifier
                 .clickable(onClick = { viewModel.onClick(expandable) })
                 .semantics { contentDescription = viewModel.contentDescription }
-                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .background(alphaSurfaceColor(face))
+                .alphaStyleSurface(alphaMediaShape(RoundedCornerShape(32.dp)), face, ink)
                 .padding(16.dp),
     ) {
-        Icon(
-            icon = viewModel.icon,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(24.dp),
-        )
+        Icon(icon = viewModel.icon, tint = ink, modifier = Modifier.size(24.dp))
 
         Metadata(
             title = viewModel.title,
             subtitle = viewModel.subtitle,
             isExplicit = viewModel.isExplicit,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = ink,
             modifier = Modifier.weight(1f),
         )
 
@@ -925,7 +952,7 @@ private fun ContentScope.CompactCardForeground(
             viewModel = viewModel.outputSwitcherChipButton,
             resId = MediaRes.OUTPUT_CHIP,
             element = Media.Elements.OutputSwitcherButton,
-            iconColor = MaterialTheme.colorScheme.onSurface,
+            iconColor = ink,
         )
 
         val rightAction = viewModel.navigation.right
@@ -934,7 +961,7 @@ private fun ContentScope.CompactCardForeground(
                 viewModel = rightAction,
                 resId = MediaRes.NEXT_BTN,
                 element = Media.Elements.NextButton,
-                iconColor = MaterialTheme.colorScheme.onSurface,
+                iconColor = ink,
             )
         }
 
@@ -956,7 +983,10 @@ private fun CardBackground(
     colorScheme: AnimatedColorScheme,
     modifier: Modifier = Modifier,
 ) {
-    Crossfade(targetState = image, modifier = modifier) { imageOrNull ->
+    Crossfade(
+        targetState = image,
+        modifier = if (image != null) modifier.alphaMediaRim() else modifier,
+    ) { imageOrNull ->
         val backgroundImage =
             remember(imageOrNull) { imageOrNull?.let { (it as Icon.Loaded).asImageBitmap() } }
         if (backgroundImage != null) {
@@ -987,7 +1017,15 @@ private fun CardBackground(
             )
         } else {
             // Placeholder.
-            Box(Modifier.background(colorScheme.background).fillMaxSize())
+            Box(
+                Modifier.fillMaxSize()
+                    .background(alphaSurfaceColor(colorScheme.background))
+                    .alphaStyleSurface(
+                        alphaMediaShape(RoundedCornerShape(32.dp)),
+                        colorScheme.background,
+                        LocalMediaInk.current,
+                    )
+            )
         }
     }
 }
@@ -1035,8 +1073,14 @@ private fun ContentScope.Navigation(
                 val interactionSource = remember { MutableInteractionSource() }
                 val colors =
                     colors(
-                        activeTrackColor = Color.White,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+                        activeTrackColor =
+                            if (alphaMediaEnabled() && !LocalMediaArtwork.current)
+                                colorResource(InternalR.color.alpha_role_control)
+                            else Color.White,
+                        inactiveTrackColor =
+                            if (alphaMediaEnabled() && !LocalMediaArtwork.current)
+                                colorResource(InternalR.color.alpha_role_track)
+                            else Color.White.copy(alpha = 0.3f),
                         thumbColor = Color.White,
                     )
                 if (isSeekBarVisible) {
@@ -1222,7 +1266,10 @@ private fun SeekBarThumb(
         modifier
             .size(width = 4.dp, height = 16.dp)
             .hoverable(interactionSource = interactionSource)
-            .background(color = colors.thumbColor, shape = RoundedCornerShape(16.dp))
+            .background(
+                color = colors.thumbColor,
+                shape = alphaMediaShape(RoundedCornerShape(16.dp), control = true),
+            )
     )
 }
 
@@ -1388,7 +1435,7 @@ private fun CardGuts(
                 Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp).clickable {
                     viewModel.settingsButton.onClick()
                 },
-            tint = Color.White,
+            tint = LocalMediaInk.current,
         )
 
         //  Content.
@@ -1402,7 +1449,7 @@ private fun CardGuts(
         ) {
             Text(
                 text = viewModel.text,
-                color = Color.White,
+                color = LocalMediaInk.current,
                 style = MaterialTheme.typography.labelMedium,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -1415,6 +1462,7 @@ private fun CardGuts(
                 PlatformButton(
                     onClick = viewModel.primaryAction.onClick,
                     modifier = Modifier.sysuiResTag(MediaRes.HIDE_BTN),
+                    shape = alphaButtonShape(ButtonDefaults.shape),
                     colors = ButtonDefaults.buttonColors(containerColor = colorScheme.primary),
                 ) {
                     Text(
@@ -1428,11 +1476,18 @@ private fun CardGuts(
                 viewModel.secondaryAction?.let { button ->
                     PlatformOutlinedButton(
                         onClick = button.onClick,
-                        border = BorderStroke(width = 1.dp, color = colorScheme.primary),
+                        shape = alphaButtonShape(ButtonDefaults.shape),
+                        border =
+                            BorderStroke(
+                                width = 1.dp,
+                                color =
+                                    if (alphaMediaEnabled()) LocalMediaInk.current
+                                    else colorScheme.primary,
+                            ),
                     ) {
                         Text(
                             text = checkNotNull(button.text),
-                            color = Color.White,
+                            color = LocalMediaInk.current,
                             style = MaterialTheme.typography.labelMedium,
                             fontSize = 14.sp,
                         )
@@ -1514,6 +1569,12 @@ private fun DeviceChip(
     // The outer composable hosts that clickable that writes user events into the InteractionSource.
     // The inner composable consumes the user events from the InteractionSource and feeds them into
     // its indication.
+    val shape = alphaButtonShape(RoundedCornerShape(12.dp))
+    val styled = alphaMediaEnabled()
+    val filled = style.fillColor != Color.Transparent
+    val outlineInk = if (styled) LocalMediaInk.current else style.contentColor
+    val contentColor = if (filled) style.contentColor else outlineInk
+    val face = if (filled) alphaSurfaceColor(style.fillColor) else style.fillColor
     val clickInteractionSource = remember { MutableInteractionSource() }
     val expandable = remember { Expandable() }
     Box(
@@ -1530,11 +1591,7 @@ private fun DeviceChip(
     ) {
         Expandable(
             expandable = expandable,
-            controller =
-                rememberExpandableController(
-                    color = style.fillColor,
-                    shape = RoundedCornerShape(12.dp),
-                ),
+            controller = rememberExpandableController(color = face, shape = shape),
             useModifierBasedImplementation = false,
             defaultMinSize = false,
             modifier = Modifier.wrapContentSize(),
@@ -1542,13 +1599,23 @@ private fun DeviceChip(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
-                    Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(style.fillColor)
+                    Modifier.clip(shape)
+                        .background(face)
+                        .then(
+                            if (filled)
+                                Modifier.alphaStyleSurface(
+                                    shape,
+                                    style.fillColor,
+                                    style.contentColor,
+                                    active = true,
+                                )
+                            else Modifier
+                        )
                         .thenIf(style.borderColor != null) {
                             Modifier.border(
                                 width = 1.dp,
-                                color = style.borderColor!!,
-                                shape = RoundedCornerShape(12.dp),
+                                color = if (styled) outlineInk else style.borderColor!!,
+                                shape = shape,
                             )
                         }
                         .indication(clickInteractionSource, ripple())
@@ -1556,14 +1623,14 @@ private fun DeviceChip(
             ) {
                 if (viewModel.isConnecting) {
                     CircularProgressIndicator(
-                        color = style.contentColor,
+                        color = contentColor,
                         modifier = Modifier.size(12.dp),
                         strokeWidth = 1.dp,
                     )
                 } else {
                     Icon(
                         icon = viewModel.icon,
-                        tint = style.contentColor,
+                        tint = contentColor,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -1572,7 +1639,7 @@ private fun DeviceChip(
                         Text(
                             text = it.toString(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = style.contentColor,
+                            color = contentColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 4.dp),
@@ -1595,6 +1662,31 @@ private fun ContentScope.PlayPauseAction(
 ) {
     if (viewModel == null) return
 
+    val styled = alphaMediaEnabled()
+    val enabled = viewModel.onClick != null
+    val face =
+        if (styled)
+            colorResource(
+                if (enabled) InternalR.color.alpha_role_control
+                else InternalR.color.alpha_role_disabled_surface
+            )
+        else buttonColor
+    val ink =
+        if (styled)
+            colorResource(
+                if (enabled) InternalR.color.alpha_role_on_control
+                else InternalR.color.alpha_role_on_disabled_surface
+            )
+        else iconColor
+    // The material is drawn outside M3's face; that face must not cover its lighting.
+    val nativeFace = if (isAlphaAlloy()) Color.Transparent else alphaSurfaceColor(face)
+    val buttonColors =
+        if (styled)
+            ButtonDefaults.buttonColors(
+                containerColor = nativeFace,
+                disabledContainerColor = nativeFace,
+            )
+        else ButtonDefaults.buttonColors(containerColor = buttonColor)
     val buttonSize = DpSize(width = 72.dp, height = 48.dp)
     val cornerRadius: Dp by
         animateDpAsState(
@@ -1602,6 +1694,7 @@ private fun ContentScope.PlayPauseAction(
             label = "PlayPauseAction.cornerRadius",
         )
 
+    val shape = alphaButtonShape(RoundedCornerShape(cornerRadius))
     val scaleAnimatable = remember { Animatable(1.0f) }
     val scope = rememberCoroutineScope()
 
@@ -1623,10 +1716,13 @@ private fun ContentScope.PlayPauseAction(
                     }
                 }
             },
-            enabled = viewModel.onClick != null,
-            colors = ButtonDefaults.buttonColors(containerColor = buttonColor),
-            shape = RoundedCornerShape(cornerRadius),
-            modifier = Modifier.size(buttonSize).scale(scaleAnimatable.value),
+            enabled = enabled,
+            colors = buttonColors,
+            shape = shape,
+            modifier =
+                Modifier.size(buttonSize)
+                    .scale(scaleAnimatable.value)
+                    .alphaStyleSurface(shape, face, ink, active = true, enabled = enabled),
         ) {
             when (viewModel.state) {
                 is MediaSessionState.Playing,
@@ -1648,13 +1744,13 @@ private fun ContentScope.PlayPauseAction(
                         Icon(
                             painter = painter,
                             contentDescription = viewModel.icon?.contentDescription?.load(),
-                            tint = iconColor,
+                            tint = ink,
                             modifier = Modifier.size(24.dp).sysuiResTag(MediaRes.PLAY_PAUSE_BTN),
                         )
                     }
                 }
                 is MediaSessionState.Buffering -> {
-                    CircularProgressIndicator(color = iconColor, modifier = Modifier.size(24.dp))
+                    CircularProgressIndicator(color = ink, modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -1673,7 +1769,7 @@ private fun ContentScope.SecondaryAction(
     modifier: Modifier = Modifier,
     resId: String = MediaRes.EMPTY_STRING,
     element: ElementKey? = null,
-    iconColor: Color = Color.White,
+    iconColor: Color = LocalMediaInk.current,
 ) {
     if (viewModel !is MediaSecondaryActionViewModel.None && element != null) {
         Element(key = element, modifier = modifier) {
@@ -1733,7 +1829,7 @@ private fun TimestampText(text: String) {
     Text(
         text = text,
         modifier = Modifier.widthIn(min = 48.dp).padding(4.dp),
-        color = Color.White,
+        color = LocalMediaInk.current,
         style = MaterialTheme.typography.labelMedium,
         fontSize = 12.sp,
         textAlign = TextAlign.Center,

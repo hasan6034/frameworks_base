@@ -127,6 +127,7 @@ data class SettingsStyle(
     val sliderThumbWidth: Dp = 4.dp,
     val sliderThumbHeight: Dp = 44.dp,
     val sliderThumbGap: Dp = 6.dp,
+    val sliderThumb: Color = Color.Unspecified,
     val page: Color = Color.Unspecified,
     val bar: Color = Color.Unspecified,
     val categoryTitle: Color = Color.Unspecified,
@@ -342,6 +343,9 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         sliderThumbWidth = androidDp("alpha_style_slider_thumb_width", default.sliderThumbWidth),
         sliderThumbHeight = androidDp("alpha_style_slider_thumb_height", default.sliderThumbHeight),
         sliderThumbGap = androidDp("alpha_style_slider_thumb_gap", default.sliderThumbGap),
+        // Handles stay light even when a light accent pairs with dark text. AOSP keeps its ink.
+        sliderThumb = if (androidBool("alpha_theme_aosp", true)) Color.Unspecified
+            else Color.White,
         page = if (channel) androidColor("alpha_role_page")
             else if (glass || dashboardGlass) Color.Transparent else Color.Unspecified,
         bar = if (glass) localColor("alpha_atmos_bar") else Color.Unspecified,
@@ -461,4 +465,10 @@ private fun Context.androidInt(name: String): Int {
     @SuppressLint("DiscouragedApi")
     val id = resources.getIdentifier(name, "integer", "android")
     return if (id == 0) 0 else resources.getInteger(id)
+}
+
+private fun Context.androidBool(name: String, default: Boolean): Boolean {
+    @SuppressLint("DiscouragedApi")
+    val id = resources.getIdentifier(name, "bool", "android")
+    return if (id == 0) default else resources.getBoolean(id)
 }
