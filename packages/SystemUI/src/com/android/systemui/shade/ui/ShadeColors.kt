@@ -17,6 +17,7 @@
 package com.android.systemui.shade.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
 
@@ -71,6 +72,7 @@ object ShadeColors {
         blurSupported: Boolean,
         composited: Boolean,
     ): Int {
+        if (!blurSupported) return notificationScrimFallback(context)
         val surfaceEffect0Color =
             context.resources.getColor(
                 com.android.internal.R.color.customColorSurfaceEffect0,
@@ -96,7 +98,12 @@ object ShadeColors {
 
     @JvmStatic
     private fun shadePanelFallback(context: Context): Int {
-        return context.getColor(R.color.shade_panel_fallback)
+        return ShadeSurfaceColors.quickSettings(
+            context.getColor(com.android.internal.R.color.alpha_role_page),
+            context.getColor(com.android.internal.R.color.alpha_role_panel),
+            context.getColor(com.android.internal.R.color.alpha_role_inset),
+            isNight(context),
+        )
     }
 
     @JvmStatic
@@ -109,6 +116,15 @@ object ShadeColors {
 
     @JvmStatic
     private fun notificationScrimFallback(context: Context): Int {
-        return context.getColor(R.color.notification_scrim_fallback)
+        return ShadeSurfaceColors.notifications(
+            context.getColor(com.android.internal.R.color.alpha_role_page),
+            context.getColor(com.android.internal.R.color.alpha_role_panel),
+            context.getColor(com.android.internal.R.color.alpha_role_inset),
+            isNight(context),
+        )
     }
+
+    private fun isNight(context: Context): Boolean =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
 }

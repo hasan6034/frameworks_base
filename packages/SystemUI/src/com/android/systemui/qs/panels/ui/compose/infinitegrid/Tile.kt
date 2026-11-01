@@ -56,9 +56,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +72,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.trace
+import com.android.internal.graphics.ColorUtils
+import com.android.systemui.shade.ui.ShadeColors
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.bounceable
@@ -564,12 +569,21 @@ private object TileDefaults {
             icon = MaterialTheme.colorScheme.onPrimary,
         )
 
-    /** An active tile with dual target only show the active color on the icon */
+    @Composable
+    @ReadOnlyComposable
+    private fun neutralTileSurface(): Color =
+        if (booleanResource(InternalR.bool.alpha_style_blur)) {
+            LocalAndroidColorScheme.current.surfaceEffect1
+        } else {
+            colorResource(InternalR.color.alpha_role_panel)
+        }
+
+    /** An active tile with dual target only shows the active color on the icon. */
     @Composable
     @ReadOnlyComposable
     fun activeDualTargetTileColors(): TileColors =
         TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            background = neutralTileSurface(),
             iconBackground = MaterialTheme.colorScheme.primary,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
@@ -580,7 +594,7 @@ private object TileDefaults {
     @ReadOnlyComposable
     fun inactiveDualTargetTileColors(): TileColors =
         TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            background = neutralTileSurface(),
             // surfaceEffect2 is a translucent foreground wash, not an opaque face.
             iconBackground =
                 if (hasAlphaSurface()) colorResource(InternalR.color.alpha_role_inset)
@@ -594,7 +608,7 @@ private object TileDefaults {
     @ReadOnlyComposable
     fun inactiveTileColors(): TileColors =
         TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            background = neutralTileSurface(),
             iconBackground = Color.Transparent,
             label = MaterialTheme.colorScheme.onSurface,
             secondaryLabel = MaterialTheme.colorScheme.onSurface,
@@ -605,7 +619,13 @@ private object TileDefaults {
     @ReadOnlyComposable
     fun unavailableTileColors(): TileColors {
         if (hasAlphaSurface()) {
-            val face = colorResource(InternalR.color.alpha_role_disabled_surface)
+            // Disabled Monet roles are translucent inks, not opaque surface colors.
+            val face = Color(
+                ColorUtils.compositeColors(
+                    colorResource(InternalR.color.alpha_role_disabled_surface).toArgb(),
+                    ShadeColors.shadePanel(LocalContext.current, false, true),
+                )
+            )
             val ink = colorResource(InternalR.color.alpha_role_on_disabled_surface)
             return TileColors(face, face, ink, ink, ink)
         }

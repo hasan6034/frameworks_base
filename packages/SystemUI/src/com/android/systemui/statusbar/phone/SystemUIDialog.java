@@ -92,6 +92,7 @@ public class SystemUIDialog extends AlertDialog {
      * update.
      */
     private final boolean mRefreshBackgroundOnThemeChange;
+    private AlphaDialogGlass mAlphaGlass;
 
     private final boolean mIsTransient;
 
@@ -324,6 +325,8 @@ public class SystemUIDialog extends AlertDialog {
             decorViewGroup.addView(
                     new ConfigurationListenerView(getContext(), this::onConfigurationChanged));
         }
+        mAlphaGlass = new AlphaDialogGlass(window);
+        mAlphaGlass.update(decorView);
         DialogKt.registerAnimationOnBackInvoked(
                 /* dialog = */ this,
                 /* targetView = */ decorView,
@@ -377,6 +380,11 @@ public class SystemUIDialog extends AlertDialog {
         }
 
         mDelegate.onConfigurationChanged(this, configuration);
+
+        final View viewWithBackground = getViewWithBackground(this);
+        if (mAlphaGlass != null && viewWithBackground != null) {
+            mAlphaGlass.update(viewWithBackground);
+        }
     }
 
     /**
@@ -410,6 +418,9 @@ public class SystemUIDialog extends AlertDialog {
 
         mDelegate.onStart(this);
         start();
+        if (mAlphaGlass != null) {
+            mAlphaGlass.start();
+        }
     }
 
     /**
@@ -436,6 +447,9 @@ public class SystemUIDialog extends AlertDialog {
 
         mDelegate.onStop(this);
         stop();
+        if (mAlphaGlass != null) {
+            mAlphaGlass.stop();
+        }
     }
 
     /**

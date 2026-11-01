@@ -22,15 +22,13 @@ import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.View
-import android.view.ViewTreeObserver
 import android.view.WindowManager
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
-import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.phone.AlphaDialogGlass
 import com.google.android.material.button.MaterialButton
 import java.util.function.Consumer
 
@@ -65,9 +63,7 @@ private fun Context.alphaOutputGlassStyle(): Boolean =
 
 /** Glass is solid under high contrast or without cross-window blur, as on the media card. */
 private fun Context.alphaOutputTranslucent(): Boolean =
-    alphaOutputGlassStyle() &&
-        getSystemService(UiModeManager::class.java).contrast <= 0.5f &&
-        getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
+    alphaOutputGlassStyle() && AlphaDialogGlass.isTranslucent(this)
 
 private fun Context.alphaOutputCoat(color: Int): Int =
     ColorUtils.setAlphaComponent(
@@ -109,13 +105,10 @@ private class AlphaGlassColorScheme(private val context: Context) : MediaOutputC
 }
 
 /**
- * The media card's shape and material on the output switcher. The window background is the glass
- * face because the dialog transition animates it; the dialog's own view carries the blur.
+ * The media card's shape and rim on the output switcher. Its glass face and blur are the ones every
+ * dialog takes, from [AlphaDialogGlass].
  */
 internal class AlphaMediaOutput(private val context: Context, private val refresh: () -> Unit) {
-    private val face = GradientDrawable()
-    private var blur: BackgroundBlurDrawable? = null
-    private var blurShown = false
     private var rim: Drawable? = null
     private var listening = false
     private val contrastListener = UiModeManager.ContrastChangeListener { onSolidChanged() }
@@ -143,60 +136,6 @@ internal class AlphaMediaOutput(private val context: Context, private val refres
         }
         if (!context.alphaOutputStyled()) return
         rim = Rim(context, radius).also { view.foreground = it }
-        if (!context.alphaOutputGlassStyle() || window == null) return
-
-        val inset = Rect().also { window.decorView.background?.getPadding(it) }
-        face.cornerRadius = radius
-        window.setBackgroundDrawable(
-            InsetDrawable(face, inset.left, inset.top, inset.right, inset.bottom)
-        )
-        view.addOnAttachStateChangeListener(
-            object : View.OnAttachStateChangeListener {
-                private val blurVisibility =
-                    ViewTreeObserver.OnPreDrawListener {
-                        updateBlurVisibility(view)
-                        true
-                    }
-
-                override fun onViewAttachedToWindow(v: View) {
-                    if (blur == null) {
-                        val drawable = v.viewRootImpl.createBackgroundBlurDrawable()
-                        drawable.setCornerRadius(radius)
-                        blur = drawable
-                        // Detached first, or the view unhooks the surface from the layer.
-                        val surface = v.background
-                        v.background = null
-                        v.background = LayerDrawable(arrayOf(drawable, surface))
-                        paint()
-                    }
-                    v.viewTreeObserver.addOnPreDrawListener(blurVisibility)
-                }
-
-                override fun onViewDetachedFromWindow(v: View) {
-                    v.viewTreeObserver.removeOnPreDrawListener(blurVisibility)
-                }
-            }
-        )
-        paint()
-    }
-
-    /**
-     * The dialog transition hides the content and moves it into a ghost through transition
-     * visibility, which drawables never hear about. The blur follows whether the content is shown
-     * in place, so it neither stays off after the launch nor trails the ghost on the way out.
-     */
-    private fun updateBlurVisibility(view: View) {
-        val drawable = blur ?: return
-        val shown = view.isShown
-        if (shown == blurShown) return
-        blurShown = shown
-        drawable.setVisible(shown, false)
-        if (shown) {
-            // Its outline is only built while visible, and bounds set while hidden leave it empty,
-            // which draws nothing.
-            drawable.bounds = drawable.copyBounds()
-            drawable.invalidateSelf()
-        }
     }
 
     fun start() {
@@ -222,28 +161,8 @@ internal class AlphaMediaOutput(private val context: Context, private val refres
     }
 
     private fun onSolidChanged() {
-        paint()
-        refresh()
-    }
-
-    private fun paint() {
-        val translucent = context.alphaOutputTranslucent()
-        val panel = context.getColor(InternalR.color.alpha_role_panel)
-        val coat = if (translucent) context.alphaOutputCoat(panel) else panel
-        face.setColor(coat)
-        // The blur drawable paints with SRC over the window's face, so it repeats the coat.
-        blur?.setColor(coat)
-        blur?.setBlurRadius(
-            if (translucent) {
-                // The volume panel's blur, the other SystemUI pop-up with a glass face.
-                context.resources.getDimensionPixelSize(
-                    R.dimen.volume_dialog_background_surface_blur_radius
-                )
-            } else {
-                0
-            }
-        )
         rim?.invalidateSelf()
+        refresh()
     }
 }
 

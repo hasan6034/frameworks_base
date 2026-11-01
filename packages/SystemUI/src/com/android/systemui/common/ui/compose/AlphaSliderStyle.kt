@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.min
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
+import com.android.systemui.shade.ui.ShadeSurfaceColors
 import kotlin.math.abs
 import kotlin.math.pow
 
@@ -69,6 +70,7 @@ data class AlphaSliderStyle(
     val bevel: AlphaSliderBevel?,
     val thumbInk: Color = Color.Unspecified,
     val glass: AlphaGlassMaterial? = null,
+    val thumbEdge: Color = Color.Unspecified,
 ) {
     fun trackCorner(trackSize: Dp): Dp = min(trackShape, trackSize / 2)
 
@@ -91,7 +93,8 @@ data class AlphaSliderStyle(
 
     /** Whether the thumb is drawn here: M3 can only round it fully. */
     fun drawsThumb(thumb: DpSize): Boolean =
-        bevel != null || glass != null || thumbShape < min(thumb.width, thumb.height) / 2
+        thumbEdge != Color.Unspecified || bevel != null || glass != null ||
+            thumbShape < min(thumb.width, thumb.height) / 2
 
     /** [colors] for M3's track, which leaves its faces to the bevel when there is one. */
     fun foregroundColors(colors: SliderColors): SliderColors =
@@ -164,6 +167,13 @@ fun alphaSliderStyle(): AlphaSliderStyle {
             if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
             else Color.White,
         glass = alphaGlassMaterial(),
+        thumbEdge =
+            if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
+            else Color(
+                ShadeSurfaceColors.thumbEdge(
+                    colorResource(InternalR.color.alpha_role_boundary).toArgb()
+                )
+            ),
     )
 }
 
@@ -217,7 +227,7 @@ fun Modifier.alphaSliderThumb(
             )
             val rim = Rim.toPx()
             drawRoundRect(
-                glass.edge,
+                if (enabled && style.thumbEdge != Color.Unspecified) style.thumbEdge else glass.edge,
                 topLeft = Offset(rim / 2, rim / 2),
                 size =
                     Size(
@@ -232,10 +242,24 @@ fun Modifier.alphaSliderThumb(
     val bevel = style.bevel
     if (bevel == null) {
         return drawBehind {
+            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
             drawRoundRect(
                 if (enabled) colors.thumbColor else colors.disabledThumbColor,
-                cornerRadius = CornerRadius(minOf(style.thumbShape.toPx(), size.minDimension / 2)),
+                cornerRadius = CornerRadius(radius),
             )
+            if (enabled && style.thumbEdge != Color.Unspecified) {
+                val rim = Rim.toPx()
+                drawRoundRect(
+                    style.thumbEdge,
+                    topLeft = Offset(rim / 2, rim / 2),
+                    size = Size(
+                        (size.width - rim).coerceAtLeast(0f),
+                        (size.height - rim).coerceAtLeast(0f),
+                    ),
+                    cornerRadius = CornerRadius((radius - rim / 2).coerceAtLeast(0f)),
+                    style = Stroke(rim),
+                )
+            }
         }
     }
     return composed {
@@ -249,7 +273,8 @@ fun Modifier.alphaSliderThumb(
                     bevel.knob,
                     if (held) bevel.inactiveLight.reversed() else bevel.inactiveLight,
                     null,
-                    bevel.inactiveOutline,
+                    if (style.thumbEdge != Color.Unspecified) style.thumbEdge
+                    else bevel.inactiveOutline,
                     radius,
                 )
             } else {

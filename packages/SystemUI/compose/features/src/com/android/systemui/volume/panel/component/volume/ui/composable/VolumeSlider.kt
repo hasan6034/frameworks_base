@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -260,12 +261,15 @@ data class VolumeSliderDimensions(
 object VolumeSliderColors {
     val Defaults: SliderColors
         @Composable
-        get() =
-            SliderDefaults.colors()
+        get() {
+            // surfaceContainerHigh equals the panel under Alpha palettes.
+            val emptyTrack = colorResource(com.android.internal.R.color.alpha_role_inset)
+            return SliderDefaults.colors()
                 .copy(
                     activeTickColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    inactiveTrackColor = emptyTrack,
                     disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledInactiveTrackColor = emptyTrack,
                 )
+        }
 }

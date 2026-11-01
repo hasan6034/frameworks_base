@@ -16,6 +16,7 @@
 
 package com.android.systemui.brightness.ui.compose
 
+import com.android.systemui.shade.ui.ShadeColors
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.alphaButtonShape
@@ -85,6 +86,7 @@ import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -168,7 +170,13 @@ fun BrightnessSlider(
             )
         }
     val style = alphaSliderStyle()
-    val colors = style.foregroundColors(SystemUISliderColors.Defaults)
+    val nativeColors = SystemUISliderColors.Defaults
+    val colors = style.foregroundColors(
+        if (booleanResource(com.android.internal.R.bool.alpha_style_blur)) nativeColors
+        else nativeColors.copy(
+            inactiveTrackColor = colorResource(com.android.internal.R.color.alpha_role_inset)
+        )
+    )
     val gap = style.gap(ThumbTrackGapSize)
     val iconGap = style.iconGap(ThumbTrackGapSize)
     val thumbSize = style.thumbSize(DpSize(dimensions.thumbWidth, dimensions.thumbHeight))
@@ -580,7 +588,8 @@ data class ContainerColors(val idleColor: Color, val mirrorColor: Color) {
         fun singleColor(color: Color) = ContainerColors(color, color)
 
         val defaultContainerColor: Color
-            @Composable @ReadOnlyComposable get() = colorResource(R.color.shade_panel_fallback)
+            @Composable @ReadOnlyComposable
+            get() = Color(ShadeColors.shadePanel(LocalContext.current, false, true))
     }
 }
 
