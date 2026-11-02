@@ -94,6 +94,7 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.hasAlphaSurface
+import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.common.ui.compose.isAlphaGlass
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
@@ -335,7 +336,9 @@ fun ContentScope.Tile(
                             colors.label,
                             active =
                                 uiState.visualState == STATE_ACTIVE && (wholeFace || !isDualTarget),
-                            enabled = isClickable,
+                            // Alloy's bevel outlines a disabled tile, whose faded face can be the
+                            // panel's color.
+                            enabled = isClickable || isAlphaAlloy(),
                         ),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
@@ -474,7 +477,7 @@ fun SmallStaticTile(
                 colors.background,
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
-                enabled = uiState.handlesMainClick,
+                enabled = uiState.handlesMainClick || isAlphaAlloy(),
             )
             .size(TileHeight)
             .clickable(onClick = onClick)
@@ -505,7 +508,7 @@ fun LargeStaticTile(
                 colors.background,
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
-                enabled = uiState.handlesMainClick,
+                enabled = uiState.handlesMainClick || isAlphaAlloy(),
             )
             .height(TileHeight)
             .clickable(onClick = onClick)
@@ -653,19 +656,32 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun unavailableTileColors(): TileColors {
-        if (hasAlphaSurface()) {
+        val panel = ShadeColors.shadePanel(LocalContext.current, false, true)
+        if (isAlphaGlass()) {
             // Disabled Monet roles are translucent inks, not opaque surface colors.
             val face = Color(
                 ColorUtils.compositeColors(
                     colorResource(InternalR.color.alpha_role_disabled_surface).toArgb(),
-                    ShadeColors.shadePanel(LocalContext.current, false, true),
+                    panel,
                 )
             )
             val ink = colorResource(InternalR.color.alpha_role_on_disabled_surface)
             return TileColors(face, face, ink, ink, ink)
         }
-        val surfaceColor = MaterialTheme.colorScheme.surface.copy(alpha = .18f)
         val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .38f)
+        // On an opaque panel, A16's: the inactive face at 38%. The surface at 18% can be the
+        // panel's own color, which hides the tile.
+        val surfaceColor =
+            if (booleanResource(InternalR.bool.alpha_style_blur)) {
+                MaterialTheme.colorScheme.surface.copy(alpha = .18f)
+            } else {
+                Color(
+                    ColorUtils.compositeColors(
+                        neutralTileSurface().copy(alpha = .38f).toArgb(),
+                        panel,
+                    )
+                )
+            }
         return TileColors(
             background = surfaceColor,
             iconBackground = surfaceColor,

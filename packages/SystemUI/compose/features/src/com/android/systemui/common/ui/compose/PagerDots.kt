@@ -164,7 +164,8 @@ fun PagerDots(
                 val cornerRadius = CornerRadius(size.height / 2)
 
                 var x = 0f
-                repeat(pagerState.pageCount) { page ->
+                // The page count can change during layout, before the colors are remembered for it.
+                repeat(colors.size) { page ->
                     val width =
                         when (page) {
                             impactedIndex -> dotSizePx + dotSizePx * offsetFraction
