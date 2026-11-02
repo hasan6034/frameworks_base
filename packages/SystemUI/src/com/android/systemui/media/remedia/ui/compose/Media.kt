@@ -367,37 +367,26 @@ fun ContentScope.ControlCentreMedia(
                 )
         }
         val showNavigation = navigation && rows > 1
-        // AOSP's buttons need 192dp. A narrower card, and play on its own, take A16's compact ones.
-        val compact = !showNavigation || maxWidth < 192.dp
-        val actionSize =
-            when {
-                maxWidth < 112.dp || maxHeight < 56.dp -> 28.dp
-                maxWidth < 160.dp || maxHeight < 144.dp -> 32.dp
-                else -> 36.dp
-            }
+        val transport = controlCentreTransport(rows, maxWidth, maxHeight)
         @Composable
         fun ContentScope.Play() {
-            if (compact)
-                PlayPauseAction(
-                    play,
-                    colors.primary,
-                    colors.onPrimary,
-                    { actionSize / 2 },
-                    buttonSize = DpSize(actionSize, actionSize),
-                    iconSize = if (actionSize < 32.dp) 18.dp else 20.dp,
-                )
-            else PlayPauseAction(play, colors.primary, colors.onPrimary, { 24.dp })
+            PlayPauseAction(
+                play,
+                colors.primary,
+                colors.onPrimary,
+                { playing -> if (playing) transport.playCorner else transport.play / 2 },
+                buttonSize = DpSize(transport.play, transport.play),
+                iconSize = transport.playIcon,
+            )
         }
         @Composable
         fun ContentScope.Skip(action: MediaSecondaryActionViewModel) {
-            if (compact)
-                SecondaryAction(
-                    action,
-                    iconColor = ink,
-                    size = actionSize,
-                    iconPadding = (actionSize - 16.dp) / 2,
-                )
-            else SecondaryAction(action, iconColor = ink)
+            SecondaryAction(
+                action,
+                iconColor = ink,
+                size = transport.skip,
+                iconPadding = (transport.skip - transport.skipIcon) / 2,
+            )
         }
         if (rows == 1) {
             Row(
@@ -431,6 +420,34 @@ fun ContentScope.ControlCentreMedia(
         }
     }
 }
+
+private data class ControlCentreTransport(
+    val play: Dp,
+    val playIcon: Dp,
+    /** Playing squares the play button off; paused rounds it back to a circle. */
+    val playCorner: Dp,
+    val skip: Dp,
+    val skipIcon: Dp,
+)
+
+/**
+ * A16's buttons, by the card's size: one row and two columns take the compact card's, wider cards
+ * the 3x2's transport, smaller below 240dp.
+ */
+private fun controlCentreTransport(rows: Int, width: Dp, height: Dp): ControlCentreTransport =
+    when {
+        rows == 1 || width < 192.dp -> {
+            val size =
+                when {
+                    width < 112.dp || height < 56.dp -> 28.dp
+                    width < 160.dp || height < 144.dp -> 32.dp
+                    else -> 36.dp
+                }
+            ControlCentreTransport(size, if (size < 32.dp) 18.dp else 20.dp, size / 2, size, 16.dp)
+        }
+        width < 240.dp -> ControlCentreTransport(36.dp, 22.dp, 13.dp, 32.dp, 20.dp)
+        else -> ControlCentreTransport(44.dp, 24.dp, 16.dp, 38.dp, 22.dp)
+    }
 
 /**
  * Renders a media controls carousel of cards.
