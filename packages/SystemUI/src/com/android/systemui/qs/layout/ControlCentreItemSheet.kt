@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,7 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.android.internal.R as InternalR
 import com.android.systemui.res.R
 
-/** What a tap on an item in the editor opens: the sizes it can take, its section, removing it. */
+/**
+ * What a tap on an item in the editor opens: the sizes it can take, its own options, its section,
+ * removing it.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ControlCentreItemSheet(
@@ -50,6 +54,8 @@ internal fun ControlCentreItemSheet(
     label: String,
     state: ControlCentreEditState,
     onSave: () -> Unit,
+    options: QsControlOptions,
+    onOptions: (QsControlOptions) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,7 +73,7 @@ internal fun ControlCentreItemSheet(
             .fillMaxWidth()
             // The picker's wash, which keeps its contrast with the items on any style's shade.
             .background(ink.copy(alpha = .08f), controlCentrePanelShape())
-            .heightIn(max = if (landscape) 176.dp else 240.dp)
+            .heightIn(max = if (landscape) 176.dp else 300.dp)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -96,26 +102,63 @@ internal fun ControlCentreItemSheet(
         }
         val spans = rules.availableSpans(state.items, item.id)
         if (spans.size > 1) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Choices(
+                stringResource(R.string.alpha_qs_edit_size),
+                spans,
+                item.item.span,
+                { stringResource(R.string.alpha_qs_edit_span, it.columns, it.rows) },
             ) {
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(
-                        stringResource(R.string.alpha_qs_edit_size),
-                        color = colorResource(InternalR.color.alpha_role_sub),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                apply(rules.resize(state.items, item.id, it))
+            }
+        }
+        when (QsLayoutPolicy.control(item.id)) {
+            QsControl.VOLUME,
+            QsControl.VOLUME_HORIZONTAL ->
+                Choices(
+                    stringResource(R.string.alpha_qs_edit_sound),
+                    QsVolumeStream.entries,
+                    options.stream ?: QsVolumeStream.MEDIA,
+                    {
+                        stringResource(
+                            when (it) {
+                                QsVolumeStream.MEDIA -> R.string.alpha_qs_edit_sound_media
+                                QsVolumeStream.RING -> R.string.alpha_qs_edit_sound_ring
+                                QsVolumeStream.ALARM -> R.string.alpha_qs_edit_sound_alarm
+                            }
+                        )
+                    },
+                ) {
+                    onOptions(options.copy(stream = it))
                 }
-                spans.forEach { span ->
-                    EditorButton(
-                        stringResource(R.string.alpha_qs_edit_span, span.columns, span.rows),
-                        span == item.item.span,
-                        { apply(rules.resize(state.items, item.id, span)) },
-                        role = Role.RadioButton,
-                    )
+            QsControl.MEDIA -> {
+                Choices(
+                    stringResource(R.string.alpha_qs_edit_artwork),
+                    listOf(true, false),
+                    options.artwork != false,
+                    {
+                        stringResource(
+                            if (it) R.string.alpha_qs_edit_artwork_cover
+                            else R.string.alpha_qs_edit_artwork_none
+                        )
+                    },
+                ) {
+                    onOptions(options.copy(artwork = it))
+                }
+                Choices(
+                    stringResource(R.string.alpha_qs_edit_buttons),
+                    listOf(true, false),
+                    options.navigation != false,
+                    {
+                        stringResource(
+                            if (it) R.string.alpha_qs_edit_buttons_all
+                            else R.string.alpha_qs_edit_buttons_play
+                        )
+                    },
+                ) {
+                    onOptions(options.copy(navigation = it))
                 }
             }
+            else -> Unit
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -142,6 +185,39 @@ internal fun ControlCentreItemSheet(
                     apply(state.items.filterNot { it.id == item.id })
                     onClose()
                 },
+            )
+        }
+    }
+}
+
+/** One of [choices], as radio buttons after their [title]. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> Choices(
+    title: String,
+    choices: List<T>,
+    chosen: T,
+    label: @Composable (T) -> String,
+    onChoose: (T) -> Unit,
+) {
+    FlowRow(
+        Modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+            Text(
+                title,
+                color = colorResource(InternalR.color.alpha_role_sub),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+        choices.forEach { choice ->
+            EditorButton(
+                label(choice),
+                choice == chosen,
+                { if (choice != chosen) onChoose(choice) },
+                role = Role.RadioButton,
             )
         }
     }

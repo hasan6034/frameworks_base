@@ -297,4 +297,26 @@ data class QsSavedGrid(
     val showLabels: Boolean? = null,
 )
 
-data class QsPresentation(val grids: Map<QsGridLayout, QsSavedGrid> = emptyMap())
+/** The sound a volume control adjusts. */
+enum class QsVolumeStream(val setting: String) {
+    MEDIA("media"),
+    RING("ring"),
+    ALARM("alarm");
+
+    companion object {
+        fun fromSetting(value: String?): QsVolumeStream? =
+            entries.firstOrNull { it.setting == value }
+    }
+}
+
+/** An item's own choices, apart from its place in the grids. Null keeps the default. */
+data class QsControlOptions(
+    val stream: QsVolumeStream? = null,
+    val artwork: Boolean? = null,
+    val navigation: Boolean? = null,
+)
+
+data class QsPresentation(
+    val grids: Map<QsGridLayout, QsSavedGrid> = emptyMap(),
+    val options: Map<String, QsControlOptions> = emptyMap(),
+)

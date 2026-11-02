@@ -103,14 +103,20 @@ class QsLayoutStore(
                             ?: tileOrder.distinct().filter { it in available && it !in controlIds }
                 )
         }
-        return QsPresentation(grids)
+        return presentation.copy(grids = grids)
     }
 
     /** Over the record as it stands now, so a burst of edits each builds on the one before it. */
     @Synchronized
-    fun update(userId: Int, mode: QsLayoutMode, grids: Map<QsGridLayout, QsSavedGrid>): Boolean {
+    fun update(
+        userId: Int,
+        mode: QsLayoutMode,
+        grids: Map<QsGridLayout, QsSavedGrid>,
+        options: Map<String, QsControlOptions> = emptyMap(),
+    ): Boolean {
         val snapshot = load(userId, mode)
-        return save(snapshot, QsPresentation(snapshot.presentation.grids + grids))
+        val saved = snapshot.presentation
+        return save(snapshot, QsPresentation(saved.grids + grids, saved.options + options))
     }
 
     /** Reject stale editor sessions, including an edit begun before a reset. */
@@ -169,7 +175,14 @@ class QsLayoutStore(
                         )
                     }
                 }
-            }
+            },
+            if (mode != QsLayoutMode.CONTROL_CENTRE) emptyMap()
+            else
+                presentation.options
+                    .mapNotNull { (id, options) ->
+                        QsLayoutPolicy.options(id, options)?.let { id to it }
+                    }
+                    .toMap(),
         )
 
     companion object {

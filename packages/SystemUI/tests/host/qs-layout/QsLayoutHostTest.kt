@@ -737,6 +737,70 @@ private fun persistence() {
         QsLayoutCodec.decode(QsLayoutCodec.encode(explicitEmpty)) == explicitEmpty,
         "empty is distinct from absent",
     )
+    val volume = QsControl.VOLUME.id
+    val media = QsControl.MEDIA.id
+    val ring = QsControlOptions(stream = QsVolumeStream.RING)
+    val bare = QsControlOptions(artwork = false, navigation = false)
+    val withOptions = initialized.presentation.copy(options = mapOf(volume to ring, media to bare))
+    expect(
+        QsLayoutCodec.decode(QsLayoutCodec.encode(withOptions)) == withOptions,
+        "options roundtrip",
+    )
+    expect(
+        "options" !in QsLayoutCodec.encode(initialized.presentation),
+        "a record without options keeps its form",
+    )
+    expect(store().update(0, cc, emptyMap(), withOptions.options), "options update")
+    expect(store().load(0, cc).presentation == withOptions, "options are saved beside the grids")
+    val alarm = QsControlOptions(stream = QsVolumeStream.ALARM)
+    expect(
+        store().update(0, cc, emptyMap(), mapOf(volume to alarm)) &&
+            store().load(0, cc).presentation.options == mapOf(volume to alarm, media to bare),
+        "one item's options leave the others",
+    )
+    expect(
+        store()
+            .update(
+                0,
+                cc,
+                emptyMap(),
+                mapOf(
+                    volume to QsControlOptions(stream = QsVolumeStream.RING, artwork = false),
+                    media to QsControlOptions(stream = QsVolumeStream.RING, navigation = true),
+                    "wifi" to ring,
+                    QsControl.BRIGHTNESS.id to QsControlOptions(artwork = false),
+                    "control:gone" to ring,
+                ),
+            ),
+        "mixed options update",
+    )
+    val kept = store().load(0, cc).presentation.options
+    expect(
+        kept == mapOf(volume to ring, media to QsControlOptions(navigation = true)),
+        "only what applies to an item is kept",
+    )
+    expect(
+        store().update(0, cc, emptyMap(), kept.mapValues { QsControlOptions() }) &&
+            store().load(0, cc).presentation.options.isEmpty(),
+        "options at their defaults leave the record",
+    )
+    expect(
+        store().update(0, cc, emptyMap(), withOptions.options) &&
+            store().reset(store().load(0, cc), tiles, tiles) &&
+            store().load(0, cc).presentation.options.isEmpty(),
+        "reset clears options",
+    )
+    expect(
+        store().update(0, classic, emptyMap(), withOptions.options) &&
+            store().load(0, classic).presentation.options.isEmpty(),
+        "Classic has no controls, so no options",
+    )
+    val badOptions =
+        QsLayoutCodec.decode(
+            """{"version":1,"grids":{},"options":{"control:volume":{"stream":"loud",
+        "artwork":"no"},"x":5}}"""
+        )!!
+    expect(badOptions.options == mapOf(volume to QsControlOptions()), "bad options recovered")
     db[12 to QsLayoutStore.key(cc)] = "future format"
     expect(
         store().initialize(12, cc, tiles, tiles) &&

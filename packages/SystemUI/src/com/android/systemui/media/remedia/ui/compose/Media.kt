@@ -244,6 +244,8 @@ fun ContentScope.ControlCentreMedia(
     expanded: Boolean,
     showTransport: Boolean = true,
     modifier: Modifier = Modifier,
+    artwork: Boolean = true,
+    navigation: Boolean = true,
     onExpand: () -> Unit,
 ) {
     if (expanded) {
@@ -267,15 +269,16 @@ fun ContentScope.ControlCentreMedia(
         return
     }
     val card = viewModel.cards.getOrNull(viewModel.currentIndex)
-    val artwork = card?.background != null
+    val background = card?.background?.takeIf { artwork }
+    val cover = background != null
     // With nothing to draw its colors from, this card follows the palette under every style.
     val colors =
         rememberAnimatedColorScheme(
             card?.colorScheme,
-            artwork,
-            styled = alphaMediaEnabled() || !artwork,
+            cover,
+            styled = alphaMediaEnabled() || !cover,
         )
-    val ink = if (artwork) Color.White else colorResource(InternalR.color.alpha_role_text)
+    val ink = if (cover) Color.White else colorResource(InternalR.color.alpha_role_text)
     val expandLabel =
         androidx.compose.ui.res.stringResource(
             if (showTransport) R.string.alpha_qs_media_expand else R.string.alpha_qs_media_collapse
@@ -296,7 +299,7 @@ fun ContentScope.ControlCentreMedia(
             )
     ) {
         CompositionLocalProvider(LocalMediaInk provides ink) {
-            CardBackground(card?.background, colors, Modifier.fillMaxSize())
+            CardBackground(background, colors, Modifier.fillMaxSize())
         }
         if (card == null) {
             Text(
@@ -326,7 +329,7 @@ fun ContentScope.ControlCentreMedia(
                         )
                 }
             }
-            val showNavigation = maxWidth >= 192.dp
+            val showNavigation = navigation && maxWidth >= 192.dp
             @Composable
             fun ContentScope.Play() {
                 PlayPauseAction(card.playPauseAction, colors.primary, colors.onPrimary, { 24.dp })

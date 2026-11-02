@@ -40,4 +40,14 @@
     <string name="alpha_qs_edit_move_controls">Move to Controls</string>
     <string name="alpha_qs_edit_move_tiles">Move to Tiles</string>
     <string name="alpha_qs_edit_remove">Remove</string>
+    <string name="alpha_qs_edit_sound">Sound</string>
+    <string name="alpha_qs_edit_sound_media">Media</string>
+    <string name="alpha_qs_edit_sound_ring">Ring</string>
+    <string name="alpha_qs_edit_sound_alarm">Alarm</string>
+    <string name="alpha_qs_edit_artwork">Artwork</string>
+    <string name="alpha_qs_edit_artwork_cover">Album art</string>
+    <string name="alpha_qs_edit_artwork_none">None</string>
+    <string name="alpha_qs_edit_buttons">Buttons</string>
+    <string name="alpha_qs_edit_buttons_all">All</string>
+    <string name="alpha_qs_edit_buttons_play">Play only</string>
 </resources>

@@ -232,6 +232,7 @@ private fun ContentScope.ControlCentreContent(
                     }
                 } else {
                     val control = QsLayoutPolicy.control(item.id) ?: return
+                    val options = presentation.options[item.id] ?: QsControlOptions()
                     if (control == QsControl.MEDIA) {
                         ControlCentreMedia(
                             mediaViewModel ?: return,
@@ -239,13 +240,15 @@ private fun ContentScope.ControlCentreContent(
                             expanded = false,
                             showTransport = !expandedMedia,
                             modifier = Modifier.fillMaxSize(),
+                            artwork = options.artwork != false,
+                            navigation = options.navigation != false,
                             onExpand = { expandedMedia = !expandedMedia },
                         )
                     } else {
                         ControlCentreControl(
                             control,
                             viewModel.containerViewModel.brightnessSliderViewModel,
-                            viewModel.controlCentreVolume,
+                            viewModel.controlCentreVolume(options.audioStream),
                             controller,
                             Modifier.fillMaxSize(),
                             selection.userId,

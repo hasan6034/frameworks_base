@@ -168,6 +168,19 @@ object QsLayoutPolicy {
     fun showLabels(presentation: QsPresentation, grid: QsGridLayout): Boolean =
         presentation.grids[grid]?.showLabels ?: grid.showTileLabelsByDefault
 
+    /** What applies to [id] of [options]: a volume control's sound, the player's look. */
+    fun options(id: String, options: QsControlOptions): QsControlOptions? {
+        val kept =
+            when (control(id)) {
+                QsControl.VOLUME,
+                QsControl.VOLUME_HORIZONTAL -> QsControlOptions(stream = options.stream)
+                QsControl.MEDIA ->
+                    QsControlOptions(artwork = options.artwork, navigation = options.navigation)
+                else -> return null
+            }
+        return kept.takeIf { it != QsControlOptions() }
+    }
+
     /** A16's side padding, a share of the panel's width, so a tile's size holds on any density. */
     fun sideFraction(splitShade: Boolean): Float = if (splitShade) 0.07f else 0.0637f
 

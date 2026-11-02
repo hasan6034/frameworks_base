@@ -153,8 +153,12 @@ private fun ContentScope.EditorContent(
     // delivers while a burst of them is being written can undo the newer ones on screen.
     var presentation by remember { mutableStateOf(repository.resolve(saved, specs, defaults)) }
     val write: (Map<QsGridLayout, QsSavedGrid>) -> Unit = { grids ->
-        presentation = QsPresentation(presentation.grids + grids)
+        presentation = presentation.copy(grids = presentation.grids + grids)
         repository.update(selection, grids)
+    }
+    val writeOptions: (String, QsControlOptions) -> Unit = { id, options ->
+        presentation = presentation.copy(options = presentation.options + (id to options))
+        repository.update(selection, emptyMap(), mapOf(id to options))
     }
 
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -193,6 +197,7 @@ private fun ContentScope.EditorContent(
     val tileById = remember(allTiles) { allTiles.associateBy { it.tileSpec.spec } }
     val preview: @Composable (String, QsSpan) -> Unit = { id, span ->
         val control = QsLayoutPolicy.control(id)
+        val options = presentation.options[id] ?: QsControlOptions()
         when {
             control == null -> tileById[id]?.let { EditorTile(it, span, Modifier.fillMaxSize()) }
             // Without its buttons: they are scene elements, and the grid and the picker can both
@@ -204,13 +209,14 @@ private fun ContentScope.EditorContent(
                     expanded = false,
                     showTransport = false,
                     modifier = Modifier.fillMaxSize(),
+                    artwork = options.artwork != false,
                     onExpand = {},
                 )
             else ->
                 ControlCentreControl(
                     control,
                     container.brightnessSliderViewModel,
-                    viewModel.controlCentreVolume,
+                    viewModel.controlCentreVolume(options.audioStream),
                     controller,
                     Modifier.fillMaxSize(),
                     selection.userId,
@@ -247,8 +253,10 @@ private fun ContentScope.EditorContent(
                                         specs,
                                         defaults,
                                     )
+                                // An option left at its default is dropped from the record.
+                                val options = presentation.options.mapValues { QsControlOptions() }
                                 presentation = reset
-                                repository.update(selection, reset.grids)
+                                repository.update(selection, reset.grids, options)
                             }
                             .also { it.show() }
                 },
@@ -344,6 +352,8 @@ private fun ContentScope.EditorContent(
                     labelOf(item.id),
                     state,
                     onSave,
+                    options = presentation.options[item.id] ?: QsControlOptions(),
+                    onOptions = { writeOptions(item.id, it) },
                     onClose = { selectedId = null },
                     modifier = Modifier.padding(top = 8.dp),
                 )

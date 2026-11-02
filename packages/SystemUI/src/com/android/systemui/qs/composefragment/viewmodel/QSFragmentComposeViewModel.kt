@@ -124,7 +124,7 @@ constructor(
     val mediaViewModelFactory: MediaViewModel.Factory,
     shadeStatusBarComponentsInteractor: ShadeStatusBarComponentsInteractor,
     val controlCentre: ControlCentreController,
-    controlCentreVolumeFactory: AudioStreamSliderViewModel.Factory,
+    private val controlCentreVolumeFactory: AudioStreamSliderViewModel.Factory,
 ) : Dumpable, ExclusiveActivatable() {
 
     val containerViewModel = containerViewModelFactory.create(supportsBrightnessMirroring = true)
@@ -156,14 +156,16 @@ constructor(
             source = controlCentre.repository.selection,
         )
 
-    val controlCentreVolume by lazy {
-        controlCentreVolumeFactory.create(
-            AudioStreamSliderViewModel.FactoryAudioStreamWrapper(
-                AudioStream(AudioManager.STREAM_MUSIC)
-            ),
-            lifecycleScope,
-        )
-    }
+    private val controlCentreVolumes = mutableMapOf<Int, AudioStreamSliderViewModel>()
+
+    /** The volume panel's slider for [stream], made the first time a control shows it. */
+    fun controlCentreVolume(stream: Int = AudioManager.STREAM_MUSIC): AudioStreamSliderViewModel =
+        controlCentreVolumes.getOrPut(stream) {
+            controlCentreVolumeFactory.create(
+                AudioStreamSliderViewModel.FactoryAudioStreamWrapper(AudioStream(stream)),
+                lifecycleScope,
+            )
+        }
 
     val footerActionsViewModel =
         footerActionsViewModelFactory.create(lifecycleScope).also {

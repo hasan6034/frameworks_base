@@ -42,7 +42,22 @@ object QsLayoutCodec {
                 )
             }
         }
-        return JSONObject().put("version", 1).put("grids", grids).toString()
+        val options = JSONObject()
+        presentation.options.toSortedMap().forEach { (id, option) ->
+            options.put(
+                id,
+                JSONObject().apply {
+                    option.stream?.let { put("stream", it.setting) }
+                    option.artwork?.let { put("artwork", it) }
+                    option.navigation?.let { put("navigation", it) }
+                },
+            )
+        }
+        return JSONObject()
+            .put("version", 1)
+            .put("grids", grids)
+            .apply { if (options.length() > 0) put("options", options) }
+            .toString()
     }
 
     fun decode(value: String?): QsPresentation? {
@@ -76,7 +91,23 @@ object QsLayoutCodec {
                             ),
                         )
                     }
-                }
+                },
+                buildMap {
+                    val options = root.optJSONObject("options") ?: return@buildMap
+                    options.keys().forEach { rawKey ->
+                        val id = rawKey.toString()
+                        val option = options.optJSONObject(id) ?: return@forEach
+                        put(
+                            id,
+                            QsControlOptions(
+                                stream =
+                                    QsVolumeStream.fromSetting(option.opt("stream") as? String),
+                                artwork = option.opt("artwork") as? Boolean,
+                                navigation = option.opt("navigation") as? Boolean,
+                            ),
+                        )
+                    }
+                },
             )
         } catch (_: JSONException) {
             null

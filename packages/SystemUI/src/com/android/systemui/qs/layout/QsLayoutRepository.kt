@@ -105,10 +105,14 @@ constructor(
     ): QsPresentation = store.resolve(snapshot, tiles, defaults)
 
     /** Writes stay in order, and outlive an editor that closes straight after its last edit. */
-    fun update(selection: QsLayoutSelection, grids: Map<QsGridLayout, QsSavedGrid>) {
+    fun update(
+        selection: QsLayoutSelection,
+        grids: Map<QsGridLayout, QsSavedGrid>,
+        options: Map<String, QsControlOptions> = emptyMap(),
+    ) {
         applicationScope.launch(writer) {
             if (selection.userId == userRepository.getSelectedUserInfo().id) {
-                store.update(selection.userId, selection.mode, grids)
+                store.update(selection.userId, selection.mode, grids, options)
             }
         }
     }

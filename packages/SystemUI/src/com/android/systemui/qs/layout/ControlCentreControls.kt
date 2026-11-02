@@ -109,6 +109,15 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 
+/** The stream a volume control adjusts: media, unless its options name another. */
+internal val QsControlOptions.audioStream: Int
+    get() =
+        when (stream ?: QsVolumeStream.MEDIA) {
+            QsVolumeStream.MEDIA -> AudioManager.STREAM_MUSIC
+            QsVolumeStream.RING -> AudioManager.STREAM_RING
+            QsVolumeStream.ALARM -> AudioManager.STREAM_ALARM
+        }
+
 @Composable
 internal fun ControlCentreControl(
     control: QsControl,
