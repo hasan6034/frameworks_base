@@ -89,6 +89,7 @@ private fun ContentScope.ControlCentreContent(
     val tiles = viewModel.containerViewModel.tileGridViewModel.tileViewModels
     val tileUser by controller.tiles.userId.collectAsStateWithLifecycle()
     val inventory by controller.tiles.userAndTiles.collectAsStateWithLifecycle(initialValue = null)
+    val lastMediaApp by controller.mediaHistory.lastPackage.collectAsStateWithLifecycle()
     // The native tile inventory and selected user switch asynchronously.
     if (tileUser != selection.userId || inventory?.userId != selection.userId) return
     val specs = tiles.map { it.spec.spec }
@@ -242,6 +243,7 @@ private fun ContentScope.ControlCentreContent(
                             modifier = Modifier.fillMaxSize(),
                             artwork = options.artwork != false,
                             navigation = options.navigation != false,
+                            onOpenApp = lastMediaApp?.let { controller.mediaHistory::open },
                             onExpand = { expandedMedia = !expandedMedia },
                         )
                     } else {

@@ -34,6 +34,7 @@ constructor(
     val editButton: EditModeButtonViewModel.Factory,
     val dialogs: SystemUIDialogFactory,
     val dialogContext: ShadeDialogContextInteractor,
+    val mediaHistory: ControlCentreMediaHistory,
 ) {
     val ringerModes: List<Int>
         get() = buildList {

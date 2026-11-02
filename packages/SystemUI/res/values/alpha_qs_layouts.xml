@@ -4,6 +4,7 @@
     <string name="alpha_qs_media_empty">No media playing</string>
     <string name="alpha_qs_media_expand">Expand player</string>
     <string name="alpha_qs_media_collapse">Collapse player</string>
+    <string name="alpha_qs_media_open_app">Open last media app</string>
     <string name="alpha_qs_auto_brightness">Automatic brightness</string>
     <string name="alpha_qs_volume_mute">Mute media</string>
     <string name="alpha_qs_reorder_education">Tap an item to change it. Touch and hold to move it.</string>

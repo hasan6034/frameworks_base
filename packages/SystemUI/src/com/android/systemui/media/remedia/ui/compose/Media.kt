@@ -246,6 +246,7 @@ fun ContentScope.ControlCentreMedia(
     modifier: Modifier = Modifier,
     artwork: Boolean = true,
     navigation: Boolean = true,
+    onOpenApp: (() -> Unit)? = null,
     onExpand: () -> Unit,
 ) {
     if (expanded) {
@@ -287,80 +288,145 @@ fun ContentScope.ControlCentreMedia(
         modifier
             .clip(alphaMediaShape(RoundedCornerShape(32.dp)))
             .combinedClickable(
-                enabled = card != null,
-                onClickLabel = expandLabel,
-                onClick = onExpand,
-                onLongClick = {
+                enabled = card != null || onOpenApp != null,
+                onClickLabel =
+                    if (card != null) expandLabel
+                    else androidx.compose.ui.res.stringResource(R.string.alpha_qs_media_open_app),
+                onClick = { if (card != null) onExpand() else onOpenApp?.invoke() },
+                onLongClick =
                     if (card != null) {
-                        card.onLongClick()
-                        onExpand()
-                    }
-                },
+                        {
+                            card.onLongClick()
+                            onExpand()
+                        }
+                    } else null,
             )
     ) {
         CompositionLocalProvider(LocalMediaInk provides ink) {
             CardBackground(background, colors, Modifier.fillMaxSize())
         }
-        if (card == null) {
-            Text(
-                androidx.compose.ui.res.stringResource(R.string.alpha_qs_media_empty),
-                color = ink,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+        // As A16's: with nothing playing the card keeps its buttons, and play opens the app that
+        // played last.
+        val play =
+            card?.playPauseAction
+                ?: MediaPlayPauseActionViewModel(
+                    MediaSessionState.Paused,
+                    Icon.Resource(
+                        R.drawable.ic_media_play_button,
+                        com.android.systemui.common.shared.model.ContentDescription.Resource(
+                            R.string.controls_media_button_play
+                        ),
+                    ),
+                    onOpenApp,
+                )
+        fun placeholder(icon: Int, description: Int) =
+            MediaSecondaryActionViewModel.Action(
+                Icon.Resource(
+                    icon,
+                    com.android.systemui.common.shared.model.ContentDescription.Resource(
+                        description
+                    ),
+                ),
+                onClick = null,
             )
-        } else {
-            @Composable
-            fun Title(modifier: Modifier = Modifier) {
-                Column(modifier) {
+        val previous =
+            card?.navigation?.left
+                ?: placeholder(R.drawable.ic_media_prev, R.string.controls_media_button_prev)
+        val next =
+            card?.navigation?.right
+                ?: placeholder(R.drawable.ic_media_next, R.string.controls_media_button_next)
+        @Composable
+        fun Title(modifier: Modifier = Modifier) {
+            Column(modifier) {
+                Text(
+                    card?.title
+                        ?: androidx.compose.ui.res.stringResource(R.string.alpha_qs_media_empty),
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (rows > 1 && card != null)
                     Text(
-                        card.title,
+                        card.subtitle,
                         color = ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.bodySmall,
                     )
-                    if (rows > 1)
-                        Text(
-                            card.subtitle,
-                            color = ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                }
             }
-            val showNavigation = navigation && maxWidth >= 192.dp
-            @Composable
-            fun ContentScope.Play() {
-                PlayPauseAction(card.playPauseAction, colors.primary, colors.onPrimary, { 24.dp })
+        }
+        @Composable
+        fun AppIcon(modifier: Modifier = Modifier) {
+            if (card == null)
+                Icon(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_music_note),
+                    contentDescription = null,
+                    tint = ink,
+                    modifier = modifier.size(24.dp),
+                )
+        }
+        val showNavigation = navigation && rows > 1
+        // AOSP's buttons need 192dp. A narrower card, and play on its own, take A16's compact ones.
+        val compact = !showNavigation || maxWidth < 192.dp
+        val actionSize =
+            when {
+                maxWidth < 112.dp || maxHeight < 56.dp -> 28.dp
+                maxWidth < 160.dp || maxHeight < 144.dp -> 32.dp
+                else -> 36.dp
             }
-            if (rows == 1) {
-                Row(
-                    Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Title(Modifier.weight(1f).padding(start = 8.dp))
-                    if (showTransport) Play()
-                }
-            } else {
-                Column(
-                    Modifier.fillMaxSize().padding(12.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
+        @Composable
+        fun ContentScope.Play() {
+            if (compact)
+                PlayPauseAction(
+                    play,
+                    colors.primary,
+                    colors.onPrimary,
+                    { actionSize / 2 },
+                    buttonSize = DpSize(actionSize, actionSize),
+                    iconSize = if (actionSize < 32.dp) 18.dp else 20.dp,
+                )
+            else PlayPauseAction(play, colors.primary, colors.onPrimary, { 24.dp })
+        }
+        @Composable
+        fun ContentScope.Skip(action: MediaSecondaryActionViewModel) {
+            if (compact)
+                SecondaryAction(
+                    action,
+                    iconColor = ink,
+                    size = actionSize,
+                    iconPadding = (actionSize - 16.dp) / 2,
+                )
+            else SecondaryAction(action, iconColor = ink)
+        }
+        if (rows == 1) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(Modifier.padding(start = 8.dp))
+                Title(Modifier.weight(1f).padding(start = 8.dp))
+                if (showTransport) Play()
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AppIcon()
                     Title()
-                    if (showTransport)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (showNavigation)
-                                SecondaryAction(card.navigation.left, iconColor = ink)
-                            if (showTransport) Play()
-                            if (showNavigation)
-                                SecondaryAction(card.navigation.right, iconColor = ink)
-                        }
                 }
+                if (showTransport)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (showNavigation) Skip(previous)
+                        Play()
+                        if (showNavigation) Skip(next)
+                    }
             }
         }
     }
@@ -1789,6 +1855,8 @@ private fun ContentScope.PlayPauseAction(
     iconColor: Color,
     buttonCornerRadius: (isPlaying: Boolean) -> Dp,
     modifier: Modifier = Modifier,
+    buttonSize: DpSize = DpSize(width = 72.dp, height = 48.dp),
+    iconSize: Dp = 24.dp,
 ) {
     if (viewModel == null) return
 
@@ -1817,7 +1885,6 @@ private fun ContentScope.PlayPauseAction(
                 disabledContainerColor = nativeFace,
             )
         else ButtonDefaults.buttonColors(containerColor = buttonColor)
-    val buttonSize = DpSize(width = 72.dp, height = 48.dp)
     val cornerRadius: Dp by
         animateDpAsState(
             targetValue = buttonCornerRadius(viewModel.state != MediaSessionState.Paused),
@@ -1848,6 +1915,8 @@ private fun ContentScope.PlayPauseAction(
             },
             enabled = enabled,
             colors = buttonColors,
+            // The icon is centred at a fixed size; padding would only squeeze it on a small button.
+            contentPadding = PaddingValues(0.dp),
             shape = shape,
             modifier =
                 Modifier.size(buttonSize)
@@ -1875,12 +1944,12 @@ private fun ContentScope.PlayPauseAction(
                             painter = painter,
                             contentDescription = viewModel.icon?.contentDescription?.load(),
                             tint = ink,
-                            modifier = Modifier.size(24.dp).sysuiResTag(MediaRes.PLAY_PAUSE_BTN),
+                            modifier = Modifier.size(iconSize).sysuiResTag(MediaRes.PLAY_PAUSE_BTN),
                         )
                     }
                 }
                 is MediaSessionState.Buffering -> {
-                    CircularProgressIndicator(color = ink, modifier = Modifier.size(24.dp))
+                    CircularProgressIndicator(color = ink, modifier = Modifier.size(iconSize))
                 }
             }
         }
@@ -1900,10 +1969,18 @@ private fun ContentScope.SecondaryAction(
     resId: String = MediaRes.EMPTY_STRING,
     element: ElementKey? = null,
     iconColor: Color = LocalMediaInk.current,
+    size: Dp = 48.dp,
+    iconPadding: Dp = 13.dp,
 ) {
     if (viewModel !is MediaSecondaryActionViewModel.None && element != null) {
         Element(key = element, modifier = modifier) {
-            SecondaryActionContent(viewModel = viewModel, iconColor = iconColor, resId = resId)
+            SecondaryActionContent(
+                viewModel = viewModel,
+                iconColor = iconColor,
+                resId = resId,
+                size = size,
+                iconPadding = iconPadding,
+            )
         }
     } else {
         SecondaryActionContent(
@@ -1911,6 +1988,8 @@ private fun ContentScope.SecondaryAction(
             iconColor = iconColor,
             resId = resId,
             modifier = modifier,
+            size = size,
+            iconPadding = iconPadding,
         )
     }
 }
@@ -1922,8 +2001,10 @@ private fun SecondaryActionContent(
     iconColor: Color,
     resId: String,
     modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    iconPadding: Dp = 13.dp,
 ) {
-    val sharedModifier = modifier.size(48.dp).padding(13.dp)
+    val sharedModifier = modifier.size(size).padding(iconPadding)
     when (viewModel) {
         is MediaSecondaryActionViewModel.Action ->
             when (viewModel.icon) {
