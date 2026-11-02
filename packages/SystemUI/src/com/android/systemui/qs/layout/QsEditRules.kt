@@ -124,6 +124,19 @@ internal class QsEditRules(val host: QsHost, val controlColumns: Int, val tileCo
         )
     }
 
+    fun availableSpans(items: List<QsEditItem>, id: String): List<QsSpan> {
+        val item = items.firstOrNull { it.id == id } ?: return emptyList()
+        val range = spans(item)
+        return buildList {
+            for (row in range.min.rows..range.max.rows) {
+                for (column in range.min.columns..range.max.columns) {
+                    val span = QsSpan(column, row)
+                    if (span == item.item.span || resize(items, id, span) != null) add(span)
+                }
+            }
+        }
+    }
+
     fun resizable(item: QsEditItem): Boolean =
         item.section == QsGridSection.CONTROLS && spans(item).let { it.min != it.max }
 

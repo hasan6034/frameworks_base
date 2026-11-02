@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.LifecycleCoroutineScope
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.logging.UiEventLogger
@@ -222,6 +223,9 @@ constructor(
     var qqsHeight by mutableIntStateOf(1)
 
     var qsScrollHeight by mutableIntStateOf(0)
+
+    // The preview lays out at the real panel size before scaling its drawing.
+    var controlCentreViewport by mutableStateOf(IntSize.Zero)
 
     val heightDiff: Int
         get() = qsScrollHeight - qqsHeight + qqsBottomPadding

@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
@@ -76,12 +78,24 @@ fun ContentScope.ControlCentre(
 }
 
 @Composable
+internal fun ContentScope.ControlCentrePreview(
+    viewModel: QSFragmentComposeViewModel,
+    qqs: Boolean,
+    availableHeight: Dp,
+    preview: ControlCentrePreviewState,
+) {
+    val selection = viewModel.layoutSelection ?: return
+    ControlCentreContent(viewModel, selection, qqs, { false }, availableHeight, preview)
+}
+
+@Composable
 private fun ContentScope.ControlCentreContent(
     viewModel: QSFragmentComposeViewModel,
     selection: QsLayoutSelection,
     qqs: Boolean,
     listening: () -> Boolean,
     availableHeight: Dp = Dp.Infinity,
+    preview: ControlCentrePreviewState? = null,
 ) {
     val controller = viewModel.controlCentre
     val repository = controller.repository
@@ -98,10 +112,10 @@ private fun ContentScope.ControlCentreContent(
         remember(repository) { repository.presentation(QsLayoutMode.CONTROL_CENTRE) }
             .collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(selection, specs) {
-        if (specs.isNotEmpty()) repository.initialize(selection, specs, defaults)
+        if (preview == null && specs.isNotEmpty()) repository.initialize(selection, specs, defaults)
     }
     val saved = snapshot?.takeIf { it.userId == selection.userId } ?: return
-    val presentation = repository.resolve(saved, specs, defaults)
+    val presentation = preview?.presentation ?: repository.resolve(saved, specs, defaults)
     val host =
         when {
             viewModel.isInSplitShade -> QsHost.SPLIT_SHADE
@@ -138,7 +152,8 @@ private fun ContentScope.ControlCentreContent(
             )
             .filterNot { it.id in controlIds }
     val mediaViewModel: MediaViewModel? =
-        if (controls.any { it.id == QsControl.MEDIA.id }) {
+        if (preview != null) preview.media
+        else if (controls.any { it.id == QsControl.MEDIA.id }) {
             rememberViewModel("ControlCentre.media") {
                 viewModel.mediaViewModelFactory.create(
                     context,
@@ -146,7 +161,9 @@ private fun ContentScope.ControlCentreContent(
                 )
             }
         } else null
-    LaunchedEffect(mediaViewModel, listening) { mediaViewModel?.setVisibility(listening) }
+    LaunchedEffect(mediaViewModel, listening) {
+        if (preview == null) mediaViewModel?.setVisibility(listening)
+    }
     var expandedMedia by remember(host) { mutableStateOf(false) }
     BackHandler(enabled = expandedMedia && listening()) { expandedMedia = false }
     LaunchedEffect(listening(), mediaViewModel?.cards?.isEmpty()) {
@@ -159,6 +176,11 @@ private fun ContentScope.ControlCentreContent(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val side = maxWidth * QsLayoutPolicy.sideFraction(splitShade)
         val density = LocalDensity.current
+        if (preview == null && !qqs && availableHeight != Dp.Infinity) {
+            val viewport =
+                IntSize(constraints.maxWidth, with(density) { availableHeight.roundToPx() })
+            SideEffect { viewModel.controlCentreViewport = viewport }
+        }
         val contentWidth =
             with(density) { (constraints.maxWidth - 2 * side.roundToPx()).coerceAtLeast(0).toDp() }
         val tileCell = (contentWidth - spacing * (tileColumns - 1)) / tileColumns
@@ -194,7 +216,7 @@ private fun ContentScope.ControlCentreContent(
             modifier = Modifier.fillMaxWidth().padding(horizontal = side),
         ) {
             @Composable
-            fun ContentScope.Item(item: QsLayoutItem) {
+            fun ContentScope.LiveItem(item: QsLayoutItem) {
                 val tile = tileById[item.id]
                 if (tile != null) {
                     val bounce =
@@ -246,6 +268,18 @@ private fun ContentScope.ControlCentreContent(
                     }
                 }
             }
+            @Composable
+            fun ContentScope.Item(item: QsLayoutItem) {
+                if (preview == null) {
+                    LiveItem(item)
+                } else {
+                    val control = QsLayoutPolicy.control(item.id)
+                    val label =
+                        control?.let { controlCentreControlLabel(it) }
+                            ?: tileById[item.id]?.currentState?.label?.toString().orEmpty()
+                    ControlCentrePreviewItem(item.id, control, label, preview) { LiveItem(item) }
+                }
+            }
             if (pages.controls.isNotEmpty()) {
                 ControlPages(
                     pages.controls,
@@ -253,9 +287,10 @@ private fun ContentScope.ControlCentreContent(
                     pages.controlRowLimit,
                     listening,
                     tileById,
-                    viewModel::emitMotionEventForFalsingSwipeNested,
+                    if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
                     squareCells,
+                    preview = preview != null,
                 ) { item ->
                     Item(item)
                 }
@@ -276,10 +311,11 @@ private fun ContentScope.ControlCentreContent(
                     pages.tileRows,
                     listening,
                     tileById,
-                    viewModel::emitMotionEventForFalsingSwipeNested,
+                    if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
                     squareCells,
                     labels = labels,
+                    preview = preview != null,
                 ) { item ->
                     Item(item)
                 }
@@ -299,6 +335,7 @@ private fun ControlPages(
     spacing: Dp,
     squareCells: Boolean,
     labels: Boolean = false,
+    preview: Boolean = false,
     content: @Composable (QsLayoutItem) -> Unit,
 ) {
     val pager = rememberPagerState { pages.size }
@@ -306,7 +343,7 @@ private fun ControlPages(
         if (pager.currentPage >= pages.size) pager.scrollToPage(pages.lastIndex)
     }
     val currentTiles = pages.getOrNull(pager.currentPage).orEmpty().mapNotNull { tiles[it.id] }
-    TileListener(currentTiles, listening)
+    if (!preview) TileListener(currentTiles, listening)
     val falsing =
         remember(onSwipe) {
             object : NestedScrollConnection {

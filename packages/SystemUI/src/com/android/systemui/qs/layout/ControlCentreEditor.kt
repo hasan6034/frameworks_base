@@ -215,15 +215,12 @@ private fun ContentScope.EditorContent(
         }
     }
 
+    var showPreview by remember { mutableStateOf(false) }
+    // Keep pending native additions while switching between Arrange and Preview.
+    var added by remember { mutableStateOf(emptySet<String>()) }
     val scrollState = rememberScrollState()
     var viewportBounds by remember { mutableStateOf(Rect.Zero) }
-    Column(
-        modifier
-            .fillMaxSize()
-            .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
-            .verticalScroll(scrollState),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
@@ -276,38 +273,92 @@ private fun ContentScope.EditorContent(
                 )
             }
         }
-        Text(
-            stringResource(R.string.alpha_qs_reorder_education),
-            style = MaterialTheme.typography.bodyMedium,
-            color = colorResource(InternalR.color.alpha_role_sub),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        )
-        key(host, controlColumns, tileColumns) {
-            EditableGrid(
-                rules = remember { QsEditRules(host, controlColumns, tileColumns) },
-                presentation = presentation,
-                allTiles = allTiles,
-                editMode = editMode,
-                scrollState = scrollState,
-                viewportBounds = viewportBounds,
-                animateItemBounds = animateItemBounds,
-                sideBySide = landscape && !split,
-                preview = preview,
-                settings = {
-                    ControlCentreGridSettings(
-                        controlGrid,
-                        tileGrid,
-                        presentation,
-                        defaultColumns,
-                        screenWidth,
-                        write,
-                    )
-                },
-                onWrite = write,
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EditorButton(
+                stringResource(R.string.alpha_qs_arrange),
+                !showPreview,
+                { showPreview = false },
+                Modifier.weight(1f),
+                Role.Tab,
+            )
+            EditorButton(
+                stringResource(R.string.alpha_qs_preview),
+                showPreview,
+                { showPreview = true },
+                Modifier.weight(1f),
+                Role.Tab,
             )
         }
-        Spacer(Modifier.height(32.dp))
+        if (showPreview) {
+            key(host, controlColumns, tileColumns) {
+                ControlCentrePreviewEditor(
+                    viewModel,
+                    editQqs,
+                    presentation,
+                    allTiles,
+                    added,
+                    media,
+                    remember { QsEditRules(host, controlColumns, tileColumns) },
+                    modifier = Modifier.weight(1f),
+                    settings = {
+                        ControlCentreGridSettings(
+                            controlGrid,
+                            tileGrid,
+                            presentation,
+                            defaultColumns,
+                            screenWidth,
+                            write,
+                        )
+                    },
+                    onWrite = write,
+                )
+            }
+        } else {
+            Column(
+                Modifier.weight(1f)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
+                    .verticalScroll(scrollState)
+            ) {
+                Text(
+                    stringResource(R.string.alpha_qs_reorder_education),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorResource(InternalR.color.alpha_role_sub),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                )
+                key(host, controlColumns, tileColumns) {
+                    EditableGrid(
+                        rules = remember { QsEditRules(host, controlColumns, tileColumns) },
+                        presentation = presentation,
+                        allTiles = allTiles,
+                        added = added,
+                        onAdded = { added = added + it },
+                        editMode = editMode,
+                        scrollState = scrollState,
+                        viewportBounds = viewportBounds,
+                        animateItemBounds = animateItemBounds,
+                        sideBySide = landscape && !split,
+                        preview = preview,
+                        settings = {
+                            ControlCentreGridSettings(
+                                controlGrid,
+                                tileGrid,
+                                presentation,
+                                defaultColumns,
+                                screenWidth,
+                                write,
+                            )
+                        },
+                        onWrite = write,
+                    )
+                }
+                Spacer(Modifier.height(32.dp))
+            }
+        }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars))
     }
 }
@@ -317,6 +368,8 @@ private fun EditableGrid(
     rules: QsEditRules,
     presentation: QsPresentation,
     allTiles: List<EditTileViewModel>,
+    added: Set<String>,
+    onAdded: (String) -> Unit,
     editMode: EditModeViewModel,
     scrollState: ScrollState,
     viewportBounds: Rect,
@@ -327,8 +380,6 @@ private fun EditableGrid(
     onWrite: (Map<QsGridLayout, QsSavedGrid>) -> Unit,
 ) {
     val current = allTiles.filter { it.isCurrent }.map { it.tileSpec.spec }
-    // A tile added here takes a moment to reach the tile list, and must not blink out until then.
-    var added by remember { mutableStateOf(emptySet<String>()) }
     val source =
         remember(rules, presentation, current, added) {
             rules.items(presentation, (current + added).distinct())
@@ -390,7 +441,7 @@ private fun EditableGrid(
                     selectedId = null
                     val tile = tileById[id]
                     if (tile != null && !tile.isCurrent) {
-                        added = added + id
+                        onAdded(id)
                         editMode.addTile(tile.tileSpec)
                     }
                     state.updateItems(items)
@@ -667,7 +718,7 @@ private fun EditorTile(tile: EditTileViewModel, span: QsSpan, modifier: Modifier
 }
 
 @Composable
-private fun EditorButton(
+internal fun EditorButton(
     text: String,
     active: Boolean,
     onClick: () -> Unit,

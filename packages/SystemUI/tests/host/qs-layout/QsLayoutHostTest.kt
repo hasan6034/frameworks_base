@@ -487,9 +487,48 @@ private fun editorSizes() {
     expect(rules.resize(list, BRIGHTNESS, QsSpan(2, 2)) == null, "a slider has one width")
     expect(rules.resize(list, "wifi", QsSpan(3, 1)) == null, "a tile is not 3x1")
     expect(rules.resize(list, "nope", QsSpan(1, 1)) == null, "gone item")
+    expect(
+        rules.availableSpans(list, BRIGHTNESS) == listOf(QsSpan(1, 2), QsSpan(1, 3), QsSpan(1, 4)),
+        "inspector offers only vertical slider sizes",
+    )
+    expect(
+        rules.availableSpans(list, "wifi") == listOf(QsSpan(1, 1), QsSpan(2, 1)),
+        "inspector caps ordinary controls at 2x1",
+    )
+    expect(
+        rules.availableSpans(listOf(tile("cast")), "cast") == listOf(QsSpan(1, 1)),
+        "inspector keeps the tile grid 1x1",
+    )
+    expect(rules.availableSpans(list, "gone").isEmpty(), "no inspector for a removed item")
+    for (host in QsHost.entries) {
+        for (columns in 2..6) {
+            val inspectorRules = QsEditRules(host, columns, columns)
+            for (id in QsControl.entries.map { it.id } + "wifi") {
+                val initial = listOf(control(id, inspectorRules.pickerSpan(id)))
+                val before = initial.toList()
+                val offered = inspectorRules.availableSpans(initial, id)
+                for (rows in QsSpan.MIN_ROWS..QsSpan.MAX_ROWS) for (width in
+                    QsSpan.MIN_COLUMNS..QsSpan.MAX_COLUMNS) {
+                    val span = QsSpan(width, rows)
+                    expect(
+                        (span in offered) ==
+                            (span == initial.single().item.span ||
+                                inspectorRules.resize(initial, id, span) != null),
+                        "inspector agrees with the drag policy for $host/$columns/$id/$span",
+                    )
+                }
+                expect(initial == before, "inspecting cannot change a saved layout")
+            }
+        }
+    }
+
     val tall = (0 until 5).map { control("row$it", QsSpan(4, 1), 0, it + 1) }
     val crowded = tall + control(BRIGHTNESS, QsSpan(1, 2), 0, 0)
     expect(rules.resize(crowded, BRIGHTNESS, QsSpan(1, 3)) == null, "no room below is refused")
+    expect(
+        QsSpan(1, 3) !in rules.availableSpans(crowded, BRIGHTNESS),
+        "inspector hides a size that does not fit",
+    )
     // Five free cells, but none two rows tall until the two loose ones move out of the way.
     val scattered =
         listOf(
