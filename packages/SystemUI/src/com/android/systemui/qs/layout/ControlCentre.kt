@@ -360,8 +360,9 @@ private fun ControlPages(
                 verticalAlignment = Alignment.Top,
                 overscrollEffect = null,
             ) { page ->
-                ControlGrid(pages[page], columns, maxRows, cellHeight + labelHeight, spacing) { item
-                    ->
+                // A page it composed before the count fell is recomposed before the pager drops it.
+                val items = pages.getOrNull(page) ?: return@HorizontalPager
+                ControlGrid(items, columns, maxRows, cellHeight + labelHeight, spacing) { item ->
                     Column {
                         Box(Modifier.fillMaxWidth().weight(1f), propagateMinConstraints = true) {
                             content(item)
