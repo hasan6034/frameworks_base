@@ -408,7 +408,10 @@ constructor(
                 LaunchedEffect(Unit) { viewModel.onQSOpen() }
                 Element(
                     QuickSettings.rootElementKey,
-                    if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE)
+                    if (
+                        viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE &&
+                            !viewModel.isInSplitShade
+                    )
                         Modifier.controlCentreSceneMotion { viewModel.expansionState.progress }
                     else Modifier,
                 ) {
@@ -850,7 +853,8 @@ constructor(
 
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         val headerPadding =
-                            with(LocalDensity.current) { qqsPadding.toDp() } + qsExtraPadding
+                            if (controlCentre && viewModel.isInSplitShade) 4.dp
+                            else with(LocalDensity.current) { qqsPadding.toDp() } + qsExtraPadding
                         val controlCentreHeight =
                             with(LocalDensity.current) {
                                 (constraints.maxHeight -

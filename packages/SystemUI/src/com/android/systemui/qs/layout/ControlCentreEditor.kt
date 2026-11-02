@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -126,6 +128,7 @@ fun ContentScope.ControlCentreEditor(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ContentScope.EditorContent(
     viewModel: QSFragmentComposeViewModel,
@@ -221,11 +224,25 @@ private fun ContentScope.EditorContent(
     val scrollState = rememberScrollState()
     var viewportBounds by remember { mutableStateOf(Rect.Zero) }
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (landscape) {
+                EditorButton(
+                    stringResource(R.string.alpha_qs_arrange),
+                    !showPreview,
+                    { showPreview = false },
+                    role = Role.Tab,
+                )
+                EditorButton(
+                    stringResource(R.string.alpha_qs_preview),
+                    showPreview,
+                    { showPreview = true },
+                    role = Role.Tab,
+                )
+            }
             EditorButton(
                 stringResource(InternalR.string.reset),
                 active = false,
@@ -273,24 +290,26 @@ private fun ContentScope.EditorContent(
                 )
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            EditorButton(
-                stringResource(R.string.alpha_qs_arrange),
-                !showPreview,
-                { showPreview = false },
-                Modifier.weight(1f),
-                Role.Tab,
-            )
-            EditorButton(
-                stringResource(R.string.alpha_qs_preview),
-                showPreview,
-                { showPreview = true },
-                Modifier.weight(1f),
-                Role.Tab,
-            )
+        if (!landscape) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EditorButton(
+                    stringResource(R.string.alpha_qs_arrange),
+                    !showPreview,
+                    { showPreview = false },
+                    Modifier.weight(1f),
+                    Role.Tab,
+                )
+                EditorButton(
+                    stringResource(R.string.alpha_qs_preview),
+                    showPreview,
+                    { showPreview = true },
+                    Modifier.weight(1f),
+                    Role.Tab,
+                )
+            }
         }
         if (showPreview) {
             key(host, controlColumns, tileColumns) {
@@ -421,7 +440,7 @@ private fun EditableGrid(
         if (sideBySide) {
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 Box(Modifier.weight(1f)) { section(QsGridSection.CONTROLS, controlTitle) }

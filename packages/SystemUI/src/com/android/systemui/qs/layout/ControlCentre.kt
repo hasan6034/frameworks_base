@@ -71,6 +71,7 @@ fun ContentScope.ControlCentre(
     listening: () -> Boolean,
     availableHeight: Dp = Dp.Infinity,
 ) {
+    if (qqs && viewModel.isInSplitShade) return
     val selection = viewModel.layoutSelection ?: return
     key(selection.userId, selection.mode) {
         ControlCentreContent(viewModel, selection, qqs, listening, availableHeight)
@@ -173,6 +174,8 @@ private fun ContentScope.ControlCentreContent(
     val tileById = tiles.associateBy { it.spec.spec }
     val spacing = ControlCentreSpacing
     val splitShade = viewModel.isInSplitShade
+    // A16 halves the gap above the dots in the split shade.
+    val dotsGap = if (splitShade) spacing / 2 else spacing
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val side = maxWidth * QsLayoutPolicy.sideFraction(splitShade)
         val density = LocalDensity.current
@@ -208,7 +211,11 @@ private fun ContentScope.ControlCentreContent(
                 dotsPx = with(density) { 6.dp.roundToPx() },
                 availableHeightPx =
                     if (availableHeight == Dp.Infinity) Int.MAX_VALUE
-                    else with(density) { availableHeight.roundToPx().coerceAtLeast(0) },
+                    else
+                        qsViewportHeight(
+                            host,
+                            with(density) { availableHeight.roundToPx().coerceAtLeast(0) },
+                        ),
                 sharedRowLimit = if (host == QsHost.QS) null else 6,
             )
         Column(
@@ -289,6 +296,7 @@ private fun ContentScope.ControlCentreContent(
                     tileById,
                     if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
+                    dotsGap,
                     squareCells,
                     preview = preview != null,
                 ) { item ->
@@ -313,6 +321,7 @@ private fun ContentScope.ControlCentreContent(
                     tileById,
                     if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
+                    dotsGap,
                     squareCells,
                     labels = labels,
                     preview = preview != null,
@@ -333,6 +342,7 @@ private fun ControlPages(
     tiles: Map<String, TileViewModel>,
     onSwipe: () -> Unit,
     spacing: Dp,
+    dotsGap: Dp,
     squareCells: Boolean,
     labels: Boolean = false,
     preview: Boolean = false,
@@ -428,7 +438,7 @@ private fun ControlPages(
                     pagerState = pager,
                     activeColor = colorResource(InternalR.color.alpha_role_text),
                     nonActiveColor = colorResource(InternalR.color.alpha_role_sub),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = spacing),
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = dotsGap),
                     clickToCyclePages = true,
                 )
             }

@@ -11,6 +11,7 @@ private fun expect(condition: Boolean, message: String) {
 }
 
 fun main() {
+    landscapeHeader()
     spans()
     packing()
     sliderGestures()
@@ -840,4 +841,54 @@ private fun viewportPaging() {
     )
     val shared = qsViewportPages(controls, 4, tiles, 4, 5, 3, 242, 309, 45, 17, Int.MAX_VALUE, 6)
     expect(shared.tileRows == 2, "QQS and split retain their shared six-row ceiling")
+    // Ace 3 landscape: 5 columns, 192px cells, 259px labelled tile rows, 903px of height.
+    val landscape =
+        listOf(
+            QsLayoutItem("wifi", QsSpan(2, 1)),
+            QsLayoutItem("bt", QsSpan(2, 1)),
+            QsLayoutItem("brightness", QsSpan(1, 2)),
+            QsLayoutItem("media", QsSpan(2, 2)),
+            QsLayoutItem("volume", QsSpan(1, 2)),
+        )
+    fun pane(host: QsHost) =
+        qsViewportPages(
+            landscape,
+            5,
+            tiles,
+            5,
+            qsControlRows(host, true),
+            2,
+            192,
+            259,
+            45,
+            17,
+            qsViewportHeight(host, 903),
+            6,
+        )
+    val fittedPane = pane(QsHost.QS)
+    expect(
+        fittedPane.controls.size == 2 && fittedPane.tileRows == 1,
+        "a fitted pane splits the controls",
+    )
+    val splitPane = pane(QsHost.SPLIT_SHADE)
+    expect(splitPane.controls == listOf(landscape), "the split shade never pages fitting controls")
+    expect(splitPane.tileRows == 2, "the split shade keeps the saved tile rows and scrolls")
+    expect(qsViewportHeight(QsHost.QS, 903) == 903, "expanded portrait keeps its one-swipe fit")
+}
+
+private fun landscapeHeader() {
+    expect(qsLandscapeHeaderHeight(121, 2.8125f, 1f, true) == 90,
+        "landscape reclaims the side-cutout reservation")
+    expect(qsLandscapeHeaderHeight(121, 2.8125f, 1f, false) == 121,
+        "portrait keeps its full cutout reservation")
+    expect(qsLandscapeHeaderHeight(72, 2.8125f, 1f, true) == 72,
+        "a naturally short header does not grow")
+    expect(qsLandscapeHeaderHeight(121, 2.8125f, 2f, true) == 121,
+        "large text keeps the native header space")
+    for (normal in 24..240) for (scale in listOf(0.85f, 1f, 1.3f, 1.5f, 2f)) {
+        val compact = qsLandscapeHeaderHeight(normal, 2.8125f, scale, true)
+        expect(compact <= normal && compact > 0, "compact header stays within native bounds")
+        expect(qsLandscapeHeaderHeight(normal, 2.8125f, scale, false) == normal,
+            "portrait remains unchanged at every font scale")
+    }
 }

@@ -17,16 +17,33 @@
 package com.android.systemui.shade
 
 import android.content.Context
+import android.content.res.Configuration
 import com.android.internal.policy.SystemBarUtils
+import com.android.systemui.qs.layout.qsLandscapeHeaderHeight
 import com.android.systemui.res.R
 import javax.inject.Inject
 import kotlin.math.max
 
 class LargeScreenHeaderHelper @Inject constructor(@ShadeDisplayAware private val context: Context) {
 
-    fun getLargeScreenHeaderHeight(): Int = getLargeScreenHeaderHeight(context)
+    @JvmOverloads
+    fun getLargeScreenHeaderHeight(controlCentre: Boolean = false): Int {
+        val height = getLargeScreenHeaderHeight(context)
+        return if (controlCentre) controlCentreHeaderHeight(context, height) else height
+    }
 
     companion object {
+        /** A16's compact landscape row; large text still gets its scaled line height. */
+        fun controlCentreHeaderHeight(context: Context, height: Int): Int {
+            val resources = context.resources
+            return qsLandscapeHeaderHeight(
+                height,
+                resources.displayMetrics.density,
+                resources.configuration.fontScale,
+                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            )
+        }
+
         @JvmStatic
         fun getLargeScreenHeaderHeight(context: Context): Int {
             val defaultHeight =

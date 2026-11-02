@@ -12,6 +12,13 @@ internal data class QsViewportPages(
 internal fun qsGridHeight(rows: Int, rowPx: Int, gapPx: Int): Int =
     rowPx * rows + gapPx * (rows - 1).coerceAtLeast(0)
 
+/**
+ * Only the expanded portrait panel fits its height, so one swipe collapses it. As in A16, the split
+ * shade scrolls its controls and tiles together and pages only the tiles.
+ */
+internal fun qsViewportHeight(host: QsHost, availableHeightPx: Int): Int =
+    if (host == QsHost.QS) availableHeightPx else Int.MAX_VALUE
+
 /** Fit the presentation, not the saved layout. A legal tall control may still need scrolling. */
 internal fun qsViewportPages(
     controls: List<QsLayoutItem>,

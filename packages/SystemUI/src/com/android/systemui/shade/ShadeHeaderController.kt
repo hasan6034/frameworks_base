@@ -183,6 +183,11 @@ constructor(
     private var nextAlarmIntent: PendingIntent? = null
     private var layoutJob: Job? = null
 
+    val qsLayoutSelection
+        get() = qsLayoutRepository.selection
+
+    private var compactHeaderApplied = false
+
     /** Control centre insets its panel by a share of the width, and the header lines up with it. */
     private var controlCentre = false
         set(value) {
@@ -318,6 +323,7 @@ constructor(
     private val configurationControllerListener =
         object : ConfigurationController.ConfigurationListener {
             override fun onConfigChanged(newConfig: Configuration?) {
+                if (controlCentre || compactHeaderApplied) updateResources()
                 val inset = controlCentreInset
                 val left =
                     inset
@@ -698,6 +704,28 @@ constructor(
         val padding =
             controlCentreInset ?: resources.getDimensionPixelSize(R.dimen.qs_panel_padding)
         header.setPadding(padding, header.paddingTop, padding, header.paddingBottom)
+        val compact =
+            controlCentre &&
+                largeScreenActive &&
+                resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (compact || compactHeaderApplied) {
+            val normalHeight =
+                resources.getDimensionPixelSize(R.dimen.large_screen_shade_header_min_height)
+            val rowHeight =
+                if (compact)
+                    LargeScreenHeaderHelper.controlCentreHeaderHeight(header.context, normalHeight)
+                else normalHeight
+            header.minHeight = rowHeight
+            header.updateConstraints(LARGE_SCREEN_HEADER_CONSTRAINT) {
+                constrainHeight(R.id.privacy_container, rowHeight)
+                constrainHeight(
+                    R.id.shade_header_system_icons,
+                    if (compact) rowHeight
+                    else androidx.constraintlayout.widget.ConstraintSet.WRAP_CONTENT,
+                )
+            }
+            compactHeaderApplied = compact
+        }
         updateQQSPaddings()
         qsBatteryModeController.updateResources()
     }

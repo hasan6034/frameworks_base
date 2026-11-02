@@ -37,6 +37,7 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.navigationbar.NavigationModeController
 import com.android.systemui.plugins.qs.QS
 import com.android.systemui.plugins.qs.QSContainerController
+import com.android.systemui.qs.layout.QsLayoutMode
 import com.android.systemui.res.R
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
@@ -76,6 +77,7 @@ constructor(
 ) : ViewController<NotificationsQuickSettingsContainer>(view), QSContainerController {
 
     private var splitShadeEnabled = false
+    private var controlCentre = false
     private var isQSDetailShowing = false
     private var isQSCustomizing = false
 
@@ -126,6 +128,15 @@ constructor(
 
     override fun onInit() {
         mView.repeatWhenAttached {
+            lifecycleScope.launch {
+                shadeHeaderController.qsLayoutSelection.collect { selection ->
+                    val next = selection.mode == QsLayoutMode.CONTROL_CENTRE
+                    if (controlCentre != next) {
+                        controlCentre = next
+                        updateResources()
+                    }
+                }
+            }
             lifecycleScope.launch {
                 shadeInteractor.isQsExpanded.collect { _ -> mView.invalidate() }
             }
@@ -218,7 +229,7 @@ constructor(
     }
 
     private fun calculateLargeShadeHeaderHeight(): Int {
-        return largeScreenHeaderHelperLazy.get().getLargeScreenHeaderHeight()
+        return largeScreenHeaderHelperLazy.get().getLargeScreenHeaderHeight(controlCentre)
     }
 
     private fun calculateShadeHeaderHeight(): Int {
