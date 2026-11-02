@@ -31,8 +31,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,6 +41,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -58,6 +58,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -128,7 +129,6 @@ fun ContentScope.ControlCentreEditor(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ContentScope.EditorContent(
     viewModel: QSFragmentComposeViewModel,
@@ -218,31 +218,21 @@ private fun ContentScope.EditorContent(
         }
     }
 
-    var showPreview by remember { mutableStateOf(false) }
-    // Keep pending native additions while switching between Arrange and Preview.
+    // A tile added here takes a moment to reach the tile list, and must not blink out until then.
     var added by remember { mutableStateOf(emptySet<String>()) }
     val scrollState = rememberScrollState()
     var viewportBounds by remember { mutableStateOf(Rect.Zero) }
+    val controlLabels = QsControl.entries.associateWith { controlCentreControlLabel(it) }
+    val labelOf: (String) -> String = { id ->
+        QsLayoutPolicy.control(id)?.let(controlLabels::getValue)
+            ?: tileById[id]?.label?.text.orEmpty()
+    }
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        FlowRow(
+        Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (landscape) {
-                EditorButton(
-                    stringResource(R.string.alpha_qs_arrange),
-                    !showPreview,
-                    { showPreview = false },
-                    role = Role.Tab,
-                )
-                EditorButton(
-                    stringResource(R.string.alpha_qs_preview),
-                    showPreview,
-                    { showPreview = true },
-                    role = Role.Tab,
-                )
-            }
             EditorButton(
                 stringResource(InternalR.string.reset),
                 active = false,
@@ -290,52 +280,23 @@ private fun ContentScope.EditorContent(
                 )
             }
         }
-        if (!landscape) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                EditorButton(
-                    stringResource(R.string.alpha_qs_arrange),
-                    !showPreview,
-                    { showPreview = false },
-                    Modifier.weight(1f),
-                    Role.Tab,
-                )
-                EditorButton(
-                    stringResource(R.string.alpha_qs_preview),
-                    showPreview,
-                    { showPreview = true },
-                    Modifier.weight(1f),
-                    Role.Tab,
-                )
+        key(host, controlColumns, tileColumns) {
+            val rules = remember { QsEditRules(host, controlColumns, tileColumns) }
+            val current = allTiles.filter { it.isCurrent }.map { it.tileSpec.spec }
+            val source =
+                remember(rules, presentation, current, added) {
+                    rules.items(presentation, (current + added).distinct())
+                }
+            val state = remember { ControlCentreEditState(rules, source) }
+            var selectedId by remember { mutableStateOf<String?>(null) }
+            val known = remember(allTiles) { allTiles.mapTo(mutableSetOf()) { it.tileSpec.spec } }
+            val onSave = { write(rules.grids(presentation, state.items, known)) }
+            LaunchedEffect(source, state.draggedId, state.resizeInProgress) {
+                if (!state.dragInProgress && !state.resizeInProgress && !state.shows(source)) {
+                    state.updateItems(source)
+                    selectedId = selectedId?.takeIf { id -> source.any { it.id == id } }
+                }
             }
-        }
-        if (showPreview) {
-            key(host, controlColumns, tileColumns) {
-                ControlCentrePreviewEditor(
-                    viewModel,
-                    editQqs,
-                    presentation,
-                    allTiles,
-                    added,
-                    media,
-                    remember { QsEditRules(host, controlColumns, tileColumns) },
-                    modifier = Modifier.weight(1f),
-                    settings = {
-                        ControlCentreGridSettings(
-                            controlGrid,
-                            tileGrid,
-                            presentation,
-                            defaultColumns,
-                            screenWidth,
-                            write,
-                        )
-                    },
-                    onWrite = write,
-                )
-            }
-        } else {
             Column(
                 Modifier.weight(1f)
                     .fillMaxWidth()
@@ -349,33 +310,43 @@ private fun ContentScope.EditorContent(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                 )
-                key(host, controlColumns, tileColumns) {
-                    EditableGrid(
-                        rules = remember { QsEditRules(host, controlColumns, tileColumns) },
-                        presentation = presentation,
-                        allTiles = allTiles,
-                        added = added,
-                        onAdded = { added = added + it },
-                        editMode = editMode,
-                        scrollState = scrollState,
-                        viewportBounds = viewportBounds,
-                        animateItemBounds = animateItemBounds,
-                        sideBySide = landscape && !split,
-                        preview = preview,
-                        settings = {
-                            ControlCentreGridSettings(
-                                controlGrid,
-                                tileGrid,
-                                presentation,
-                                defaultColumns,
-                                screenWidth,
-                                write,
-                            )
-                        },
-                        onWrite = write,
-                    )
-                }
+                EditableGrid(
+                    state = state,
+                    selectedId = selectedId,
+                    onSelected = { selectedId = it },
+                    onSave = onSave,
+                    labelOf = labelOf,
+                    allTiles = allTiles,
+                    onAdded = { added = added + it },
+                    editMode = editMode,
+                    scrollState = scrollState,
+                    viewportBounds = viewportBounds,
+                    animateItemBounds = animateItemBounds,
+                    sideBySide = landscape && !split,
+                    preview = preview,
+                    settings = {
+                        ControlCentreGridSettings(
+                            controlGrid,
+                            tileGrid,
+                            presentation,
+                            defaultColumns,
+                            screenWidth,
+                            write,
+                        )
+                    },
+                )
                 Spacer(Modifier.height(32.dp))
+            }
+            // Below the grids, not over them: the selected item scrolls into view above it.
+            selectedId?.let(state::item)?.let { item ->
+                ControlCentreItemSheet(
+                    item,
+                    labelOf(item.id),
+                    state,
+                    onSave,
+                    onClose = { selectedId = null },
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars))
@@ -384,10 +355,12 @@ private fun ContentScope.EditorContent(
 
 @Composable
 private fun EditableGrid(
-    rules: QsEditRules,
-    presentation: QsPresentation,
+    state: ControlCentreEditState,
+    selectedId: String?,
+    onSelected: (String?) -> Unit,
+    onSave: () -> Unit,
+    labelOf: (String) -> String,
     allTiles: List<EditTileViewModel>,
-    added: Set<String>,
     onAdded: (String) -> Unit,
     editMode: EditModeViewModel,
     scrollState: ScrollState,
@@ -396,29 +369,9 @@ private fun EditableGrid(
     sideBySide: Boolean,
     preview: @Composable (String, QsSpan) -> Unit,
     settings: @Composable () -> Unit,
-    onWrite: (Map<QsGridLayout, QsSavedGrid>) -> Unit,
 ) {
-    val current = allTiles.filter { it.isCurrent }.map { it.tileSpec.spec }
-    val source =
-        remember(rules, presentation, current, added) {
-            rules.items(presentation, (current + added).distinct())
-        }
-    val state = remember { ControlCentreEditState(rules, source) }
-    var selectedId by remember { mutableStateOf<String?>(null) }
-    val known = remember(allTiles) { allTiles.mapTo(mutableSetOf()) { it.tileSpec.spec } }
-    val onSave = { onWrite(rules.grids(presentation, state.items, known)) }
-    LaunchedEffect(source, state.draggedId, state.resizeInProgress) {
-        if (!state.dragInProgress && !state.resizeInProgress && !state.shows(source)) {
-            state.updateItems(source)
-            selectedId = selectedId?.takeIf { id -> source.any { it.id == id } }
-        }
-    }
+    val rules = state.rules
     val tileById = remember(allTiles) { allTiles.associateBy { it.tileSpec.spec } }
-    val controlLabels = QsControl.entries.associateWith { controlCentreControlLabel(it) }
-    val labelOf: (String) -> String = { id ->
-        QsLayoutPolicy.control(id)?.let(controlLabels::getValue)
-            ?: tileById[id]?.label?.text.orEmpty()
-    }
 
     ControlCentreDragAutoScroll(state, scrollState, viewportBounds)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -429,7 +382,7 @@ private fun EditableGrid(
                 state,
                 animateItemBounds,
                 selectedId,
-                { selectedId = it },
+                onSelected,
                 onSave,
                 labelOf,
                 preview,
@@ -457,7 +410,7 @@ private fun EditableGrid(
             canAdd = { rules.add(state.items, it) != null },
             onAdd = { id ->
                 rules.add(state.items, id)?.let { items ->
-                    selectedId = null
+                    onSelected(null)
                     val tile = tileById[id]
                     if (tile != null && !tile.isCurrent) {
                         onAdded(id)
@@ -605,6 +558,16 @@ private fun EditorItem(
     val horizontalPadding = if (slider?.isVerticalSlider == true) sliderPadding else 0.dp
     val verticalPadding = if (slider?.isHorizontalSlider == true) sliderPadding else 0.dp
     var itemSize by remember(id) { mutableStateOf(IntSize.Zero) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val isSelected = selectedId == id
+    LaunchedEffect(isSelected) {
+        // A drag selects the item it starts on, and scrolls for itself.
+        if (isSelected && !state.dragInProgress) {
+            // Once the item's sheet has taken its space.
+            withFrameNanos {}
+            bringIntoView.bringIntoView()
+        }
+    }
     val haptics = LocalHapticFeedback.current
     val moveEarlier = stringResource(R.string.alpha_qs_move_earlier)
     val moveLater = stringResource(R.string.alpha_qs_move_later)
@@ -648,6 +611,7 @@ private fun EditorItem(
         }
     Box(
         Modifier.fillMaxSize()
+            .bringIntoViewRequester(bringIntoView)
             .pointerInput(selectedId, id) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -759,7 +723,7 @@ internal fun EditorButton(
             .clip(shape)
             .background(alphaSurfaceColor(face))
             .alphaStyleSurface(shape, face, ink, active)
-            .semantics { if (role == Role.Tab) selected = active }
+            .semantics { if (role == Role.Tab || role == Role.RadioButton) selected = active }
             .clickable(role = role, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 20.dp),

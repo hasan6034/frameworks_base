@@ -6,7 +6,7 @@
     <string name="alpha_qs_media_collapse">Collapse player</string>
     <string name="alpha_qs_auto_brightness">Automatic brightness</string>
     <string name="alpha_qs_volume_mute">Mute media</string>
-    <string name="alpha_qs_reorder_education">Touch and hold to change order</string>
+    <string name="alpha_qs_reorder_education">Tap an item to change it. Touch and hold to move it.</string>
     <string name="alpha_qs_top_quick_settings">Top quick settings</string>
     <string name="alpha_qs_full_quick_settings">Full quick settings</string>
     <string name="alpha_qs_controls">Controls</string>
@@ -35,14 +35,9 @@
     <string name="alpha_qs_reset_title">Reset Control centre?</string>
     <string name="alpha_qs_reset_message">Its controls, tiles and grid sizes go back to their defaults. Other layouts keep theirs.</string>
     <item type="id" name="alpha_qs_edit_button" />
-    <string name="alpha_qs_arrange">Arrange</string>
-    <string name="alpha_qs_preview">Preview</string>
-    <string name="alpha_qs_preview_hint">Tap a control to edit it. Swipe sideways to see more pages.</string>
-    <string name="alpha_qs_preview_select">Edit %1$s</string>
-    <string name="alpha_qs_preview_grid">Grid settings</string>
-    <string name="alpha_qs_preview_size">Size</string>
-    <string name="alpha_qs_preview_span">%1$d × %2$d</string>
-    <string name="alpha_qs_preview_move_controls">Move to Controls</string>
-    <string name="alpha_qs_preview_move_tiles">Move to Tiles</string>
-    <string name="alpha_qs_preview_remove">Remove</string>
+    <string name="alpha_qs_edit_size">Size</string>
+    <string name="alpha_qs_edit_span">%1$d × %2$d</string>
+    <string name="alpha_qs_edit_move_controls">Move to Controls</string>
+    <string name="alpha_qs_edit_move_tiles">Move to Tiles</string>
+    <string name="alpha_qs_edit_remove">Remove</string>
 </resources>
