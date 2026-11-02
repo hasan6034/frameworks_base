@@ -42,9 +42,11 @@ import com.android.systemui.demomode.DemoMode
 import com.android.systemui.demomode.DemoModeController
 import com.android.systemui.display.data.repository.displaySubcomponentPerDisplayRepository
 import com.android.systemui.dump.DumpManager
+import com.android.systemui.kosmos.testScope
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.qs.ChipVisibilityListener
 import com.android.systemui.qs.HeaderPrivacyIconsController
+import com.android.systemui.qs.layout.QsLayoutRepository
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeHeaderController.Companion.DEFAULT_CLOCK_INTENT
 import com.android.systemui.shade.ShadeHeaderController.Companion.LARGE_SCREEN_HEADER_CONSTRAINT
@@ -71,6 +73,7 @@ import com.android.systemui.util.mockito.capture
 import com.android.systemui.util.mockito.mock
 import com.google.common.truth.Truth.assertThat
 import dagger.Lazy
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -130,6 +133,7 @@ class ShadeHeaderControllerTest : SysuiTestCase() {
     @Mock private lateinit var nextAlarmController: NextAlarmController
     @Mock private lateinit var activityStarter: ActivityStarter
     @Mock private lateinit var mStatusOverlayHoverListenerFactory: StatusOverlayHoverListenerFactory
+    @Mock private lateinit var qsLayoutRepository: QsLayoutRepository
 
     @JvmField @Rule val mockitoRule = MockitoJUnit.rule()
     var viewVisibility = View.GONE
@@ -180,6 +184,7 @@ class ShadeHeaderControllerTest : SysuiTestCase() {
         whenever(variableDateViewControllerFactory.create(any()))
             .thenReturn(variableDateViewController)
         whenever(iconManagerFactory.create(any(), any())).thenReturn(iconManager)
+        whenever(qsLayoutRepository.selection).thenReturn(emptyFlow())
 
         setUpDefaultInsets()
         setUpMotionLayout(view)
@@ -204,6 +209,8 @@ class ShadeHeaderControllerTest : SysuiTestCase() {
                 nextAlarmController,
                 activityStarter,
                 mStatusOverlayHoverListenerFactory,
+                qsLayoutRepository,
+                kosmos.testScope,
             )
         whenever(view.isAttachedToWindow).thenReturn(true)
         shadeHeaderController.init()

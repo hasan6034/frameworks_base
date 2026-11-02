@@ -1,0 +1,443 @@
+/*
+ * Copyright 2025-2026 AxionOS
+ * Copyright (C) 2026 The AlphaDroid Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.qs.layout
+
+import androidx.annotation.PluralsRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.android.internal.R as InternalR
+import com.android.systemui.common.ui.compose.load
+import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
+import com.android.systemui.qs.shared.model.TileCategory
+import com.android.systemui.qs.shared.model.groupAndSort
+import com.android.systemui.res.R
+import com.android.systemui.volume.ui.compose.slider.Haptics
+import kotlin.math.roundToInt
+
+/** Takes pointer input away from what is beneath, without consuming it from what holds it. */
+internal fun Modifier.controlCentreInertInput(): Modifier =
+    pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+
+@Composable
+internal fun controlCentreControlLabel(control: QsControl): String =
+    stringResource(
+        when (control) {
+            QsControl.BRIGHTNESS -> R.string.alpha_qs_brightness_vertical
+            QsControl.BRIGHTNESS_HORIZONTAL -> R.string.alpha_qs_brightness_horizontal
+            QsControl.VOLUME -> R.string.alpha_qs_volume_vertical
+            QsControl.VOLUME_HORIZONTAL -> R.string.alpha_qs_volume_horizontal
+            QsControl.AUTO_BRIGHTNESS -> R.string.alpha_qs_auto_brightness
+            QsControl.VOLUME_MUTE -> R.string.alpha_qs_volume_mute
+            QsControl.RINGER -> R.string.alpha_qs_ringer
+            QsControl.MEDIA -> R.string.alpha_qs_media
+        }
+    )
+
+/** The corner of the editor's larger panels, from the shape layer. */
+@Composable
+internal fun controlCentrePanelShape(): RoundedCornerShape = RoundedCornerShape(panelCorner())
+
+@Composable
+private fun panelCorner(): Dp =
+    if (booleanResource(InternalR.bool.alpha_shape_native)) 28.dp
+    else dimensionResource(InternalR.dimen.alpha_shape_group)
+
+@Composable
+internal fun ControlCentrePicker(
+    allTiles: List<EditTileViewModel>,
+    rules: QsEditRules,
+    addedIds: Set<String>,
+    canAdd: (String) -> Boolean,
+    onAdd: (String) -> Unit,
+    preview: @Composable (String, QsSpan) -> Unit,
+    settings: @Composable () -> Unit,
+) {
+    val tileGroups = remember(allTiles) { groupAndSort(allTiles).entries.toList() }
+    val last = tileGroups.size + 1
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        PickerCard(cardShape(0, last), Modifier.padding(16.dp)) {
+            PickerHeader(stringResource(R.string.qs_edit_settings), R.drawable.ic_settings)
+            settings()
+        }
+        PickerCard(cardShape(1, last), Modifier.padding(16.dp)) {
+            PickerHeader(stringResource(R.string.alpha_qs_controls), TileCategory.UTILITIES.iconId)
+            PickerGrid(
+                PickerControls.map { it.id },
+                rules.controlColumns,
+                centerRows = true,
+                labelOf = { id -> controlCentreControlLabel(QsLayoutPolicy.control(id)!!) },
+                rules,
+                addedIds,
+                canAdd,
+                onAdd,
+                preview,
+            )
+        }
+        tileGroups.forEachIndexed { index, (category, tiles) ->
+            PickerCard(cardShape(index + 2, last), Modifier.padding(16.dp)) {
+                PickerHeader(category.label.load().orEmpty(), category.iconId)
+                val labels =
+                    remember(tiles) { tiles.associate { it.tileSpec.spec to it.label.text } }
+                PickerGrid(
+                    tiles.map { it.tileSpec.spec },
+                    rules.tileColumns,
+                    centerRows = false,
+                    labelOf = { labels[it].orEmpty() },
+                    rules,
+                    addedIds,
+                    canAdd,
+                    onAdd,
+                    preview,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun cardShape(index: Int, last: Int): Shape {
+    val corner = panelCorner()
+    val top = if (index == 0) corner else 0.dp
+    val bottom = if (index == last) corner else 0.dp
+    return RoundedCornerShape(top, top, bottom, bottom)
+}
+
+@Composable
+private fun PickerCard(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // A wash of the ink, which keeps its contrast with the tiles on any style's shade.
+    Column(
+        Modifier.fillMaxWidth()
+            .background(colorResource(InternalR.color.alpha_role_text).copy(alpha = .08f), shape)
+            .then(modifier),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun PickerHeader(title: String, iconId: Int) {
+    val ink = colorResource(InternalR.color.alpha_role_text)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(iconId), contentDescription = null, tint = ink)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
+    }
+}
+
+@Composable
+private fun PickerGrid(
+    ids: List<String>,
+    columns: Int,
+    centerRows: Boolean,
+    labelOf: @Composable (String) -> String,
+    rules: QsEditRules,
+    addedIds: Set<String>,
+    canAdd: (String) -> Boolean,
+    onAdd: (String) -> Unit,
+    preview: @Composable (String, QsSpan) -> Unit,
+) {
+    val rows = remember(ids, columns, rules) { qsPickerRows(ids, columns, rules::pickerSpan) }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cellWidth = (maxWidth - EditSpacing * (columns - 1)) / columns
+        val rowHeight = controlCentreCellHeight(cellWidth)
+        Column(verticalArrangement = Arrangement.spacedBy(EditSpacing)) {
+            rows.forEach { row ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(
+                            EditSpacing,
+                            if (centerRows) Alignment.CenterHorizontally else Alignment.Start,
+                        ),
+                ) {
+                    row.forEach { id ->
+                        val span = rules.pickerSpan(id)
+                        PickerCell(
+                            id,
+                            labelOf(id),
+                            span,
+                            cellWidth,
+                            rowHeight,
+                            id in addedIds,
+                            canAdd(id),
+                            onAdd,
+                            preview,
+                            Modifier.width(
+                                cellWidth * span.columns + EditSpacing * (span.columns - 1)
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerCell(
+    id: String,
+    label: String,
+    span: QsSpan,
+    cellWidth: Dp,
+    rowHeight: Dp,
+    added: Boolean,
+    canAdd: Boolean,
+    onAdd: (String) -> Unit,
+    preview: @Composable (String, QsSpan) -> Unit,
+    modifier: Modifier,
+) {
+    val addedDescription = stringResource(R.string.accessibility_qs_edit_tile_already_added)
+    val fullDescription =
+        stringResource(
+            if (QsLayoutPolicy.control(id) != null) R.string.alpha_qs_control_grid_full
+            else R.string.alpha_qs_tile_grid_full
+        )
+    val clickLabel = stringResource(R.string.accessibility_qs_edit_named_tile_add_action, label)
+    Column(
+        modifier
+            .graphicsLayer { alpha = if (added || !canAdd) .38f else 1f }
+            .semantics(mergeDescendants = true) {
+                if (added) stateDescription = addedDescription
+                else if (!canAdd) stateDescription = fullDescription
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
+    ) {
+        Box(Modifier.fillMaxWidth().height(rowHeight * span.rows + EditSpacing * (span.rows - 1))) {
+            Box(Modifier.fillMaxSize().clearAndSetSemantics {}) { preview(id, span) }
+            // A disabled add must not leave the slider beneath it live.
+            Spacer(Modifier.matchParentSize().controlCentreInertInput())
+            Box(
+                Modifier.fillMaxSize()
+                    .clip(controlCentreEditorShape(QsLayoutPolicy.control(id), cellWidth))
+                    .clickable(
+                        enabled = !added && canAdd,
+                        onClickLabel = clickLabel,
+                        role = Role.Button,
+                    ) {
+                        onAdd(id)
+                    }
+            )
+            AddBadge()
+        }
+        Text(
+            label,
+            color = colorResource(InternalR.color.alpha_role_text),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun BoxScope.AddBadge() {
+    Box(
+        Modifier.align(Alignment.TopEnd)
+            .size(BadgeSize)
+            .background(colorResource(InternalR.color.alpha_role_control), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Default.Add,
+            contentDescription = null,
+            tint = colorResource(InternalR.color.alpha_role_on_control),
+            modifier = Modifier.size(BadgeIconSize),
+        )
+    }
+}
+
+/** A16's settings card: how many columns each grid has, and the tiles' rows and labels. */
+@Composable
+internal fun ControlCentreGridSettings(
+    controlGrid: QsGridLayout,
+    tileGrid: QsGridLayout,
+    presentation: QsPresentation,
+    defaultColumns: Int,
+    screenWidthDp: Int,
+    onWrite: (Map<QsGridLayout, QsSavedGrid>) -> Unit,
+) {
+    fun write(grid: QsGridLayout, change: QsSavedGrid.() -> QsSavedGrid) {
+        onWrite(mapOf(grid to (presentation.grids[grid] ?: QsSavedGrid()).change()))
+    }
+    val ink = colorResource(InternalR.color.alpha_role_text)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (tileGrid.supportsTileLabels) {
+            val labels = QsLayoutPolicy.showLabels(presentation, tileGrid)
+            val onChange: (Boolean) -> Unit = { write(tileGrid) { copy(showLabels = it) } }
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!labels) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.alpha_qs_show_tile_labels),
+                    color = ink,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = labels,
+                    onCheckedChange = onChange,
+                    colors =
+                        SwitchDefaults.colors(
+                            checkedThumbColor =
+                                colorResource(InternalR.color.alpha_role_on_control),
+                            checkedTrackColor = colorResource(InternalR.color.alpha_role_control),
+                            uncheckedThumbColor = colorResource(InternalR.color.alpha_role_sub),
+                            uncheckedTrackColor = colorResource(InternalR.color.alpha_role_inset),
+                            uncheckedBorderColor = colorResource(InternalR.color.alpha_role_sub),
+                        ),
+                )
+            }
+        }
+        listOf(
+                controlGrid to R.string.alpha_qs_control_grid_columns,
+                tileGrid to R.string.alpha_qs_tile_grid_columns,
+            )
+            .forEach { (grid, title) ->
+                SizeSetting(
+                    stringResource(title),
+                    QsLayoutPolicy.columns(presentation, grid, defaultColumns, screenWidthDp),
+                    QsLayoutPolicy.columnRange(grid, defaultColumns, screenWidthDp),
+                    R.plurals.alpha_qs_column_count,
+                ) {
+                    write(grid) { copy(columns = it) }
+                }
+            }
+        SizeSetting(
+            stringResource(R.string.alpha_qs_tile_grid_rows),
+            QsLayoutPolicy.tileRows(presentation, tileGrid),
+            1..QS_TILE_MAX_ROWS,
+            R.plurals.alpha_qs_row_count,
+        ) {
+            write(tileGrid) { copy(rows = it) }
+        }
+    }
+}
+
+@Composable
+private fun SizeSetting(
+    title: String,
+    saved: Int,
+    range: IntRange,
+    @PluralsRes valueLabel: Int,
+    onChange: (Int) -> Unit,
+) {
+    var value by remember(saved, range) { mutableFloatStateOf(saved.toFloat()) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                color = colorResource(InternalR.color.alpha_role_text),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                value.roundToInt().coerceIn(range).let { pluralStringResource(valueLabel, it, it) },
+                color = colorResource(InternalR.color.alpha_role_text),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        ControlCentreSlider(
+            value = value,
+            range = range.first.toFloat()..range.last.toFloat(),
+            enabled = true,
+            vertical = false,
+            icon = { _, _ -> },
+            label = title,
+            onChange = { value = it },
+            onFinished = {
+                val size = it.roundToInt().coerceIn(range)
+                value = size.toFloat()
+                onChange(size)
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            haptics = Haptics.Disabled,
+            step = 1f,
+        )
+    }
+}
+
+// A16's order: the small ones first, then the tall ones that need a row of their own.
+private val PickerControls =
+    listOf(
+        QsControl.BRIGHTNESS_HORIZONTAL,
+        QsControl.VOLUME_HORIZONTAL,
+        QsControl.AUTO_BRIGHTNESS,
+        QsControl.VOLUME_MUTE,
+        QsControl.RINGER,
+        QsControl.BRIGHTNESS,
+        QsControl.VOLUME,
+        QsControl.MEDIA,
+    )

@@ -74,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -148,7 +149,12 @@ fun ContentScope.FooterActionsWithAnimatedVisibility(
 
 /** The Quick Settings footer actions row. */
 @Composable
-fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifier) {
+fun FooterActions(
+    viewModel: FooterActionsViewModel,
+    modifier: Modifier = Modifier,
+    edit: FooterActionsButtonViewModel? = null,
+    sidePadding: Dp? = null,
+) {
     val context = LocalContext.current
 
     // Collect alphas as soon as we are composed, even when not visible.
@@ -203,7 +209,7 @@ fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifi
             )
         }
 
-    val horizontalPadding = dimensionResource(R.dimen.qs_content_horizontal_padding)
+    val horizontalPadding = sidePadding ?: dimensionResource(R.dimen.qs_content_horizontal_padding)
     Row(
         modifier
             .fillMaxWidth()
@@ -258,6 +264,11 @@ fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifi
                 { userSwitcher },
                 useModifierBasedExpandable,
                 Modifier.sysuiResTag("multi_user_switch"),
+            )
+            IconButton(
+                { edit },
+                useModifierBasedExpandable,
+                Modifier.sysuiResTag("qs_edit_mode_button"),
             )
             IconButton(
                 { settings },
@@ -678,6 +689,7 @@ private fun buttonColorsForModel(footerAction: FooterActionsButtonViewModel): Bu
         when (footerAction) {
             is FooterActionsButtonViewModel.PowerActionViewModel ->
                 FooterActionsDefaults.activeButtonColors()
+            is FooterActionsButtonViewModel.EditActionViewModel,
             is FooterActionsButtonViewModel.SettingsActionViewModel ->
                 FooterActionsDefaults.inactiveButtonColors()
             is FooterActionsButtonViewModel.UserSwitcherViewModel ->

@@ -32,6 +32,10 @@ import com.android.systemui.media.remedia.ui.viewmodel.factory.mediaViewModelFac
 import com.android.systemui.qs.composefragment.dagger.usingMediaInComposeFragment
 import com.android.systemui.qs.footerActionsController
 import com.android.systemui.qs.footerActionsViewModelFactory
+import com.android.systemui.qs.layout.ControlCentreController
+import com.android.systemui.qs.layout.QsLayoutMode
+import com.android.systemui.qs.layout.QsLayoutRepository
+import com.android.systemui.qs.layout.QsLayoutSelection
 import com.android.systemui.qs.panels.domain.interactor.tileSquishinessInteractor
 import com.android.systemui.qs.panels.ui.viewmodel.inFirstPageViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.mediaInRowInLandscapeViewModelFactory
@@ -41,6 +45,19 @@ import com.android.systemui.shade.domain.interactor.shadeStatusBarComponentsInte
 import com.android.systemui.shade.largeScreenHeaderHelper
 import com.android.systemui.shade.transition.largeScreenShadeInterpolator
 import com.android.systemui.statusbar.sysuiStatusBarStateController
+import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.audioStreamSliderViewModelFactory
+import kotlinx.coroutines.flow.flowOf
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.`when`
+
+private val Kosmos.controlCentreForQsTest by
+    Kosmos.Fixture {
+        val repository = mock(QsLayoutRepository::class.java)
+        `when`(repository.selection).thenReturn(flowOf(QsLayoutSelection(0, QsLayoutMode.CURRENT)))
+        mock(ControlCentreController::class.java).also {
+            `when`(it.repository).thenReturn(repository)
+        }
+    }
 
 val Kosmos.qsFragmentComposeViewModelFactory by
     Kosmos.Fixture {
@@ -73,6 +90,8 @@ val Kosmos.qsFragmentComposeViewModelFactory by
                     mediaCarouselInteractor,
                     mediaViewModelFactory,
                     shadeStatusBarComponentsInteractor,
+                    controlCentreForQsTest,
+                    audioStreamSliderViewModelFactory,
                 )
             }
         }

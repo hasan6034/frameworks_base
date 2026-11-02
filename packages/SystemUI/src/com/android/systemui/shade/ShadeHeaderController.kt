@@ -52,6 +52,7 @@ import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.animation.ShadeInterpolation
 import com.android.systemui.battery.BatteryMeterView.MODE_ESTIMATE
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.demomode.DemoMode
 import com.android.systemui.demomode.DemoModeController
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
@@ -60,6 +61,9 @@ import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.qs.ChipVisibilityListener
 import com.android.systemui.qs.HeaderPrivacyIconsController
+import com.android.systemui.qs.layout.QsLayoutMode
+import com.android.systemui.qs.layout.QsLayoutPolicy
+import com.android.systemui.qs.layout.QsLayoutRepository
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeHeaderController.Companion.HEADER_TRANSITION_ID
 import com.android.systemui.shade.ShadeHeaderController.Companion.LARGE_SCREEN_HEADER_CONSTRAINT
@@ -89,7 +93,11 @@ import dagger.Lazy
 import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Named
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Controller for QS header.
@@ -122,6 +130,8 @@ constructor(
     private val nextAlarmController: NextAlarmController,
     private val activityStarter: ActivityStarter,
     private val statusOverlayHoverListenerFactory: StatusOverlayHoverListenerFactory,
+    private val qsLayoutRepository: QsLayoutRepository,
+    @Application private val applicationScope: CoroutineScope,
 ) : ViewController<View>(header), Dumpable {
 
     private val statusBarContentInsetsProvider
@@ -171,6 +181,25 @@ constructor(
     private var cutout: DisplayCutout? = null
     private var lastInsets: WindowInsets? = null
     private var nextAlarmIntent: PendingIntent? = null
+    private var layoutJob: Job? = null
+
+    /** Control centre insets its panel by a share of the width, and the header lines up with it. */
+    private var controlCentre = false
+        set(value) {
+            if (field == value) return
+            field = value
+            updateResources()
+            lastInsets?.let { updateConstraintsForInsets(header, it) }
+        }
+
+    private val controlCentreInset: Int?
+        get() =
+            if (controlCentre && !largeScreenActive) {
+                (resources.displayMetrics.widthPixels * QsLayoutPolicy.sideFraction(false))
+                    .roundToInt()
+            } else {
+                null
+            }
 
     private val showBatteryEstimate = MutableStateFlow(false)
 
@@ -215,6 +244,7 @@ constructor(
                 return
             }
             field = value
+            if (controlCentre) updateResources()
             onHeaderStateChanged()
         }
 
@@ -288,14 +318,16 @@ constructor(
     private val configurationControllerListener =
         object : ConfigurationController.ConfigurationListener {
             override fun onConfigChanged(newConfig: Configuration?) {
+                val inset = controlCentreInset
                 val left =
-                    header.resources.getDimensionPixelSize(
-                        R.dimen.large_screen_shade_header_left_padding
-                    )
+                    inset
+                        ?: header.resources.getDimensionPixelSize(
+                            R.dimen.large_screen_shade_header_left_padding
+                        )
                 header.setPadding(
                     left,
                     header.paddingTop,
-                    header.paddingRight,
+                    inset ?: header.paddingRight,
                     header.paddingBottom,
                 )
                 systemIconsHoverContainer.setPaddingRelative(
@@ -421,6 +453,12 @@ constructor(
         updateCarrierGroupPadding()
 
         header.setOnApplyWindowInsetsListener(insetListener)
+        layoutJob =
+            applicationScope.launch {
+                qsLayoutRepository.selection.collect {
+                    controlCentre = it.mode == QsLayoutMode.CONTROL_CENTRE
+                }
+            }
 
         clock.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val newPivot = if (v.isLayoutRtl) v.width.toFloat() else 0f
@@ -440,6 +478,8 @@ constructor(
     }
 
     override fun onViewDetached() {
+        layoutJob?.cancel()
+        layoutJob = null
         clock.setOnClickListener(null)
         privacyIconsController.chipVisibilityListener = null
         dumpManager.unregisterDumpable(this::class.java.simpleName)
@@ -655,7 +695,8 @@ constructor(
 
     private fun updateResources() {
         roundedCorners = resources.getDimensionPixelSize(R.dimen.rounded_corner_content_padding)
-        val padding = resources.getDimensionPixelSize(R.dimen.qs_panel_padding)
+        val padding =
+            controlCentreInset ?: resources.getDimensionPixelSize(R.dimen.qs_panel_padding)
         header.setPadding(padding, header.paddingTop, padding, header.paddingBottom)
         updateQQSPaddings()
         qsBatteryModeController.updateResources()

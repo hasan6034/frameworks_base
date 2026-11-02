@@ -141,6 +141,8 @@ constructor(
         uiEventByStream[audioStream]?.let { uiEventLogger.log(it) }
     }
 
+    fun isMuted(state: SliderState): Boolean = (state as? State)?.audioStreamModel?.isMuted == true
+
     override fun toggleMuted(state: SliderState) {
         val audioViewModel = state as? State
         audioViewModel ?: return

@@ -28,6 +28,7 @@ import android.os.Bundle
 import android.os.Trace
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -40,6 +41,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,6 +81,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -125,6 +128,7 @@ import com.android.systemui.dump.DumpManager
 import com.android.systemui.initOnBackPressedDispatcherOwner
 import com.android.systemui.keyboard.shortcut.ui.composable.InteractionsConfig
 import com.android.systemui.keyboard.shortcut.ui.composable.ProvideShortcutHelperIndication
+import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.lifecycle.setSnapshotBinding
 import com.android.systemui.log.table.TableLogBuffer
@@ -146,6 +150,13 @@ import com.android.systemui.qs.composefragment.ui.quickQuickSettingsToQuickSetti
 import com.android.systemui.qs.composefragment.ui.toEditMode
 import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel
 import com.android.systemui.qs.footer.ui.compose.FooterActions
+import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
+import com.android.systemui.qs.layout.ControlCentre
+import com.android.systemui.qs.layout.ControlCentreEditor
+import com.android.systemui.qs.layout.QsLayoutMode
+import com.android.systemui.qs.layout.QsLayoutPolicy
+import com.android.systemui.qs.layout.controlCentreSceneMotion
+import com.android.systemui.qs.layout.controlCentreToQuickSettings
 import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
 import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
@@ -331,7 +342,13 @@ constructor(
                 transitions =
                     transitions {
                         from(QuickQuickSettings, QuickSettings) {
-                            quickQuickSettingsToQuickSettings(viewModel::animateTilesExpansion::get)
+                            if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) {
+                                controlCentreToQuickSettings()
+                            } else {
+                                quickQuickSettingsToQuickSettings(
+                                    viewModel::animateTilesExpansion::get
+                                )
+                            }
                         }
                         to(SceneKeys.EditMode) {
                             spec = tween(durationMillis = EDIT_MODE_TIME_MILLIS)
@@ -389,7 +406,14 @@ constructor(
         ) {
             scene(QuickSettings, alwaysCompose = true) {
                 LaunchedEffect(Unit) { viewModel.onQSOpen() }
-                Element(QuickSettings.rootElementKey, Modifier) { QuickSettingsElement() }
+                Element(
+                    QuickSettings.rootElementKey,
+                    if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE)
+                        Modifier.controlCentreSceneMotion { viewModel.expansionState.progress }
+                    else Modifier,
+                ) {
+                    QuickSettingsElement()
+                }
             }
 
             scene(QuickQuickSettings, alwaysCompose = true) {
@@ -401,7 +425,9 @@ constructor(
 
             scene(SceneKeys.EditMode) {
                 Box(Modifier.fillMaxSize()) {
-                    Element(SceneKeys.EditMode.rootElementKey, Modifier) { EditModeElement() }
+                    Element(SceneKeys.EditMode.rootElementKey, Modifier) {
+                        EditModeElement(animateItemBounds = sceneState.isIdle(SceneKeys.EditMode))
+                    }
                     /*
                      * This provides the position of the bottom nav bar wrt to the root. As it's
                      * full screen (and the container view has the same bounds) this can be used to
@@ -637,7 +663,11 @@ constructor(
                 var lastQqsHeight = -1
                 var lastQqsMediaVisible: Boolean? = null
                 this@QSFragmentCompose.view?.setSnapshotBinding {
-                    scrollListener.value?.onQsPanelScrollChanged(scrollState.value)
+                    // Control centre scrolls its controls below a fixed shade header.
+                    scrollListener.value?.onQsPanelScrollChanged(
+                        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) 0
+                        else scrollState.value
+                    )
                     if (lastQqsMediaVisible != viewModel.qqsMediaVisible) {
                         lastQqsMediaVisible = viewModel.qqsMediaVisible
                         collapsedMediaVisibilityChangedListener.value?.accept(
@@ -776,14 +806,18 @@ constructor(
                                         id = R.string.accessibility_quick_settings_expand
                                     )
                                 )
-                                .padding(horizontal = qsHorizontalMargin())
+                                .padding(horizontal = contentMargin())
                     ) {
-                        QuickQuickSettingsLayout(
-                            brightness = BrightnessSlider,
-                            tiles = Tiles,
-                            media = Media,
-                            mediaInRow = viewModel.qqsMediaInRow,
-                        )
+                        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) {
+                            ControlCentre(viewModel, qqs = true, listening = isListening)
+                        } else {
+                            QuickQuickSettingsLayout(
+                                brightness = BrightnessSlider,
+                                tiles = Tiles,
+                                media = Media,
+                                mediaInRow = viewModel.qqsMediaInRow,
+                            )
+                        }
                     }
                 }
             }
@@ -795,6 +829,7 @@ constructor(
     private fun ContentScope.QuickSettingsElement(modifier: Modifier = Modifier) {
         val qqsPadding = viewModel.qqsHeaderHeight
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
+        val controlCentre = viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE
         Column(
             modifier =
                 modifier.collapseExpandSemanticAction(
@@ -813,105 +848,135 @@ constructor(
                             }
                     }
 
-                    Column(
-                        modifier =
-                            Modifier.fillMaxSize()
-                                .onPlaced { coordinates ->
-                                    val positionOnScreen = coordinates.positionOnScreen()
-                                    val left = positionOnScreen.x
-                                    val right = left + coordinates.size.width
-                                    val top = positionOnScreen.y
-                                    val bottom = top + coordinates.size.height
-                                    viewModel.applyNewQsScrollerBounds(
-                                        left = left,
-                                        top = top,
-                                        right = right,
-                                        bottom = bottom,
-                                    )
-                                }
-                                .offset {
-                                    IntOffset(
-                                        x = 0,
-                                        y = viewModel.qsScrollTranslationY.fastRoundToInt(),
-                                    )
-                                }
-                                .onSizeChanged { viewModel.qsScrollHeight = it.height }
-                                .verticalScroll(scrollState)
-                                .padding(bottom = 8.dp)
-                                .sysuiResTag(ResIdTags.qsScroll)
-                    ) {
-                        val containerViewModel = viewModel.containerViewModel
-                        Spacer(
-                            modifier = Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
-                        )
-                        val BrightnessSlider: @Composable () -> Unit = {
-                            Element(Elements.BrightnessSlider, modifier = modifier) {
-                                BrightnessSlider(viewModel, layoutState)
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val headerPadding =
+                            with(LocalDensity.current) { qqsPadding.toDp() } + qsExtraPadding
+                        val controlCentreHeight =
+                            with(LocalDensity.current) {
+                                (constraints.maxHeight -
+                                        headerPadding.roundToPx() -
+                                        8.dp.roundToPx())
+                                    .coerceAtLeast(0)
+                                    .toDp()
                             }
-                        }
-                        // When always compose is false, this will always be true, and
-                        // we'll be listening whenever this is composed. When always
-                        // compose is true, we look a the second condition and we'll
-                        // listen if QS is visible AND we are not fully collapsed.
-                        val isListening: () -> Boolean =
-                            remember(viewModel) {
-                                    derivedStateOf {
-                                        viewModel.isQsVisibleAndAnyShadeExpanded &&
-                                            viewModel.expansionState.progress >
-                                                QSFragmentComposeViewModel.QS_LISTENING_THRESHOLD &&
-                                            !viewModel.isEditing &&
-                                            !viewModel.isStackScrollerOverscrolling
+                        Column(
+                            modifier =
+                                Modifier.fillMaxSize()
+                                    .onPlaced { coordinates ->
+                                        val positionOnScreen = coordinates.positionOnScreen()
+                                        val left = positionOnScreen.x
+                                        val right = left + coordinates.size.width
+                                        val top = positionOnScreen.y
+                                        val bottom = top + coordinates.size.height
+                                        viewModel.applyNewQsScrollerBounds(
+                                            left = left,
+                                            top = top,
+                                            right = right,
+                                            bottom = bottom,
+                                        )
+                                    }
+                                    .offset {
+                                        IntOffset(
+                                            x = 0,
+                                            y = viewModel.qsScrollTranslationY.fastRoundToInt(),
+                                        )
+                                    }
+                                    .onSizeChanged { viewModel.qsScrollHeight = it.height }
+                                    .padding(top = if (controlCentre) headerPadding else 0.dp)
+                                    .verticalScroll(scrollState)
+                                    .padding(bottom = 8.dp)
+                                    .sysuiResTag(ResIdTags.qsScroll)
+                        ) {
+                            val containerViewModel = viewModel.containerViewModel
+                            if (!controlCentre) {
+                                Spacer(
+                                    modifier =
+                                        Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
+                                )
+                            }
+                            val BrightnessSlider: @Composable () -> Unit = {
+                                Element(Elements.BrightnessSlider, modifier = modifier) {
+                                    BrightnessSlider(viewModel, layoutState)
+                                }
+                            }
+                            // When always compose is false, this will always be true, and
+                            // we'll be listening whenever this is composed. When always
+                            // compose is true, we look a the second condition and we'll
+                            // listen if QS is visible AND we are not fully collapsed.
+                            val isListening: () -> Boolean =
+                                remember(viewModel) {
+                                        derivedStateOf {
+                                            viewModel.isQsVisibleAndAnyShadeExpanded &&
+                                                viewModel.expansionState.progress >
+                                                    QSFragmentComposeViewModel
+                                                        .QS_LISTENING_THRESHOLD &&
+                                                !viewModel.isEditing &&
+                                                !viewModel.isStackScrollerOverscrolling
+                                        }
+                                    }
+                                    .let { state -> { state.value } }
+                            val TileGrid =
+                                @Composable {
+                                    Box {
+                                        GridAnchor()
+
+                                        TileGrid(
+                                            viewModel = containerViewModel.tileGridViewModel,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            listening = isListening,
+                                        )
                                     }
                                 }
-                                .let { state -> { state.value } }
-                        val TileGrid =
-                            @Composable {
-                                Box {
-                                    GridAnchor()
-
-                                    TileGrid(
-                                        viewModel = containerViewModel.tileGridViewModel,
-                                        modifier = Modifier.fillMaxWidth(),
+                            val Media =
+                                @Composable {
+                                    if (viewModel.qsMediaVisible) {
+                                        MediaObject(
+                                            mediaHost = viewModel.qsMediaHost,
+                                            mediaViewModelFactory = viewModel.mediaViewModelFactory,
+                                            mediaPresentationStyle = MediaPresentationStyle.Default,
+                                            onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
+                                            behavior = viewModel.qsMediaUiBehavior,
+                                            visible = isListening,
+                                            location = Media.Location.QS,
+                                            expansion = { viewModel.expansionState.progress },
+                                        )
+                                    }
+                                }
+                            Box(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .sysuiResTag(ResIdTags.quickSettingsPanel)
+                                        .padding(
+                                            top =
+                                                if (controlCentre) 0.dp
+                                                else QuickSettingsShade.Dimensions.VerticalPadding,
+                                            start = contentMargin(),
+                                            end = contentMargin(),
+                                        )
+                            ) {
+                                if (
+                                    viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE
+                                ) {
+                                    ControlCentre(
+                                        viewModel,
+                                        qqs = false,
                                         listening = isListening,
+                                        availableHeight = controlCentreHeight,
+                                    )
+                                } else {
+                                    QuickSettingsLayout(
+                                        brightness =
+                                            if (viewModel.isBrightnessSliderVisible) {
+                                                BrightnessSlider
+                                            } else {
+                                                {}
+                                            },
+                                        tiles = TileGrid,
+                                        media = Media,
+                                        mediaInRow = viewModel.qsMediaInRow,
                                     )
                                 }
                             }
-                        val Media =
-                            @Composable {
-                                if (viewModel.qsMediaVisible) {
-                                    MediaObject(
-                                        mediaHost = viewModel.qsMediaHost,
-                                        mediaViewModelFactory = viewModel.mediaViewModelFactory,
-                                        mediaPresentationStyle = MediaPresentationStyle.Default,
-                                        onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
-                                        behavior = viewModel.qsMediaUiBehavior,
-                                        visible = isListening,
-                                        location = Media.Location.QS,
-                                        expansion = { viewModel.expansionState.progress },
-                                    )
-                                }
-                            }
-                        Box(
-                            modifier =
-                                Modifier.fillMaxWidth()
-                                    .sysuiResTag(ResIdTags.quickSettingsPanel)
-                                    .padding(
-                                        top = QuickSettingsShade.Dimensions.VerticalPadding,
-                                        start = qsHorizontalMargin(),
-                                        end = qsHorizontalMargin(),
-                                    )
-                        ) {
-                            QuickSettingsLayout(
-                                brightness =
-                                    if (viewModel.isBrightnessSliderVisible) {
-                                        BrightnessSlider
-                                    } else {
-                                        {}
-                                    },
-                                tiles = TileGrid,
-                                media = Media,
-                                mediaInRow = viewModel.qsMediaInRow,
-                            )
                         }
                     }
                 }
@@ -920,7 +985,22 @@ constructor(
                         Elements.FooterActions,
                         Modifier.sysuiResTag(ResIdTags.qsFooterActions),
                     ) {
-                        FooterActions(viewModel = viewModel.footerActionsViewModel)
+                        BoxWithConstraints {
+                            FooterActions(
+                                viewModel = viewModel.footerActionsViewModel,
+                                edit = controlCentreEditAction(),
+                                sidePadding =
+                                    if (
+                                        viewModel.layoutSelection?.mode ==
+                                            QsLayoutMode.CONTROL_CENTRE
+                                    ) {
+                                        maxWidth *
+                                            QsLayoutPolicy.sideFraction(viewModel.isInSplitShade)
+                                    } else {
+                                        null
+                                    },
+                            )
+                        }
                     }
                 }
             }
@@ -964,18 +1044,46 @@ constructor(
         }
     }
 
+    /** Control centre pads itself, by A16's share of the panel's width. */
     @Composable
-    private fun EditModeElement(modifier: Modifier = Modifier) {
+    private fun contentMargin(): Dp =
+        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) 0.dp
+        else qsHorizontalMargin()
+
+    /** Native keeps its pencil by the tile grid's dots. A16 keeps it with these buttons. */
+    @Composable
+    private fun controlCentreEditAction(): FooterActionsButtonViewModel? {
+        if (viewModel.layoutSelection?.mode != QsLayoutMode.CONTROL_CENTRE) return null
+        val context = LocalContext.current
+        val button =
+            rememberViewModel("ControlCentre.edit") { viewModel.controlCentre.editButton.create() }
+        if (!button.isEditButtonVisible) return null
+        return remember(context, button) {
+            FooterActionsButtonViewModel.EditActionViewModel(
+                ContextThemeWrapper(context, R.style.Theme_SystemUI_QuickSettings)
+            ) {
+                if (viewModel.isQsFullyExpanded) button.onButtonClick()
+            }
+        }
+    }
+
+    @Composable
+    private fun ContentScope.EditModeElement(
+        animateItemBounds: Boolean,
+        modifier: Modifier = Modifier,
+    ) {
         // No need for top padding, the Scaffold inside takes care of the correct insets
         val horizontalPadding = QuickSettingsShade.Dimensions.HorizontalPadding
-        EditMode(
-            viewModel = viewModel.containerViewModel.editModeViewModel,
-            modifier =
-                modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = { horizontalPadding.roundToPx() })
-                    .padding(top = { viewModel.qqsHeaderHeight }),
-        )
+        val padded =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = { horizontalPadding.roundToPx() })
+                .padding(top = { viewModel.qqsHeaderHeight })
+        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) {
+            ControlCentreEditor(viewModel, animateItemBounds, padded)
+        } else {
+            EditMode(viewModel = viewModel.containerViewModel.editModeViewModel, modifier = padded)
+        }
     }
 
     private fun Modifier.collapseExpandSemanticAction(label: String): Modifier {

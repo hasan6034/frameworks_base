@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -97,6 +99,7 @@ import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
+import com.android.systemui.qs.layout.ControlCentreWideTileContent
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
@@ -159,6 +162,10 @@ fun ContentScope.Tile(
     requestToggleTextFeedback: (TileSpec) -> Unit = {},
     detailsViewModel: DetailsViewModel?,
     enableRevealEffect: Boolean = false,
+    fillHeight: Boolean = false,
+    compactIconSize: Dp? = null,
+    tileShapeOverride: RoundedCornerShape? = null,
+    controlCentre: Boolean = false,
 ) {
     trace(tile.traceName) {
         val currentBounceableInfo by rememberUpdatedState(bounceableInfo)
@@ -180,14 +187,17 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
-        val colors = TileDefaults.getColorForState(uiState, iconOnly)
+        // Control centre's wide tile has no chip, so its face shows the state, as a small tile's.
+        val wholeFace = iconOnly || controlCentre
+        val colors = TileDefaults.getColorForState(uiState, wholeFace)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
             }
 
         // TODO(b/361789146): Draw the shapes instead of clipping
-        val tileShape by TileDefaults.animateTileShapeAsState(uiState)
+        val animatedTileShape by TileDefaults.animateTileShapeAsState(uiState)
+        val tileShape = tileShapeOverride ?: animatedTileShape
         val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
@@ -279,6 +289,7 @@ fun ContentScope.Tile(
                 // dual target tile. These don't toggle on main click.
                 val bounceContainer = uiState.isToggleable && (iconOnly || !isDualTarget)
                 TileContainer(
+                    fillHeight = fillHeight,
                     interactionSource = interactionSource.takeIf { bounceContainer },
                     onClick = onClick@{
                             if (!isClickable) return@onClick
@@ -323,7 +334,7 @@ fun ContentScope.Tile(
                             animatedColor,
                             colors.label,
                             active =
-                                uiState.visualState == STATE_ACTIVE && (iconOnly || !isDualTarget),
+                                uiState.visualState == STATE_ACTIVE && (wholeFace || !isDualTarget),
                             enabled = isClickable,
                         ),
                 ) {
@@ -332,6 +343,7 @@ fun ContentScope.Tile(
                         SmallTileContent(
                             iconProvider = iconProvider,
                             color = colors.icon,
+                            size = { compactIconSize ?: CommonTileDefaults.SmallTileIconSize },
                             modifier =
                                 Modifier.align(Alignment.Center).bounceScale {
                                     currentBounceableInfo.bounceable.iconBounceScale
@@ -347,24 +359,41 @@ fun ContentScope.Tile(
                                     tile.toggleClick()
                                 }
                                 .takeIf { isDualTarget }
-                        LargeTileContent(
-                            label = uiState.label,
-                            secondaryLabel = uiState.secondaryLabel,
-                            iconProvider = iconProvider,
-                            sideDrawable = uiState.sideDrawable,
-                            colors = colors,
-                            iconShape = iconShape,
-                            toggleClick = secondaryClick,
-                            onLongClick = longClick,
-                            accessibilityUiState = uiState.accessibilityUiState,
-                            squishiness = squishiness,
-                            isVisible = isVisible,
-                            textScale = { currentBounceableInfo.bounceable.textBounceScale },
-                            modifier =
-                                Modifier.largeTilePadding(
-                                    isDualTarget = uiState.handlesSettingsClick
-                                ),
-                        )
+                        if (controlCentre) {
+                            ControlCentreWideTileContent(
+                                label = uiState.label,
+                                secondaryLabel = uiState.secondaryLabel,
+                                iconProvider = iconProvider,
+                                colors = colors,
+                                state = uiState.visualState,
+                                focusCorner = iconShape.topEnd,
+                                toggleClick = secondaryClick,
+                                onLongClick = longClick,
+                                accessibilityUiState = uiState.accessibilityUiState,
+                                isVisible = isVisible,
+                                textScale = { currentBounceableInfo.bounceable.textBounceScale },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            LargeTileContent(
+                                label = uiState.label,
+                                secondaryLabel = uiState.secondaryLabel,
+                                iconProvider = iconProvider,
+                                sideDrawable = uiState.sideDrawable,
+                                colors = colors,
+                                iconShape = iconShape,
+                                toggleClick = secondaryClick,
+                                onLongClick = longClick,
+                                accessibilityUiState = uiState.accessibilityUiState,
+                                squishiness = squishiness,
+                                isVisible = isVisible,
+                                textScale = { currentBounceableInfo.bounceable.textBounceScale },
+                                modifier =
+                                    Modifier.largeTilePadding(
+                                        isDualTarget = uiState.handlesSettingsClick
+                                    ),
+                            )
+                        }
                     }
                 }
             }
@@ -406,12 +435,13 @@ fun TileContainer(
     isDualTarget: Boolean,
     interactionSource: MutableInteractionSource?,
     modifier: Modifier = Modifier,
+    fillHeight: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier =
             modifier
-                .height(TileHeight)
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier.height(TileHeight))
                 .fillMaxWidth()
                 .tileCombinedClickable(
                     onClick = onClick ?: {},
@@ -542,6 +572,11 @@ fun Modifier.tileCombinedClickable(
             Modifier.semantics { contentDescription = accessibilityUiState.contentDescription }
         }
 }
+
+/** What an inactive tile is painted with, for a tile drawn by something else. */
+@Composable
+@ReadOnlyComposable
+fun inactiveStaticTileColors(): TileColors = TileDefaults.inactiveTileColors()
 
 data class TileColors(
     val background: Color,

@@ -17,6 +17,7 @@
 package com.android.systemui.qs.composefragment.viewmodel
 
 import android.content.res.Resources
+import android.media.AudioManager
 import androidx.annotation.FloatRange
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.derivedStateOf
@@ -30,6 +31,7 @@ import androidx.lifecycle.LifecycleCoroutineScope
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.logging.UiEventLogger
 import com.android.keyguard.BouncerPanelExpansionCalculator
+import com.android.settingslib.volume.shared.model.AudioStream
 import com.android.systemui.Dumpable
 import com.android.systemui.animation.ShadeInterpolation
 import com.android.systemui.classifier.Classifier
@@ -58,6 +60,7 @@ import com.android.systemui.qs.QSEvent
 import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeLog
 import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeModule
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsViewModel
+import com.android.systemui.qs.layout.ControlCentreController
 import com.android.systemui.qs.panels.domain.interactor.TileSquishinessInteractor
 import com.android.systemui.qs.panels.ui.viewmodel.InFirstPageViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.MediaInRowInLandscapeViewModel
@@ -78,6 +81,7 @@ import com.android.systemui.util.kotlin.emitOnStart
 import com.android.systemui.util.printSection
 import com.android.systemui.util.println
 import com.android.systemui.utils.coroutines.flow.conflatedCallbackFlow
+import com.android.systemui.volume.panel.component.volume.slider.ui.viewmodel.AudioStreamSliderViewModel
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -119,6 +123,8 @@ constructor(
     private val mediaCarouselInteractor: MediaCarouselInteractor,
     val mediaViewModelFactory: MediaViewModel.Factory,
     shadeStatusBarComponentsInteractor: ShadeStatusBarComponentsInteractor,
+    val controlCentre: ControlCentreController,
+    controlCentreVolumeFactory: AudioStreamSliderViewModel.Factory,
 ) : Dumpable, ExclusiveActivatable() {
 
     val containerViewModel = containerViewModelFactory.create(supportsBrightnessMirroring = true)
@@ -142,6 +148,22 @@ constructor(
         mediaInRowInLandscapeViewModelFactory.create(LOCATION_QS, qsMediaUiBehavior)
 
     private val hydrator = Hydrator("QSFragmentComposeViewModel.hydrator", tableLogBuffer)
+
+    val layoutSelection by
+        hydrator.hydratedStateOf(
+            traceName = "qsLayoutSelection",
+            initialValue = null,
+            source = controlCentre.repository.selection,
+        )
+
+    val controlCentreVolume by lazy {
+        controlCentreVolumeFactory.create(
+            AudioStreamSliderViewModel.FactoryAudioStreamWrapper(
+                AudioStream(AudioManager.STREAM_MUSIC)
+            ),
+            lifecycleScope,
+        )
+    }
 
     val footerActionsViewModel =
         footerActionsViewModelFactory.create(lifecycleScope).also {

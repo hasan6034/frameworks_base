@@ -236,6 +236,133 @@ fun Media(
     )
 }
 
+/** A span-sized entry into the existing player, with the same session and route owner. */
+@Composable
+fun ContentScope.ControlCentreMedia(
+    viewModel: MediaViewModel,
+    rows: Int,
+    expanded: Boolean,
+    showTransport: Boolean = true,
+    modifier: Modifier = Modifier,
+    onExpand: () -> Unit,
+) {
+    if (expanded) {
+        Column(modifier) {
+            androidx.compose.material3.TextButton(onClick = onExpand) {
+                Text(
+                    androidx.compose.ui.res.stringResource(R.string.alpha_qs_media_collapse),
+                    color = colorResource(InternalR.color.alpha_role_text),
+                )
+            }
+            CardCarousel(
+                viewModel,
+                MediaPresentationStyle.Default,
+                MediaUiBehavior(isCarouselDismissible = false),
+                onDismissed = {},
+                modifier = Modifier.fillMaxWidth(),
+                mediaSquishiness = { 1f },
+                expansion = { 1f },
+            )
+        }
+        return
+    }
+    val card = viewModel.cards.getOrNull(viewModel.currentIndex)
+    val artwork = card?.background != null
+    // With nothing to draw its colors from, this card follows the palette under every style.
+    val colors =
+        rememberAnimatedColorScheme(
+            card?.colorScheme,
+            artwork,
+            styled = alphaMediaEnabled() || !artwork,
+        )
+    val ink = if (artwork) Color.White else colorResource(InternalR.color.alpha_role_text)
+    val expandLabel =
+        androidx.compose.ui.res.stringResource(
+            if (showTransport) R.string.alpha_qs_media_expand else R.string.alpha_qs_media_collapse
+        )
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier
+            .clip(alphaMediaShape(RoundedCornerShape(32.dp)))
+            .combinedClickable(
+                enabled = card != null,
+                onClickLabel = expandLabel,
+                onClick = onExpand,
+                onLongClick = {
+                    if (card != null) {
+                        card.onLongClick()
+                        onExpand()
+                    }
+                },
+            )
+    ) {
+        CompositionLocalProvider(LocalMediaInk provides ink) {
+            CardBackground(card?.background, colors, Modifier.fillMaxSize())
+        }
+        if (card == null) {
+            Text(
+                androidx.compose.ui.res.stringResource(R.string.alpha_qs_media_empty),
+                color = ink,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+            )
+        } else {
+            @Composable
+            fun Title(modifier: Modifier = Modifier) {
+                Column(modifier) {
+                    Text(
+                        card.title,
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (rows > 1)
+                        Text(
+                            card.subtitle,
+                            color = ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                }
+            }
+            val showNavigation = maxWidth >= 192.dp
+            @Composable
+            fun ContentScope.Play() {
+                PlayPauseAction(card.playPauseAction, colors.primary, colors.onPrimary, { 24.dp })
+            }
+            if (rows == 1) {
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Title(Modifier.weight(1f).padding(start = 8.dp))
+                    if (showTransport) Play()
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Title()
+                    if (showTransport)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (showNavigation)
+                                SecondaryAction(card.navigation.left, iconColor = ink)
+                            if (showTransport) Play()
+                            if (showNavigation)
+                                SecondaryAction(card.navigation.right, iconColor = ink)
+                        }
+                }
+            }
+        }
+    }
+}
+
 /**
  * Renders a media controls carousel of cards.
  *
@@ -559,8 +686,8 @@ private fun Card(
 private fun rememberAnimatedColorScheme(
     colorScheme: MediaColorScheme?,
     hasArtwork: Boolean,
+    styled: Boolean = alphaMediaEnabled(),
 ): AnimatedColorScheme {
-    val styled = alphaMediaEnabled()
     val primaryColor =
         if (styled) colorResource(InternalR.color.alpha_role_control)
         else colorScheme?.primary ?: MaterialTheme.colorScheme.primaryFixed
