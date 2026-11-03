@@ -19,7 +19,6 @@ package com.android.systemui.qs.layout
 
 import android.content.res.Configuration
 import android.service.quicksettings.Tile.STATE_INACTIVE
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,6 +112,62 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.phone.SystemUIDialog
 import com.android.systemui.statusbar.phone.create
 
+/** Shared with Current so every layout can be selected without leaving the editor. */
+@Composable
+fun QsLayoutSelector(viewModel: QSFragmentComposeViewModel, modifier: Modifier = Modifier) {
+    val selection = viewModel.layoutSelection ?: return
+    var picker by remember { mutableStateOf<SystemUIDialog?>(null) }
+    DisposableEffect(selection.userId) { onDispose { picker?.dismiss() } }
+    EditorButton(
+        stringResource(
+            R.string.alpha_qs_layout_choice,
+            stringResource(layoutLabel(selection.mode)),
+        ),
+        false,
+        {
+            picker?.dismiss()
+            val controller = viewModel.controlCentre
+            picker =
+                controller.dialogs
+                    .create(context = controller.dialogContext.context) { dialog ->
+                        AlertDialogContent(
+                            title = { Text(stringResource(R.string.alpha_qs_layout)) },
+                            content = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    QsLayoutMode.entries.forEach { mode ->
+                                        EditorButton(
+                                            stringResource(layoutLabel(mode)),
+                                            selection.mode == mode,
+                                            {
+                                                controller.repository.select(selection, mode)
+                                                dialog.dismiss()
+                                            },
+                                            Modifier.fillMaxWidth(),
+                                            Role.RadioButton,
+                                        )
+                                    }
+                                }
+                            },
+                            positiveButton = {
+                                PlatformTextButton(onClick = { dialog.dismiss() }) {
+                                    Text(stringResource(android.R.string.cancel))
+                                }
+                            },
+                        )
+                    }
+                    .also { it.show() }
+        },
+        modifier,
+    )
+}
+
+private fun layoutLabel(mode: QsLayoutMode): Int =
+    when (mode) {
+        QsLayoutMode.CURRENT -> R.string.alpha_qs_layout_current
+        QsLayoutMode.CONTROL_CENTRE -> R.string.alpha_qs_layout_control_centre
+        QsLayoutMode.CLASSIC -> R.string.alpha_qs_layout_classic
+    }
+
 /** A16's editor, in place of the native one while Control centre or Classic is the layout. */
 @Composable
 fun ContentScope.ControlCentreEditor(
@@ -120,9 +175,6 @@ fun ContentScope.ControlCentreEditor(
     animateItemBounds: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val editMode = viewModel.containerViewModel.editModeViewModel
-    BackHandler { editMode.stopEditing() }
-    DisposableEffect(Unit) { onDispose { editMode.stopEditing() } }
     val selection = viewModel.layoutSelection ?: return
     key(selection.userId, selection.mode) {
         EditorContent(viewModel, selection, animateItemBounds, modifier)
@@ -165,6 +217,7 @@ private fun ContentScope.EditorContent(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val split = viewModel.isInSplitShade
     val showTabs = !landscape && !split
+    var showPreview by remember { mutableStateOf(true) }
     var editQqs by remember { mutableStateOf(false) }
     LaunchedEffect(showTabs) { if (!showTabs) editQqs = false }
     val host =
@@ -243,6 +296,7 @@ private fun ContentScope.EditorContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            QsLayoutSelector(viewModel, Modifier.weight(1f))
             EditorButton(
                 stringResource(InternalR.string.reset),
                 active = false,
@@ -292,6 +346,25 @@ private fun ContentScope.EditorContent(
                 )
             }
         }
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            EditorButton(
+                stringResource(R.string.alpha_qs_preview),
+                showPreview,
+                { showPreview = true },
+                Modifier.weight(1f),
+                Role.Tab,
+            )
+            EditorButton(
+                stringResource(R.string.alpha_qs_arrange),
+                !showPreview,
+                { showPreview = false },
+                Modifier.weight(1f),
+                Role.Tab,
+            )
+        }
         key(host, controlColumns, tileColumns) {
             val rules = remember { QsEditRules(host, controlColumns, tileColumns, mode) }
             val current = allTiles.filter { it.isCurrent }.map { it.tileSpec.spec }
@@ -309,34 +382,30 @@ private fun ContentScope.EditorContent(
                     selectedId = selectedId?.takeIf { id -> source.any { it.id == id } }
                 }
             }
-            Column(
-                Modifier.weight(1f)
-                    .fillMaxWidth()
-                    .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
-                    .verticalScroll(scrollState)
-            ) {
-                Text(
-                    stringResource(R.string.alpha_qs_reorder_education),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorResource(InternalR.color.alpha_role_sub),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                )
-                EditableGrid(
-                    state = state,
-                    selectedId = selectedId,
-                    onSelected = { selectedId = it },
-                    onSave = onSave,
-                    labelOf = labelOf,
-                    allTiles = allTiles,
-                    onAdded = { added = added + it },
-                    editMode = editMode,
-                    scrollState = scrollState,
-                    viewportBounds = viewportBounds,
-                    animateItemBounds = animateItemBounds,
-                    sideBySide = landscape && !split,
-                    preview = preview,
-                    settings = {
+            @Composable
+            fun ItemSettings() {
+                selectedId?.let(state::item)?.let { item ->
+                    ControlCentreItemSheet(
+                        item,
+                        labelOf(item.id),
+                        state,
+                        onSave,
+                        options = presentation.options[item.id] ?: QsControlOptions(),
+                        onOptions = { writeOptions(item.id, it) },
+                        onClose = { selectedId = null },
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+            if (showPreview) {
+                ControlCentrePreviewPage(
+                    viewModel,
+                    editQqs,
+                    ControlCentrePreviewState(presentation, media, selectedId) { selectedId = it },
+                    Modifier.weight(1f),
+                ) {
+                    if (selectedId?.let(state::item) != null) ItemSettings()
+                    else
                         ControlCentreGridSettings(
                             controlGrid.takeIf { mode == QsLayoutMode.CONTROL_CENTRE },
                             tileGrid,
@@ -346,23 +415,51 @@ private fun ContentScope.EditorContent(
                             mode,
                             write,
                         )
-                    },
-                )
-                Spacer(Modifier.height(32.dp))
+                }
+            } else {
+                Column(
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .onGloballyPositioned { viewportBounds = it.boundsInRoot() }
+                        .verticalScroll(scrollState)
+                ) {
+                    Text(
+                        stringResource(R.string.alpha_qs_reorder_education),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorResource(InternalR.color.alpha_role_sub),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    )
+                    EditableGrid(
+                        state = state,
+                        selectedId = selectedId,
+                        onSelected = { selectedId = it },
+                        onSave = onSave,
+                        labelOf = labelOf,
+                        allTiles = allTiles,
+                        onAdded = { added = added + it },
+                        editMode = editMode,
+                        scrollState = scrollState,
+                        viewportBounds = viewportBounds,
+                        animateItemBounds = animateItemBounds,
+                        sideBySide = landscape && !split,
+                        preview = preview,
+                        settings = {
+                            ControlCentreGridSettings(
+                                controlGrid.takeIf { mode == QsLayoutMode.CONTROL_CENTRE },
+                                tileGrid,
+                                presentation,
+                                defaultColumns,
+                                screenWidth,
+                                mode,
+                                write,
+                            )
+                        },
+                    )
+                    Spacer(Modifier.height(32.dp))
+                }
             }
-            // Below the grids, not over them: the selected item scrolls into view above it.
-            selectedId?.let(state::item)?.let { item ->
-                ControlCentreItemSheet(
-                    item,
-                    labelOf(item.id),
-                    state,
-                    onSave,
-                    options = presentation.options[item.id] ?: QsControlOptions(),
-                    onOptions = { writeOptions(item.id, it) },
-                    onClose = { selectedId = null },
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+            if (!showPreview) ItemSettings()
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.systemBars))
     }

@@ -157,6 +157,9 @@ constructor(
             source = controlCentre.repository.selection,
         )
 
+    /** The live panel's bounds; the editor scales the result, not the layout's constraints. */
+    var controlCentreViewport by mutableStateOf(androidx.compose.ui.unit.IntSize.Zero)
+
     /** Control centre and Classic draw the panel and its editor themselves. */
     val isAlphaLayout: Boolean
         get() = layoutSelection?.mode.let { it != null && it != QsLayoutMode.CURRENT }

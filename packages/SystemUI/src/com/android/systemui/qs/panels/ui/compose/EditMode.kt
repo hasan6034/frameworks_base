@@ -26,13 +26,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
 
 @Composable
-fun EditMode(viewModel: EditModeViewModel, modifier: Modifier = Modifier) {
+fun EditMode(
+    viewModel: EditModeViewModel,
+    modifier: Modifier = Modifier,
+    stopOnDispose: Boolean = true,
+) {
     val gridLayout by viewModel.gridLayout.collectAsStateWithLifecycle()
     val tiles by viewModel.tiles.collectAsStateWithLifecycle(emptyList())
 
     BackHandler { viewModel.stopEditing() }
 
-    DisposableEffect(Unit) { onDispose { viewModel.stopEditing() } }
+    DisposableEffect(stopOnDispose) { onDispose { if (stopOnDispose) viewModel.stopEditing() } }
 
     Column(modifier) {
         gridLayout.EditTileGrid(

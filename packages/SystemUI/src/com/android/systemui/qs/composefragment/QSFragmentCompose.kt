@@ -155,6 +155,7 @@ import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
 import com.android.systemui.qs.layout.ControlCentre
 import com.android.systemui.qs.layout.ControlCentreEditor
 import com.android.systemui.qs.layout.QsLayoutPolicy
+import com.android.systemui.qs.layout.QsLayoutSelector
 import com.android.systemui.qs.layout.controlCentreSceneMotion
 import com.android.systemui.qs.layout.controlCentreToQuickSettings
 import com.android.systemui.qs.layout.qsShortPanelHeight
@@ -1125,10 +1126,20 @@ constructor(
                 .fillMaxWidth()
                 .padding(horizontal = { horizontalPadding.roundToPx() })
                 .padding(top = { viewModel.qqsHeaderHeight })
-        if (viewModel.isAlphaLayout) {
-            ControlCentreEditor(viewModel, animateItemBounds, padded)
-        } else {
-            EditMode(viewModel = viewModel.containerViewModel.editModeViewModel, modifier = padded)
+        val editMode = viewModel.containerViewModel.editModeViewModel
+        androidx.activity.compose.BackHandler { editMode.stopEditing() }
+        DisposableEffect(Unit) { onDispose { editMode.stopEditing() } }
+        Column(padded.fillMaxSize()) {
+            if (viewModel.isAlphaLayout) {
+                ControlCentreEditor(viewModel, animateItemBounds, Modifier.weight(1f))
+            } else {
+                QsLayoutSelector(viewModel, Modifier.fillMaxWidth())
+                EditMode(
+                    viewModel = editMode,
+                    modifier = Modifier.weight(1f),
+                    stopOnDispose = false,
+                )
+            }
         }
     }
 

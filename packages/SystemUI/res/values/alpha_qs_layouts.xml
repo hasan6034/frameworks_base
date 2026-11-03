@@ -51,4 +51,13 @@
     <string name="alpha_qs_edit_buttons">Buttons</string>
     <string name="alpha_qs_edit_buttons_all">All</string>
     <string name="alpha_qs_edit_buttons_play">Play only</string>
+    <string name="alpha_qs_layout_choice">Layout: %1$s</string>
+    <string name="alpha_qs_layout">Layout</string>
+    <string name="alpha_qs_layout_current">Current</string>
+    <string name="alpha_qs_layout_control_centre">Control centre</string>
+    <string name="alpha_qs_layout_classic">Classic</string>
+    <string name="alpha_qs_preview">Preview</string>
+    <string name="alpha_qs_arrange">Arrange</string>
+    <string name="alpha_qs_preview_select">Customize %1$s</string>
+    <string name="alpha_qs_preview_hint">Tap an item to customize it. Swipe to see its other pages.</string>
 </resources>

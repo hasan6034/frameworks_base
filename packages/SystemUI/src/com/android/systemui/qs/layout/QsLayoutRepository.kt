@@ -74,6 +74,19 @@ constructor(
             .distinctUntilChanged()
             .flowOn(backgroundDispatcher)
 
+    /** Preserve each layout's record, including any edits queued before this selection. */
+    fun select(selection: QsLayoutSelection, mode: QsLayoutMode) {
+        applicationScope.launch(writer) {
+            if (selection.userId == userRepository.getSelectedUserInfo().id) {
+                secureSettings.putIntForUser(
+                    QsLayoutMode.SETTING,
+                    mode.settingValue,
+                    selection.userId,
+                )
+            }
+        }
+    }
+
     fun presentation(mode: QsLayoutMode): Flow<QsLayoutSnapshot> {
         val key = QsLayoutStore.key(mode)
         return userRepository.selectedUserInfo

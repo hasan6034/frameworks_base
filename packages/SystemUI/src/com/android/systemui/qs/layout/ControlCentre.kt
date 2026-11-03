@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -72,11 +73,12 @@ fun ContentScope.ControlCentre(
     qqs: Boolean,
     listening: () -> Boolean,
     availableHeight: Dp = Dp.Infinity,
+    preview: ControlCentrePreviewState? = null,
 ) {
     if (qqs && viewModel.isInSplitShade) return
     val selection = viewModel.layoutSelection ?: return
     key(selection.userId, selection.mode) {
-        ControlCentreContent(viewModel, selection, qqs, listening, availableHeight)
+        ControlCentreContent(viewModel, selection, qqs, listening, availableHeight, preview)
     }
 }
 
@@ -87,6 +89,7 @@ private fun ContentScope.ControlCentreContent(
     qqs: Boolean,
     listening: () -> Boolean,
     availableHeight: Dp = Dp.Infinity,
+    preview: ControlCentrePreviewState? = null,
 ) {
     val controller = viewModel.controlCentre
     val repository = controller.repository
@@ -106,10 +109,10 @@ private fun ContentScope.ControlCentreContent(
         remember(repository, mode) { repository.presentation(mode) }
             .collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(selection, specs) {
-        if (specs.isNotEmpty()) repository.initialize(selection, specs, defaults)
+        if (preview == null && specs.isNotEmpty()) repository.initialize(selection, specs, defaults)
     }
     val saved = snapshot?.takeIf { it.userId == selection.userId } ?: return
-    val presentation = repository.resolve(saved, specs, defaults)
+    val presentation = preview?.presentation ?: repository.resolve(saved, specs, defaults)
     val host =
         when {
             viewModel.isInSplitShade -> QsHost.SPLIT_SHADE
@@ -147,7 +150,8 @@ private fun ContentScope.ControlCentreContent(
             )
             .filterNot { it.id in controlIds }
     val mediaViewModel: MediaViewModel? =
-        if (classic || controls.any { it.id == QsControl.MEDIA.id }) {
+        if (preview != null) preview.media
+        else if (classic || controls.any { it.id == QsControl.MEDIA.id }) {
             rememberViewModel("ControlCentre.media") {
                 viewModel.mediaViewModelFactory.create(
                     context,
@@ -175,6 +179,13 @@ private fun ContentScope.ControlCentreContent(
     // A16 halves the gap above the dots in the split shade.
     val dotsGap = if (splitShade) spacing / 2 else spacing
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (preview == null && !qqs && availableHeight != Dp.Infinity) {
+            val height = with(LocalDensity.current) { availableHeight.roundToPx() }
+            SideEffect {
+                viewModel.controlCentreViewport =
+                    androidx.compose.ui.unit.IntSize(constraints.maxWidth, height)
+            }
+        }
         val side = maxWidth * QsLayoutPolicy.sideFraction(splitShade)
         val density = LocalDensity.current
         val contentWidth =
@@ -223,7 +234,7 @@ private fun ContentScope.ControlCentreContent(
             modifier = Modifier.fillMaxWidth().padding(horizontal = side),
         ) {
             @Composable
-            fun ContentScope.Item(item: QsLayoutItem) {
+            fun ContentScope.LiveItem(item: QsLayoutItem) {
                 val tile = tileById[item.id]
                 if (tile != null) {
                     val bounce =
@@ -280,6 +291,17 @@ private fun ContentScope.ControlCentreContent(
                 }
             }
             @Composable
+            fun ContentScope.Item(item: QsLayoutItem) {
+                if (preview == null) LiveItem(item)
+                else {
+                    val control = QsLayoutPolicy.control(item.id)
+                    val label =
+                        control?.let { controlCentreControlLabel(it) }
+                            ?: tileById[item.id]?.currentState?.label?.toString().orEmpty()
+                    ControlCentrePreviewItem(item.id, control, label, preview) { LiveItem(item) }
+                }
+            }
+            @Composable
             fun Brightness() {
                 Row(
                     Modifier.fillMaxWidth().height(ClassicBrightnessHeight),
@@ -312,7 +334,22 @@ private fun ContentScope.ControlCentreContent(
                     onExpand = { expandedMedia = false },
                 )
             }
-            if (brightnessShown && brightness.sliderAtTop) Brightness()
+            @Composable
+            fun PreviewBrightness() {
+                if (preview == null) Brightness()
+                else
+                    ControlCentrePreviewItem(
+                        QsControl.BRIGHTNESS_HORIZONTAL.id,
+                        QsControl.BRIGHTNESS_HORIZONTAL,
+                        controlCentreControlLabel(QsControl.BRIGHTNESS_HORIZONTAL),
+                        preview,
+                        modifier = Modifier.fillMaxWidth().height(ClassicBrightnessHeight),
+                        selectable = false,
+                    ) {
+                        Brightness()
+                    }
+            }
+            if (brightnessShown && brightness.sliderAtTop) PreviewBrightness()
             if (pages.controls.isNotEmpty()) {
                 ControlPages(
                     pages.controls,
@@ -320,7 +357,7 @@ private fun ContentScope.ControlCentreContent(
                     pages.controlRowLimit,
                     listening,
                     tileById,
-                    viewModel::emitMotionEventForFalsingSwipeNested,
+                    if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
                     dotsGap,
                     squareCells,
@@ -336,7 +373,7 @@ private fun ContentScope.ControlCentreContent(
                     pages.tileRows,
                     listening,
                     tileById,
-                    viewModel::emitMotionEventForFalsingSwipeNested,
+                    if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
                     dotsGap,
                     squareCells,
@@ -345,17 +382,30 @@ private fun ContentScope.ControlCentreContent(
                     Item(item)
                 }
             }
-            if (brightnessShown && !brightness.sliderAtTop) Brightness()
+            if (brightnessShown && !brightness.sliderAtTop) PreviewBrightness()
             // The strip opens into the full player in its place.
             if (expandedMedia && classic) ExpandedMedia()
             else if (mediaShown) {
-                ControlCentreMedia(
-                    mediaViewModel,
-                    rows = 1,
-                    expanded = false,
-                    modifier = Modifier.fillMaxWidth().height(tileHeight),
-                    onExpand = { expandedMedia = true },
-                )
+                val strip: @Composable () -> Unit = {
+                    ControlCentreMedia(
+                        mediaViewModel,
+                        rows = 1,
+                        expanded = false,
+                        modifier = Modifier.fillMaxWidth().height(tileHeight),
+                        onExpand = { expandedMedia = true },
+                    )
+                }
+                if (preview == null) strip()
+                else
+                    ControlCentrePreviewItem(
+                        QsControl.MEDIA.id,
+                        QsControl.MEDIA,
+                        stringResource(R.string.alpha_qs_media),
+                        preview,
+                        modifier = Modifier.fillMaxWidth().height(tileHeight),
+                        selectable = false,
+                        content = strip,
+                    )
             }
         }
     }
