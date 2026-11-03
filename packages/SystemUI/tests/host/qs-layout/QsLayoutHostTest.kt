@@ -11,6 +11,8 @@ private fun expect(condition: Boolean, message: String) {
 }
 
 fun main() {
+    shortPanelHeights()
+    mediaHistory()
     landscapeHeader()
     spans()
     packing()
@@ -22,9 +24,67 @@ fun main() {
     editorMoves()
     editorSizes()
     editorRandom()
+    classicEditing()
     persistence()
     editorWrites()
     println("QS layouts: $checks policy, packing, editing, migration and persistence checks passed")
+}
+
+private fun shortPanelHeights() {
+    expect(qsShortPanelHeight(0, 120, 400) == 0, "unmeasured content uses host height")
+    expect(qsShortPanelHeight(600, 0, 400) == 0, "unmeasured footer uses host height")
+    // Top has three rows; Full has one. Its footer must remain below Top's collapse bound.
+    expect(qsShortPanelHeight(450, 170, 920) == 1090, "independent Top/Full rows")
+    expect(qsShortPanelHeight(1200, 170, 920) == 1370, "tall Full still ends at its footer")
+    for (quick in 1..1200 step 13) for (content in 1..1800 step 19) for (footer in
+        listOf(1, 100, 170)) {
+        val expanded = qsShortPanelHeight(content, footer, quick)
+        expect(expanded > quick, "positive native expansion range")
+        expect(expanded >= content + footer, "content and footer fit")
+        val collapsedFraction = (quick - quick).toFloat() / (expanded - quick)
+        val expandedFraction = (expanded - quick).toFloat() / (expanded - quick)
+        expect(collapsedFraction == 0f && expandedFraction == 1f, "finite shade endpoints")
+    }
+}
+
+private fun mediaHistory() {
+    val personal = QsMediaHistoryEntry(0, "org.example.player")
+    val work = QsMediaHistoryEntry(10, personal.packageName)
+    expect(
+        QsMediaHistoryEntry.decode(personal.packageName, 0) == personal,
+        "legacy personal history",
+    )
+    expect(
+        QsMediaHistoryEntry.decode(personal.packageName, 11)?.userId == 11,
+        "legacy secondary user",
+    )
+    expect(
+        QsMediaHistoryEntry.decode(work.encode(), 0) == work,
+        "work profile survives persistence",
+    )
+    expect(personal.encode() != work.encode(), "same package in two profiles has different history")
+    for (user in listOf(0, 10, 11, 150)) {
+        val entry = personal.copy(userId = user)
+        expect(
+            QsMediaHistoryEntry.decode(entry.encode(), 99) == entry,
+            "origin is not the record owner",
+        )
+    }
+    for (raw in
+        listOf(
+            null,
+            "",
+            "  ",
+            "v2:10:org.example",
+            "v1:-1:org.example",
+            "v1:bad:org.example",
+            "v1:10:",
+            "v1:10:org.example:extra",
+            "org.example/player",
+            "v1:2147483648:org.example",
+        )) {
+        expect(QsMediaHistoryEntry.decode(raw, 0) == null, "invalid media history: $raw")
+    }
 }
 
 private fun spans() {
@@ -267,6 +327,50 @@ private fun List<QsEditItem>.ids(section: QsGridSection) =
 
 private fun List<QsEditItem>.at(id: String) = first { it.id == id }.item
 
+/** Classic edits order and membership only: no controls and no sizes but 1x1. */
+private fun classicEditing() {
+    QsHost.entries.forEach { host ->
+        val rules = QsEditRules(host, 4, 4, QsLayoutMode.CLASSIC)
+        val saved =
+            QsPresentation(
+                mapOf(
+                    QsGridLayout.from(host, QsGridSection.CONTROLS) to
+                        QsSavedGrid(order = listOf("wifi", MEDIA)),
+                    QsGridLayout.from(host, QsGridSection.TILES) to
+                        QsSavedGrid(
+                            order = listOf("wifi", "bt", MEDIA, "cast"),
+                            spans = mapOf("wifi" to QsSpan(2, 1)),
+                        ),
+                )
+            )
+        val items = rules.items(saved, listOf("wifi", "bt", "cast"))
+        expect(items.ids(QsGridSection.CONTROLS).isEmpty(), "Classic has no controls on $host")
+        expect(
+            items.ids(QsGridSection.TILES) == listOf("wifi", "bt", "cast"),
+            "tile order on $host",
+        )
+        expect(items.all { it.item.span == QsSpan.TileDefault }, "Classic tiles are 1x1 on $host")
+        expect(rules.add(items, MEDIA) == null, "the player does not join Classic on $host")
+        expect(rules.add(items, AUTO) == null, "a 1x1 control does not join Classic on $host")
+        expect(
+            rules.availableSpans(items, "wifi") == listOf(QsSpan.TileDefault),
+            "one size on $host",
+        )
+        expect(rules.resize(items, "wifi", QsSpan(2, 1)) == null, "no resize on $host")
+        expect(
+            rules.moveToSection(items, "wifi", QsGridSection.CONTROLS) == null,
+            "nowhere to move on $host",
+        )
+        val added = rules.add(items, "flashlight")?.last()
+        expect(added == tile("flashlight"), "a tile joins Classic at 1x1, last, on $host")
+        expect(
+            rules.moveBy(items, "cast", -2)?.ids(QsGridSection.TILES) ==
+                listOf("cast", "wifi", "bt"),
+            "reorder on $host",
+        )
+    }
+}
+
 private fun editorItems() {
     val rules = QsEditRules(QsHost.QS, 4, 4)
     val controls = QsGridLayout.PORTRAIT_QS_CONTROLS
@@ -333,6 +437,31 @@ private fun editorItems() {
             411,
         ) == 5,
         "saved columns stay in range",
+    )
+    val split = QsGridLayout.SPLIT_SHADE_TILES
+    val wide = QsLayoutPolicy.columnRange(split, 4, 900).last
+    expect(
+        QsLayoutPolicy.columns(QsPresentation(), split, 4, 900, QsLayoutMode.CLASSIC) == wide &&
+            wide > 4,
+        "Classic's split shade starts at its most columns",
+    )
+    expect(
+        QsLayoutPolicy.columns(QsPresentation(), split, 4, 900) == 4,
+        "Control centre's split shade starts at the default",
+    )
+    expect(
+        QsLayoutPolicy.columns(QsPresentation(), tiles, 4, 411, QsLayoutMode.CLASSIC) == 4,
+        "Classic's portrait starts at the default",
+    )
+    expect(
+        QsLayoutPolicy.columns(
+            QsPresentation(mapOf(split to QsSavedGrid(columns = 3))),
+            split,
+            4,
+            900,
+            QsLayoutMode.CLASSIC,
+        ) == 3,
+        "a chosen column count wins",
     )
 }
 

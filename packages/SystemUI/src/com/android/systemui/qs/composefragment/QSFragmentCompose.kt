@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
@@ -153,10 +154,10 @@ import com.android.systemui.qs.footer.ui.compose.FooterActions
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
 import com.android.systemui.qs.layout.ControlCentre
 import com.android.systemui.qs.layout.ControlCentreEditor
-import com.android.systemui.qs.layout.QsLayoutMode
 import com.android.systemui.qs.layout.QsLayoutPolicy
 import com.android.systemui.qs.layout.controlCentreSceneMotion
 import com.android.systemui.qs.layout.controlCentreToQuickSettings
+import com.android.systemui.qs.layout.qsShortPanelHeight
 import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
 import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
@@ -215,6 +216,23 @@ constructor(
     private val locationTemp = IntArray(2)
     private var bottomBarPositionInRoot = IntRect(IntOffset(0, 0), 0)
     private var bottomContentPadding by mutableIntStateOf(0)
+
+    // Classic's expanded panel ends at its footer, and the shade shows the notifications below.
+    private var shortPanelContentHeight by mutableIntStateOf(0)
+    private var shortPanelFooterHeight by mutableIntStateOf(0)
+
+    private val shortPanelHeight: Int
+        get() =
+            if (viewModel.isShortPanel && !viewModel.isEditing && shortPanelContentHeight > 0) {
+                qsShortPanelHeight(
+                    shortPanelContentHeight,
+                    shortPanelFooterHeight,
+                    viewModel.qqsHeight,
+                )
+            } else {
+                0
+            }
+
     private val containerView: FrameLayoutTouchPassthrough?
         get() = view as? FrameLayoutTouchPassthrough
 
@@ -342,7 +360,7 @@ constructor(
                 transitions =
                     transitions {
                         from(QuickQuickSettings, QuickSettings) {
-                            if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) {
+                            if (viewModel.isAlphaLayout) {
                                 controlCentreToQuickSettings()
                             } else {
                                 quickQuickSettingsToQuickSettings(
@@ -408,10 +426,7 @@ constructor(
                 LaunchedEffect(Unit) { viewModel.onQSOpen() }
                 Element(
                     QuickSettings.rootElementKey,
-                    if (
-                        viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE &&
-                            !viewModel.isInSplitShade
-                    )
+                    if (viewModel.isAlphaLayout && !viewModel.isInSplitShade)
                         Modifier.controlCentreSceneMotion { viewModel.expansionState.progress }
                     else Modifier,
                 ) {
@@ -494,7 +509,7 @@ constructor(
          *   QSContainerImpl.calculateContainerHeight, which is the height the customizer takes
          * * If not customizing, it's the measured height. So we may want to surface that.
          */
-        return view?.height ?: 0
+        return shortPanelHeight.takeIf { it > 0 } ?: view?.height ?: 0
     }
 
     override fun setHeightOverride(desiredHeight: Int) {
@@ -665,11 +680,11 @@ constructor(
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 var lastQqsHeight = -1
                 var lastQqsMediaVisible: Boolean? = null
+                var lastShortPanelHeight = 0
                 this@QSFragmentCompose.view?.setSnapshotBinding {
-                    // Control centre scrolls its controls below a fixed shade header.
+                    // Control centre and Classic scroll below a fixed shade header.
                     scrollListener.value?.onQsPanelScrollChanged(
-                        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) 0
-                        else scrollState.value
+                        if (viewModel.isAlphaLayout) 0 else scrollState.value
                     )
                     if (lastQqsMediaVisible != viewModel.qqsMediaVisible) {
                         lastQqsMediaVisible = viewModel.qqsMediaVisible
@@ -680,6 +695,12 @@ constructor(
                     if (lastQqsHeight != viewModel.qqsHeight) {
                         lastQqsHeight = viewModel.qqsHeight
                         qqsHeightListener.value?.onQqsHeightChanged()
+                    }
+                    // The view keeps its size, so the shade's layout pass, which reads the desired
+                    // height and moves the notifications, has to be asked for.
+                    if (lastShortPanelHeight != shortPanelHeight) {
+                        lastShortPanelHeight = shortPanelHeight
+                        this@QSFragmentCompose.view?.requestLayout()
                     }
                 }
                 launch {
@@ -811,7 +832,7 @@ constructor(
                                 )
                                 .padding(horizontal = contentMargin())
                     ) {
-                        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) {
+                        if (viewModel.isAlphaLayout) {
                             ControlCentre(viewModel, qqs = true, listening = isListening)
                         } else {
                             QuickQuickSettingsLayout(
@@ -832,15 +853,32 @@ constructor(
     private fun ContentScope.QuickSettingsElement(modifier: Modifier = Modifier) {
         val qqsPadding = viewModel.qqsHeaderHeight
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
-        val controlCentre = viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE
+        val alphaLayout = viewModel.isAlphaLayout
+        val shortPanel = viewModel.isShortPanel
         Column(
             modifier =
-                modifier.collapseExpandSemanticAction(
-                    stringResource(id = R.string.accessibility_quick_settings_collapse)
-                )
+                modifier
+                    // The layout's height follows the scenes' sizes while it transitions, so a
+                    // shorter scene would move both scenes down until the transition ends.
+                    .thenIf(shortPanel) { Modifier.fillMaxSize() }
+                    .collapseExpandSemanticAction(
+                        stringResource(id = R.string.accessibility_quick_settings_collapse)
+                    )
         ) {
             if (viewModel.isQsEnabled) {
-                Element(Elements.QuickSettingsContent, modifier = Modifier.weight(1f)) {
+                Element(
+                    Elements.QuickSettingsContent,
+                    modifier =
+                        if (shortPanel) {
+                            Modifier.weight(1f, fill = false)
+                                .heightIn(
+                                    min = with(LocalDensity.current) { viewModel.qqsHeight.toDp() }
+                                )
+                                .onSizeChanged { shortPanelContentHeight = it.height }
+                        } else {
+                            Modifier.weight(1f)
+                        },
+                ) {
                     // scrollState never changes
                     LaunchedEffect(Unit) {
                         snapshotFlow { viewModel.isQsFullyCollapsed }
@@ -851,9 +889,11 @@ constructor(
                             }
                     }
 
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    BoxWithConstraints(
+                        if (shortPanel) Modifier.fillMaxWidth() else Modifier.fillMaxSize()
+                    ) {
                         val headerPadding =
-                            if (controlCentre && viewModel.isInSplitShade) 4.dp
+                            if (alphaLayout && viewModel.isInSplitShade) 4.dp
                             else with(LocalDensity.current) { qqsPadding.toDp() } + qsExtraPadding
                         val controlCentreHeight =
                             with(LocalDensity.current) {
@@ -865,7 +905,8 @@ constructor(
                             }
                         Column(
                             modifier =
-                                Modifier.fillMaxSize()
+                                (if (shortPanel) Modifier.fillMaxWidth()
+                                    else Modifier.fillMaxSize())
                                     .onPlaced { coordinates ->
                                         val positionOnScreen = coordinates.positionOnScreen()
                                         val left = positionOnScreen.x
@@ -886,13 +927,13 @@ constructor(
                                         )
                                     }
                                     .onSizeChanged { viewModel.qsScrollHeight = it.height }
-                                    .padding(top = if (controlCentre) headerPadding else 0.dp)
+                                    .padding(top = if (alphaLayout) headerPadding else 0.dp)
                                     .verticalScroll(scrollState)
                                     .padding(bottom = 8.dp)
                                     .sysuiResTag(ResIdTags.qsScroll)
                         ) {
                             val containerViewModel = viewModel.containerViewModel
-                            if (!controlCentre) {
+                            if (!alphaLayout) {
                                 Spacer(
                                     modifier =
                                         Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
@@ -952,15 +993,13 @@ constructor(
                                         .sysuiResTag(ResIdTags.quickSettingsPanel)
                                         .padding(
                                             top =
-                                                if (controlCentre) 0.dp
+                                                if (alphaLayout) 0.dp
                                                 else QuickSettingsShade.Dimensions.VerticalPadding,
                                             start = contentMargin(),
                                             end = contentMargin(),
                                         )
                             ) {
-                                if (
-                                    viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE
-                                ) {
+                                if (viewModel.isAlphaLayout) {
                                     ControlCentre(
                                         viewModel,
                                         qqs = false,
@@ -987,17 +1026,22 @@ constructor(
                 QuickSettingsTheme {
                     Element(
                         Elements.FooterActions,
-                        Modifier.sysuiResTag(ResIdTags.qsFooterActions),
+                        Modifier.sysuiResTag(ResIdTags.qsFooterActions)
+                            .then(
+                                if (shortPanel) {
+                                    Modifier.onSizeChanged { shortPanelFooterHeight = it.height }
+                                        .padding(bottom = ShortPanelFooterBottomGap)
+                                } else {
+                                    Modifier
+                                }
+                            ),
                     ) {
                         BoxWithConstraints {
                             FooterActions(
                                 viewModel = viewModel.footerActionsViewModel,
                                 edit = controlCentreEditAction(),
                                 sidePadding =
-                                    if (
-                                        viewModel.layoutSelection?.mode ==
-                                            QsLayoutMode.CONTROL_CENTRE
-                                    ) {
+                                    if (viewModel.isAlphaLayout) {
                                         maxWidth *
                                             QsLayoutPolicy.sideFraction(viewModel.isInSplitShade)
                                     } else {
@@ -1048,16 +1092,14 @@ constructor(
         }
     }
 
-    /** Control centre pads itself, by A16's share of the panel's width. */
+    /** Control centre and Classic pad themselves, by A16's share of the panel's width. */
     @Composable
-    private fun contentMargin(): Dp =
-        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) 0.dp
-        else qsHorizontalMargin()
+    private fun contentMargin(): Dp = if (viewModel.isAlphaLayout) 0.dp else qsHorizontalMargin()
 
     /** Native keeps its pencil by the tile grid's dots. A16 keeps it with these buttons. */
     @Composable
     private fun controlCentreEditAction(): FooterActionsButtonViewModel? {
-        if (viewModel.layoutSelection?.mode != QsLayoutMode.CONTROL_CENTRE) return null
+        if (!viewModel.isAlphaLayout) return null
         val context = LocalContext.current
         val button =
             rememberViewModel("ControlCentre.edit") { viewModel.controlCentre.editButton.create() }
@@ -1083,7 +1125,7 @@ constructor(
                 .fillMaxWidth()
                 .padding(horizontal = { horizontalPadding.roundToPx() })
                 .padding(top = { viewModel.qqsHeaderHeight })
-        if (viewModel.layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE) {
+        if (viewModel.isAlphaLayout) {
             ControlCentreEditor(viewModel, animateItemBounds, padded)
         } else {
             EditMode(viewModel = viewModel.containerViewModel.editModeViewModel, modifier = padded)
@@ -1287,6 +1329,12 @@ private class ExpansionTransition(currentProgress: Float) :
 }
 
 private const val EDIT_MODE_TIME_MILLIS = 500
+
+/**
+ * Classic's notifications start under its footer. The buttons have the content's and the footer's
+ * 8dp above them and the footer's 4dp below; this gives them the same room below.
+ */
+private val ShortPanelFooterBottomGap = 12.dp
 
 /**
  * Performs different touch handling based on the state of the ComposeView:
@@ -1673,7 +1721,7 @@ private fun AlwaysDarkMode(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun rememberQsBrightnessSettings(): QsBrightnessSettings {
+internal fun rememberQsBrightnessSettings(): QsBrightnessSettings {
     val context = LocalContext.current
     val cr = remember { context.contentResolver }
 
@@ -1692,9 +1740,17 @@ private fun rememberQsBrightnessSettings(): QsBrightnessSettings {
             )
         }.getOrElse { 1 }
 
+        val showAutoValue = runCatching {
+            Settings.Secure.getIntForUser(
+                cr, Settings.Secure.QS_SHOW_AUTO_BRIGHTNESS,
+                1, UserHandle.USER_CURRENT
+            )
+        }.getOrElse { 1 }
+
         return QsBrightnessSettings(
             sliderAtTop = position == 0,
             showSlider = showSliderValue,
+            showAutoBrightness = showAutoValue != 0,
         )
     }
 
@@ -1719,6 +1775,10 @@ private fun rememberQsBrightnessSettings(): QsBrightnessSettings {
             Settings.Secure.getUriFor(Settings.Secure.QS_SHOW_BRIGHTNESS_SLIDER),
             false, observer, UserHandle.USER_ALL
         )
+        cr.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.QS_SHOW_AUTO_BRIGHTNESS),
+            false, observer, UserHandle.USER_ALL
+        )
 
         onDispose {
             cr.unregisterContentObserver(observer)
@@ -1728,7 +1788,8 @@ private fun rememberQsBrightnessSettings(): QsBrightnessSettings {
     return state
 }
 
-private data class QsBrightnessSettings(
+internal data class QsBrightnessSettings(
     val sliderAtTop: Boolean,
     val showSlider: Int,
+    val showAutoBrightness: Boolean,
 )

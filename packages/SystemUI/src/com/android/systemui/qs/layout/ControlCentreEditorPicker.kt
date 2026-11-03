@@ -17,6 +17,10 @@
 
 package com.android.systemui.qs.layout
 
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.CompoundButton
 import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,26 +38,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -68,7 +75,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.android.internal.R as InternalR
+import com.android.settingslib.widget.theme.R as SettingsR
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.shared.model.TileCategory
@@ -80,6 +89,10 @@ import kotlin.math.roundToInt
 /** Takes pointer input away from what is beneath, without consuming it from what holds it. */
 internal fun Modifier.controlCentreInertInput(): Modifier =
     pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+
+/** The editor owns input; rendered controls supply only their current appearance. */
+internal fun Modifier.controlCentrePreview(): Modifier =
+    clearAndSetSemantics {}.focusProperties { canFocus = false }.onPreviewKeyEvent { true }
 
 @Composable
 internal fun controlCentreControlLabel(control: QsControl): String =
@@ -116,28 +129,34 @@ internal fun ControlCentrePicker(
     settings: @Composable () -> Unit,
 ) {
     val tileGroups = remember(allTiles) { groupAndSort(allTiles).entries.toList() }
-    val last = tileGroups.size + 1
+    val last = tileGroups.size + if (rules.mode == QsLayoutMode.CONTROL_CENTRE) 1 else 0
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PickerCard(cardShape(0, last), Modifier.padding(16.dp)) {
             PickerHeader(stringResource(R.string.qs_edit_settings), R.drawable.ic_settings)
             settings()
         }
-        PickerCard(cardShape(1, last), Modifier.padding(16.dp)) {
-            PickerHeader(stringResource(R.string.alpha_qs_controls), TileCategory.UTILITIES.iconId)
-            PickerGrid(
-                PickerControls.map { it.id },
-                rules.controlColumns,
-                centerRows = true,
-                labelOf = { id -> controlCentreControlLabel(QsLayoutPolicy.control(id)!!) },
-                rules,
-                addedIds,
-                canAdd,
-                onAdd,
-                preview,
-            )
+        val controls = rules.mode == QsLayoutMode.CONTROL_CENTRE
+        if (controls) {
+            PickerCard(cardShape(1, last), Modifier.padding(16.dp)) {
+                PickerHeader(
+                    stringResource(R.string.alpha_qs_controls),
+                    TileCategory.UTILITIES.iconId,
+                )
+                PickerGrid(
+                    PickerControls.map { it.id },
+                    rules.controlColumns,
+                    centerRows = true,
+                    labelOf = { id -> controlCentreControlLabel(QsLayoutPolicy.control(id)!!) },
+                    rules,
+                    addedIds,
+                    canAdd,
+                    onAdd,
+                    preview,
+                )
+            }
         }
         tileGroups.forEachIndexed { index, (category, tiles) ->
-            PickerCard(cardShape(index + 2, last), Modifier.padding(16.dp)) {
+            PickerCard(cardShape(index + if (controls) 2 else 1, last), Modifier.padding(16.dp)) {
                 PickerHeader(category.label.load().orEmpty(), category.iconId)
                 val labels =
                     remember(tiles) { tiles.associate { it.tileSpec.spec to it.label.text } }
@@ -273,7 +292,7 @@ private fun PickerCell(
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
     ) {
         Box(Modifier.fillMaxWidth().height(rowHeight * span.rows + EditSpacing * (span.rows - 1))) {
-            Box(Modifier.fillMaxSize().clearAndSetSemantics {}) { preview(id, span) }
+            Box(Modifier.fillMaxSize().controlCentrePreview()) { preview(id, span) }
             // A disabled add must not leave the slider beneath it live.
             Spacer(Modifier.matchParentSize().controlCentreInertInput())
             Box(
@@ -318,14 +337,18 @@ private fun BoxScope.AddBadge() {
     }
 }
 
-/** A16's settings card: how many columns each grid has, and the tiles' rows and labels. */
+/**
+ * A16's settings card: how many columns each grid has, and the tiles' rows and labels. Without a
+ * [controlGrid], the tiles' alone.
+ */
 @Composable
 internal fun ControlCentreGridSettings(
-    controlGrid: QsGridLayout,
+    controlGrid: QsGridLayout?,
     tileGrid: QsGridLayout,
     presentation: QsPresentation,
     defaultColumns: Int,
     screenWidthDp: Int,
+    mode: QsLayoutMode,
     onWrite: (Map<QsGridLayout, QsSavedGrid>) -> Unit,
 ) {
     fun write(grid: QsGridLayout, change: QsSavedGrid.() -> QsSavedGrid) {
@@ -337,7 +360,8 @@ internal fun ControlCentreGridSettings(
             val labels = QsLayoutPolicy.showLabels(presentation, tileGrid)
             val onChange: (Boolean) -> Unit = { write(tileGrid) { copy(showLabels = it) } }
             Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!labels) },
+                Modifier.fillMaxWidth()
+                    .toggleable(value = labels, role = Role.Switch, onValueChange = onChange),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -346,29 +370,41 @@ internal fun ControlCentreGridSettings(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(
-                    checked = labels,
-                    onCheckedChange = onChange,
-                    colors =
-                        SwitchDefaults.colors(
-                            checkedThumbColor =
-                                colorResource(InternalR.color.alpha_role_on_control),
-                            checkedTrackColor = colorResource(InternalR.color.alpha_role_control),
-                            uncheckedThumbColor = colorResource(InternalR.color.alpha_role_sub),
-                            uncheckedTrackColor = colorResource(InternalR.color.alpha_role_inset),
-                            uncheckedBorderColor = colorResource(InternalR.color.alpha_role_sub),
-                        ),
-                )
+                key(LocalConfiguration.current) {
+                    AndroidView(
+                        factory = { context ->
+                            val themed =
+                                ContextThemeWrapper(
+                                    context,
+                                    SettingsR.style.Theme_SettingsBase_Expressive,
+                                )
+                            (LayoutInflater.from(themed)
+                                    .inflate(
+                                        SettingsR.layout.settingslib_expressive_preference_switch,
+                                        null,
+                                    ) as CompoundButton)
+                                .apply {
+                                    // The containing row owns the one switch action and focus
+                                    // target.
+                                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                                    isFocusable = false
+                                    isClickable = false
+                                }
+                        },
+                        update = { it.isChecked = labels },
+                        modifier = Modifier.height(48.dp),
+                    )
+                }
             }
         }
-        listOf(
-                controlGrid to R.string.alpha_qs_control_grid_columns,
+        listOfNotNull(
+                controlGrid?.let { it to R.string.alpha_qs_control_grid_columns },
                 tileGrid to R.string.alpha_qs_tile_grid_columns,
             )
             .forEach { (grid, title) ->
                 SizeSetting(
                     stringResource(title),
-                    QsLayoutPolicy.columns(presentation, grid, defaultColumns, screenWidthDp),
+                    QsLayoutPolicy.columns(presentation, grid, defaultColumns, screenWidthDp, mode),
                     QsLayoutPolicy.columnRange(grid, defaultColumns, screenWidthDp),
                     R.plurals.alpha_qs_column_count,
                 ) {

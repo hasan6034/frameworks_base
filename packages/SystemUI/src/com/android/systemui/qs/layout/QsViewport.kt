@@ -12,6 +12,10 @@ internal data class QsViewportPages(
 internal fun qsGridHeight(rows: Int, rowPx: Int, gapPx: Int): Int =
     rowPx * rows + gapPx * (rows - 1).coerceAtLeast(0)
 
+/** Top and Full have independent grids, but the shade requires a positive expansion range. */
+internal fun qsShortPanelHeight(contentPx: Int, footerPx: Int, quickPanelPx: Int): Int =
+    if (contentPx > 0 && footerPx > 0) maxOf(contentPx, quickPanelPx) + footerPx else 0
+
 /**
  * Only the expanded portrait panel fits its height, so one swipe collapses it. As in A16, the split
  * shade scrolls its controls and tiles together and pages only the tiles.

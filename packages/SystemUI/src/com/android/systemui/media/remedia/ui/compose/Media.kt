@@ -335,6 +335,8 @@ fun ContentScope.ControlCentreMedia(
         val next =
             card?.navigation?.right
                 ?: placeholder(R.drawable.ic_media_next, R.string.controls_media_button_next)
+        // A one-row card tall enough for it still names the artist.
+        val subtitle = card != null && (rows > 1 || maxHeight >= 64.dp)
         @Composable
         fun Title(modifier: Modifier = Modifier) {
             Column(modifier) {
@@ -346,7 +348,7 @@ fun ContentScope.ControlCentreMedia(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleSmall,
                 )
-                if (rows > 1 && card != null)
+                if (subtitle && card != null)
                     Text(
                         card.subtitle,
                         color = ink,

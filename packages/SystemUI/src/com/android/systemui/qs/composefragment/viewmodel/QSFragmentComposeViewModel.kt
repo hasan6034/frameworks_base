@@ -61,6 +61,7 @@ import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeLog
 import com.android.systemui.qs.composefragment.dagger.QSFragmentComposeModule
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsViewModel
 import com.android.systemui.qs.layout.ControlCentreController
+import com.android.systemui.qs.layout.QsLayoutMode
 import com.android.systemui.qs.panels.domain.interactor.TileSquishinessInteractor
 import com.android.systemui.qs.panels.ui.viewmodel.InFirstPageViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.MediaInRowInLandscapeViewModel
@@ -155,6 +156,14 @@ constructor(
             initialValue = null,
             source = controlCentre.repository.selection,
         )
+
+    /** Control centre and Classic draw the panel and its editor themselves. */
+    val isAlphaLayout: Boolean
+        get() = layoutSelection?.mode.let { it != null && it != QsLayoutMode.CURRENT }
+
+    /** Classic's expanded panel ends at its footer, so the notifications show below it. */
+    val isShortPanel: Boolean
+        get() = layoutSelection?.mode == QsLayoutMode.CLASSIC && !isInSplitShade
 
     private val controlCentreVolumes = mutableMapOf<Int, AudioStreamSliderViewModel>()
 

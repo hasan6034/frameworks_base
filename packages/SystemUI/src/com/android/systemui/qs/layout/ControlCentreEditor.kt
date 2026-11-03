@@ -50,6 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -79,7 +80,6 @@ import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
@@ -113,7 +113,7 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.phone.SystemUIDialog
 import com.android.systemui.statusbar.phone.create
 
-/** A16's editor, in place of the native one while Control centre is the layout. */
+/** A16's editor, in place of the native one while Control centre or Classic is the layout. */
 @Composable
 fun ContentScope.ControlCentreEditor(
     viewModel: QSFragmentComposeViewModel,
@@ -143,8 +143,9 @@ private fun ContentScope.EditorContent(
     val context = LocalContext.current
     val defaults = remember(context) { QSHost.getDefaultSpecs(context.resources) }
     val specs = container.tileGridViewModel.tileViewModels.map { it.spec.spec }
+    val mode = selection.mode
     val snapshot by
-        remember(repository) { repository.presentation(QsLayoutMode.CONTROL_CENTRE) }
+        remember(repository, mode) { repository.presentation(mode) }
             .collectAsStateWithLifecycle(initialValue = null)
     val tiles by editMode.tiles.collectAsStateWithLifecycle(initialValue = null)
     val saved = snapshot?.takeIf { it.userId == selection.userId } ?: return
@@ -181,8 +182,9 @@ private fun ContentScope.EditorContent(
         )
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val controlColumns =
-        QsLayoutPolicy.columns(presentation, controlGrid, defaultColumns, screenWidth)
-    val tileColumns = QsLayoutPolicy.columns(presentation, tileGrid, defaultColumns, screenWidth)
+        QsLayoutPolicy.columns(presentation, controlGrid, defaultColumns, screenWidth, mode)
+    val tileColumns =
+        QsLayoutPolicy.columns(presentation, tileGrid, defaultColumns, screenWidth, mode)
 
     var resetDialog by remember { mutableStateOf<SystemUIDialog?>(null) }
     DisposableEffect(Unit) { onDispose { resetDialog?.dismiss() } }
@@ -213,14 +215,16 @@ private fun ContentScope.EditorContent(
                     onExpand = {},
                 )
             else ->
-                ControlCentreControl(
-                    control,
-                    container.brightnessSliderViewModel,
-                    viewModel.controlCentreVolume(options.audioStream),
-                    controller,
-                    Modifier.fillMaxSize(),
-                    selection.userId,
-                )
+                CompositionLocalProvider(LocalControlCentrePreview provides true) {
+                    ControlCentreControl(
+                        control,
+                        container.brightnessSliderViewModel,
+                        viewModel.controlCentreVolume(options.audioStream),
+                        controller,
+                        Modifier.fillMaxSize(),
+                        selection.userId,
+                    )
+                }
         }
     }
 
@@ -289,7 +293,7 @@ private fun ContentScope.EditorContent(
             }
         }
         key(host, controlColumns, tileColumns) {
-            val rules = remember { QsEditRules(host, controlColumns, tileColumns) }
+            val rules = remember { QsEditRules(host, controlColumns, tileColumns, mode) }
             val current = allTiles.filter { it.isCurrent }.map { it.tileSpec.spec }
             val source =
                 remember(rules, presentation, current, added) {
@@ -334,11 +338,12 @@ private fun ContentScope.EditorContent(
                     preview = preview,
                     settings = {
                         ControlCentreGridSettings(
-                            controlGrid,
+                            controlGrid.takeIf { mode == QsLayoutMode.CONTROL_CENTRE },
                             tileGrid,
                             presentation,
                             defaultColumns,
                             screenWidth,
+                            mode,
                             write,
                         )
                     },
@@ -400,7 +405,10 @@ private fun EditableGrid(
         }
         val controlTitle = stringResource(R.string.alpha_qs_controls)
         val tileTitle = stringResource(R.string.qs_edit_tiles)
-        if (sideBySide) {
+        // Classic has no controls area.
+        if (rules.mode != QsLayoutMode.CONTROL_CENTRE) {
+            section(QsGridSection.TILES, tileTitle)
+        } else if (sideBySide) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -673,7 +681,7 @@ private fun EditorItem(
                                 )
                         }
                 ) {
-                    Box(Modifier.fillMaxSize().clearAndSetSemantics {}) { preview(id, placed.span) }
+                    Box(Modifier.fillMaxSize().controlCentrePreview()) { preview(id, placed.span) }
                     // Keeps the item's own input out of the touch path. Unlike disabling gestures,
                     // this consumes nothing, which would cancel the long press and the tap above.
                     Spacer(Modifier.matchParentSize().controlCentreInertInput())

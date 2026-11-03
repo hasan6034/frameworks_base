@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,6 +56,7 @@ import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.media.remedia.ui.compose.ControlCentreMedia
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
 import com.android.systemui.qs.QSHost
+import com.android.systemui.qs.composefragment.rememberQsBrightnessSettings
 import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.TileListener
@@ -96,8 +100,10 @@ private fun ContentScope.ControlCentreContent(
     if (!inventory!!.tiles.map { it.spec }.containsAll(specs)) return
     val context = LocalContext.current
     val defaults = remember(context) { QSHost.getDefaultSpecs(context.resources) }
+    val mode = selection.mode
+    val classic = mode == QsLayoutMode.CLASSIC
     val snapshot by
-        remember(repository) { repository.presentation(QsLayoutMode.CONTROL_CENTRE) }
+        remember(repository, mode) { repository.presentation(mode) }
             .collectAsStateWithLifecycle(initialValue = null)
     LaunchedEffect(selection, specs) {
         if (specs.isNotEmpty()) repository.initialize(selection, specs, defaults)
@@ -119,11 +125,12 @@ private fun ContentScope.ControlCentreContent(
         )
     val screenWidth = LocalConfiguration.current.screenWidthDp
     val controlColumns =
-        QsLayoutPolicy.columns(presentation, controlGrid, defaultColumns, screenWidth)
-    val tileColumns = QsLayoutPolicy.columns(presentation, tileGrid, defaultColumns, screenWidth)
+        QsLayoutPolicy.columns(presentation, controlGrid, defaultColumns, screenWidth, mode)
+    val tileColumns =
+        QsLayoutPolicy.columns(presentation, tileGrid, defaultColumns, screenWidth, mode)
     val controls =
         QsLayoutPolicy.items(
-            QsLayoutMode.CONTROL_CENTRE,
+            mode,
             QsGridSection.CONTROLS,
             presentation.grids[controlGrid] ?: QsSavedGrid(),
             specs,
@@ -132,7 +139,7 @@ private fun ContentScope.ControlCentreContent(
     val controlIds = controls.map { it.id }.toSet()
     val tileItems =
         QsLayoutPolicy.items(
-                QsLayoutMode.CONTROL_CENTRE,
+                mode,
                 QsGridSection.TILES,
                 presentation.grids[tileGrid] ?: QsSavedGrid(),
                 specs,
@@ -140,7 +147,7 @@ private fun ContentScope.ControlCentreContent(
             )
             .filterNot { it.id in controlIds }
     val mediaViewModel: MediaViewModel? =
-        if (controls.any { it.id == QsControl.MEDIA.id }) {
+        if (classic || controls.any { it.id == QsControl.MEDIA.id }) {
             rememberViewModel("ControlCentre.media") {
                 viewModel.mediaViewModelFactory.create(
                     context,
@@ -154,6 +161,13 @@ private fun ContentScope.ControlCentreContent(
     LaunchedEffect(listening(), mediaViewModel?.cards?.isEmpty()) {
         if (!listening() || mediaViewModel?.cards?.isEmpty() != false) expandedMedia = false
     }
+    // Classic has no controls area: brightness where Current's settings put it, and the player as
+    // a strip below the tiles while there is media.
+    val brightness = rememberQsBrightnessSettings()
+    val brightnessShown =
+        classic &&
+            if (host == QsHost.QQS) brightness.showSlider == 2 else brightness.showSlider != 0
+    val mediaShown = classic && mediaViewModel?.cards?.isNotEmpty() == true
     val scope = rememberCoroutineScope()
     val tileById = tiles.associateBy { it.spec.spec }
     val spacing = ControlCentreSpacing
@@ -176,6 +190,11 @@ private fun ContentScope.ControlCentreContent(
         val tileHeight = controlCentreCellHeight(tileCell, squareCells)
         val labels = QsLayoutPolicy.showLabels(presentation, tileGrid)
         val labelHeight = if (labels) with(density) { 24.sp.toDp() } else 0.dp
+        val classicPx =
+            with(density) {
+                (if (brightnessShown) (ClassicBrightnessHeight + spacing).roundToPx() else 0) +
+                    if (mediaShown) (tileHeight + spacing).roundToPx() else 0
+            }
         val pages =
             qsViewportPages(
                 controls = controls,
@@ -193,7 +212,9 @@ private fun ContentScope.ControlCentreContent(
                     else
                         qsViewportHeight(
                             host,
-                            with(density) { availableHeight.roundToPx().coerceAtLeast(0) },
+                            with(density) {
+                                (availableHeight.roundToPx() - classicPx).coerceAtLeast(0)
+                            },
                         ),
                 sharedRowLimit = if (host == QsHost.QS) null else 6,
             )
@@ -258,6 +279,40 @@ private fun ContentScope.ControlCentreContent(
                     }
                 }
             }
+            @Composable
+            fun Brightness() {
+                Row(
+                    Modifier.fillMaxWidth().height(ClassicBrightnessHeight),
+                    horizontalArrangement = Arrangement.spacedBy(spacing),
+                ) {
+                    listOfNotNull(
+                            QsControl.BRIGHTNESS_HORIZONTAL,
+                            QsControl.AUTO_BRIGHTNESS.takeIf { brightness.showAutoBrightness },
+                        )
+                        .forEach { control ->
+                            ControlCentreControl(
+                                control,
+                                viewModel.containerViewModel.brightnessSliderViewModel,
+                                viewModel.controlCentreVolume(),
+                                controller,
+                                if (control.isSlider) Modifier.weight(1f).fillMaxHeight()
+                                else Modifier.size(ClassicBrightnessHeight),
+                                selection.userId,
+                            )
+                        }
+                }
+            }
+            @Composable
+            fun ExpandedMedia() {
+                ControlCentreMedia(
+                    mediaViewModel ?: return,
+                    rows = 2,
+                    expanded = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    onExpand = { expandedMedia = false },
+                )
+            }
+            if (brightnessShown && brightness.sliderAtTop) Brightness()
             if (pages.controls.isNotEmpty()) {
                 ControlPages(
                     pages.controls,
@@ -273,15 +328,7 @@ private fun ContentScope.ControlCentreContent(
                     Item(item)
                 }
             }
-            if (expandedMedia && mediaViewModel != null) {
-                ControlCentreMedia(
-                    mediaViewModel,
-                    rows = 2,
-                    expanded = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    onExpand = { expandedMedia = false },
-                )
-            }
+            if (expandedMedia && !classic) ExpandedMedia()
             if (pages.tiles.isNotEmpty()) {
                 ControlPages(
                     pages.tiles,
@@ -298,9 +345,24 @@ private fun ContentScope.ControlCentreContent(
                     Item(item)
                 }
             }
+            if (brightnessShown && !brightness.sliderAtTop) Brightness()
+            // The strip opens into the full player in its place.
+            if (expandedMedia && classic) ExpandedMedia()
+            else if (mediaShown) {
+                ControlCentreMedia(
+                    mediaViewModel,
+                    rows = 1,
+                    expanded = false,
+                    modifier = Modifier.fillMaxWidth().height(tileHeight),
+                    onExpand = { expandedMedia = true },
+                )
+            }
         }
     }
 }
+
+/** Classic's brightness row: the slider, and the automatic brightness button beside it. */
+private val ClassicBrightnessHeight = 48.dp
 
 @Composable
 private fun ControlPages(

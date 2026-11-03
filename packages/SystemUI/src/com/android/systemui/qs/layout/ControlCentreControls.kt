@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
@@ -41,11 +40,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -132,39 +133,48 @@ internal fun ControlCentreControl(
         QsControl.BRIGHTNESS_HORIZONTAL ->
             ControlBrightness(brightness, control.isVerticalSlider, modifier, controller, userId)
         QsControl.VOLUME,
-        QsControl.VOLUME_HORIZONTAL -> {
-            val state by volume.slider.collectAsStateWithLifecycle()
-            // The slider keeps the range it is first composed with, and Empty's isn't the stream's.
-            if (state is SliderState.Empty) return
-            val factory = volume.getSliderHapticsViewModelFactory()
-            val haptics =
-                Haptics.Enabled(
-                    factory,
-                    VolumeHapticsConfigsProvider.discreteConfigs(state.step, state.hapticFilter),
-                    if (control.isVerticalSlider) Orientation.Vertical else Orientation.Horizontal,
-                )
-            ControlCentreSlider(
-                state.value,
-                state.valueRange,
-                state.isEnabled,
-                control.isVerticalSlider,
-                { iconModifier, tint ->
-                    state.icon?.let {
-                        com.android.systemui.common.ui.compose.Icon(
-                            it.unshared(),
-                            modifier = iconModifier,
-                            tint = tint,
+        QsControl.VOLUME_HORIZONTAL ->
+            key(volume) {
+                val state by volume.slider.collectAsStateWithLifecycle()
+                // The slider keeps the range it is first composed with, and Empty's isn't the
+                // stream's.
+                if (state !is SliderState.Empty) {
+                    val factory = volume.getSliderHapticsViewModelFactory()
+                    val haptics =
+                        Haptics.Enabled(
+                            factory,
+                            VolumeHapticsConfigsProvider.discreteConfigs(
+                                state.step,
+                                state.hapticFilter,
+                            ),
+                            if (control.isVerticalSlider) Orientation.Vertical
+                            else Orientation.Horizontal,
+                        )
+                    key(state.valueRange) {
+                        ControlCentreSlider(
+                            state.value,
+                            state.valueRange,
+                            state.isEnabled,
+                            control.isVerticalSlider,
+                            { iconModifier, tint ->
+                                state.icon?.let {
+                                    com.android.systemui.common.ui.compose.Icon(
+                                        it.unshared(),
+                                        modifier = iconModifier,
+                                        tint = tint,
+                                    )
+                                }
+                            },
+                            state.a11yContentDescription,
+                            onChange = { volume.onValueChanged(state, it) },
+                            onFinished = { volume.onValueChangeFinished() },
+                            modifier = modifier,
+                            haptics = haptics,
+                            step = state.step,
                         )
                     }
-                },
-                state.a11yContentDescription,
-                onChange = { volume.onValueChanged(state, it) },
-                onFinished = { volume.onValueChangeFinished() },
-                modifier = modifier,
-                haptics = haptics,
-                step = state.step,
-            )
-        }
+                }
+            }
         QsControl.AUTO_BRIGHTNESS -> {
             val restriction by
                 brightness.policyRestriction.collectAsStateWithLifecycle(
@@ -176,7 +186,6 @@ internal fun ControlCentreControl(
                 )
             val restricted = restriction as? PolicyRestriction.Restricted
             ControlButton(
-                Icons.Default.BrightnessAuto,
                 stringResource(R.string.alpha_qs_auto_brightness),
                 brightness.autoMode,
                 supported,
@@ -185,18 +194,28 @@ internal fun ControlCentreControl(
                     else brightness.onIconClick()
                 },
                 modifier,
-            )
+            ) { iconModifier, tint ->
+                Icon(Icons.Default.BrightnessAuto, null, modifier = iconModifier, tint = tint)
+            }
         }
         QsControl.VOLUME_MUTE -> {
             val state by volume.slider.collectAsStateWithLifecycle()
+            // As A16's: the stream's own icon, which shows whether it is muted.
             ControlButton(
-                Icons.AutoMirrored.Filled.VolumeOff,
                 stringResource(R.string.alpha_qs_volume_mute),
                 volume.isMuted(state),
                 state.isEnabled && state.isMutable,
                 { volume.toggleMuted(state) },
                 modifier,
-            )
+            ) { iconModifier, tint ->
+                state.icon?.let {
+                    com.android.systemui.common.ui.compose.Icon(
+                        it.unshared(),
+                        modifier = iconModifier,
+                        tint = tint,
+                    )
+                }
+            }
         }
         QsControl.RINGER -> ControlRinger(controller, modifier)
         QsControl.MEDIA -> Unit
@@ -295,6 +314,9 @@ private fun ControlBrightness(
             if (mirrored) colorResource(InternalR.color.alpha_role_panel) else Color.Transparent,
     )
 }
+
+/** Inside the editor's previews, which draw a control without letting it take input. */
+internal val LocalControlCentrePreview = staticCompositionLocalOf { false }
 
 @Composable
 internal fun ControlCentreSlider(
@@ -396,7 +418,9 @@ internal fun ControlCentreSlider(
                 }
             },
             onValueChangeFinished = { gesture.finish()?.let(finish) },
-            isEnabled = enabled,
+            // A preview's focus properties reach only the first of the slider's focus targets, and
+            // the preview swallows keys, so focus must not get in. The look follows [enabled].
+            isEnabled = enabled && !LocalControlCentrePreview.current,
             accessibilityParams = AccessibilityParams(label),
             modifier = Modifier.fillMaxSize(),
             stepDistance = step,
@@ -549,12 +573,12 @@ private val HorizontalIconSize = 28.dp
 
 @Composable
 private fun ControlButton(
-    icon: ImageVector,
     description: String,
     active: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier,
+    icon: @Composable (Modifier, Color) -> Unit,
 ) {
     val shape = alphaButtonShape(RoundedCornerShape(28.dp))
     val face =
@@ -570,16 +594,16 @@ private fun ControlButton(
             .clip(shape)
             .background(alphaSurfaceColor(face))
             .alphaStyleSurface(shape, face, ink, active, enabled)
-            .semantics { selected = active }
+            .semantics {
+                contentDescription = description
+                selected = active
+            }
             .clickable(enabled = enabled, role = Role.Switch, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            description,
-            tint =
-                if (enabled) ink else colorResource(InternalR.color.alpha_role_on_disabled_surface),
-            modifier = Modifier.size(ButtonIconSize),
+        icon(
+            Modifier.size(ButtonIconSize),
+            if (enabled) ink else colorResource(InternalR.color.alpha_role_on_disabled_surface),
         )
     }
 }

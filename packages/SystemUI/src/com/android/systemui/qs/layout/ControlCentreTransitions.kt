@@ -19,6 +19,7 @@ package com.android.systemui.qs.layout
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.android.compose.animation.scene.TransitionBuilder
+import com.android.systemui.media.remedia.ui.compose.Media
 import com.android.systemui.qs.composefragment.SceneKeys
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.shade.ui.composable.ShadeHeader
@@ -29,6 +30,7 @@ fun TransitionBuilder.controlCentreToQuickSettings() {
     sharedElement(Elements.TileElementMatcher, enabled = false)
     sharedElement(Elements.BrightnessSlider, enabled = false)
     sharedElement(ShadeHeader.Elements.Clock, enabled = false)
+    sharedElement(Media.Elements.PlayPauseButton, enabled = false)
 }
 
 internal fun Modifier.controlCentreSceneMotion(progress: () -> Float): Modifier = graphicsLayer {

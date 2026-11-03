@@ -27,9 +27,12 @@ internal data class QsEditItem(val section: QsGridSection, val item: QsLayoutIte
  * A16's editing rules on plain data, so the host tests exercise what the editor runs. A change
  * returns the new list, or null when the model's spans or the host's budget refuse it.
  */
-internal class QsEditRules(val host: QsHost, val controlColumns: Int, val tileColumns: Int) {
-    private val mode = QsLayoutMode.CONTROL_CENTRE
-
+internal class QsEditRules(
+    val host: QsHost,
+    val controlColumns: Int,
+    val tileColumns: Int,
+    val mode: QsLayoutMode = QsLayoutMode.CONTROL_CENTRE,
+) {
     fun columns(section: QsGridSection): Int =
         if (section == QsGridSection.CONTROLS) controlColumns else tileColumns
 

@@ -67,7 +67,7 @@ import com.android.internal.R as InternalR
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** An item in the editor: its remove badge, and when picked to resize its outline and handle. */
+/** An item in the editor: selection reveals its remove and resize actions. */
 @Composable
 internal fun ControlCentreEditContainer(
     selected: Boolean,
@@ -100,7 +100,8 @@ internal fun ControlCentreEditContainer(
                     ),
             content = content,
         )
-        RemoveBadge(removeDescription, onRemoveClick)
+        // A 48dp remove target otherwise covers much of an unselected 1x1 tile's tap area.
+        if (selected) RemoveBadge(removeDescription, onRemoveClick)
         ResizeHandle(selected, resizeHandleModifier, resizeDescription, onResizeClick)
     }
 }

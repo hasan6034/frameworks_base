@@ -154,10 +154,14 @@ object QsLayoutPolicy {
         grid: QsGridLayout,
         defaultColumns: Int,
         screenWidthDp: Int,
-    ): Int =
-        (presentation.grids[grid]?.columns ?: defaultColumns).coerceIn(
-            columnRange(grid, defaultColumns, screenWidthDp)
-        )
+        mode: QsLayoutMode = QsLayoutMode.CONTROL_CENTRE,
+    ): Int {
+        val range = columnRange(grid, defaultColumns, screenWidthDp)
+        // Classic stays compact in the split shade, whose default would make its tiles the largest.
+        val preferred =
+            if (mode == QsLayoutMode.CLASSIC && grid.isSplitShade) range.last else defaultColumns
+        return (presentation.grids[grid]?.columns ?: preferred).coerceIn(range)
+    }
 
     fun tileRows(presentation: QsPresentation, grid: QsGridLayout): Int =
         (presentation.grids[grid]?.rows ?: if (grid.layout == QsHost.QQS) 2 else 3).coerceIn(
