@@ -129,4 +129,16 @@ constructor(
             }
         }
     }
+
+    fun reset(
+        selection: QsLayoutSelection,
+        tiles: List<String>,
+        defaults: List<String>,
+    ) {
+        applicationScope.launch(writer) {
+            if (selection.userId == userRepository.getSelectedUserInfo().id) {
+                store.reset(store.load(selection.userId, selection.mode), tiles, defaults)
+            }
+        }
+    }
 }

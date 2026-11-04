@@ -242,14 +242,30 @@ fun BrightnessSlider(
                 }
             }
         }
+        val userSwitchReceiver =
+            object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: android.content.Intent?) {
+                    context.mainExecutor.execute {
+                        showAutoBrightness = readShowAutoBrightness(cr)
+                    }
+                }
+            }
 
         cr.registerContentObserver(
             Settings.Secure.getUriFor(Settings.Secure.QS_SHOW_AUTO_BRIGHTNESS),
             false, observer, UserHandle.USER_ALL
         )
+        context.registerReceiverAsUser(
+            userSwitchReceiver,
+            UserHandle.ALL,
+            android.content.IntentFilter(android.content.Intent.ACTION_USER_SWITCHED),
+            null,
+            null,
+        )
 
         onDispose {
             cr.unregisterContentObserver(observer)
+            context.unregisterReceiver(userSwitchReceiver)
         }
     }
 

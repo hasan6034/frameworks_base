@@ -9,8 +9,6 @@
 package com.android.systemui.qs.layout
 
 import android.content.res.Configuration
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,15 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
@@ -36,10 +31,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -52,48 +44,18 @@ import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewMo
 import com.android.systemui.res.R
 import kotlin.math.roundToInt
 
-class ControlCentrePreviewState(
-    val presentation: QsPresentation,
-    val media: MediaViewModel,
-    val selectedId: String?,
-    val onSelect: (String) -> Unit,
-)
+class ControlCentrePreviewState(val presentation: QsPresentation, val media: MediaViewModel)
 
-/** The visual controls remain real; only the editor's selection target receives input. */
+/** The layout preview displays real state without exposing live actions or item editing. */
 @Composable
 internal fun ControlCentrePreviewItem(
-    id: String,
-    control: QsControl?,
     label: String,
-    preview: ControlCentrePreviewState,
     modifier: Modifier = Modifier.fillMaxSize(),
-    selectable: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val description = stringResource(R.string.alpha_qs_preview_select, label)
-    BoxWithConstraints(
-        modifier.then(
-            if (selectable)
-                Modifier.clickable(role = Role.Button) { preview.onSelect(id) }
-                    .semantics {
-                        contentDescription = description
-                        selected = preview.selectedId == id
-                    }
-            else Modifier.clearAndSetSemantics {}
-        )
-    ) {
+    Box(modifier.semantics { contentDescription = label }) {
         Box(Modifier.fillMaxSize().controlCentrePreview()) { content() }
         Spacer(Modifier.matchParentSize().controlCentreInertInput())
-        if (selectable && preview.selectedId == id) {
-            Box(
-                Modifier.matchParentSize()
-                    .border(
-                        2.dp,
-                        colorResource(InternalR.color.alpha_role_text),
-                        controlCentreEditorShape(control, maxWidth),
-                    )
-            )
-        }
     }
 }
 
@@ -126,10 +88,7 @@ internal fun ContentScope.ControlCentrePreviewPage(
         }
     }
     val controls: @Composable (Modifier) -> Unit = { settingsModifier ->
-        Column(
-            settingsModifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Column(settingsModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.alpha_qs_preview_hint),
                 style = MaterialTheme.typography.bodyMedium,
@@ -141,12 +100,32 @@ internal fun ContentScope.ControlCentrePreviewPage(
     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             panel(Modifier.weight(1f).fillMaxSize())
-            controls(Modifier.weight(1f).fillMaxSize())
+            controls(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()))
         }
     } else {
-        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            panel(Modifier.weight(1f).fillMaxWidth())
-            controls(Modifier.fillMaxWidth().heightIn(max = 200.dp))
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            val availableHeight = constraints.maxHeight
+            val gap = with(density) { 8.dp.roundToPx() }
+            val minimumPreview = with(density) { 144.dp.roundToPx() }
+            // Settings get their natural height first. Only the entire page scrolls if the
+            // settings and a usable miniature cannot fit, e.g. with enlarged fonts.
+            Layout(
+                content = {
+                    Box { panel(Modifier.fillMaxSize()) }
+                    controls(Modifier.fillMaxWidth())
+                },
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            ) { measurables, limits ->
+                val settings = measurables[1].measure(Constraints(maxWidth = limits.maxWidth))
+                val previewHeight =
+                    (availableHeight - settings.height - gap).coerceAtLeast(minimumPreview)
+                val miniature =
+                    measurables[0].measure(Constraints.fixed(limits.maxWidth, previewHeight))
+                layout(limits.maxWidth, miniature.height + gap + settings.height) {
+                    miniature.placeRelative(0, 0)
+                    settings.placeRelative(0, miniature.height + gap)
+                }
+            }
         }
     }
 }

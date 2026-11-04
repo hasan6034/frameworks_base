@@ -96,6 +96,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -124,6 +125,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.node.Ref
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -186,12 +188,16 @@ import com.android.systemui.media.remedia.ui.viewmodel.MediaPlayPauseActionViewM
 import com.android.systemui.media.remedia.ui.viewmodel.MediaSecondaryActionViewModel
 import com.android.systemui.media.remedia.ui.viewmodel.MediaSettingsButtonViewModel
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
+import com.android.systemui.qs.layout.LocalControlCentrePreview
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.verticalSquish
 import com.android.systemui.res.R
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
+
+/** Only QS opts into this composition; lockscreen and communal retain their player layouts. */
+private val LocalQsMediaComposition = staticCompositionLocalOf { false }
 
 /**
  * Renders a media controls UI element.
@@ -225,15 +231,21 @@ fun Media(
 
     viewModel.mediaUiEventLogger.logCarouselLocation(location)
 
-    CardCarousel(
-        viewModel = viewModel,
-        presentationStyle = presentationStyle,
-        behavior = behavior,
-        onDismissed = onDismissed,
-        modifier = modifier,
-        mediaSquishiness = mediaSquishiness,
-        expansion = expansion,
-    )
+    CompositionLocalProvider(
+        LocalQsMediaComposition provides
+            (alphaMediaEnabled() &&
+                (location == Media.Location.QS || location == Media.Location.SHADE))
+    ) {
+        CardCarousel(
+            viewModel = viewModel,
+            presentationStyle = presentationStyle,
+            behavior = behavior,
+            onDismissed = onDismissed,
+            modifier = modifier,
+            mediaSquishiness = mediaSquishiness,
+            expansion = expansion,
+        )
+    }
 }
 
 /** A span-sized entry into the existing player, with the same session and route owner. */
@@ -257,21 +269,23 @@ fun ContentScope.ControlCentreMedia(
                     color = colorResource(InternalR.color.alpha_role_text),
                 )
             }
-            CardCarousel(
-                viewModel,
-                MediaPresentationStyle.Default,
-                MediaUiBehavior(isCarouselDismissible = false),
-                onDismissed = {},
-                modifier = Modifier.fillMaxWidth(),
-                mediaSquishiness = { 1f },
-                expansion = { 1f },
-            )
+            CompositionLocalProvider(LocalQsMediaComposition provides true) {
+                CardCarousel(
+                    viewModel,
+                    MediaPresentationStyle.Default,
+                    MediaUiBehavior(isCarouselDismissible = false),
+                    onDismissed = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    mediaSquishiness = { 1f },
+                    expansion = { 1f },
+                )
+            }
         }
         return
     }
     val card = viewModel.cards.getOrNull(viewModel.currentIndex)
     val background = card?.background?.takeIf { artwork }
-    val cover = background != null
+    val cover = background != null && rows > 1
     // With nothing to draw its colors from, this card follows the palette under every style.
     val colors =
         rememberAnimatedColorScheme(
@@ -303,7 +317,7 @@ fun ContentScope.ControlCentreMedia(
             )
     ) {
         CompositionLocalProvider(LocalMediaInk provides ink) {
-            CardBackground(background, colors, Modifier.fillMaxSize())
+            CardBackground(background.takeIf { cover }, colors, Modifier.fillMaxSize())
         }
         // As A16's: with nothing playing the card keeps its buttons, and play opens the app that
         // played last.
@@ -360,7 +374,9 @@ fun ContentScope.ControlCentreMedia(
         }
         @Composable
         fun AppIcon(modifier: Modifier = Modifier) {
-            if (card == null)
+            if (card != null)
+                Icon(card.icon, tint = Color.Unspecified, modifier = modifier.size(24.dp))
+            else
                 Icon(
                     androidx.compose.ui.res.painterResource(R.drawable.ic_music_note),
                     contentDescription = null,
@@ -370,6 +386,13 @@ fun ContentScope.ControlCentreMedia(
         }
         val showNavigation = navigation && rows > 1
         val transport = controlCentreTransport(rows, maxWidth, maxHeight)
+        val transportWidth =
+            transport.play + if (showNavigation) transport.skip * 2 + 24.dp else 0.dp
+        // Side actions take equal slots, leaving transport centered even without a custom action.
+        val sideActions = showTransport && maxWidth >= transportWidth + 88.dp
+        val detailsFit = maxHeight >= 144.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val showProgress = detailsFit
+        val showHeader = detailsFit && !sideActions
         @Composable
         fun ContentScope.Play() {
             PlayPauseAction(
@@ -383,19 +406,21 @@ fun ContentScope.ControlCentreMedia(
         }
         @Composable
         fun ContentScope.Skip(action: MediaSecondaryActionViewModel) {
-            SecondaryAction(
-                action,
-                iconColor = ink,
-                size = transport.skip,
-                iconPadding = (transport.skip - transport.skipIcon) / 2,
-            )
+            Box(Modifier.size(transport.skip), contentAlignment = Alignment.Center) {
+                SecondaryAction(
+                    action,
+                    iconColor = ink,
+                    size = transport.skip,
+                    iconPadding = (transport.skip - transport.skipIcon) / 2,
+                )
+            }
         }
         if (rows == 1) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppIcon(Modifier.padding(start = 8.dp))
+                QsMediaArtwork(background, card?.icon, Modifier.size(44.dp))
                 Title(Modifier.weight(1f).padding(start = 8.dp))
                 if (showTransport) Play()
             }
@@ -404,22 +429,93 @@ fun ContentScope.ControlCentreMedia(
                 Modifier.fillMaxSize().padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AppIcon()
-                    Title()
-                }
-                if (showTransport)
+                if (showHeader)
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (showNavigation) Skip(previous)
-                        Play()
-                        if (showNavigation) Skip(next)
+                        AppIcon()
+                        if (card != null && showTransport)
+                            SecondaryAction(
+                                card.outputSwitcherChipButton,
+                                iconColor = ink,
+                                size = 32.dp,
+                                iconPadding = 6.dp,
+                            )
                     }
+                Title()
+                val progress = (card?.navigation as? MediaNavigationViewModel.Showing)?.progress
+                if (progress != null && showProgress) {
+                    Canvas(Modifier.fillMaxWidth().heightIn(min = 3.dp, max = 3.dp)) {
+                        drawRoundRect(
+                            ink.copy(alpha = 0.3f),
+                            cornerRadius =
+                                androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+                        )
+                        drawRoundRect(
+                            ink,
+                            size =
+                                androidx.compose.ui.geometry.Size(
+                                    size.width * progress.coerceIn(0f, 1f),
+                                    size.height,
+                                ),
+                            cornerRadius =
+                                androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+                        )
+                    }
+                }
+                if (showTransport) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        QsMediaTransportRow(
+                            leading = {
+                                if (sideActions && card != null)
+                                    SecondaryAction(
+                                        card.outputSwitcherChipButton,
+                                        iconColor = ink,
+                                        size = 32.dp,
+                                        iconPadding = 6.dp,
+                                    )
+                            },
+                            trailing = {
+                                if (sideActions)
+                                    card?.additionalActions?.firstOrNull()?.let {
+                                        SecondaryAction(
+                                            it,
+                                            iconColor = ink,
+                                            size = 32.dp,
+                                            iconPadding = 6.dp,
+                                        )
+                                    }
+                            },
+                        ) {
+                            if (showNavigation) Skip(previous)
+                            Play()
+                            if (showNavigation) Skip(next)
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+/** The end slots grow equally, so route/custom actions cannot displace the central transport. */
+@Composable
+private fun QsMediaTransportRow(
+    leading: @Composable () -> Unit,
+    trailing: @Composable () -> Unit,
+    transport: @Composable () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { leading() }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            transport()
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { trailing() }
     }
 }
 
@@ -578,7 +674,11 @@ private fun CardCarouselContent(
                             } else {
                                 MediaPresentationStyle.Thumbnail
                             }
-                        val artwork = viewModel.cards[pageIndex].background != null
+                        val qsComposition =
+                            LocalQsMediaComposition.current &&
+                                (presentation == MediaPresentationStyle.Default ||
+                                    presentation == MediaPresentationStyle.Large)
+                        val artwork = viewModel.cards[pageIndex].background != null && !qsComposition
                         CompositionLocalProvider(
                             LocalMediaInk provides alphaMediaInk(artwork),
                             LocalMediaArtwork provides artwork,
@@ -654,8 +754,7 @@ private fun Card(
             transitions = Media.Transitions,
         )
 
-    val colorScheme =
-        rememberAnimatedColorScheme(viewModel.colorScheme, viewModel.background != null)
+    val colorScheme = rememberAnimatedColorScheme(viewModel.colorScheme, LocalMediaArtwork.current)
 
     // Each time the presentation style changes, animate to the corresponding scene.
     LaunchedEffect(cardStyle) {
@@ -665,7 +764,7 @@ private fun Card(
     Box(modifier) {
         if (carouselStyle != MediaPresentationStyle.Compact) {
             CardBackground(
-                image = viewModel.background,
+                image = viewModel.background.takeIf { LocalMediaArtwork.current },
                 colorScheme = colorScheme,
                 modifier =
                     Modifier.matchParentSize()
@@ -892,6 +991,10 @@ private fun ContentScope.CardForegroundContent(
     modifier: Modifier = Modifier,
 ) {
     val viewModel = mediaViewModel.cards[cardIndex]
+    if (LocalQsMediaComposition.current && threeRows) {
+        QsCardForeground(expandable, viewModel, colorScheme, modifier)
+        return
+    }
     Column(
         modifier =
             modifier
@@ -1125,6 +1228,170 @@ private fun ContentScope.CardForegroundContent(
     }
 }
 
+/** Artwork beside metadata, with transport centered on the whole QS card. */
+@Composable
+private fun ContentScope.QsCardForeground(
+    expandable: Expandable,
+    card: MediaCardViewModel,
+    colors: AnimatedColorScheme,
+    modifier: Modifier,
+) {
+    val ink = LocalMediaInk.current
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val showArtwork = maxWidth >= 280.dp
+        val sideActions =
+            maxWidth >= 272.dp &&
+                card.actionButtonLayout == MediaCardActionButtonLayout.WithPlayPause
+        Column(
+            Modifier.combinedClickable(
+                    onClick = { card.onClick(expandable) },
+                    onLongClick = card.onLongClick,
+                )
+                .semantics { contentDescription = card.contentDescription }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showArtwork) QsMediaArtwork(card.background, card.icon, Modifier.size(92.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Metadata(
+                            card.title,
+                            card.subtitle,
+                            card.isExplicit,
+                            ink,
+                            Modifier.weight(1f),
+                        )
+                        if (!sideActions)
+                            SecondaryAction(
+                                card.outputSwitcherChipButton,
+                                iconColor = ink,
+                                size = 40.dp,
+                                iconPadding = 10.dp,
+                            )
+                    }
+                    // As the native chip: a named output only; the phone itself has no text.
+                    card.outputSwitcherChip.text
+                        ?.takeUnless { it.isBlank() }
+                        ?.let {
+                            Text(
+                                it.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Navigation(
+                            card.navigation,
+                            isSeekBarVisible = true,
+                            isLeftActionVisible = false,
+                            isRightActionVisible = false,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+            if (card.actionButtonLayout == MediaCardActionButtonLayout.WithPlayPause) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    QsMediaTransportRow(
+                        leading = {
+                            if (sideActions)
+                                SecondaryAction(
+                                    card.outputSwitcherChipButton,
+                                    iconColor = ink,
+                                    size = 40.dp,
+                                    iconPadding = 10.dp,
+                                )
+                        },
+                        trailing = {
+                            if (sideActions)
+                                card.additionalActions.firstOrNull()?.let {
+                                    SecondaryAction(
+                                        it,
+                                        resId = "action0",
+                                        element = Media.Elements.additionalActionButton(0),
+                                        iconColor = ink,
+                                        size = 40.dp,
+                                        iconPadding = 10.dp,
+                                    )
+                                }
+                        },
+                    ) {
+                        // Keep equal slots when a session omits one action, so play stays centered.
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            SecondaryAction(
+                                card.navigation.left,
+                                element = Media.Elements.PrevButton,
+                            )
+                        }
+                        PlayPauseAction(
+                            card.playPauseAction,
+                            colors.primary,
+                            colors.onPrimary,
+                            { playing -> if (playing) 16.dp else 24.dp },
+                            buttonSize = DpSize(48.dp, 48.dp),
+                        )
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            SecondaryAction(
+                                card.navigation.right,
+                                element = Media.Elements.NextButton,
+                            )
+                        }
+                    }
+                }
+            }
+            val firstExtra = if (sideActions && card.additionalActions.isNotEmpty()) 1 else 0
+            if (card.additionalActions.size > firstExtra) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    card.additionalActions.fastForEachIndexed { index, action ->
+                        if (index >= firstExtra)
+                            SecondaryAction(
+                                action,
+                                resId = "action$index",
+                                element = Media.Elements.additionalActionButton(index),
+                            )
+                    }
+                }
+            }
+            card.deviceSuggestionChip?.let {
+                DeviceChip(
+                    it,
+                    DeviceChipStyle(
+                        fillColor = Color.Transparent,
+                        contentColor = ink,
+                        borderColor = ink,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QsMediaArtwork(artwork: Icon?, appIcon: Icon?, modifier: Modifier) {
+    val image = remember(artwork) { (artwork as? Icon.Loaded)?.asImageBitmap() }
+    Box(
+        modifier.clip(alphaMediaShape(RoundedCornerShape(12.dp))),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (image != null)
+            Image(
+                image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        else if (appIcon != null)
+            Icon(appIcon, tint = Color.Unspecified, modifier = Modifier.size(24.dp))
+    }
+}
+
 /**
  * Renders a simplified version of [CardForeground] that puts everything on a single row and doesn't
  * support the guts.
@@ -1321,7 +1588,7 @@ private fun ContentScope.Navigation(
                         Slider(
                             interactionSource = interactionSource,
                             value = viewModel.progress,
-                            enabled = isEnabled,
+                            enabled = isEnabled && !LocalControlCentrePreview.current,
                             onValueChange = { progress ->
                                 if (!isDrag || isDragStartedOnThumb) {
                                     viewModel.onScrubChange?.invoke(progress)

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +56,7 @@ import com.android.internal.R as InternalR
 import com.android.systemui.common.ui.compose.PagerDots
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.media.remedia.ui.compose.ControlCentreMedia
+import com.android.systemui.media.remedia.ui.compose.Media
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
 import com.android.systemui.qs.QSHost
 import com.android.systemui.qs.composefragment.rememberQsBrightnessSettings
@@ -99,8 +101,10 @@ private fun ContentScope.ControlCentreContent(
     val lastMediaApp by controller.mediaHistory.lastPackage.collectAsStateWithLifecycle()
     // The native tile inventory and selected user switch asynchronously.
     if (tileUser != selection.userId || inventory?.userId != selection.userId) return
-    val specs = tiles.map { it.spec.spec }
-    if (!inventory!!.tiles.map { it.spec }.containsAll(specs)) return
+    val validSpecs = inventory!!.tiles.map { it.spec }.toSet()
+    val rawSpecs = tiles.map { it.spec.spec }
+    val specs = rawSpecs.filter(validSpecs::contains)
+    if (rawSpecs.isNotEmpty() && specs.isEmpty()) return
     val context = LocalContext.current
     val defaults = remember(context) { QSHost.getDefaultSpecs(context.resources) }
     val mode = selection.mode
@@ -108,8 +112,10 @@ private fun ContentScope.ControlCentreContent(
     val snapshot by
         remember(repository, mode) { repository.presentation(mode) }
             .collectAsStateWithLifecycle(initialValue = null)
-    LaunchedEffect(selection, specs) {
-        if (preview == null && specs.isNotEmpty()) repository.initialize(selection, specs, defaults)
+    LaunchedEffect(selection, rawSpecs, validSpecs) {
+        if (preview == null && specs.isNotEmpty() && specs.size == rawSpecs.size) {
+            repository.initialize(selection, specs, defaults)
+        }
     }
     val saved = snapshot?.takeIf { it.userId == selection.userId } ?: return
     val presentation = preview?.presentation ?: repository.resolve(saved, specs, defaults)
@@ -161,13 +167,14 @@ private fun ContentScope.ControlCentreContent(
         } else null
     LaunchedEffect(mediaViewModel, listening) { mediaViewModel?.setVisibility(listening) }
     var expandedMedia by remember(host) { mutableStateOf(false) }
+    var expandedMediaPx by remember(host) { mutableStateOf(0) }
     BackHandler(enabled = expandedMedia && listening()) { expandedMedia = false }
     LaunchedEffect(listening(), mediaViewModel?.cards?.isEmpty()) {
         if (!listening() || mediaViewModel?.cards?.isEmpty() != false) expandedMedia = false
     }
     // Classic has no controls area: brightness where Current's settings put it, and the player as
     // a strip below the tiles while there is media.
-    val brightness = rememberQsBrightnessSettings()
+    val brightness = rememberQsBrightnessSettings(selection.userId)
     val brightnessShown =
         classic &&
             if (host == QsHost.QQS) brightness.showSlider == 2 else brightness.showSlider != 0
@@ -201,10 +208,21 @@ private fun ContentScope.ControlCentreContent(
         val tileHeight = controlCentreCellHeight(tileCell, squareCells)
         val labels = QsLayoutPolicy.showLabels(presentation, tileGrid)
         val labelHeight = if (labels) with(density) { 24.sp.toDp() } else 0.dp
-        val classicPx =
+        val expandedPlayerPx =
+            with(density) {
+                val playerHeight =
+                    if (expandedMediaPx > 0) expandedMediaPx
+                    else (48.dp + Media.DEFAULT_HEIGHT).roundToPx()
+                playerHeight + spacing.roundToPx()
+            }
+        val extraPx =
             with(density) {
                 (if (brightnessShown) (ClassicBrightnessHeight + spacing).roundToPx() else 0) +
-                    if (mediaShown) (tileHeight + spacing).roundToPx() else 0
+                    when {
+                        expandedMedia -> expandedPlayerPx
+                        mediaShown -> (tileHeight + spacing).roundToPx()
+                        else -> 0
+                    }
             }
         val pages =
             qsViewportPages(
@@ -224,10 +242,15 @@ private fun ContentScope.ControlCentreContent(
                         qsViewportHeight(
                             host,
                             with(density) {
-                                (availableHeight.roundToPx() - classicPx).coerceAtLeast(0)
+                                (availableHeight.roundToPx() - extraPx).coerceAtLeast(0)
                             },
                         ),
-                sharedRowLimit = if (host == QsHost.QS) null else 6,
+                sharedRowLimit =
+                    when {
+                        host == QsHost.QS -> null
+                        expandedMedia -> 3
+                        else -> 6
+                    },
             )
         Column(
             verticalArrangement = Arrangement.spacedBy(spacing),
@@ -298,7 +321,7 @@ private fun ContentScope.ControlCentreContent(
                     val label =
                         control?.let { controlCentreControlLabel(it) }
                             ?: tileById[item.id]?.currentState?.label?.toString().orEmpty()
-                    ControlCentrePreviewItem(item.id, control, label, preview) { LiveItem(item) }
+                    ControlCentrePreviewItem(label) { LiveItem(item) }
                 }
             }
             @Composable
@@ -330,7 +353,8 @@ private fun ContentScope.ControlCentreContent(
                     mediaViewModel ?: return,
                     rows = 2,
                     expanded = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier =
+                        Modifier.fillMaxWidth().onSizeChanged { expandedMediaPx = it.height },
                     onExpand = { expandedMedia = false },
                 )
             }
@@ -339,12 +363,8 @@ private fun ContentScope.ControlCentreContent(
                 if (preview == null) Brightness()
                 else
                     ControlCentrePreviewItem(
-                        QsControl.BRIGHTNESS_HORIZONTAL.id,
-                        QsControl.BRIGHTNESS_HORIZONTAL,
                         controlCentreControlLabel(QsControl.BRIGHTNESS_HORIZONTAL),
-                        preview,
                         modifier = Modifier.fillMaxWidth().height(ClassicBrightnessHeight),
-                        selectable = false,
                     ) {
                         Brightness()
                     }
@@ -398,12 +418,8 @@ private fun ContentScope.ControlCentreContent(
                 if (preview == null) strip()
                 else
                     ControlCentrePreviewItem(
-                        QsControl.MEDIA.id,
-                        QsControl.MEDIA,
                         stringResource(R.string.alpha_qs_media),
-                        preview,
                         modifier = Modifier.fillMaxWidth().height(tileHeight),
-                        selectable = false,
                         content = strip,
                     )
             }

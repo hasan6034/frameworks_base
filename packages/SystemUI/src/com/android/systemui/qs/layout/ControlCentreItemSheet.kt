@@ -144,18 +144,20 @@ internal fun ControlCentreItemSheet(
                 ) {
                     onOptions(options.copy(artwork = it))
                 }
-                Choices(
-                    stringResource(R.string.alpha_qs_edit_buttons),
-                    listOf(true, false),
-                    options.navigation != false,
-                    {
-                        stringResource(
-                            if (it) R.string.alpha_qs_edit_buttons_all
-                            else R.string.alpha_qs_edit_buttons_play
-                        )
-                    },
-                ) {
-                    onOptions(options.copy(navigation = it))
+                if (item.item.span.rows > 1) {
+                    Choices(
+                        stringResource(R.string.alpha_qs_edit_buttons),
+                        listOf(true, false),
+                        options.navigation != false,
+                        {
+                            stringResource(
+                                if (it) R.string.alpha_qs_edit_buttons_all
+                                else R.string.alpha_qs_edit_buttons_play
+                            )
+                        },
+                    ) {
+                        onOptions(options.copy(navigation = it))
+                    }
                 }
             }
             else -> Unit

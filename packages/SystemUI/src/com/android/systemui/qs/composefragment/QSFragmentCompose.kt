@@ -1732,7 +1732,9 @@ private fun AlwaysDarkMode(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun rememberQsBrightnessSettings(): QsBrightnessSettings {
+internal fun rememberQsBrightnessSettings(
+    userId: Int = UserHandle.USER_CURRENT,
+): QsBrightnessSettings {
     val context = LocalContext.current
     val cr = remember { context.contentResolver }
 
@@ -1740,21 +1742,21 @@ internal fun rememberQsBrightnessSettings(): QsBrightnessSettings {
         val position = runCatching {
             Settings.Secure.getIntForUser(
                 cr, Settings.Secure.QS_BRIGHTNESS_SLIDER_POSITION,
-                0, UserHandle.USER_CURRENT
+                0, userId
             )
         }.getOrElse { 0 }
 
         val showSliderValue = runCatching {
             Settings.Secure.getIntForUser(
                 cr, Settings.Secure.QS_SHOW_BRIGHTNESS_SLIDER,
-                1, UserHandle.USER_CURRENT
+                1, userId
             )
         }.getOrElse { 1 }
 
         val showAutoValue = runCatching {
             Settings.Secure.getIntForUser(
                 cr, Settings.Secure.QS_SHOW_AUTO_BRIGHTNESS,
-                1, UserHandle.USER_CURRENT
+                1, userId
             )
         }.getOrElse { 1 }
 
@@ -1765,11 +1767,11 @@ internal fun rememberQsBrightnessSettings(): QsBrightnessSettings {
         )
     }
 
-    var state by remember {
+    var state by remember(userId) {
         mutableStateOf(readCurrent())
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(userId) {
         val observer = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
                 context.mainExecutor.execute {
@@ -1777,6 +1779,14 @@ internal fun rememberQsBrightnessSettings(): QsBrightnessSettings {
                 }
             }
         }
+        val userSwitchReceiver =
+            object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context?, intent: android.content.Intent?) {
+                    context.mainExecutor.execute {
+                        state = readCurrent()
+                    }
+                }
+            }
 
         cr.registerContentObserver(
             Settings.Secure.getUriFor(Settings.Secure.QS_BRIGHTNESS_SLIDER_POSITION),
@@ -1790,9 +1800,17 @@ internal fun rememberQsBrightnessSettings(): QsBrightnessSettings {
             Settings.Secure.getUriFor(Settings.Secure.QS_SHOW_AUTO_BRIGHTNESS),
             false, observer, UserHandle.USER_ALL
         )
+        context.registerReceiverAsUser(
+            userSwitchReceiver,
+            UserHandle.ALL,
+            android.content.IntentFilter(android.content.Intent.ACTION_USER_SWITCHED),
+            null,
+            null,
+        )
 
         onDispose {
             cr.unregisterContentObserver(observer)
+            context.unregisterReceiver(userSwitchReceiver)
         }
     }
 

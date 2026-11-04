@@ -24,6 +24,7 @@ import android.widget.CompoundButton
 import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -92,7 +93,16 @@ internal fun Modifier.controlCentreInertInput(): Modifier =
 
 /** The editor owns input; rendered controls supply only their current appearance. */
 internal fun Modifier.controlCentrePreview(): Modifier =
-    clearAndSetSemantics {}.focusProperties { canFocus = false }.onPreviewKeyEvent { true }
+    clearAndSetSemantics {}
+        // canFocus reaches only the first focus target below, and a tile or slider has more.
+        // Refusing entry turns every one of them down, so the focus search moves on to the next
+        // item instead of stopping inside, where this swallows every key.
+        .focusProperties {
+            canFocus = false
+            onEnter = { cancelFocusChange() }
+        }
+        .focusGroup()
+        .onPreviewKeyEvent { true }
 
 @Composable
 internal fun controlCentreControlLabel(control: QsControl): String =
@@ -126,18 +136,13 @@ internal fun ControlCentrePicker(
     canAdd: (String) -> Boolean,
     onAdd: (String) -> Unit,
     preview: @Composable (String, QsSpan) -> Unit,
-    settings: @Composable () -> Unit,
 ) {
     val tileGroups = remember(allTiles) { groupAndSort(allTiles).entries.toList() }
-    val last = tileGroups.size + if (rules.mode == QsLayoutMode.CONTROL_CENTRE) 1 else 0
+    val last = tileGroups.size - 1 + if (rules.mode == QsLayoutMode.CONTROL_CENTRE) 1 else 0
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        PickerCard(cardShape(0, last), Modifier.padding(16.dp)) {
-            PickerHeader(stringResource(R.string.qs_edit_settings), R.drawable.ic_settings)
-            settings()
-        }
         val controls = rules.mode == QsLayoutMode.CONTROL_CENTRE
         if (controls) {
-            PickerCard(cardShape(1, last), Modifier.padding(16.dp)) {
+            PickerCard(cardShape(0, last), Modifier.padding(16.dp)) {
                 PickerHeader(
                     stringResource(R.string.alpha_qs_controls),
                     TileCategory.UTILITIES.iconId,
@@ -156,7 +161,7 @@ internal fun ControlCentrePicker(
             }
         }
         tileGroups.forEachIndexed { index, (category, tiles) ->
-            PickerCard(cardShape(index + if (controls) 2 else 1, last), Modifier.padding(16.dp)) {
+            PickerCard(cardShape(index + if (controls) 1 else 0, last), Modifier.padding(16.dp)) {
                 PickerHeader(category.label.load().orEmpty(), category.iconId)
                 val labels =
                     remember(tiles) { tiles.associate { it.tileSpec.spec to it.label.text } }

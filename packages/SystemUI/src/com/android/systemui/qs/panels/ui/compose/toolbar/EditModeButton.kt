@@ -16,7 +16,9 @@
 
 package com.android.systemui.qs.panels.ui.compose.toolbar
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -155,21 +157,27 @@ fun EditModeButton(
                 shape = buttonShape,
                 modifier =
                     Modifier.sysuiResTag("qs_edit_mode_button")
-                        .alphaStyleSurface(
-                            buttonShape,
-                            LocalAndroidColorScheme.current.surfaceEffect1,
-                            MaterialTheme.colorScheme.onSurface,
-                        )
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
                             cornerSize = CornerSize(24.dp),
                         ),
             ) {
-                Icon(
-                    imageVector = Edit,
-                    contentDescription =
-                        stringResource(id = R.string.accessibility_quick_settings_edit),
-                )
+                Box(
+                    modifier =
+                        Modifier.size(IconButtonDimensions.ColoredBackgroundSize)
+                            .alphaStyleSurface(
+                                buttonShape,
+                                LocalAndroidColorScheme.current.surfaceEffect1,
+                                MaterialTheme.colorScheme.onSurface,
+                            ),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Edit,
+                        contentDescription =
+                            stringResource(id = R.string.accessibility_quick_settings_edit),
+                    )
+                }
             }
         }
     }

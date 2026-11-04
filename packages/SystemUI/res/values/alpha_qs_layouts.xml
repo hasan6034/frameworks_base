@@ -33,7 +33,7 @@
     <string name="alpha_qs_media">Media player</string>
     <string name="alpha_qs_move_earlier">Move earlier</string>
     <string name="alpha_qs_move_later">Move later</string>
-    <string name="alpha_qs_reset_title">Reset Control centre?</string>
+    <string name="alpha_qs_reset_title">Reset Dashboard?</string>
     <string name="alpha_qs_reset_message">Its controls, tiles and grid sizes go back to their defaults. Other layouts keep theirs.</string>
     <item type="id" name="alpha_qs_edit_button" />
     <string name="alpha_qs_edit_size">Size</string>
@@ -53,11 +53,10 @@
     <string name="alpha_qs_edit_buttons_play">Play only</string>
     <string name="alpha_qs_layout_choice">Layout: %1$s</string>
     <string name="alpha_qs_layout">Layout</string>
-    <string name="alpha_qs_layout_current">Current</string>
-    <string name="alpha_qs_layout_control_centre">Control centre</string>
-    <string name="alpha_qs_layout_classic">Classic</string>
-    <string name="alpha_qs_preview">Preview</string>
+    <string name="alpha_qs_layout_current">Default</string>
+    <string name="alpha_qs_layout_control_centre">Dashboard</string>
+    <string name="alpha_qs_layout_classic">Compact</string>
+    <string name="alpha_qs_preview">Layout</string>
     <string name="alpha_qs_arrange">Arrange</string>
-    <string name="alpha_qs_preview_select">Customize %1$s</string>
-    <string name="alpha_qs_preview_hint">Tap an item to customize it. Swipe to see its other pages.</string>
+    <string name="alpha_qs_preview_hint">Preview your layout here. Use Arrange to move, resize, add or remove items.</string>
 </resources>

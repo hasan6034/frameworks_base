@@ -204,7 +204,12 @@ private fun ContentScope.EditorContent(
     val allTiles = tiles ?: return
     // Edits land here at once and reach the record behind them, so nothing the record's observer
     // delivers while a burst of them is being written can undo the newer ones on screen.
-    var presentation by remember { mutableStateOf(repository.resolve(saved, specs, defaults)) }
+    var presentation by remember(selection) {
+        mutableStateOf(repository.resolve(saved, specs, defaults))
+    }
+    LaunchedEffect(specs) {
+        presentation = repository.resolve(saved.copy(presentation = presentation), specs, defaults)
+    }
     val write: (Map<QsGridLayout, QsSavedGrid>) -> Unit = { grids ->
         presentation = presentation.copy(grids = presentation.grids + grids)
         repository.update(selection, grids)
@@ -305,16 +310,13 @@ private fun ContentScope.EditorContent(
                     resetDialog =
                         controller
                             .resetDialog {
-                                val reset =
+                                presentation =
                                     repository.resolve(
                                         saved.copy(presentation = QsPresentation()),
                                         specs,
                                         defaults,
                                     )
-                                // An option left at its default is dropped from the record.
-                                val options = presentation.options.mapValues { QsControlOptions() }
-                                presentation = reset
-                                repository.update(selection, reset.grids, options)
+                                repository.reset(selection, specs, defaults)
                             }
                             .also { it.show() }
                 },
@@ -401,20 +403,18 @@ private fun ContentScope.EditorContent(
                 ControlCentrePreviewPage(
                     viewModel,
                     editQqs,
-                    ControlCentrePreviewState(presentation, media, selectedId) { selectedId = it },
+                    ControlCentrePreviewState(presentation, media),
                     Modifier.weight(1f),
                 ) {
-                    if (selectedId?.let(state::item) != null) ItemSettings()
-                    else
-                        ControlCentreGridSettings(
-                            controlGrid.takeIf { mode == QsLayoutMode.CONTROL_CENTRE },
-                            tileGrid,
-                            presentation,
-                            defaultColumns,
-                            screenWidth,
-                            mode,
-                            write,
-                        )
+                    ControlCentreGridSettings(
+                        controlGrid.takeIf { mode == QsLayoutMode.CONTROL_CENTRE },
+                        tileGrid,
+                        presentation,
+                        defaultColumns,
+                        screenWidth,
+                        mode,
+                        write,
+                    )
                 }
             } else {
                 Column(
@@ -444,17 +444,6 @@ private fun ContentScope.EditorContent(
                         animateItemBounds = animateItemBounds,
                         sideBySide = landscape && !split,
                         preview = preview,
-                        settings = {
-                            ControlCentreGridSettings(
-                                controlGrid.takeIf { mode == QsLayoutMode.CONTROL_CENTRE },
-                                tileGrid,
-                                presentation,
-                                defaultColumns,
-                                screenWidth,
-                                mode,
-                                write,
-                            )
-                        },
                     )
                     Spacer(Modifier.height(32.dp))
                 }
@@ -480,7 +469,6 @@ private fun EditableGrid(
     animateItemBounds: Boolean,
     sideBySide: Boolean,
     preview: @Composable (String, QsSpan) -> Unit,
-    settings: @Composable () -> Unit,
 ) {
     val rules = state.rules
     val tileById = remember(allTiles) { allTiles.associateBy { it.tileSpec.spec } }
@@ -536,7 +524,6 @@ private fun EditableGrid(
                 }
             },
             preview = preview,
-            settings = settings,
         )
     }
 }
