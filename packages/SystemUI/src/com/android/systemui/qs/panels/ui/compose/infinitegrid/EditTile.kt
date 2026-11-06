@@ -99,6 +99,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -133,6 +134,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -162,10 +164,19 @@ import com.android.compose.modifiers.height
 import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
+import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
+import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.isAlphaGlass
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.common.ui.icons.Undo
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.qs.layout.EditorButton
+import com.android.systemui.qs.layout.controlCentrePanelCorner
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.ui.compose.DragAndDropState
 import com.android.systemui.qs.panels.ui.compose.DragType
@@ -264,19 +275,31 @@ fun DefaultEditTileGrid(
 
     val undoAction: @Composable RowScope.() -> Unit = {
         AnimatedVisibility(snapshotViewModel.canUndo, enter = fadeIn(), exit = fadeOut()) {
+            val shape = alphaButtonShape(IconButtonDefaults.standardShape)
+            val face =
+                if (hasAlphaSurface()) colorResource(InternalR.color.alpha_role_panel)
+                else LocalAndroidColorScheme.current.surfaceEffect1
+            val ink = MaterialTheme.colorScheme.onSurface
             IconButton(
                 enabled = snapshotViewModel.canUndo,
                 onClick = snapshotViewModel::undo,
+                shape = shape,
                 colors =
                     IconButtonDefaults.iconButtonColors(
-                        containerColor = LocalAndroidColorScheme.current.surfaceEffect1,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        containerColor = alphaSurfaceColor(face),
+                        contentColor = ink,
                     ),
             ) {
-                Icon(
-                    Undo,
-                    contentDescription = stringResource(id = com.android.internal.R.string.undo),
-                )
+                // Inside the button, which pads itself out to the touch target.
+                Box(
+                    Modifier.fillMaxSize().alphaStyleSurface(shape, face, ink),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Undo,
+                        contentDescription = stringResource(id = com.android.internal.R.string.undo),
+                    )
+                }
             }
         }
     }
@@ -562,30 +585,52 @@ private fun RemoveButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
+    // A style's material is opaque, so it takes the faces of the editor's other buttons.
+    val styled = hasAlphaSurface()
+    val activeFace =
+        if (styled) colorResource(InternalR.color.alpha_role_control)
+        else MaterialTheme.colorScheme.primary
+    val idleFace =
+        if (styled) colorResource(InternalR.color.alpha_role_panel)
+        else MaterialTheme.colorScheme.onSurface.copy(alpha = .1f)
+    val activeInk =
+        if (styled) colorResource(InternalR.color.alpha_role_on_control)
+        else MaterialTheme.colorScheme.onPrimary
+    val idleInk =
+        (if (styled) colorResource(InternalR.color.alpha_role_text)
+            else MaterialTheme.colorScheme.onSurface)
+            .copy(alpha = .38f)
     val enabledTransition = updateTransition(enabled, "QSEditModeRemoveButton")
     val backgroundColor by
         enabledTransition.animateColor(transitionSpec = { tween() }) {
-            if (it) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = .1f)
-            }
+            if (it) activeFace else idleFace
         }
     val contentColor by
         enabledTransition.animateColor(transitionSpec = { tween() }) {
-            if (it) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
+            if (it) activeInk else idleInk
         }
+    val shape = alphaButtonShape(RoundedCornerShape(percent = 50))
+    val glass = isAlphaGlass()
 
     // Using a Box instead of a Button to animate the colors
     Box(
         modifier
-            .drawBehind {
-                drawRoundRect(
-                    color = backgroundColor,
-                    cornerRadius = CornerRadius(size.height / 2f),
-                )
-            }
+            .clip(shape)
+            .drawBehind { if (!glass) drawRect(backgroundColor) }
+            .then(
+                if (styled) {
+                    // Alloy's bevel keeps a disabled Remove apart from the panel behind it.
+                    Modifier.alphaStyleSurface(
+                        shape,
+                        backgroundColor,
+                        contentColor,
+                        active = enabled,
+                        enabled = enabled || isAlphaAlloy(),
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(10.dp)
     ) {
@@ -615,6 +660,7 @@ private fun CurrentTilesGrid(
     val coroutineScope = rememberCoroutineScope()
 
     val primaryColor = MaterialTheme.colorScheme.primary
+    val gridCorner = GridBackgroundCornerRadius
     TileLazyGrid(
         state = gridState,
         columns = GridCells.Fixed(listState.columns),
@@ -622,11 +668,7 @@ private fun CurrentTilesGrid(
         modifier =
             Modifier.fillMaxWidth()
                 .height { totalHeight.roundToPx() }
-                .border(
-                    width = 2.dp,
-                    color = primaryColor,
-                    shape = RoundedCornerShape(GridBackgroundCornerRadius),
-                )
+                .border(width = 2.dp, color = primaryColor, shape = RoundedCornerShape(gridCorner))
                 .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
                     onEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
                     selectionState.select(spec)
@@ -637,7 +679,7 @@ private fun CurrentTilesGrid(
                 .drawBehind {
                     drawRoundRect(
                         primaryColor,
-                        cornerRadius = CornerRadius(GridBackgroundCornerRadius.toPx()),
+                        cornerRadius = CornerRadius(gridCorner.toPx()),
                         alpha = .15f,
                     )
                 }
@@ -727,19 +769,29 @@ private fun AnimatedAvailableTilesGrid(
                     listState,
                 )
 
-                TextButton(
-                    onClick = { onEditAction(EditAction.ResetGrid) },
-                    colors =
-                        ButtonDefaults.textButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    modifier = Modifier.padding(vertical = 16.dp),
-                ) {
-                    Text(
-                        text = stringResource(id = com.android.internal.R.string.reset),
-                        style = MaterialTheme.typography.labelLarge,
+                if (hasAlphaSurface()) {
+                    EditorButton(
+                        stringResource(id = com.android.internal.R.string.reset),
+                        active = true,
+                        onClick = { onEditAction(EditAction.ResetGrid) },
+                        modifier = Modifier.padding(vertical = 16.dp),
                     )
+                } else {
+                    TextButton(
+                        onClick = { onEditAction(EditAction.ResetGrid) },
+                        shape = alphaButtonShape(ButtonDefaults.textShape),
+                        colors =
+                            ButtonDefaults.textButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                        modifier = Modifier.padding(vertical = 16.dp),
+                    ) {
+                        Text(
+                            text = stringResource(id = com.android.internal.R.string.reset),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
@@ -1034,6 +1086,7 @@ private fun LazyGridItemScope.TileGridCell(
         val toggleSelectionLabel = stringResource(R.string.accessibility_qs_edit_toggle_selection)
         val placeTileLabel = stringResource(R.string.accessibility_qs_edit_place_tile_action)
         val containerAlpha by animateFloatAsState(if (tileState == TileState.GreyedOut) .4f else 1f)
+        val face = alphaSurfaceColor(colors.background)
         Box(
             Modifier.fillMaxSize()
                 .clearAndSetSemantics {
@@ -1083,13 +1136,27 @@ private fun LazyGridItemScope.TileGridCell(
                 .tileBackground(
                     cornerRadius = InactiveTileCornerRadius,
                     alpha = { containerAlpha },
-                    color = { colors.background },
+                    color = { face },
                 )
                 .keyboardShortcuts(cell.tile.tileSpec, selectionState) {
                     onResize(FinalResizeOperation(cell.tile.tileSpec, !cell.isIcon))
                 }
                 .thenIf(isSelectable) { selectableModifier }
         ) {
+            if (hasAlphaSurface()) {
+                // Under the content, so a greyed out tile fades only its face, as it does natively.
+                Box(
+                    Modifier.matchParentSize()
+                        .graphicsLayer { alpha = containerAlpha }
+                        .alphaStyleSurface(
+                            RoundedCornerShape(InactiveTileCornerRadius),
+                            colors.background,
+                            colors.label,
+                            hasInnerTarget = !cell.isIcon && cell.tile.isDualTarget,
+                            iconTile = cell.isIcon,
+                        )
+                )
+            }
             EditTile(tile = cell.tile, state = resizingState, progress = resizingState::progress)
         }
     }
@@ -1131,6 +1198,7 @@ private fun AvailableTileGridCell(
 
     val alpha by animateFloatAsState(if (cell.isCurrent) .38f else 1f)
     val colors = EditModeTileDefaults.editTileColors()
+    val face = alphaSurfaceColor(colors.background)
     val onClick: () -> Unit = {
         onAddTile(cell.tileSpec)
         if (canLayoutTile) {
@@ -1181,7 +1249,13 @@ private fun AvailableTileGridCell(
                         MaterialTheme.colorScheme.secondary,
                         CornerSize(InactiveTileCornerRadius),
                     )
-                    .tileBackground(cornerRadius = InactiveTileCornerRadius) { colors.background }
+                    .tileBackground(cornerRadius = InactiveTileCornerRadius) { face }
+                    .alphaStyleSurface(
+                        RoundedCornerShape(InactiveTileCornerRadius),
+                        colors.background,
+                        colors.label,
+                        iconTile = true,
+                    )
                     .clickable(
                         enabled = !cell.isCurrent,
                         onClick = onClick,
@@ -1326,11 +1400,8 @@ fun EditTile(
                 .largeTilePadding(),
     ) {
         // Icon
-        Box(
-            Modifier.size(ToggleTargetSize).thenIf(tile.isDualTarget) {
-                Modifier.drawBehind { drawCircle(colors.iconBackground, alpha = progress()) }
-            }
-        ) {
+        Box(Modifier.size(ToggleTargetSize)) {
+            if (tile.isDualTarget) IconWell(colors, progress)
             SmallTileContent(
                 iconProvider = { tile.icon },
                 color = colors.icon,
@@ -1348,6 +1419,19 @@ fun EditTile(
             modifier = Modifier.weight(1f).graphicsLayer { this.alpha = progress() },
         )
     }
+}
+
+/** A large tile's toggle well, cornered and drawn as the panel's. */
+@Composable
+private fun BoxScope.IconWell(colors: TileColors, progress: () -> Float) {
+    val shape = RoundedCornerShape(CommonTileDefaults.InactiveIconCornerRadius)
+    Box(
+        Modifier.matchParentSize()
+            .graphicsLayer { alpha = progress() }
+            .clip(shape)
+            .background(alphaSurfaceColor(colors.iconBackground))
+            .alphaStyleSurface(shape, colors.iconBackground, colors.icon)
+    )
 }
 
 private fun MeasureScope.iconHorizontalCenter(
@@ -1403,7 +1487,10 @@ private object EditModeTileDefaults {
     const val AUTO_SELECT_DEBOUNCE_MILLIS = 100L
     val CurrentTilesGridPadding = 10.dp
     val AvailableTilesGridMinHeight = 200.dp
-    val GridBackgroundCornerRadius = 28.dp
+    /** The editor's panels, cornered as the other layouts' editors. */
+    val GridBackgroundCornerRadius: Dp
+        @Composable @ReadOnlyComposable get() = controlCentrePanelCorner()
+
     val TilePlacementSpec =
         spring(
             stiffness = Spring.StiffnessMediumLow,
@@ -1413,13 +1500,19 @@ private object EditModeTileDefaults {
 
     @Composable
     fun editTileColors(): TileColors =
-        TileColors(
-            background = LocalAndroidColorScheme.current.surfaceEffect1,
-            iconBackground = LocalAndroidColorScheme.current.surfaceEffect2,
-            label = MaterialTheme.colorScheme.onSurface,
-            secondaryLabel = MaterialTheme.colorScheme.onSurface,
-            icon = MaterialTheme.colorScheme.onSurface,
-        )
+        if (hasAlphaSurface()) {
+            // A style's material is opaque: the panel's inactive faces, not translucent effects.
+            inactiveStaticTileColors()
+                .copy(iconBackground = colorResource(InternalR.color.alpha_role_inset))
+        } else {
+            TileColors(
+                background = LocalAndroidColorScheme.current.surfaceEffect1,
+                iconBackground = LocalAndroidColorScheme.current.surfaceEffect2,
+                label = MaterialTheme.colorScheme.onSurface,
+                secondaryLabel = MaterialTheme.colorScheme.onSurface,
+                icon = MaterialTheme.colorScheme.onSurface,
+            )
+        }
 }
 
 private const val EDIT_MODE_ROOT_TEST_TAG = "EditModeRoot"

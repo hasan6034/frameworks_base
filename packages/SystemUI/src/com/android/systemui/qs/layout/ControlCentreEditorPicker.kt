@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -121,10 +122,12 @@ internal fun controlCentreControlLabel(control: QsControl): String =
 
 /** The corner of the editor's larger panels, from the shape layer. */
 @Composable
-internal fun controlCentrePanelShape(): RoundedCornerShape = RoundedCornerShape(panelCorner())
+internal fun controlCentrePanelShape(): RoundedCornerShape =
+    RoundedCornerShape(controlCentrePanelCorner())
 
 @Composable
-private fun panelCorner(): Dp =
+@ReadOnlyComposable
+internal fun controlCentrePanelCorner(): Dp =
     if (booleanResource(InternalR.bool.alpha_shape_native)) 28.dp
     else dimensionResource(InternalR.dimen.alpha_shape_group)
 
@@ -183,7 +186,7 @@ internal fun ControlCentrePicker(
 
 @Composable
 private fun cardShape(index: Int, last: Int): Shape {
-    val corner = panelCorner()
+    val corner = controlCentrePanelCorner()
     val top = if (index == 0) corner else 0.dp
     val bottom = if (index == last) corner else 0.dp
     return RoundedCornerShape(top, top, bottom, bottom)

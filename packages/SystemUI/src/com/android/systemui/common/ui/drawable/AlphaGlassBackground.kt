@@ -27,6 +27,7 @@ internal class AlphaGlassBackground(private val context: Context, source: Gradie
     private val rim = context.resources.displayMetrics.density
     private val panel = context.getColor(InternalR.color.alpha_role_panel)
     private val accent = context.getColor(InternalR.color.alpha_role_control)
+    private val primary = context.getColor(InternalR.color.materialColorPrimary)
     private val edge = context.getColor(InternalR.color.alpha_role_edge)
     private val glint = context.resources.getFloat(R.dimen.alpha_glass_glint)
     private val uiMode = context.getSystemService(UiModeManager::class.java)
@@ -50,7 +51,7 @@ internal class AlphaGlassBackground(private val context: Context, source: Gradie
         if (solid) {
             paint.shader = null
             paint.style = Paint.Style.FILL
-            paint.color = if (fill == accent) accent else panel
+            paint.color = if (fill == accent || fill == primary) fill else panel
             paint.alpha = alpha
             canvas.drawPath(path, paint)
         } else {

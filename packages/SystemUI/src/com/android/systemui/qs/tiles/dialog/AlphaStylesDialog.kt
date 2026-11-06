@@ -30,6 +30,11 @@ import androidx.core.view.isInvisible
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.alpha.AlphaPalette
 import com.android.internal.graphics.alpha.AlphaThemeSettings
+import com.android.internal.jank.Cuj
+import com.android.systemui.animation.DialogCuj
+import com.android.systemui.animation.DialogTransitionAnimator
+import com.android.systemui.animation.Expandable
+import com.android.systemui.animation.TransitionAnimator
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.res.R
 import com.android.systemui.settings.UserTracker
@@ -43,6 +48,7 @@ class AlphaStylesDialog
 @Inject
 constructor(
     private val dialogFactory: SystemUIDialog.Factory,
+    private val dialogTransitionAnimator: DialogTransitionAnimator,
     private val shadeContext: ShadeDialogContextInteractor,
     private val userTracker: UserTracker,
     @Main private val handler: Handler,
@@ -65,7 +71,8 @@ constructor(
             }
         }
 
-    fun show() {
+    /** Shows the dialog over the panel, from [expandable] when it is given. */
+    fun show(expandable: Expandable? = null) {
         if (currentDialog != null || userTracker.isUserSwitching) return
         userId = userTracker.userId
         resolver = userTracker.userContext.contentResolver
@@ -76,7 +83,7 @@ constructor(
             userId,
         )
         userTracker.addCallback(userCallback, { handler.post(it) })
-        render()
+        render(expandable)
     }
 
     fun dismiss() {
@@ -102,7 +109,7 @@ constructor(
             userId == userTracker.userId &&
             !userTracker.isUserSwitching
 
-    private fun render() {
+    private fun render(expandable: Expandable? = null) {
         if (!isCurrentUser()) {
             dismiss()
             return
@@ -110,7 +117,11 @@ constructor(
         val previous = currentDialog
         currentDialog = null
         content = null
-        previous?.dismiss()
+        if (previous != null) {
+            // A rebuild replaces the dialog in place instead of closing it into the tile.
+            dialogTransitionAnimator.disableAllCurrentDialogsExitAnimations()
+            previous.dismiss()
+        }
 
         // A fresh theme also refreshes cached native dialog and button drawables after an RRO.
         val context = ContextThemeWrapper(shadeContext.context, SystemUIDialog.DEFAULT_THEME)
@@ -136,7 +147,26 @@ constructor(
         dialog.setView(view)
         dialog.setOnDismissListener { if (currentDialog === dialog) dismiss() }
         bind()
-        dialog.show()
+        val controller =
+            expandable?.dialogTransitionController(
+                DialogCuj(Cuj.CUJ_SHADE_DIALOG_OPEN, INTERACTION_JANK_TAG)
+            )
+        when {
+            controller == null -> dialog.show()
+            TransitionAnimator.dynamicTargetResolutionEnabled() ->
+                dialogTransitionAnimator.show(
+                    dialog,
+                    expandable::dialogTransitionController,
+                    controller.cuj,
+                    animateBackgroundBoundsChange = true,
+                )
+            else ->
+                dialogTransitionAnimator.show(
+                    dialog,
+                    controller,
+                    animateBackgroundBoundsChange = true,
+                )
+        }
     }
 
     /** Shows the stored choices. Applied choices also rebuild the dialog for their resources. */
@@ -368,6 +398,7 @@ constructor(
                 R.string.alpha_styles_background_deep,
                 R.string.alpha_styles_background_tinted,
             )
+        const val INTERACTION_JANK_TAG = "alpha_styles"
         const val SWATCH_DP = 52f
         const val SWATCH_GAP_DP = 8f
         const val FACE_INSET_DP = 6f

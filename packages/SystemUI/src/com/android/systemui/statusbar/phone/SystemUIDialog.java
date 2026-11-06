@@ -327,6 +327,7 @@ public class SystemUIDialog extends AlertDialog {
         }
         mAlphaGlass = new AlphaDialogGlass(window);
         mAlphaGlass.update(decorView);
+        AlphaDialogButtons.apply(decorView);
         DialogKt.registerAnimationOnBackInvoked(
                 /* dialog = */ this,
                 /* targetView = */ decorView,

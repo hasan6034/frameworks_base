@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidthIn
@@ -56,10 +57,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.internal.R as InternalR
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.common.ui.icons.MoreVert
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTopBarDefaults.editModeTopAppBarColors
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTopBarDefaults.menuItemColors
@@ -121,20 +128,32 @@ private fun NavigationArrow(
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Transparent,
 ) {
+    // A style gives the arrow a face, as Settings' back button has.
+    val shape = alphaButtonShape(IconButtonDefaults.standardShape)
+    val face =
+        if (hasAlphaSurface()) colorResource(InternalR.color.alpha_role_panel) else containerColor
+    val ink = MaterialTheme.colorScheme.onSurface
     IconButton(
         modifier = modifier,
         onClick = onStopEditing,
+        shape = shape,
         colors =
             IconButtonDefaults.iconButtonColors(
-                containerColor = containerColor,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = alphaSurfaceColor(face),
+                contentColor = ink,
             ),
     ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription =
-                stringResource(id = com.android.internal.R.string.action_bar_up_description),
-        )
+        // Inside the button, which pads itself out to the touch target.
+        Box(
+            Modifier.fillMaxSize().alphaStyleSurface(shape, face, ink),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription =
+                    stringResource(id = com.android.internal.R.string.action_bar_up_description),
+            )
+        }
     }
 }
 

@@ -30,6 +30,7 @@ import com.android.systemui.qs.tiles.dialog.AlphaStylesDialog
 import com.android.systemui.qs.tiles.dialog.visibleAlphaStyle
 import com.android.systemui.res.R
 import com.android.systemui.settings.UserTracker
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import javax.inject.Inject
 
 class AlphaStylesTile
@@ -45,6 +46,7 @@ constructor(
     activityStarter: ActivityStarter,
     qsLogger: QSLogger,
     private val userTracker: UserTracker,
+    private val keyguardStateController: KeyguardStateController,
     private val picker: AlphaStylesDialog,
     private val settingsPackageRepository: QSSettingsPackageRepository,
 ) :
@@ -73,22 +75,15 @@ constructor(
     override fun handleClick(expandable: Expandable?) {
         val userId = userTracker.userId
         mainHandler.post {
-            if (!isDestroyed) {
-                mActivityStarter.executeRunnableDismissingKeyguard(
-                    {
-                        if (
-                            !isDestroyed &&
-                                userId == userTracker.userId &&
-                                !userTracker.isUserSwitching
-                        )
-                            picker.show()
-                    },
-                    null,
-                    true,
-                    true,
-                    false,
-                )
+            if (isDestroyed) return@post
+            val locked = keyguardStateController.isShowing
+            val show = Runnable {
+                if (isDestroyed || userId != userTracker.userId || userTracker.isUserSwitching)
+                    return@Runnable
+                // The bouncer stands between the tap and the dialog, so the tile may be gone.
+                picker.show(expandable.takeUnless { locked })
             }
+            if (locked) mActivityStarter.postQSRunnableDismissingKeyguard(show) else show.run()
         }
     }
 

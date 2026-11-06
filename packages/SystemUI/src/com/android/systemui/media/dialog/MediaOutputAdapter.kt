@@ -161,6 +161,8 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
         val mOngoingSessionButton: ImageButton = view.requireViewById(R.id.ongoing_session_button)
 
         @VisibleForTesting var mSlider: Slider = view.requireViewById(R.id.volume_seekbar)
+        // A style draws the slider as the volume panel's; mSlider stays its model.
+        private val mAlphaSlider = AlphaOutputSlider.replace(mSlider)
         private var mLatestUpdateVolume = NO_VOLUME_SET
 
         private val mInactivePadding =
@@ -208,11 +210,13 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
         fun onBindDevice(mediaItem: DeviceMediaItem, position: Int) {
             resetViewState()
             renderItem(mediaItem, position)
+            mAlphaSlider?.sync()
         }
 
         fun onBindDeviceGroup() {
             resetViewState()
             renderDeviceGroupItem()
+            mAlphaSlider?.sync()
         }
 
         private fun resetViewState() {
@@ -453,20 +457,21 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
             )
 
             mSlider.clearOnChangeListeners() // Prevent adding multiple listeners
+            val onUserVolume = { value: Float ->
+                val seekBarVolume = value.toInt()
+                updateSliderIconsVisibility(
+                    deviceDrawable = deviceDrawable,
+                    muteDrawable = muteDrawable,
+                    sliderVolume = seekBarVolume,
+                )
+                if (seekBarVolume != currentVolume) {
+                    setLatestVolumeRequest(seekBarVolume)
+                    volumeChangeCallback(seekBarVolume)
+                }
+            }
             mSlider.addOnChangeListener { _: Slider, value: Float, fromUser: Boolean ->
                 mSlider.stateDescription = getSliderStateDescription()
-                if (fromUser) {
-                    val seekBarVolume = value.toInt()
-                    updateSliderIconsVisibility(
-                        deviceDrawable = deviceDrawable,
-                        muteDrawable = muteDrawable,
-                        sliderVolume = seekBarVolume,
-                    )
-                    if (seekBarVolume != currentVolume) {
-                        setLatestVolumeRequest(seekBarVolume)
-                        volumeChangeCallback(seekBarVolume)
-                    }
-                }
+                if (fromUser) onUserVolume(value)
             }
 
             mSlider.clearOnSliderTouchListeners() // Prevent adding multiple listeners
@@ -482,6 +487,10 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
                     }
                 }
             )
+            mAlphaSlider?.bind(onUserVolume) { dragging ->
+                setIsDragging(dragging)
+                if (!dragging) settleCallback()
+            }
         }
 
         private fun getSliderStateDescription(): String {
@@ -628,6 +637,7 @@ class MediaOutputAdapter(controller: MediaSwitchingController) :
 
         override fun disableSeekBar() {
             mSlider.isEnabled = false
+            mAlphaSlider?.sync()
         }
     }
 

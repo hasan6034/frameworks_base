@@ -25,6 +25,13 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
@@ -54,7 +61,7 @@ internal fun Drawable.withAlphaOutputCorner(context: Context, role: Int): Drawab
     }
 }
 
-private fun Context.alphaOutputStyled(): Boolean =
+internal fun Context.alphaOutputStyled(): Boolean =
     resources.getBoolean(R.bool.alpha_style_applied) &&
         resources.getBoolean(R.bool.alpha_media_style)
 
@@ -110,6 +117,7 @@ private class AlphaGlassColorScheme(private val context: Context) : MediaOutputC
  */
 internal class AlphaMediaOutput(private val context: Context, private val refresh: () -> Unit) {
     private var rim: Drawable? = null
+    private val owner = DialogOwner()
     private var listening = false
     private val contrastListener = UiModeManager.ContrastChangeListener { onSolidChanged() }
     private val blurListener = Consumer<Boolean> { onSolidChanged() }
@@ -135,10 +143,14 @@ internal class AlphaMediaOutput(private val context: Context, private val refres
             view.requireViewById<MaterialButton>(R.id.audio_sharing).cornerRadius = button
         }
         if (!context.alphaOutputStyled()) return
+        // SystemUIDialog has no lifecycle, which the Compose device slider needs.
+        view.setViewTreeLifecycleOwner(owner)
+        view.setViewTreeSavedStateRegistryOwner(owner)
         rim = Rim(context, radius).also { view.foreground = it }
     }
 
     fun start() {
+        owner.move(Lifecycle.State.RESUMED)
         if (listening || !context.alphaOutputGlassStyle()) return
         listening = true
         context
@@ -150,6 +162,7 @@ internal class AlphaMediaOutput(private val context: Context, private val refres
     }
 
     fun stop() {
+        owner.move(Lifecycle.State.CREATED)
         if (!listening) return
         listening = false
         context
@@ -163,6 +176,26 @@ internal class AlphaMediaOutput(private val context: Context, private val refres
     private fun onSolidChanged() {
         rim?.invalidateSelf()
         refresh()
+    }
+}
+
+/** The dialog's lifecycle, created with it and resumed while it shows. */
+private class DialogOwner : SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val saved = SavedStateRegistryController.create(this).apply { performRestore(null) }
+
+    init {
+        registry.currentState = Lifecycle.State.CREATED
+    }
+
+    override val lifecycle: Lifecycle
+        get() = registry
+
+    override val savedStateRegistry: SavedStateRegistry
+        get() = saved.savedStateRegistry
+
+    fun move(state: Lifecycle.State) {
+        registry.currentState = state
     }
 }
 
