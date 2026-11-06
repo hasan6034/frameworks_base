@@ -166,30 +166,60 @@ internal class AlphaMediaOutput(private val context: Context, private val refres
     }
 }
 
-/** The media card's rim above the content: Alloy's bevel or the glass glint, then the edge. */
+/** The media card's rim above the content: Alloy's bevel, Terrace's stepped dish, or the glass glint, then the edge. */
 private class Rim(private val context: Context, private val radius: Float) : Drawable() {
     private val alloy = context.resources.getBoolean(R.bool.alpha_slider_bevel)
+    private val terrace = context.resources.getBoolean(R.bool.alpha_style_terrace)
+    private val channel = context.resources.getBoolean(R.bool.alpha_style_channel)
+    private val atmos = context.resources.getBoolean(R.bool.alpha_style_atmos)
+    private val filament = context.resources.getBoolean(R.bool.alpha_style_filament)
+    private val dashboard = context.resources.getBoolean(R.bool.alpha_style_dashboard)
     private val dp = context.resources.displayMetrics.density
     private val light = context.getColor(R.color.alpha_alloy_inactive_highlight)
     private val shadow = context.getColor(R.color.alpha_alloy_inactive_shadow)
+    private val accent = context.getColor(InternalR.color.alpha_role_accent)
+    private val chip = context.getColor(InternalR.color.alpha_role_chip)
+    private val line = context.getColor(InternalR.color.alpha_role_line)
     private val glint =
         ColorUtils.setAlphaComponent(
             Color.WHITE,
-            Math.round(255 * context.resources.getFloat(R.dimen.alpha_glass_glint)),
+            if (channel) 0x42
+            else Math.round(255 * context.resources.getFloat(R.dimen.alpha_glass_glint)),
         )
     private val edge =
         context.getColor(
-            if (alloy) R.color.alpha_alloy_outline_inactive else InternalR.color.alpha_role_edge
+            when {
+                alloy -> R.color.alpha_alloy_outline_inactive
+                terrace || channel || atmos || filament || dashboard ->
+                    InternalR.color.alpha_role_boundary
+                else -> InternalR.color.alpha_role_edge
+            }
         )
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val path = Path()
+    private val innerPath = Path()
     private var bevel: Shader? = null
     private var sheen: Shader? = null
+    private var innerTerrace: Shader? = null
+    private var atmosBloom: Shader? = null
+    private var atmosInner: Shader? = null
+    private var atmosRim: Shader? = null
 
     override fun onBoundsChange(bounds: Rect) {
         val rect = RectF(bounds)
         path.reset()
         path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+        val step = 5f * dp
+        val innerRect =
+            RectF(
+                rect.left + step,
+                rect.top + step,
+                (rect.right - step).coerceAtLeast(rect.left + step),
+                (rect.bottom - step).coerceAtLeast(rect.top + step),
+            )
+        val innerRadius = (radius - step).coerceAtLeast(0f)
+        innerPath.reset()
+        innerPath.addRoundRect(innerRect, innerRadius, innerRadius, Path.Direction.CW)
         bevel =
             LinearGradient(
                 rect.left,
@@ -210,6 +240,47 @@ private class Rim(private val context: Context, private val radius: Float) : Dra
                 Color.TRANSPARENT,
                 Shader.TileMode.CLAMP,
             )
+        innerTerrace =
+            LinearGradient(
+                innerRect.left,
+                innerRect.top,
+                innerRect.left,
+                innerRect.bottom,
+                0x48FFFFFF,
+                ColorUtils.setAlphaComponent(edge, 140),
+                Shader.TileMode.CLAMP,
+            )
+        val bloomTint = ColorUtils.blendARGB(chip, accent, 0.35f)
+        atmosBloom =
+            LinearGradient(
+                rect.left,
+                rect.top,
+                rect.left,
+                rect.bottom,
+                ColorUtils.setAlphaComponent(bloomTint, 0x58),
+                ColorUtils.setAlphaComponent(bloomTint, 0x28),
+                Shader.TileMode.CLAMP,
+            )
+        atmosInner =
+            LinearGradient(
+                innerRect.left,
+                innerRect.top,
+                innerRect.left,
+                innerRect.bottom,
+                ColorUtils.setAlphaComponent(accent, 0x8C),
+                ColorUtils.setAlphaComponent(edge, 0x73),
+                Shader.TileMode.CLAMP,
+            )
+        atmosRim =
+            LinearGradient(
+                rect.left,
+                rect.top,
+                rect.left,
+                rect.bottom,
+                ColorUtils.blendARGB(accent, Color.WHITE, 0.45f),
+                edge,
+                Shader.TileMode.CLAMP,
+            )
     }
 
     override fun draw(canvas: Canvas) {
@@ -217,6 +288,88 @@ private class Rim(private val context: Context, private val radius: Float) : Dra
         val saved = canvas.save()
         canvas.clipPath(path)
         // The outer half of each stroke is clipped; its inner half is the rim.
+        if (terrace) {
+            paint.shader = null
+            paint.color = edge
+            paint.strokeWidth = 4 * dp
+            canvas.drawPath(path, paint)
+            paint.shader = innerTerrace
+            paint.strokeWidth = dp
+            canvas.drawPath(innerPath, paint)
+            paint.shader = null
+            canvas.restoreToCount(saved)
+            return
+        }
+        if (channel) {
+            paint.color = Color.BLACK
+            paint.shader = sheen
+            paint.strokeWidth = 2 * dp
+            canvas.drawPath(path, paint)
+            paint.shader = null
+            paint.color = edge
+            paint.strokeWidth = 3 * dp
+            canvas.drawPath(path, paint)
+            canvas.restoreToCount(saved)
+            return
+        }
+        if (atmos) {
+            paint.color = Color.BLACK
+            paint.shader = atmosBloom
+            paint.strokeWidth = 9 * dp
+            canvas.drawPath(path, paint)
+            paint.shader = atmosInner
+            paint.strokeWidth = 1.25f * dp
+            canvas.drawPath(innerPath, paint)
+            paint.shader = atmosRim
+            paint.strokeWidth = 3 * dp
+            canvas.drawPath(path, paint)
+            paint.shader = null
+            canvas.restoreToCount(saved)
+            return
+        }
+        if (filament) {
+            paint.shader = null
+            paint.color = ColorUtils.blendARGB(line, Color.TRANSPARENT, 0.35f)
+            paint.strokeWidth = 1.25f * dp
+            canvas.drawPath(innerPath, paint)
+            paint.color = ColorUtils.blendARGB(edge, accent, 0.28f)
+            paint.strokeWidth = 4 * dp
+            canvas.drawPath(path, paint)
+            canvas.restoreToCount(saved)
+            return
+        }
+        if (dashboard) {
+            paint.style = Paint.Style.STROKE
+            paint.shader =
+                LinearGradient(
+                    bounds.left.toFloat(),
+                    bounds.top.toFloat(),
+                    bounds.left.toFloat(),
+                    bounds.top + 3f * dp,
+                    0x38FFFFFF,
+                    Color.TRANSPARENT,
+                    Shader.TileMode.CLAMP,
+                )
+            paint.strokeWidth = 3 * dp
+            canvas.drawPath(path, paint)
+            paint.shader =
+                LinearGradient(
+                    bounds.left.toFloat(),
+                    bounds.bottom - 3f * dp,
+                    bounds.left.toFloat(),
+                    bounds.bottom.toFloat(),
+                    Color.TRANSPARENT,
+                    0x52000000,
+                    Shader.TileMode.CLAMP,
+                )
+            canvas.drawPath(path, paint)
+            paint.shader = null
+            paint.color = ColorUtils.setAlphaComponent(edge, 140)
+            paint.strokeWidth = 3 * dp
+            canvas.drawPath(path, paint)
+            canvas.restoreToCount(saved)
+            return
+        }
         val shader = if (alloy) bevel else if (context.alphaOutputTranslucent()) sheen else null
         if (shader != null) {
             paint.color = Color.BLACK

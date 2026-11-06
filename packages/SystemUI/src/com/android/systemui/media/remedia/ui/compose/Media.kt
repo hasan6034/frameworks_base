@@ -171,7 +171,7 @@ import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.byLayoutId
-import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.common.ui.compose.singleton
 import com.android.systemui.compose.modifiers.sysuiResTag
@@ -2163,7 +2163,7 @@ private fun ContentScope.PlayPauseAction(
             )
         else iconColor
     // The material is drawn outside M3's face; that face must not cover its lighting.
-    val nativeFace = if (isAlphaAlloy()) Color.Transparent else alphaSurfaceColor(face)
+    val nativeFace = if (hasAlphaSurface()) Color.Transparent else alphaSurfaceColor(face)
     val buttonColors =
         if (styled)
             ButtonDefaults.buttonColors(

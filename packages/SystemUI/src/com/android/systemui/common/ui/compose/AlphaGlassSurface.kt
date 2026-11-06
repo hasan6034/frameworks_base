@@ -41,7 +41,10 @@ import java.util.function.Consumer
 fun isAlphaGlass(): Boolean =
     booleanResource(R.bool.alpha_style_applied) && booleanResource(R.bool.alpha_dashboard_glass)
 
-@Composable @ReadOnlyComposable fun hasAlphaSurface(): Boolean = isAlphaAlloy() || isAlphaGlass()
+@Composable
+@ReadOnlyComposable
+fun hasAlphaSurface(): Boolean =
+    isAlphaAlloy() || isAlphaTerrace() || isAlphaChannel() || isAlphaAtmos() || isAlphaFilament() || isAlphaDashboard() || isAlphaGlass()
 
 /** The material owns the face; a native fill below it would apply a second coat. */
 @Composable
@@ -55,9 +58,22 @@ fun Modifier.alphaStyleSurface(
     foreground: Color,
     active: Boolean = false,
     enabled: Boolean = true,
+    hasInnerTarget: Boolean = false,
+    iconTile: Boolean = false,
 ): Modifier {
     val glass = alphaGlassMaterial()
-    if (glass == null) return alphaAlloySurface(shape, face, foreground, active, enabled)
+    if (glass == null) {
+        return when {
+            isAlphaTerrace() -> alphaTerraceSurface(shape, face, foreground, active, enabled)
+            isAlphaChannel() ->
+                alphaChannelSurface(shape, face, foreground, active, enabled, hasInnerTarget)
+            isAlphaAtmos() -> alphaAtmosSurface(shape, face, foreground, active, enabled)
+            isAlphaFilament() -> alphaFilamentSurface(shape, face, foreground, active, enabled)
+            isAlphaDashboard() ->
+                alphaDashboardSurface(shape, face, foreground, active, enabled, iconTile)
+            else -> alphaAlloySurface(shape, face, foreground, active, enabled)
+        }
+    }
     return drawWithCache {
         val path =
             Path().apply {

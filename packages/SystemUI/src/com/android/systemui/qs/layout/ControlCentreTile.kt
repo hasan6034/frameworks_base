@@ -7,9 +7,11 @@ import android.service.quicksettings.Tile.STATE_INACTIVE
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.compose.modifiers.thenIf
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.isAlphaChannel
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LargeTileLabels
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallTileContent
@@ -54,6 +57,21 @@ internal val ControlCentreSpacing: Dp
 internal fun controlCentreIconSize(tileSize: Dp): Dp =
     24.dp * (tileSize / CommonTileDefaults.TileHeight).coerceAtLeast(1f)
 
+/** A16's spacing around a toggling wide tile's icon and divider: start, icon, divider, end. */
+private val WideTileSpacing = 24.dp + 12.dp + 16.dp + 16.dp
+
+/** The room A16's default four columns leave a toggling wide tile's labels on a 411dp screen. */
+private val WideTileLabelRoom = 78.dp
+
+/**
+ * The share of A16's spacing a wide tile [width] wide keeps. A16 drew it for its default columns;
+ * with more, the tile narrows and the spacing gives way, down to half, before the labels do.
+ */
+internal fun controlCentreWideSpacing(width: Dp, scale: Float): Float {
+    val room = width - 24.dp * scale - 1.dp - WideTileLabelRoom
+    return (room / (WideTileSpacing * scale)).coerceIn(.5f, 1f)
+}
+
 /**
  * A16's wide tile: the icon, a divider when the icon toggles, then the labels. There is no chip, so
  * the tile's own face shows its state, as a small tile's does.
@@ -74,66 +92,80 @@ fun ControlCentreWideTileContent(
     onLongClick: (() -> Unit)? = null,
 ) {
     val scale = controlCentreTileScale()
+    val channel = isAlphaChannel()
     val longPressLabel = CommonTileDefaults.longPressLabelSettings().takeIf { onLongClick != null }
     val focusColor = MaterialTheme.colorScheme.secondary
-    Row(modifier.padding(end = 16.dp * scale), verticalAlignment = Alignment.CenterVertically) {
-        // A16 only toggles on the icon itself. With the padding inside, the whole start does.
-        Box(
-            Modifier.fillMaxHeight()
-                .thenIf(toggleClick != null) {
-                    Modifier.borderOnFocus(focusColor, focusCorner)
-                        .combinedClickable(
-                            onClick = toggleClick!!,
-                            onLongClick = onLongClick,
-                            onLongClickLabel = longPressLabel,
-                            hapticFeedbackEnabled = false,
-                        )
-                        .thenIf(accessibilityUiState != null) {
-                            Modifier.semantics {
-                                accessibilityUiState as AccessibilityUiState
-                                contentDescription = accessibilityUiState.contentDescription
-                                stateDescription = accessibilityUiState.stateDescription
-                                accessibilityUiState.toggleableState?.let { toggleableState = it }
-                                role = Role.Switch
-                            }
-                        }
-                }
-                .padding(
-                    start = 24.dp * scale,
-                    end = if (toggleClick != null) 12.dp * scale else 0.dp,
-                ),
-            contentAlignment = Alignment.Center,
+    BoxWithConstraints(modifier) {
+        val spacing = scale * controlCentreWideSpacing(maxWidth, scale)
+        Row(
+            Modifier.fillMaxSize().padding(end = 16.dp * spacing),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SmallTileContent(
-                iconProvider = iconProvider,
-                color = colors.icon,
-                size = { 24.dp * scale },
-            )
-        }
-        if (toggleClick != null) {
+            // A16 only toggles on the icon itself. With the padding inside, the whole start does.
             Box(
-                Modifier.width(1.dp)
-                    .height(16.dp * scale)
-                    .background(
-                        colors.label.copy(
-                            alpha =
-                                when (state) {
-                                    STATE_ACTIVE -> .2f
-                                    STATE_INACTIVE -> .15f
-                                    else -> .1f
+                Modifier.fillMaxHeight()
+                    .thenIf(toggleClick != null) {
+                        Modifier.borderOnFocus(focusColor, focusCorner)
+                            .combinedClickable(
+                                onClick = toggleClick!!,
+                                onLongClick = onLongClick,
+                                onLongClickLabel = longPressLabel,
+                                hapticFeedbackEnabled = false,
+                            )
+                            .thenIf(accessibilityUiState != null) {
+                                Modifier.semantics {
+                                    accessibilityUiState as AccessibilityUiState
+                                    contentDescription = accessibilityUiState.contentDescription
+                                    stateDescription = accessibilityUiState.stateDescription
+                                    accessibilityUiState.toggleableState?.let {
+                                        toggleableState = it
+                                    }
+                                    role = Role.Switch
                                 }
+                            }
+                    }
+                    .padding(
+                        start = (if (channel) 18.dp else 24.dp) * spacing,
+                        end =
+                            when {
+                                channel -> 18.dp * spacing
+                                toggleClick != null -> 12.dp * spacing
+                                else -> 0.dp
+                            },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                SmallTileContent(
+                    iconProvider = iconProvider,
+                    color = colors.icon,
+                    size = { 24.dp * scale },
+                )
+            }
+            if (toggleClick != null && !channel) {
+                Box(
+                    Modifier.width(1.dp)
+                        .height(16.dp * scale)
+                        .background(
+                            colors.label.copy(
+                                alpha =
+                                    when (state) {
+                                        STATE_ACTIVE -> .2f
+                                        STATE_INACTIVE -> .15f
+                                        else -> .1f
+                                    }
+                            )
                         )
-                    )
+                )
+            }
+            Spacer(Modifier.width((if (channel) 14.dp else 16.dp) * spacing))
+            LargeTileLabels(
+                label = label,
+                secondaryLabel = secondaryLabel,
+                colors = colors,
+                accessibilityUiState = accessibilityUiState,
+                isVisible = isVisible,
+                modifier = Modifier.weight(1f).bounceScale(TransformOrigin(0f, .5f), textScale),
             )
         }
-        Spacer(Modifier.width(16.dp * scale))
-        LargeTileLabels(
-            label = label,
-            secondaryLabel = secondaryLabel,
-            colors = colors,
-            accessibilityUiState = accessibilityUiState,
-            isVisible = isVisible,
-            modifier = Modifier.weight(1f).bounceScale(TransformOrigin(0f, .5f), textScale),
-        )
     }
 }

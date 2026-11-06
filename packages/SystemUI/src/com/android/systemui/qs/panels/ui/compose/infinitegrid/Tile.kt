@@ -339,6 +339,8 @@ fun ContentScope.Tile(
                             // Alloy's bevel outlines a disabled tile, whose faded face can be the
                             // panel's color.
                             enabled = isClickable || isAlphaAlloy(),
+                            hasInnerTarget = !iconOnly && isDualTarget && !controlCentre,
+                            iconTile = iconOnly,
                         ),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
@@ -478,6 +480,7 @@ fun SmallStaticTile(
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
                 enabled = uiState.handlesMainClick || isAlphaAlloy(),
+                iconTile = true,
             )
             .size(TileHeight)
             .clickable(onClick = onClick)

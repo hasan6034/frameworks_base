@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -71,30 +72,57 @@ data class AlphaSliderStyle(
     val thumbInk: Color = Color.Unspecified,
     val glass: AlphaGlassMaterial? = null,
     val thumbEdge: Color = Color.Unspecified,
+    val terrace: AlphaSliderTerrace? = null,
+    val filament: AlphaSliderFilament? = null,
 ) {
     fun trackCorner(trackSize: Dp): Dp = min(trackShape, trackSize / 2)
 
-    fun gap(aosp: Dp): Dp = thumbGap ?: aosp
+    fun gap(aosp: Dp): Dp =
+        when {
+            filament != null -> FilamentSegmentGap
+            terrace != null -> 0.dp
+            else -> thumbGap ?: aosp
+        }
 
     /** How far a track's icons stay from the value: where that part of the track ends. */
     fun iconGap(aosp: Dp): Dp =
-        if (thumbWidth == null || thumbGap == null) aosp else thumbWidth / 2 + thumbGap
+        when {
+            thumbWidth == null || thumbGap == null -> aosp
+            filament != null -> thumbAlong()!! / 2 + gap(aosp)
+            else -> thumbWidth / 2 + gap(aosp)
+        }
 
     /** With no gap the two parts of the track meet square under the thumb. */
-    fun insideCorner(aosp: Dp): Dp = if (thumbGap == 0.dp) 0.dp else aosp
+    fun insideCorner(aosp: Dp): Dp =
+        when {
+            filament != null -> FilamentInsideCorner
+            terrace != null || thumbGap == 0.dp -> 0.dp
+            else -> aosp
+        }
+
+    /** The thumb's width along the track that SystemUI draws, or null without a style. */
+    fun thumbAlong(): Dp? =
+        when {
+            thumbWidth == null -> null
+            filament != null -> maxOf(thumbWidth, FilamentThumbAlong)
+            terrace != null && thumbWidth < 10.dp -> 12.dp
+            else -> thumbWidth
+        }
 
     /** The thumb's size: the style's width along the track, SystemUI's length across it. */
-    fun thumbSize(aosp: DpSize, vertical: Boolean = false): DpSize =
-        when {
-            thumbWidth == null -> aosp
-            vertical -> aosp.copy(height = thumbWidth)
-            else -> aosp.copy(width = thumbWidth)
+    fun thumbSize(aosp: DpSize, vertical: Boolean = false): DpSize {
+        val along = thumbAlong()
+        return when {
+            along == null -> aosp
+            vertical -> aosp.copy(height = along)
+            else -> aosp.copy(width = along)
         }
+    }
 
     /** Whether the thumb is drawn here: M3 can only round it fully. */
     fun drawsThumb(thumb: DpSize): Boolean =
-        thumbEdge != Color.Unspecified || bevel != null || glass != null ||
-            thumbShape < min(thumb.width, thumb.height) / 2
+        thumbEdge != Color.Unspecified || bevel != null || glass != null || terrace != null ||
+            filament != null || thumbShape < min(thumb.width, thumb.height) / 2
 
     /** [colors] for M3's track, which leaves its faces to the bevel when there is one. */
     fun foregroundColors(colors: SliderColors): SliderColors =
@@ -108,7 +136,7 @@ data class AlphaSliderStyle(
             )
 
     fun trackColors(colors: SliderColors): SliderColors =
-        if (bevel == null && glass == null) {
+        if (bevel == null && glass == null && terrace == null && filament == null) {
             colors
         } else {
             colors.copy(
@@ -126,6 +154,122 @@ data class AlphaSliderStyle(
         } else {
             colors.copy(thumbColor = Color.Transparent, disabledThumbColor = Color.Transparent)
         }
+}
+
+@Immutable
+data class AlphaSliderTerrace(
+    val well: Color,
+    val edge: Color,
+    val panel: Color,
+    val control: Color,
+    val onControl: Color,
+)
+
+/**
+ * Filament's A16 split-segment slider: the value cuts the track into two twin-filament segments
+ * with a gap around a core-lit capsule thumb. Each segment keeps the palette's track fill, so its
+ * icon keeps its contrast, under a 2dp tinted outer contour and a fine concentric inner filament.
+ */
+@Immutable
+data class AlphaSliderFilament(
+    val edge: Color,
+    val line: Color,
+    val accent: Color,
+    val panel: Color,
+    val control: Color,
+)
+
+/** The split around Filament's thumb, past its edges. */
+private val FilamentSegmentGap = 3.dp
+/** The corners of Filament's segments that face the thumb, as the A16 split-segment slider's. */
+private val FilamentInsideCorner = 6.dp
+/** Filament's SystemUI capsule thumb: the Settings thumb is a 12dp handle on a 4dp rail. */
+private val FilamentThumbAlong = 16.dp
+
+internal data class FilamentThumbColors(
+    val body: Color,
+    val border: Color,
+)
+
+internal data class FilamentSegmentColors(
+    val fill: Color,
+    val outerBorder: Color,
+    val innerFilament: Color,
+)
+
+internal fun filamentThumbColors(panel: Int, control: Int): FilamentThumbColors =
+    FilamentThumbColors(
+        body = Color(ColorUtils.blendARGB(panel, control, 0.45f)),
+        border = Color(ColorUtils.blendARGB(control, AndroidColor.WHITE, 0.65f)),
+    )
+
+internal fun filamentSegmentColors(
+    face: Int,
+    edge: Int,
+    line: Int,
+    accent: Int,
+    active: Boolean,
+    enabled: Boolean,
+): FilamentSegmentColors {
+    if (!enabled) {
+        return FilamentSegmentColors(
+            fill = Color(face),
+            outerBorder = Color(ColorUtils.blendARGB(face, edge, 0.30f)),
+            innerFilament = Color(ColorUtils.blendARGB(face, edge, 0.18f)),
+        )
+    }
+    if (active) {
+        return FilamentSegmentColors(
+            fill = Color(face),
+            outerBorder = Color(ColorUtils.blendARGB(accent, AndroidColor.WHITE, 0.60f)),
+            innerFilament = Color(0x6BFFFFFF),
+        )
+    }
+    return FilamentSegmentColors(
+        fill = Color(face),
+        outerBorder = Color(ColorUtils.blendARGB(edge, accent, 0.28f)),
+        innerFilament = Color(ColorUtils.blendARGB(line, 0x00000000, 0.35f)),
+    )
+}
+
+internal fun DrawScope.drawFilamentFace(
+    rect: Rect,
+    tl: CornerRadius,
+    tr: CornerRadius,
+    br: CornerRadius,
+    bl: CornerRadius,
+    colors: FilamentSegmentColors,
+    active: Boolean,
+) {
+    if (rect.width < 1f || rect.height < 1f) return
+    val roundRect = RoundRect(rect, tl, tr, br, bl)
+    val path = Path().apply { addRoundRect(roundRect) }
+    clipPath(path) {
+        drawPath(path, colors.fill)
+        val outerStroke = 2.dp.toPx()
+        drawPath(path, colors.outerBorder, style = Stroke(outerStroke * 2f))
+        val gap = 3.5.dp.toPx()
+        val innerInset = outerStroke + gap
+        if (rect.width > innerInset * 2f && rect.height > innerInset * 2f) {
+            val innerRect =
+                RoundRect(
+                    rect =
+                        Rect(
+                            rect.left + innerInset,
+                            rect.top + innerInset,
+                            rect.right - innerInset,
+                            rect.bottom - innerInset,
+                        ),
+                    topLeft = shrinkCorner(tl, innerInset),
+                    topRight = shrinkCorner(tr, innerInset),
+                    bottomRight = shrinkCorner(br, innerInset),
+                    bottomLeft = shrinkCorner(bl, innerInset),
+                )
+            val innerPath = Path().apply { addRoundRect(innerRect) }
+            val innerWidth = if (active) 1.5.dp.toPx() else 1.dp.toPx()
+            drawPath(innerPath, colors.innerFilament, style = Stroke(innerWidth))
+        }
+    }
 }
 
 /**
@@ -174,8 +318,40 @@ fun alphaSliderStyle(): AlphaSliderStyle {
                     colorResource(InternalR.color.alpha_role_boundary).toArgb()
                 )
             ),
+        terrace =
+            if (
+                styled &&
+                    (booleanResource(R.bool.alpha_style_terrace) ||
+                        booleanResource(R.bool.alpha_style_channel) ||
+                        booleanResource(R.bool.alpha_style_atmos) ||
+                        booleanResource(R.bool.alpha_style_dashboard))
+            )
+                terraceSlider()
+            else null,
+        filament =
+            if (styled && booleanResource(R.bool.alpha_style_filament)) filamentSlider() else null,
     )
 }
+
+@Composable
+private fun filamentSlider(): AlphaSliderFilament =
+    AlphaSliderFilament(
+        edge = colorResource(InternalR.color.alpha_role_boundary),
+        line = colorResource(InternalR.color.alpha_role_line),
+        accent = colorResource(InternalR.color.alpha_role_accent),
+        panel = colorResource(InternalR.color.alpha_role_panel),
+        control = colorResource(InternalR.color.alpha_role_control),
+    )
+
+@Composable
+private fun terraceSlider(): AlphaSliderTerrace =
+    AlphaSliderTerrace(
+        well = colorResource(InternalR.color.alpha_role_inset),
+        edge = colorResource(InternalR.color.alpha_role_boundary),
+        panel = colorResource(InternalR.color.alpha_role_panel),
+        control = colorResource(InternalR.color.alpha_role_control),
+        onControl = colorResource(InternalR.color.alpha_role_on_control),
+    )
 
 @Composable
 private fun alloyBevel(): AlphaSliderBevel {
@@ -218,6 +394,103 @@ fun Modifier.alphaSliderThumb(
     enabled: Boolean,
 ): Modifier {
     if (!style.drawsThumb(thumb)) return this
+    style.filament?.let { filament ->
+        return drawBehind {
+            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
+            if (!enabled) {
+                drawRoundRect(colors.disabledThumbColor, cornerRadius = CornerRadius(radius))
+                return@drawBehind
+            }
+            val colorsOf = filamentThumbColors(filament.panel.toArgb(), filament.control.toArgb())
+            drawRoundRect(colorsOf.body, cornerRadius = CornerRadius(radius))
+            val border = 2.dp.toPx()
+            drawRoundRect(
+                colorsOf.border,
+                topLeft = Offset(border / 2f, border / 2f),
+                size =
+                    Size(
+                        (size.width - border).coerceAtLeast(0f),
+                        (size.height - border).coerceAtLeast(0f),
+                    ),
+                cornerRadius = CornerRadius((radius - border / 2f).coerceAtLeast(0f)),
+                style = Stroke(border),
+            )
+            // The core runs across the track, lit by a soft halo of itself.
+            val acrossX = size.width < size.height
+            val coreThin = 4.dp.toPx().coerceAtMost(size.minDimension * 0.4f)
+            val coreLong =
+                (size.maxDimension * 0.45f).coerceIn(10.dp.toPx(), 22.dp.toPx())
+            val coreW = if (acrossX) coreThin else coreLong
+            val coreH = if (acrossX) coreLong else coreThin
+            val glow = 2.dp.toPx()
+            drawRoundRect(
+                Color.White.copy(alpha = 0.32f),
+                topLeft =
+                    Offset((size.width - coreW) / 2f - glow, (size.height - coreH) / 2f - glow),
+                size = Size(coreW + 2f * glow, coreH + 2f * glow),
+                cornerRadius = CornerRadius(minOf(coreW, coreH) / 2f + glow),
+            )
+            drawRoundRect(
+                Color.White,
+                topLeft = Offset((size.width - coreW) / 2f, (size.height - coreH) / 2f),
+                size = Size(coreW, coreH),
+                cornerRadius = CornerRadius(minOf(coreW, coreH) / 2f),
+            )
+        }
+    }
+    style.terrace?.let { terrace ->
+        return drawBehind {
+            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
+            if (!enabled) {
+                drawRoundRect(
+                    colors.disabledThumbColor,
+                    cornerRadius = CornerRadius(radius),
+                )
+                return@drawBehind
+            }
+            val body =
+                Color(
+                    ColorUtils.blendARGB(
+                        terrace.panel.toArgb(),
+                        terrace.control.toArgb(),
+                        0.70f,
+                    )
+                )
+            drawRoundRect(body, cornerRadius = CornerRadius(radius))
+            val border = 2.dp.toPx()
+            drawRoundRect(
+                Color.White,
+                topLeft = Offset(border / 2f, border / 2f),
+                size =
+                    Size(
+                        (size.width - border).coerceAtLeast(0f),
+                        (size.height - border).coerceAtLeast(0f),
+                    ),
+                cornerRadius = CornerRadius((radius - border / 2f).coerceAtLeast(0f)),
+                style = Stroke(border),
+            )
+            val horizontalThumb = size.width > size.height
+            val coreWidth =
+                if (horizontalThumb) {
+                    (size.width * 0.45f).coerceIn(10.dp.toPx(), 18.dp.toPx())
+                } else {
+                    4.dp.toPx().coerceAtMost(size.width * 0.4f)
+                }
+            val coreHeight =
+                if (horizontalThumb) {
+                    4.dp.toPx().coerceAtMost(size.height * 0.4f)
+                } else {
+                    (size.height * 0.45f).coerceIn(10.dp.toPx(), 18.dp.toPx())
+                }
+            val coreRadius = minOf(coreWidth, coreHeight) / 2f
+            drawRoundRect(
+                Color.White,
+                topLeft = Offset((size.width - coreWidth) / 2f, (size.height - coreHeight) / 2f),
+                size = Size(coreWidth, coreHeight),
+                cornerRadius = CornerRadius(coreRadius),
+            )
+        }
+    }
     style.glass?.let { glass ->
         return drawBehind {
             val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
@@ -296,7 +569,202 @@ fun Modifier.alphaSliderTrack(
     enabled: Boolean,
     corner: Dp,
     vertical: Boolean = false,
+    /** How far a handle wider than M3's thumb slot keeps from the track's ends. */
+    handleInset: Dp = 0.dp,
 ): Modifier {
+    style.filament?.let { filament ->
+        return drawBehind {
+            val fraction = state.coercedValueAsFraction
+            val reversed = vertical || layoutDirection == LayoutDirection.Rtl
+            val length = if (vertical) size.height else size.width
+            val inset = handleInset.toPx().coerceAtMost(length / 2)
+            val split = (length * if (reversed) 1 - fraction else fraction).coerceIn(inset, length - inset)
+            val cut = ((style.thumbAlong() ?: 0.dp) / 2 + style.gap(0.dp)).toPx()
+            val outer = corner.toPx()
+            val inside = FilamentInsideCorner.toPx()
+            val active =
+                filamentSegmentColors(
+                    face = (if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor)
+                        .toArgb(),
+                    edge = filament.edge.toArgb(),
+                    line = filament.line.toArgb(),
+                    accent = filament.accent.toArgb(),
+                    active = true,
+                    enabled = enabled,
+                )
+            val inactive =
+                filamentSegmentColors(
+                    face =
+                        (if (enabled) colors.inactiveTrackColor
+                            else colors.disabledInactiveTrackColor)
+                            .toArgb(),
+                    edge = filament.edge.toArgb(),
+                    line = filament.line.toArgb(),
+                    accent = filament.accent.toArgb(),
+                    active = false,
+                    enabled = enabled,
+                )
+            // The start segment runs from the track's start, so its outer corners are there.
+            fun segment(start: Float, end: Float, isActive: Boolean, atStart: Boolean) {
+                if (end - start < 1f) return
+                val rect =
+                    if (vertical) Rect(0f, start, size.width, end)
+                    else Rect(start, 0f, end, size.height)
+                val half = minOf(rect.width, rect.height) / 2f
+                val o = CornerRadius(minOf(outer, half))
+                val i = CornerRadius(minOf(inside, half))
+                val (tl, tr, br, bl) =
+                    when {
+                        vertical && atStart -> listOf(o, o, i, i)
+                        vertical -> listOf(i, i, o, o)
+                        atStart -> listOf(o, i, i, o)
+                        else -> listOf(i, o, o, i)
+                    }
+                drawFilamentFace(
+                    rect,
+                    tl,
+                    tr,
+                    br,
+                    bl,
+                    if (isActive) active else inactive,
+                    isActive,
+                )
+            }
+            segment(0f, (split - cut).coerceIn(0f, length), !reversed, atStart = true)
+            segment((split + cut).coerceIn(0f, length), length, reversed, atStart = false)
+        }
+    }
+    style.terrace?.let { terrace ->
+        return drawBehind {
+            val radius = corner.toPx()
+            val fraction = state.coercedValueAsFraction
+            val wellFill =
+                if (enabled) {
+                    Color(
+                        ColorUtils.blendARGB(
+                            terrace.well.toArgb(),
+                            0xFF000000.toInt(),
+                            0.18f,
+                        )
+                    )
+                } else {
+                    colors.disabledInactiveTrackColor
+                }
+            val wellRim =
+                Color(
+                    ColorUtils.blendARGB(
+                        terrace.well.toArgb(),
+                        terrace.edge.toArgb(),
+                        if (enabled) 0.55f else 0.28f,
+                    )
+                )
+            drawRoundRect(wellFill, cornerRadius = CornerRadius(radius))
+            val stroke = 1.5.dp.toPx()
+            drawRoundRect(
+                wellRim,
+                topLeft = Offset(stroke / 2f, stroke / 2f),
+                size =
+                    Size(
+                        (size.width - stroke).coerceAtLeast(0f),
+                        (size.height - stroke).coerceAtLeast(0f),
+                    ),
+                cornerRadius = CornerRadius((radius - stroke / 2f).coerceAtLeast(0f)),
+                style = Stroke(stroke),
+            )
+            val conduitInset = 4.dp.toPx()
+            val innerWidth = (size.width - 2f * conduitInset).coerceAtLeast(0f)
+            val innerHeight = (size.height - 2f * conduitInset).coerceAtLeast(0f)
+            val innerRadius = CornerRadius((radius - conduitInset).coerceAtLeast(3.dp.toPx()))
+            val activeRect =
+                when {
+                    vertical -> {
+                        val fillH = innerHeight * fraction
+                        Rect(
+                            conduitInset,
+                            size.height - conduitInset - fillH,
+                            size.width - conduitInset,
+                            size.height - conduitInset,
+                        )
+                    }
+                    layoutDirection == LayoutDirection.Rtl -> {
+                        val fillW = innerWidth * fraction
+                        Rect(
+                            size.width - conduitInset - fillW,
+                            conduitInset,
+                            size.width - conduitInset,
+                            size.height - conduitInset,
+                        )
+                    }
+                    else -> {
+                        val fillW = innerWidth * fraction
+                        Rect(
+                            conduitInset,
+                            conduitInset,
+                            conduitInset + fillW,
+                            size.height - conduitInset,
+                        )
+                    }
+                }
+            val innerPath =
+                Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            Rect(
+                                conduitInset,
+                                conduitInset,
+                                size.width - conduitInset,
+                                size.height - conduitInset,
+                            ),
+                            innerRadius,
+                        )
+                    )
+                }
+            clipPath(innerPath) {
+                clipRect(activeRect.left, activeRect.top, activeRect.right, activeRect.bottom) {
+                    if (enabled) {
+                        val activeFace = colors.activeTrackColor.toArgb()
+                        val activeStops = satin(activeFace, terrace.onControl.toArgb(), 0.18f)
+                        drawRoundRect(
+                            Brush.verticalGradient(
+                                listOf(
+                                    activeStops?.first ?: colors.activeTrackColor,
+                                    activeStops?.second ?: colors.activeTrackColor,
+                                )
+                            ),
+                            topLeft = Offset(conduitInset, conduitInset),
+                            size = Size(innerWidth, innerHeight),
+                            cornerRadius = innerRadius,
+                        )
+                        val innerRim = 1.dp.toPx()
+                        drawRoundRect(
+                            Brush.verticalGradient(
+                                listOf(Color(0x66FFFFFF), Color(0x26000000)),
+                                startY = conduitInset,
+                                endY = size.height - conduitInset,
+                            ),
+                            topLeft =
+                                Offset(conduitInset + innerRim / 2f, conduitInset + innerRim / 2f),
+                            size =
+                                Size(
+                                    (innerWidth - innerRim).coerceAtLeast(0f),
+                                    (innerHeight - innerRim).coerceAtLeast(0f),
+                                ),
+                            cornerRadius =
+                                CornerRadius((innerRadius.x - innerRim / 2f).coerceAtLeast(0f)),
+                            style = Stroke(innerRim),
+                        )
+                    } else {
+                        drawRoundRect(
+                            colors.disabledActiveTrackColor,
+                            topLeft = Offset(conduitInset, conduitInset),
+                            size = Size(innerWidth, innerHeight),
+                            cornerRadius = innerRadius,
+                        )
+                    }
+                }
+            }
+        }
+    }
     style.glass?.let { glass ->
         return drawBehind {
             val path =

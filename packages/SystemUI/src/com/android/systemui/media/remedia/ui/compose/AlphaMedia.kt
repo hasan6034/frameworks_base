@@ -16,13 +16,21 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
 import com.android.internal.R as InternalR
+import com.android.internal.graphics.ColorUtils
 import com.android.systemui.common.ui.compose.alphaGlassMaterial
+import com.android.systemui.common.ui.compose.insetOutlinePath
 import com.android.systemui.common.ui.compose.isAlphaAlloy
+import com.android.systemui.common.ui.compose.isAlphaAtmos
+import com.android.systemui.common.ui.compose.isAlphaChannel
+import com.android.systemui.common.ui.compose.isAlphaDashboard
+import com.android.systemui.common.ui.compose.isAlphaFilament
+import com.android.systemui.common.ui.compose.isAlphaTerrace
 import com.android.systemui.res.R
 
 internal val LocalMediaInk = staticCompositionLocalOf { Color.White }
@@ -55,17 +63,34 @@ internal fun Modifier.alphaMediaRim(): Modifier {
     if (!alphaMediaEnabled()) return this
     val shape = alphaMediaShape(RoundedCornerShape(32.dp))
     val alloy = isAlphaAlloy()
+    val terrace = isAlphaTerrace()
+    val channel = isAlphaChannel()
+    val atmos = isAlphaAtmos()
+    val filament = isAlphaFilament()
+    val dashboard = isAlphaDashboard()
     val glass = alphaGlassMaterial()
     val light = colorResource(R.color.alpha_alloy_inactive_highlight)
     val shadow = colorResource(R.color.alpha_alloy_inactive_shadow)
+    val accent = colorResource(InternalR.color.alpha_role_accent)
+    val chip = colorResource(InternalR.color.alpha_role_chip)
+    val line = colorResource(InternalR.color.alpha_role_line)
     val edge =
         colorResource(
-            if (alloy) R.color.alpha_alloy_outline_inactive else InternalR.color.alpha_role_edge
+            when {
+                alloy -> R.color.alpha_alloy_outline_inactive
+                terrace || channel || atmos || filament || dashboard ->
+                    InternalR.color.alpha_role_boundary
+                else -> InternalR.color.alpha_role_edge
+            }
         )
     return drawWithCache {
-        val path =
-            Path().apply {
-                addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
+        val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)
+        val path = Path().apply { addOutline(outline) }
+        val innerPath =
+            when {
+                terrace -> insetOutlinePath(outline, size, 5.dp.toPx())
+                atmos || filament -> insetOutlinePath(outline, size, 4.5.dp.toPx())
+                else -> null
             }
         val rim = 1.dp.toPx()
         onDrawWithContent {
@@ -78,6 +103,75 @@ internal fun Modifier.alphaMediaRim(): Modifier {
                         Brush.verticalGradient(listOf(light, shadow)),
                         style = Stroke(4 * rim),
                     )
+                } else if (terrace && innerPath != null) {
+                    drawPath(path, edge, style = Stroke(4 * rim))
+                    drawPath(
+                        innerPath,
+                        Brush.verticalGradient(
+                            listOf(Color(0x48FFFFFF), edge.copy(alpha = 0.55f)),
+                        ),
+                        style = Stroke(rim),
+                    )
+                } else if (channel) {
+                    drawPath(
+                        path,
+                        Brush.verticalGradient(
+                            listOf(Color(0x42FFFFFF), Color.Transparent),
+                            0f,
+                            size.height / 2,
+                        ),
+                        style = Stroke(2 * rim),
+                    )
+                    drawPath(path, edge, style = Stroke(3 * rim))
+                } else if (atmos && innerPath != null) {
+                    drawPath(
+                        path,
+                        Brush.verticalGradient(
+                            listOf(chip.copy(alpha = 0.36f), chip.copy(alpha = 0.16f)),
+                        ),
+                        style = Stroke(9 * rim),
+                    )
+                    drawPath(
+                        innerPath,
+                        Brush.verticalGradient(
+                            listOf(accent.copy(alpha = 0.55f), edge.copy(alpha = 0.45f)),
+                        ),
+                        style = Stroke(1.25f * rim),
+                    )
+                    drawPath(
+                        path,
+                        Brush.verticalGradient(
+                            listOf(Color(0x99FFFFFF), accent.copy(alpha = 0.65f)),
+                        ),
+                        style = Stroke(3 * rim),
+                    )
+                } else if (filament && innerPath != null) {
+                    val outerBorder =
+                        Color(ColorUtils.blendARGB(edge.toArgb(), accent.toArgb(), 0.28f))
+                    val innerColor =
+                        Color(ColorUtils.blendARGB(line.toArgb(), 0x00000000, 0.35f))
+                    drawPath(innerPath, innerColor, style = Stroke(1.25f * rim))
+                    drawPath(path, outerBorder, style = Stroke(4 * rim))
+                } else if (dashboard) {
+                    drawPath(
+                        path,
+                        Brush.verticalGradient(
+                            listOf(Color(0x38FFFFFF), Color.Transparent),
+                            0f,
+                            3f * rim,
+                        ),
+                        style = Stroke(3 * rim),
+                    )
+                    drawPath(
+                        path,
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0x52000000)),
+                            size.height - 3f * rim,
+                            size.height,
+                        ),
+                        style = Stroke(3 * rim),
+                    )
+                    drawPath(path, edge.copy(alpha = 0.55f), style = Stroke(3 * rim))
                 } else if (glass != null && !glass.solid) {
                     drawPath(
                         path,
@@ -89,7 +183,9 @@ internal fun Modifier.alphaMediaRim(): Modifier {
                         style = Stroke(2 * rim),
                     )
                 }
-                drawPath(path, edge, style = Stroke(2 * rim))
+                if (!terrace && !channel && !atmos && !filament && !dashboard) {
+                    drawPath(path, edge, style = Stroke(2 * rim))
+                }
             }
         }
     }

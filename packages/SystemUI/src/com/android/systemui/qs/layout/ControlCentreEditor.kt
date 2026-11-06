@@ -783,7 +783,12 @@ private fun EditorTile(tile: EditTileViewModel, span: QsSpan, modifier: Modifier
         modifier
             .clip(shape)
             .background(alphaSurfaceColor(colors.background))
-            .alphaStyleSurface(shape, colors.background, colors.label),
+            .alphaStyleSurface(
+                shape,
+                colors.background,
+                colors.label,
+                iconTile = span.columns == 1,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (span.columns == 1) {

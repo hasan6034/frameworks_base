@@ -405,7 +405,7 @@ internal fun ControlCentreSlider(
         val trackLength = (if (vertical) maxHeight else maxWidth) - thumbAlong
         val iconSize = if (vertical) VerticalIconSize * scale else HorizontalIconSize
         val corner = style.trackCorner(thickness)
-        val plainTrack = style.bevel == null && style.glass == null
+        val plainTrack = style.bevel == null && style.glass == null && style.terrace == null
         Slider(
             value = value,
             valueRange = range,
