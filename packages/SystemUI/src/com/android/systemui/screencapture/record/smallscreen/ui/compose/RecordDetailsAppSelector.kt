@@ -62,10 +62,12 @@ import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.android.compose.PlatformIconButton
+import com.android.systemui.common.ui.compose.alphaPanelShape
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.domain.model.ScreenCaptureRecentTask
+import com.android.systemui.screencapture.common.ui.compose.StyledIconButton
+import com.android.systemui.screencapture.common.ui.compose.capturePanelText
 import com.android.systemui.screencapture.common.ui.viewmodel.RecentTaskViewModel
 import com.android.systemui.screencapture.record.smallscreen.ui.viewmodel.RecordDetailsAppSelectorViewModel
 import kotlinx.coroutines.launch
@@ -85,7 +87,7 @@ fun RecordDetailsAppSelector(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
         ) {
-            PlatformIconButton(
+            StyledIconButton(
                 onClick = onBackPressed,
                 iconResource = R.drawable.ic_arrow_back,
                 contentDescription = stringResource(R.string.accessibility_back),
@@ -98,7 +100,7 @@ fun RecordDetailsAppSelector(
             Text(
                 text = stringResource(R.string.screen_record_capture_target_choose_app),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = capturePanelText(MaterialTheme.colorScheme.onSurface),
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(),
             )
@@ -169,7 +171,7 @@ private fun AppPreview(viewModel: RecentTaskViewModel, modifier: Modifier = Modi
             )
         }
 
-        val shape = RoundedCornerShape(20.dp)
+        val shape = alphaPanelShape(RoundedCornerShape(20.dp))
         val shadowColor =
             if (isSystemInDarkTheme()) {
                 Color.White

@@ -39,6 +39,12 @@ fun alphaButtonShape(native: Shape): Shape =
     if (booleanResource(InternalR.bool.alpha_theme_aosp)) native
     else RoundedCornerShape(dimensionResource(InternalR.dimen.alpha_shape_button))
 
+/** A panel keeps its native geometry under the native shape, else takes the group corner. */
+@Composable
+fun alphaPanelShape(native: Shape): Shape =
+    if (booleanResource(InternalR.bool.alpha_shape_native)) native
+    else RoundedCornerShape(dimensionResource(InternalR.dimen.alpha_shape_group))
+
 /**
  * Alloy's surface inside the owner's shape. The owner keeps its fill, input, layout and animation;
  * lighting is fitted against the actual foreground rather than changing the shared accent.

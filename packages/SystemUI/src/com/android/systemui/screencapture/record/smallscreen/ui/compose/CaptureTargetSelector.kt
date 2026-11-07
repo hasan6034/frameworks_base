@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -50,6 +51,13 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.android.compose.modifiers.padding
 import com.android.compose.modifiers.thenIf
 import com.android.compose.modifiers.width
+import com.android.internal.R as InternalR
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaGlassBackdrop
+import com.android.systemui.common.ui.compose.alphaGlassBlurs
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
@@ -66,7 +74,24 @@ fun <T> CaptureTargetSelector(
     isItemEnabled: @Composable (T) -> Boolean = { true },
 ) {
     val itemHeight = 56.dp
-    val shape = RoundedCornerShape(itemHeight / 2)
+    val shape = alphaButtonShape(RoundedCornerShape(itemHeight / 2))
+    val styled = hasAlphaSurface()
+    val face = colorResource(InternalR.color.alpha_role_panel)
+    val ink = colorResource(InternalR.color.alpha_role_text)
+    // The text button's fill is clear, so its face shows from its modifier.
+    val buttonFace =
+        if (styled) {
+            Modifier.clip(shape)
+                .background(alphaSurfaceColor(face))
+                .alphaStyleSurface(shape, face, ink)
+        } else {
+            Modifier
+        }
+    // The menu is a pop-up window of its own size, so glass blurs what lies behind it here.
+    val menuFace =
+        if (styled) Modifier.alphaGlassBackdrop(shape).alphaStyleSurface(shape, face, ink)
+        else Modifier
+    val blurs = alphaGlassBlurs()
     var expanded by remember { mutableStateOf(false) }
     var buttonWidthPx by remember { mutableStateOf(0) }
 
@@ -74,15 +99,18 @@ fun <T> CaptureTargetSelector(
         TextButton(
             onClick = { expanded = true },
             shape = shape,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = if (styled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors =
-                ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                ButtonDefaults.textButtonColors(
+                    contentColor = if (styled) ink else MaterialTheme.colorScheme.onSurface
+                ),
             contentPadding = PaddingValues(horizontal = 16.dp),
             modifier =
                 Modifier.height(itemHeight)
                     .width(272.dp)
                     .onGloballyPositioned { buttonWidthPx = it.size.width }
-                    .semantics { role = Role.DropdownList },
+                    .semantics { role = Role.DropdownList }
+                    .then(buttonFace),
         ) {
             if (!items.isNullOrEmpty()) {
                 Text(
@@ -107,10 +135,14 @@ fun <T> CaptureTargetSelector(
             // -1.dp guarantees overlap with the TextButton border. Otherwise, the dialog doesn't
             // fully cover its top
             offset = DpOffset(0.dp, -itemHeight - 1.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor =
+                if (styled) alphaSurfaceColor(face)
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+            // A shadow would darken the blur through the coat.
+            shadowElevation = if (blurs) 0.dp else MenuDefaults.ShadowElevation,
             onDismissRequest = { expanded = false },
             // DropdownMenu adds unavoidable vertical padding to the content. This offsets it
-            modifier = Modifier.width { buttonWidthPx }.padding(vertical = { -8.dp.roundToPx() }),
+            modifier = menuFace.width { buttonWidthPx }.padding(vertical = { -8.dp.roundToPx() }),
         ) {
             items ?: return@DropdownMenu
             items.fastForEachIndexed { index, item ->
@@ -141,12 +173,26 @@ private fun Item(
     shape: Shape,
     modifier: Modifier = Modifier,
 ) {
-    val selectedBackgroundColor = MaterialTheme.colorScheme.secondaryContainer
+    val styled = hasAlphaSurface()
+    val selectedBackgroundColor =
+        if (styled) colorResource(InternalR.color.alpha_role_control)
+        else MaterialTheme.colorScheme.secondaryContainer
     val contentColor =
-        if (selected) {
+        if (styled) {
+            colorResource(
+                if (selected) InternalR.color.alpha_role_on_control
+                else InternalR.color.alpha_role_text
+            )
+        } else if (selected) {
             MaterialTheme.colorScheme.onSurface
         } else {
             MaterialTheme.colorScheme.onSecondaryContainer
+        }
+    val selectedFace =
+        if (styled && selected) {
+            Modifier.alphaStyleSurface(shape, selectedBackgroundColor, contentColor, active = true)
+        } else {
+            Modifier
         }
     DropdownMenuItem(
         text = {
@@ -186,6 +232,7 @@ private fun Item(
                 .thenIf(selected) {
                     Modifier.background(color = selectedBackgroundColor, shape = shape)
                 }
+                .then(selectedFace)
                 .semantics { this.selected = selected },
     )
 }

@@ -38,6 +38,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 
 import com.android.systemui.res.R;
+import com.android.systemui.screenshot.ui.AlphaOverlayButtons;
 
 /**
  * Lightweight activity for editing text clipboard contents
@@ -56,6 +57,7 @@ public class EditTextActivity extends Activity
         super.onCreate(savedInstanceState);
         setContentView(R.layout.clipboard_edit_text_activity);
         findViewById(R.id.done_button).setOnClickListener((v) -> saveToClipboard());
+        AlphaOverlayButtons.filled(requireViewById(R.id.done_button));
         mEditText = findViewById(R.id.edit_text);
         mAttribution = findViewById(R.id.attribution);
         mClipboardManager = requireNonNull(getSystemService(ClipboardManager.class));

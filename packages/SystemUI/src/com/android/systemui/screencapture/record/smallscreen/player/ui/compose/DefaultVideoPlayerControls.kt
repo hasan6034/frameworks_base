@@ -21,16 +21,21 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,12 +47,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.android.internal.R as InternalR
+import com.android.systemui.common.shared.colors.SystemUISliderColors
 import com.android.systemui.common.shared.model.ContentDescription
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaSliderStyle
+import com.android.systemui.common.ui.compose.alphaSliderThumb
+import com.android.systemui.common.ui.compose.alphaSliderTrack
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
@@ -121,25 +136,104 @@ fun DefaultVideoPlayerControls(
         }
 
         val animatedValue by animateFloatAsState(viewModel.videoPositionMillis.toFloat())
-        Slider(
-            value = animatedValue,
-            valueRange = 0f..viewModel.videoDurationMillis.toFloat(),
-            onValueChange = { viewModel.seek(it.roundToInt()) },
-            onValueChangeFinished = { viewModel.seekFinished() },
-            colors =
-                SliderDefaults.colors(
-                    activeTrackColor = color,
-                    inactiveTrackColor = color.copy(alpha = 0.38f),
-                    inactiveTickColor = color,
-                    thumbColor = color,
-                ),
-            modifier =
-                Modifier.padding(16.dp).semantics {
-                    stateDescription = viewModel.a11yProgressDescription
-                },
-        )
+        val colors =
+            SliderDefaults.colors(
+                activeTrackColor = color,
+                inactiveTrackColor = color.copy(alpha = 0.38f),
+                inactiveTickColor = color,
+                thumbColor = color,
+            )
+        val sliderModifier =
+            Modifier.padding(16.dp).semantics {
+                stateDescription = viewModel.a11yProgressDescription
+            }
+        if (booleanResource(InternalR.bool.alpha_theme_aosp)) {
+            Slider(
+                value = animatedValue,
+                valueRange = 0f..viewModel.videoDurationMillis.toFloat(),
+                onValueChange = { viewModel.seek(it.roundToInt()) },
+                onValueChangeFinished = { viewModel.seekFinished() },
+                colors = colors,
+                modifier = sliderModifier,
+            )
+        } else {
+            StyledScrubber(
+                value = animatedValue,
+                valueRange = 0f..viewModel.videoDurationMillis.toFloat(),
+                onValueChange = { viewModel.seek(it.roundToInt()) },
+                onValueChangeFinished = { viewModel.seekFinished() },
+                nativeColors = colors,
+                modifier = sliderModifier,
+            )
+        }
     }
 }
+
+/**
+ * The scrubber off AOSP's look: Material's track and thumb on the shape layer, and under a style
+ * the style's slider in the palette's slider colors, as the brightness slider.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StyledScrubber(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    nativeColors: SliderColors,
+    modifier: Modifier = Modifier,
+) {
+    val style = alphaSliderStyle()
+    val colors =
+        style.foregroundColors(
+            when {
+                !hasAlphaSurface() -> nativeColors
+                booleanResource(InternalR.bool.alpha_style_blur) -> SystemUISliderColors.Defaults
+                else ->
+                    SystemUISliderColors.Defaults.copy(
+                        inactiveTrackColor = colorResource(InternalR.color.alpha_role_inset)
+                    )
+            }
+        )
+    val thumbSize = style.thumbSize(ScrubberThumbSize)
+    val trackCorner = style.trackCorner(ScrubberTrackHeight)
+    val interactionSource = remember { MutableInteractionSource() }
+    Slider(
+        value = value,
+        valueRange = valueRange,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        colors = colors,
+        interactionSource = interactionSource,
+        thumb = {
+            SliderDefaults.Thumb(
+                interactionSource = interactionSource,
+                colors = style.thumbColors(colors, thumbSize),
+                thumbSize = thumbSize,
+                modifier =
+                    Modifier.alphaSliderThumb(style, thumbSize, colors, interactionSource, true),
+            )
+        },
+        track = { sliderState ->
+            SliderDefaults.Track(
+                sliderState = sliderState,
+                trackCornerSize = trackCorner,
+                modifier =
+                    Modifier.height(ScrubberTrackHeight)
+                        .alphaSliderTrack(style, sliderState, colors, true, trackCorner),
+                colors = style.trackColors(colors),
+                thumbTrackGapSize = style.gap(ScrubberThumbGap),
+                trackInsideCornerSize = style.insideCorner(2.dp),
+            )
+        },
+        modifier = modifier,
+    )
+}
+
+// Material's slider.
+private val ScrubberTrackHeight = 16.dp
+private val ScrubberThumbSize = DpSize(4.dp, 44.dp)
+private val ScrubberThumbGap = 6.dp
 
 @Composable
 private fun PlayerButton(
@@ -154,6 +248,7 @@ private fun PlayerButton(
     TextButton(
         onClick = { onCheckedChanged(!checked) },
         colors = ButtonDefaults.textButtonColors(contentColor = color),
+        shape = alphaButtonShape(ButtonDefaults.textShape),
         modifier = modifier.size(48.dp),
     ) {
         LoadingIcon(

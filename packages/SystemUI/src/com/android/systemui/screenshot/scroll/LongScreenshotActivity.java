@@ -59,6 +59,7 @@ import com.android.systemui.screenshot.LogConfig;
 import com.android.systemui.screenshot.ScreenshotEvent;
 import com.android.systemui.screenshot.scroll.CropView.CropBoundary;
 import com.android.systemui.screenshot.scroll.ScrollCaptureController.LongScreenshot;
+import com.android.systemui.screenshot.ui.AlphaOverlayButtons;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -152,6 +153,9 @@ public class LongScreenshotActivity extends Activity {
         mCropView.setCropInteractionListener(mMagnifierView);
         mTransitionView = requireViewById(R.id.transition);
         mEnterTransitionView = requireViewById(R.id.enter_transition);
+        AlphaOverlayButtons.filled(requireViewById(R.id.save));
+        AlphaOverlayButtons.neutral(requireViewById(R.id.cancel));
+        AlphaOverlayButtons.floating(requireViewById(R.id.edit));
 
         mSave.setOnClickListener(this::onClicked);
         mCancel.setOnClickListener(this::onClicked);

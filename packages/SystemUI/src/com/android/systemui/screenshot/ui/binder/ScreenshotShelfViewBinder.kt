@@ -33,6 +33,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
 import com.android.systemui.screenshot.ScreenshotEvent
+import com.android.systemui.screenshot.ui.AlphaScreenshotShelf
 import com.android.systemui.screenshot.ui.ScreenshotAnimationController
 import com.android.systemui.screenshot.ui.ScreenshotShelfView
 import com.android.systemui.screenshot.ui.SwipeGestureListener
@@ -75,6 +76,7 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
         val scrollingScrim: ImageView = view.requireViewById(R.id.screenshot_scrolling_scrim)
         val scrollablePreview: ImageView = view.requireViewById(R.id.screenshot_scrollable_preview)
         val badgeView = view.requireViewById<ImageView>(R.id.screenshot_badge)
+        AlphaScreenshotShelf.applyFrames(view)
 
         // use immediate dispatcher to ensure screenshot bitmap is set before animation
         view.repeatWhenAttached(Dispatchers.Main.immediate) {
@@ -204,6 +206,9 @@ constructor(private val buttonViewBinder: ActionButtonViewBinder) {
                     layoutInflater.inflate(R.layout.shelf_action_chip, actionsContainer, false)
                 actionsContainer.addView(actionButton, index)
                 buttonViewBinder.bind(actionButton, action)
+                if (action.appearance.customBackground == null) {
+                    AlphaScreenshotShelf.applyChip(actionButton)
+                }
             }
         }
     }

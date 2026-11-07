@@ -36,6 +36,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -79,20 +80,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.android.compose.PlatformIconButton
 import com.android.compose.modifiers.animatedBackground
 import com.android.compose.modifiers.thenIf
+import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.ContentDescription
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaGlassBackdrop
+import com.android.systemui.common.ui.compose.alphaPanelShape
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ScreenCaptureUi
@@ -100,7 +109,9 @@ import com.android.systemui.screencapture.common.ScreenCaptureUiScope
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
 import com.android.systemui.screencapture.common.ui.compose.PrimaryButton
 import com.android.systemui.screencapture.common.ui.compose.ScreenCaptureContent
+import com.android.systemui.screencapture.common.ui.compose.StyledIconButton
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
+import com.android.systemui.screencapture.common.ui.compose.primaryButtonColors
 import com.android.systemui.screencapture.common.ui.viewmodel.DrawableLoaderViewModel
 import com.android.systemui.screencapture.record.smallscreen.shared.model.RecordDetailsPopupType
 import com.android.systemui.screencapture.record.smallscreen.ui.viewmodel.SmallScreenCaptureRecordViewModel
@@ -186,7 +197,7 @@ constructor(
                 ) {
                     TransientSurface(
                         transient = viewModel.isTransient,
-                        shape = FloatingToolbarDefaults.ContainerShape,
+                        shape = alphaPanelShape(FloatingToolbarDefaults.ContainerShape),
                         modifier =
                             Modifier.fillBoundsInWindowIf(
                                 region = toolbarBounds,
@@ -200,7 +211,7 @@ constructor(
                                     .padding(horizontal = 12.dp)
                                     .horizontalScroll(state = rememberScrollState()),
                         ) {
-                            PlatformIconButton(
+                            StyledIconButton(
                                 onClick = { viewModel.dismiss() },
                                 contentDescription =
                                     stringResource(
@@ -328,7 +339,8 @@ constructor(
                         )
                     TransientSurface(
                         transient = viewModel.isTransient,
-                        shape = RoundedCornerShape(28.dp),
+                        shape = alphaPanelShape(RoundedCornerShape(28.dp)),
+                        blurAlpha = { detailsSurfaceAlpha },
                         modifier =
                             Modifier.fillBoundsInWindowIf(
                                     region = settingsBounds,
@@ -420,7 +432,17 @@ private fun ToggleToolbarButton(
     icon: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = alphaButtonShape(RoundedCornerShape(12.dp))
+    val styled = hasAlphaSurface()
+    val face = colorResource(InternalR.color.alpha_role_control)
+    val ink = colorResource(InternalR.color.alpha_role_on_control)
+    val text = colorResource(InternalR.color.alpha_role_text)
+    val checkedFace =
+        if (styled && checked) {
+            Modifier.clip(shape).background(face).alphaStyleSurface(shape, face, ink, active = true)
+        } else {
+            Modifier
+        }
     AnimatedVisibility(
         visible = visible,
         enter =
@@ -440,14 +462,24 @@ private fun ToggleToolbarButton(
             content = icon,
             shapes = ToggleButtonShapes(shape = shape, pressedShape = shape, checkedShape = shape),
             colors =
-                ToggleButtonDefaults.tonalToggleButtonColors(
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    checkedContainerColor = MaterialTheme.colorScheme.secondary,
-                    checkedContentColor = MaterialTheme.colorScheme.onSecondary,
-                ),
+                if (styled) {
+                    // The checked face is drawn below with the style's material.
+                    ToggleButtonDefaults.tonalToggleButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = text,
+                        checkedContainerColor = Color.Transparent,
+                        checkedContentColor = ink,
+                    )
+                } else {
+                    ToggleButtonDefaults.tonalToggleButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = MaterialTheme.colorScheme.secondary,
+                        checkedContentColor = MaterialTheme.colorScheme.onSecondary,
+                    )
+                },
             contentPadding = PaddingValues(6.dp),
-            modifier = modifier.size(48.dp).padding(6.dp),
+            modifier = modifier.size(48.dp).padding(6.dp).then(checkedFace),
         )
     }
 }
@@ -493,16 +525,14 @@ private fun ToolbarPrimaryButton(
             contentPadding = PaddingValues(horizontal = 14.dp),
             iconPadding = 4.dp,
             colors =
-                if (isRecording) {
+                if (isRecording && !hasAlphaSurface()) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     )
                 } else {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    )
+                    // A style's accent stops the recording as it starts it.
+                    primaryButtonColors()
                 },
             modifier =
                 modifier.basicMarquee().semantics(true) {
@@ -517,18 +547,37 @@ private fun TransientSurface(
     transient: Boolean,
     shape: Shape,
     modifier: Modifier = Modifier,
+    blurAlpha: () -> Float = { 1f },
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val styled = hasAlphaSurface()
+    val panel = colorResource(InternalR.color.alpha_role_panel)
     val surfaceBackground by
         animateColorAsState(
             if (transient) {
                 MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.6f)
+            } else if (styled) {
+                alphaSurfaceColor(panel)
             } else {
                 MaterialTheme.colorScheme.surface
             }
         )
     val contentAlpha by animateFloatAsState(if (transient) 0f else 1f)
-    Box(modifier = modifier.animatedBackground(color = { surfaceBackground }, shape = shape)) {
+    Box(
+        modifier =
+            modifier
+                // The window is the whole screen, so glass blurs what lies behind the panel here.
+                .alphaGlassBackdrop(shape) { blurAlpha() * contentAlpha }
+                .animatedBackground(color = { surfaceBackground }, shape = shape)
+    ) {
+        if (styled) {
+            val ink = colorResource(InternalR.color.alpha_role_text)
+            Box(
+                Modifier.matchParentSize()
+                    .graphicsLayer { alpha = contentAlpha }
+                    .alphaStyleSurface(shape, panel, ink)
+            )
+        }
         Box(content = content, modifier = Modifier.graphicsLayer { alpha = contentAlpha })
     }
 }

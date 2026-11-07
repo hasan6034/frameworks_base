@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaPanelShape
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
 import com.android.systemui.screencapture.common.ui.viewmodel.DrawableLoaderViewModel
@@ -65,7 +67,7 @@ fun PostRecordSnackbar(
             modifier
                 .background(
                     color = MaterialTheme.colorScheme.inverseSurface,
-                    shape = RoundedCornerShape(percent = 50),
+                    shape = alphaPanelShape(RoundedCornerShape(percent = 50)),
                 )
                 .padding(start = 12.dp, end = 12.dp)
                 .height(48.dp),
@@ -75,7 +77,7 @@ fun PostRecordSnackbar(
             modifier =
                 Modifier.background(
                         color = MaterialTheme.colorScheme.inverseOnSurface,
-                        shape = CircleShape,
+                        shape = alphaButtonShape(CircleShape),
                     )
                     .size(24.dp),
         ) {

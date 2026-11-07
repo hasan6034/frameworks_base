@@ -73,10 +73,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.compose.LocalPlatformButtonStyle
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.compose.theme.PlatformTheme
 import com.android.internal.graphics.ColorUtils
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.common.ui.compose.AlphaDialogButtonStyle
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.keyboard.shortcut.ui.composable.hasCompactWindowSize
 import com.android.systemui.res.R
 import com.android.systemui.shared.system.BlurUtils.isVolumeAndPowerBlurEnabled
@@ -336,7 +339,12 @@ private fun SystemUIDialogFactory.create(
             setContent {
                 PlatformTheme {
                     val defaultContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    CompositionLocalProvider(LocalContentColor provides defaultContentColor) {
+                    // A style's buttons, as its View dialogs'.
+                    val buttonStyle = if (hasAlphaSurface()) AlphaDialogButtonStyle else null
+                    CompositionLocalProvider(
+                        LocalContentColor provides defaultContentColor,
+                        LocalPlatformButtonStyle provides buttonStyle,
+                    ) {
                         content(dialog)
                     }
                 }

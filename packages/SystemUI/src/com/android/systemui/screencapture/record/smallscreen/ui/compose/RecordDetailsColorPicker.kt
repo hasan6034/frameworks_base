@@ -42,8 +42,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.systemui.common.ui.compose.alphaPanelShape
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
+import com.android.systemui.screencapture.common.ui.compose.capturePanelText
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
 import com.android.systemui.screencapture.record.smallscreen.ui.viewmodel.RecordDetailsColorPickerViewModel
 
@@ -52,10 +55,12 @@ fun RecordDetailsColorPicker(
     viewModel: RecordDetailsColorPickerViewModel,
     modifier: Modifier = Modifier,
 ) {
+    // Under a style the recorder's panel below draws the face.
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(28.dp),
+        color = if (hasAlphaSurface()) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentColor = capturePanelText(MaterialTheme.colorScheme.onSurface),
+        shape = alphaPanelShape(RoundedCornerShape(28.dp)),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

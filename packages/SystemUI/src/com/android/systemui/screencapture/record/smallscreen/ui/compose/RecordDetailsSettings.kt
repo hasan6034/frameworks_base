@@ -19,6 +19,7 @@ package com.android.systemui.screencapture.record.smallscreen.ui.compose
 import android.content.res.Resources
 import android.media.MediaCodecList
 import android.media.MediaFormat
+import android.view.LayoutInflater
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -49,7 +50,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,14 +61,20 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.android.systemui.common.shared.model.Icon as IconModel
+import com.android.systemui.common.ui.compose.alphaPanelShape
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
+import com.android.systemui.screencapture.common.ui.compose.capturePanelSubtext
+import com.android.systemui.screencapture.common.ui.compose.capturePanelText
 import com.android.systemui.screencapture.common.ui.compose.loadIcon
 import com.android.systemui.screencapture.common.ui.viewmodel.DrawableLoaderViewModel
 import com.android.systemui.screencapture.record.smallscreen.ui.viewmodel.RecordDetailsTargetViewModel
 import com.android.systemui.screencapture.record.ui.viewmodel.ScreenCaptureRecordParametersViewModel
+import com.google.android.material.materialswitch.MaterialSwitch
 
 @Composable
 fun RecordDetailsSettings(
@@ -83,10 +92,13 @@ fun RecordDetailsSettings(
         }
     }
 
+    // Under a style the recorder's panel below draws the face.
+    val styled = hasAlphaSurface()
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(28.dp),
+        color = if (styled) Color.Transparent else MaterialTheme.colorScheme.surface,
+        contentColor = capturePanelText(MaterialTheme.colorScheme.onSurface),
+        shape = alphaPanelShape(RoundedCornerShape(28.dp)),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -215,7 +227,7 @@ fun RecordDetailsSettings(
                 ) { warningMessageRes ->
                     Text(
                         text = stringResource(warningMessageRes),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = capturePanelText(MaterialTheme.colorScheme.onSurface),
                         style = MaterialTheme.typography.bodySmall,
                         modifier =
                             Modifier.animateContentSize(
@@ -275,13 +287,32 @@ private fun RichSwitch(
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 8.dp).weight(1f).basicMarquee(),
         )
-        Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier,
-        )
+        if (booleanResource(R.bool.alpha_style_applied)) {
+            StyleSwitch(checked = checked, enabled = enabled)
+        } else {
+            Switch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier,
+            )
+        }
     }
+}
+
+/** A style's switch: the View switch its overlays draw, as in the QS details. */
+@Composable
+private fun StyleSwitch(checked: Boolean, enabled: Boolean) {
+    AndroidView(
+        factory = { context ->
+            LayoutInflater.from(context).inflate(R.layout.alpha_capture_switch, null)
+                as MaterialSwitch
+        },
+        update = { switch ->
+            switch.isChecked = checked
+            switch.isEnabled = enabled
+        },
+    )
 }
 
 @Composable
@@ -310,7 +341,7 @@ private fun AppSelectorButton(
             Text(
                 text = stringResource(R.string.screen_record_single_app_hint),
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = capturePanelText(MaterialTheme.colorScheme.onSurface),
                 maxLines = 1,
                 modifier = Modifier,
             )
@@ -318,7 +349,7 @@ private fun AppSelectorButton(
                 Text(
                     text = appLabel ?: "",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = capturePanelSubtext(MaterialTheme.colorScheme.onSurfaceVariant),
                     maxLines = 1,
                     modifier = Modifier,
                 )

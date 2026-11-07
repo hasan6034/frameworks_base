@@ -31,11 +31,36 @@ import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
+
+/** The kind of a platform button, for a [PlatformButtonStyle]. */
+enum class PlatformButtonKind {
+    Filled,
+    Outlined,
+    Text,
+}
+
+/** Draws the platform buttons below it in place of Material's, for a host's theme. */
+interface PlatformButtonStyle {
+    @Composable
+    fun Button(
+        kind: PlatformButtonKind,
+        onClick: () -> Unit,
+        modifier: Modifier,
+        enabled: Boolean,
+        colors: ButtonColors,
+        contentPadding: PaddingValues,
+        content: @Composable RowScope.() -> Unit,
+    )
+}
+
+/** A host's style for the platform buttons below it, or null for Material's. */
+val LocalPlatformButtonStyle = staticCompositionLocalOf<PlatformButtonStyle?> { null }
 
 @Composable
 fun PlatformButton(
@@ -47,6 +72,18 @@ fun PlatformButton(
     shape: Shape = ButtonDefaults.shape,
     content: @Composable RowScope.() -> Unit,
 ) {
+    LocalPlatformButtonStyle.current?.let { style ->
+        style.Button(
+            PlatformButtonKind.Filled,
+            onClick,
+            modifier.heightIn(min = 36.dp),
+            enabled,
+            colors,
+            contentPadding,
+            content,
+        )
+        return
+    }
     androidx.compose.material3.Button(
         modifier = modifier.heightIn(min = 36.dp),
         colors = colors,
@@ -69,6 +106,18 @@ fun PlatformOutlinedButton(
     shape: Shape = ButtonDefaults.shape,
     content: @Composable RowScope.() -> Unit,
 ) {
+    LocalPlatformButtonStyle.current?.let { style ->
+        style.Button(
+            PlatformButtonKind.Outlined,
+            onClick,
+            modifier.heightIn(min = 36.dp),
+            enabled,
+            colors,
+            ButtonPaddings,
+            content,
+        )
+        return
+    }
     androidx.compose.material3.OutlinedButton(
         modifier = modifier.heightIn(min = 36.dp),
         enabled = enabled,
@@ -90,6 +139,18 @@ fun PlatformTextButton(
     colors: ButtonColors = textButtonColors(),
     content: @Composable RowScope.() -> Unit,
 ) {
+    LocalPlatformButtonStyle.current?.let { style ->
+        style.Button(
+            PlatformButtonKind.Text,
+            onClick,
+            modifier,
+            enabled,
+            colors,
+            ButtonDefaults.TextButtonContentPadding,
+            content,
+        )
+        return
+    }
     androidx.compose.material3.TextButton(
         onClick = onClick,
         modifier = modifier,

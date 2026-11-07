@@ -36,7 +36,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,13 +65,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MimeTypes
 import com.android.compose.PlatformOutlinedButton
 import com.android.compose.theme.PlatformTheme
+import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.ContentDescription
+import com.android.systemui.common.ui.compose.AlphaStyledButton
+import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
@@ -341,14 +348,7 @@ private fun PostRecordButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    PlatformOutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        colors =
-            ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-        border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant),
-    ) {
+    val content: @Composable RowScope.() -> Unit = {
         // Applying basicMarquee to the PlatformOutlinedButton animates button border, but we only
         // want to animate the content.
         Row(
@@ -374,4 +374,39 @@ private fun PostRecordButton(
             )
         }
     }
+    if (hasAlphaSurface()) {
+        // The outline gives way to the style's neutral face.
+        val face =
+            colorResource(
+                if (enabled) InternalR.color.alpha_role_panel
+                else InternalR.color.alpha_role_disabled_surface
+            )
+        AlphaStyledButton(
+            onClick = onClick,
+            face = face,
+            ink =
+                colorResource(
+                    if (enabled) InternalR.color.alpha_role_text
+                    else InternalR.color.alpha_role_on_disabled_surface
+                ),
+            modifier = modifier,
+            enabled = enabled,
+            active = false,
+            fill = face,
+            // The outlined button's.
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            content = content,
+        )
+        return
+    }
+    PlatformOutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors =
+            ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant),
+        shape = alphaButtonShape(ButtonDefaults.shape),
+        content = content,
+    )
 }

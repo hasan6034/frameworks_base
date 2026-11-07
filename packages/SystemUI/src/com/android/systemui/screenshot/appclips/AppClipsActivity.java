@@ -70,6 +70,7 @@ import com.android.systemui.res.R;
 import com.android.systemui.screenshot.appclips.InternalBacklinksData.BacklinksData;
 import com.android.systemui.screenshot.appclips.InternalBacklinksData.CrossProfileError;
 import com.android.systemui.screenshot.scroll.CropView;
+import com.android.systemui.screenshot.ui.AlphaOverlayButtons;
 import com.android.systemui.settings.UserTracker;
 
 import java.util.HashMap;
@@ -184,6 +185,8 @@ public class AppClipsActivity extends ComponentActivity {
 
         mSave = mLayout.findViewById(R.id.save);
         mCancel = mLayout.findViewById(R.id.cancel);
+        AlphaOverlayButtons.filled(mSave);
+        AlphaOverlayButtons.neutral(mCancel);
         mSave.setOnClickListener(this::onClick);
         mCancel.setOnClickListener(this::onClick);
         mCropView = mLayout.findViewById(R.id.crop_view);
