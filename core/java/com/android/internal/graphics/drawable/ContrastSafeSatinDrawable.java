@@ -55,8 +55,10 @@ public class ContrastSafeSatinDrawable extends GradientDrawable {
         final double floor = fillLabel
                 ? labelFloor(AlphaPalette.fillLabelContrast(foreground, face))
                 : contrastFloor(ColorUtils.calculateContrast(foreground, face));
+        final boolean red = light == Color.WHITE && AlphaPalette.isRed(face);
         for (int alpha = Math.round(255 * strength); alpha > 0; alpha--) {
             final int candidate = ColorUtils.blendARGB(face, light, alpha / 255f);
+            if (red && !AlphaPalette.isRed(candidate)) continue;
             final double contrast = fillLabel
                     ? AlphaPalette.fillLabelContrast(foreground, candidate)
                     : ColorUtils.calculateContrast(foreground, candidate);

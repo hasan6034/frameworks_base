@@ -13862,14 +13862,16 @@ public final class Settings {
         /**
          * Which color style is active.
          * <p>Alpha values ({@code alpha_dahlia}, {@code alpha_ember}, {@code alpha_storm},
-         * {@code alpha_silhouette}, {@code alpha_cobalt}, {@code alpha_evergreen},
-         * {@code alpha_verdant}, {@code alpha_snowflake}, {@code alpha_dandelion},
-         * {@code alpha_kaleidoscope}, {@code alpha_dashboard}) are curated palettes and do not
-         * run Monet color generation.
+         * {@code alpha_silhouette}, {@code alpha_evergreen}, {@code alpha_snowflake},
+         * {@code alpha_dandelion}, {@code alpha_kaleidoscope}, {@code alpha_dashboard},
+         * {@code alpha_dune}, {@code alpha_horizon}, {@code alpha_nordic}, {@code alpha_ocean},
+         * {@code alpha_olive}, {@code alpha_titanium}, {@code alpha_bourbon}) are curated palettes
+         * and do not run Monet color generation.
          * Retired {@code alpha_tomato}, {@code alpha_vivid} and {@code alpha_sunset} read as
-         * Ember, {@code alpha_summer} as Cobalt, {@code alpha_gentle}, {@code alpha_pale} and
-         * {@code alpha_misty} as Storm, {@code alpha_hybrid} as Silhouette, {@code alpha_blossom}
-         * as Dahlia, and {@code alpha_dusk} as Snowflake.
+         * Ember, {@code alpha_cobalt} and {@code alpha_summer} as Ocean, {@code alpha_verdant} as
+         * Evergreen, {@code alpha_gentle}, {@code alpha_pale} and {@code alpha_misty} as Storm,
+         * {@code alpha_hybrid} as Silhouette, {@code alpha_blossom} as Dahlia, and
+         * {@code alpha_dusk} as Snowflake.
          * {@code monet} runs the Monet engine and its own theme styles.
          * An absent value keeps Monet, so existing setups stay on Monet until the user
          * picks an Alpha style.

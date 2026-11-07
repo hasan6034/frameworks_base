@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
+import com.android.internal.graphics.alpha.AlphaPalette
 import com.android.systemui.res.R
 import com.android.systemui.shade.ui.ShadeSurfaceColors
 import kotlin.math.abs
@@ -908,8 +909,10 @@ private fun endpoint(face: Int, ink: Int, light: Int, strength: Float): Int {
         }
     }
     val floor = if (fillLabel) labelFloor(contrast(face)) else contrastFloor(contrast(face))
+    val red = light == AndroidColor.WHITE && AlphaPalette.isRed(face)
     for (alpha in Math.round(255 * strength.coerceIn(0f, 1f)) downTo 1) {
         val candidate = ColorUtils.blendARGB(face, light, alpha / 255f)
+        if (red && !AlphaPalette.isRed(candidate)) continue
         if (contrast(candidate) >= floor) return candidate
     }
     return face

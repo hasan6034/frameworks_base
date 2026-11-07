@@ -17,13 +17,18 @@
     <string name="alpha_palette_ember">Ember</string>
     <string name="alpha_palette_storm">Storm</string>
     <string name="alpha_palette_silhouette">Silhouette</string>
-    <string name="alpha_palette_cobalt">Cobalt</string>
     <string name="alpha_palette_evergreen">Evergreen</string>
-    <string name="alpha_palette_verdant">Verdant</string>
     <string name="alpha_palette_snowflake">Snowflake</string>
     <string name="alpha_palette_dandelion">Dandelion</string>
     <string name="alpha_palette_kaleidoscope">Kaleidoscope</string>
     <string name="alpha_palette_dashboard">Dashboard</string>
+    <string name="alpha_palette_dune">Dune</string>
+    <string name="alpha_palette_horizon">Horizon</string>
+    <string name="alpha_palette_nordic">Nordic</string>
+    <string name="alpha_palette_ocean">Ocean</string>
+    <string name="alpha_palette_olive">Olive</string>
+    <string name="alpha_palette_titanium">Titanium</string>
+    <string name="alpha_palette_bourbon">Bourbon</string>
     <string name="alpha_style_filament">Filament</string>
     <string name="alpha_style_dashboard">Dashboard</string>
     <string name="alpha_style_dashboard_glass">Dashboard glass</string>
@@ -83,13 +88,18 @@
         <item>@string/alpha_palette_ember</item>
         <item>@string/alpha_palette_storm</item>
         <item>@string/alpha_palette_silhouette</item>
-        <item>@string/alpha_palette_cobalt</item>
         <item>@string/alpha_palette_evergreen</item>
-        <item>@string/alpha_palette_verdant</item>
         <item>@string/alpha_palette_snowflake</item>
         <item>@string/alpha_palette_dandelion</item>
         <item>@string/alpha_palette_kaleidoscope</item>
         <item>@string/alpha_palette_dashboard</item>
+        <item>@string/alpha_palette_dune</item>
+        <item>@string/alpha_palette_horizon</item>
+        <item>@string/alpha_palette_nordic</item>
+        <item>@string/alpha_palette_ocean</item>
+        <item>@string/alpha_palette_olive</item>
+        <item>@string/alpha_palette_titanium</item>
+        <item>@string/alpha_palette_bourbon</item>
     </string-array>
     <string-array name="alpha_palette_values" translatable="false">
         <item>monet</item>
@@ -97,13 +107,18 @@
         <item>alpha_ember</item>
         <item>alpha_storm</item>
         <item>alpha_silhouette</item>
-        <item>alpha_cobalt</item>
         <item>alpha_evergreen</item>
-        <item>alpha_verdant</item>
         <item>alpha_snowflake</item>
         <item>alpha_dandelion</item>
         <item>alpha_kaleidoscope</item>
         <item>alpha_dashboard</item>
+        <item>alpha_dune</item>
+        <item>alpha_horizon</item>
+        <item>alpha_nordic</item>
+        <item>alpha_ocean</item>
+        <item>alpha_olive</item>
+        <item>alpha_titanium</item>
+        <item>alpha_bourbon</item>
     </string-array>
     <string name="alpha_styles_done">Done</string>
 

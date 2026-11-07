@@ -230,16 +230,16 @@ internal fun reflectiveFace(face: Color, ink: Color, backdrop: Color, strength: 
     val tiers =
         if (label) doubleArrayOf(75.0, 67.5, 54.0) else doubleArrayOf(7.0, 5.5, 4.5, 3.5, 3.0)
     val floor = tiers.firstOrNull { actual >= it } ?: actual
+    val red = AlphaPalette.isRed(base)
     for (step in (255 * strength).toInt() downTo 1) {
-        val candidate =
-            Color(
-                    ColorUtils.blendARGB(
-                        face.copy(alpha = 1f).toArgb(),
-                        android.graphics.Color.WHITE,
-                        step / 255f,
-                    )
-                )
-                .copy(alpha = face.alpha)
+        val blended =
+            ColorUtils.blendARGB(
+                face.copy(alpha = 1f).toArgb(),
+                android.graphics.Color.WHITE,
+                step / 255f,
+            )
+        if (red && !AlphaPalette.isRed(blended)) continue
+        val candidate = Color(blended).copy(alpha = face.alpha)
         if (contrast(ColorUtils.compositeColors(candidate.toArgb(), background)) >= floor)
             return candidate
     }

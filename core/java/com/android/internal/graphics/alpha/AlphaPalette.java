@@ -17,8 +17,9 @@ import com.android.internal.graphics.cam.CamUtils;
 import java.util.Arrays;
 
 /**
- * Alpha color tokens. Dahlia, Ember, Storm, Silhouette, Cobalt, Evergreen, Verdant, Snowflake,
- * Dandelion, Kaleidoscope and Dashboard use this palette. Monet does not.
+ * Alpha color tokens. Dahlia, Ember, Storm, Silhouette, Evergreen, Snowflake, Dandelion,
+ * Kaleidoscope, Dashboard, Dune, Horizon, Nordic, Ocean, Olive, Titanium and Bourbon use this
+ * palette. Monet does not.
  *
  * <p>Each palette is curated: a page for each appearance, three container neutrals (a lighter
  * and a darker gray, then a tint) and three accents, each with the companion chosen for it. The
@@ -38,9 +39,9 @@ import java.util.Arrays;
  * Higher contrast, and Dashboard's other neutrals, complete the inks and accents against the
  * surfaces, as for any palette.
  *
- * <p>Retired ids resolve as their successors: Tomato, Vivid and Sunset as Ember; Summer as
- * Cobalt; Gentle, Pale and Misty as Storm; Hybrid as Silhouette; Blossom as Dahlia; Dusk as
- * Snowflake.
+ * <p>Retired ids resolve as their successors: Tomato, Vivid and Sunset as Ember; Cobalt and
+ * Summer as Ocean; Verdant as Evergreen; Gentle, Pale and Misty as Storm; Hybrid as Silhouette;
+ * Blossom as Dahlia; Dusk as Snowflake.
  *
  * <p>The public {@code system_accent*} and {@code system_neutral*} shades stay ordinary tonal
  * palettes, shade N at tone 100 - N / 10, because apps pick shades by index. The ramp key is
@@ -55,24 +56,34 @@ public final class AlphaPalette {
     public static final String STYLE_EMBER = "alpha_ember";
     public static final String STYLE_STORM = "alpha_storm";
     public static final String STYLE_SILHOUETTE = "alpha_silhouette";
-    public static final String STYLE_COBALT = "alpha_cobalt";
     public static final String STYLE_EVERGREEN = "alpha_evergreen";
-    public static final String STYLE_VERDANT = "alpha_verdant";
     public static final String STYLE_SNOWFLAKE = "alpha_snowflake";
     public static final String STYLE_DANDELION = "alpha_dandelion";
     public static final String STYLE_KALEIDOSCOPE = "alpha_kaleidoscope";
     public static final String STYLE_DASHBOARD = "alpha_dashboard";
+    public static final String STYLE_DUNE = "alpha_dune";
+    public static final String STYLE_HORIZON = "alpha_horizon";
+    public static final String STYLE_NORDIC = "alpha_nordic";
+    public static final String STYLE_OCEAN = "alpha_ocean";
+    public static final String STYLE_OLIVE = "alpha_olive";
+    public static final String STYLE_TITANIUM = "alpha_titanium";
+    public static final String STYLE_BOURBON = "alpha_bourbon";
     public static final String STYLE_MONET = "monet";
 
     /** Every Alpha palette, in the order Display offers them. */
     public static final String[] PALETTES = {
-            STYLE_DAHLIA, STYLE_EMBER, STYLE_STORM, STYLE_SILHOUETTE, STYLE_COBALT,
-            STYLE_EVERGREEN, STYLE_VERDANT, STYLE_SNOWFLAKE, STYLE_DANDELION, STYLE_KALEIDOSCOPE,
-            STYLE_DASHBOARD};
+            STYLE_DAHLIA, STYLE_EMBER, STYLE_STORM, STYLE_SILHOUETTE, STYLE_EVERGREEN,
+            STYLE_SNOWFLAKE, STYLE_DANDELION, STYLE_KALEIDOSCOPE, STYLE_DASHBOARD,
+            STYLE_DUNE, STYLE_HORIZON, STYLE_NORDIC, STYLE_OCEAN, STYLE_OLIVE,
+            STYLE_TITANIUM, STYLE_BOURBON};
 
+    /** Retired. Reads as {@link #STYLE_OCEAN}. */
+    public static final String STYLE_COBALT = "alpha_cobalt";
+    /** Retired. Reads as {@link #STYLE_EVERGREEN}. */
+    public static final String STYLE_VERDANT = "alpha_verdant";
     /** Retired. Reads as {@link #STYLE_EMBER}. */
     public static final String STYLE_TOMATO = "alpha_tomato";
-    /** Retired. Reads as {@link #STYLE_COBALT}. */
+    /** Retired. Reads as {@link #STYLE_OCEAN}. */
     public static final String STYLE_SUMMER = "alpha_summer";
     /** Retired. Reads as {@link #STYLE_EMBER}. */
     public static final String STYLE_SUNSET = "alpha_sunset";
@@ -214,105 +225,90 @@ public final class AlphaPalette {
         }
     }
 
-    // Red with olive, crimson with copper, gold with crimson, on warm gray with a khaki tint.
+    // Crimson with olive gold, dark red (oxblood) with bronze, antique gold with dark red,
+    // on warm gray with a khaki tint.
     private static final Palette DAHLIA = new Palette(
             new int[] {0xFFFFF8F4, 0xFF120F0C},
             new int[][] {
                     {0xFFF5EEE9, 0xFF332F29}, {0xFFE9E1DA, 0xFF25211C}, {0xFFEDE3CC, 0xFF3C341C}},
             new int[][] {
-                    {0xFFBD1A20, 0xFFF83A3B, 0xFF5C5120, 0xFFB6A039},
-                    {0xFF9E0C28, 0xFFFF4860, 0xFF7D4816, 0xFFC47B2B},
-                    {0xFF755D00, 0xFFC4A400, 0xFF9E0C28, 0xFFFF4860}});
-    // Vermilion with amber, coral with rose, amber with copper, on warm stone with a clay tint.
+                    {0xFFB8181E, 0xFFDE2428, 0xFF5C5120, 0xFFB8A238},
+                    {0xFF7A0F18, 0xFFC01820, 0xFF7D4816, 0xFFC47B2B},
+                    {0xFF755D00, 0xFFC4A400, 0xFF7A0F18, 0xFFC01820}});
+    // Vermilion with amber, terracotta rust with olive leaf, molten amber with copper,
+    // on warm stone with a clay tint.
     private static final Palette EMBER = new Palette(
             new int[] {0xFFFAF8F6, 0xFF130E0C},
             new int[][] {
                     {0xFFF0EEEB, 0xFF332E2A}, {0xFFE3DEDA, 0xFF241F1C}, {0xFFEDDDCF, 0xFF463126}},
             new int[][] {
                     {0xFFCB3B19, 0xFFFA6035, 0xFFA26900, 0xFFDC9F25},
-                    {0xFFC83F4F, 0xFFFF6176, 0xFF9A416B, 0xFFCE739A},
+                    {0xFF9E3D1C, 0xFFE26A3B, 0xFF546118, 0xFFA6B844},
                     {0xFFAE6500, 0xFFF5AC26, 0xFFB44825, 0xFFEA7950}});
-    // Subdued: slate with mauve, steel with sand, sand with slate, on pure grays and a slate tint.
+    // Subdued: slate with driftwood bronze, steel with sand, ochre with slate,
+    // on pure grays and a slate tint.
     private static final Palette STORM = new Palette(
             new int[] {0xFFFBF9F9, 0xFF0F1011},
             new int[][] {
                     {0xFFEFEFEF, 0xFF2F2F2F}, {0xFFE2E2E2, 0xFF222222}, {0xFFE0E4EA, 0xFF2C363E}},
             new int[][] {
-                    {0xFF3F5665, 0xFF72879B, 0xFF855472, 0xFFE5A6CA},
+                    {0xFF3F5665, 0xFF72879B, 0xFF7A5C3C, 0xFFC49B72},
                     {0xFF376E9B, 0xFF528AB7, 0xFF736953, 0xFFAC9C7C},
-                    {0xFF7A5F18, 0xFF98834C, 0xFF3F5665, 0xFF72879B}});
-    // Blue with teal, teal with indigo, indigo with blue, on cool gray, near black at night.
+                    {0xFF7A5F18, 0xFFA89054, 0xFF3F5665, 0xFF72879B}});
+    // Midnight blue with warm brass, abyssal teal with ice steel, twilight indigo with teal,
+    // on cool gray, near black at night.
     private static final Palette SILHOUETTE = new Palette(
             new int[] {0xFFFAF9FB, 0xFF0C1013},
             new int[][] {
                     {0xFFEEEFF2, 0xFF2A3034}, {0xFFE0E3E6, 0xFF1D2226}, {0xFFDEE4F1, 0xFF283648}},
             new int[][] {
-                    {0xFF275FAB, 0xFF398BDF, 0xFF006A71, 0xFF21AFB8},
-                    {0xFF006A71, 0xFF21AFB8, 0xFF4954C1, 0xFF7A81F5},
-                    {0xFF4954C1, 0xFF7A81F5, 0xFF275FAB, 0xFF398BDF}});
-    // Royal with turquoise, azure with indigo, iris with blue, on cool graphite with a blue tint.
-    private static final Palette COBALT = new Palette(
-            new int[] {0xFFF7F8FA, 0xFF0C1017},
-            new int[][] {
-                    {0xFFEEF0F3, 0xFF292E37}, {0xFFDFE3E9, 0xFF1C222B}, {0xFFDCE5F3, 0xFF253650}},
-            new int[][] {
-                    {0xFF1859D9, 0xFF438BFF, 0xFF007E8A, 0xFF28B7C5},
-                    {0xFF0075BA, 0xFF13ADF0, 0xFF5959B5, 0xFF8C8AEE},
-                    {0xFF7040D8, 0xFFA078FF, 0xFF286AB6, 0xFF539EEF}});
-    // Greens with blue companions: evergreen with blue, forest with azure, lime with navy,
+                    {0xFF225294, 0xFF4484D6, 0xFF7D6020, 0xFFC9A44C},
+                    {0xFF00636A, 0xFF1FAAB3, 0xFF3E5E7E, 0xFF7CA3C7},
+                    {0xFF3B46AD, 0xFF727CF0, 0xFF00636A, 0xFF1FAAB3}});
+    // Alpine pine with sky blue, deep spruce with cedar gold, lichen moss with navy,
     // on pine gray with a pine tint.
     private static final Palette EVERGREEN = new Palette(
             new int[] {0xFFF9F9F8, 0xFF0C1110},
             new int[][] {
                     {0xFFEFEFEE, 0xFF2A3130}, {0xFFE1E3E2, 0xFF1C2322}, {0xFFD9E7E2, 0xFF1F3A33}},
             new int[][] {
-                    {0xFF246B0B, 0xFF73C92A, 0xFF245CAA, 0xFF438DF0},
-                    {0xFF2E6240, 0xFF42A86C, 0xFF006F92, 0xFF17AFE5},
+                    {0xFF246B0B, 0xFF68C224, 0xFF245CAA, 0xFF4890F0},
+                    {0xFF1F613B, 0xFF3DB06D, 0xFF875614, 0xFFD6993A},
                     {0xFF477100, 0xFF9CCD27, 0xFF344C9C, 0xFF7693F0}});
-    // Emerald with teal, jade with leaf, citron with forest, on mineral gray with a sage tint.
-    // A night neutral stays at or below L* 25, where a selected row keeps its side of the panel
-    // at high contrast.
-    private static final Palette VERDANT = new Palette(
-            new int[] {0xFFF7F9F7, 0xFF0C1210},
-            new int[][] {
-                    {0xFFEDF0ED, 0xFF2B332E}, {0xFFDEE5DF, 0xFF1D2721}, {0xFFDCE8D6, 0xFF2D402A}},
-            new int[][] {
-                    {0xFF00814B, 0xFF16C67D, 0xFF007C81, 0xFF31B8BA},
-                    {0xFF007D70, 0xFF16BEAC, 0xFF567A26, 0xFF93BA4F},
-                    {0xFF687B00, 0xFFB3D32C, 0xFF347650, 0xFF63B17C}});
-    // Pastel: ice with lavender, lilac with blue gray, sage with slate blue, on gray with an ice
-    // tint, and a softer night page. Fitting darkens a day fill that does not read as a control.
+    // Pastel: ice with lavender, light sakura pink with ice blue, sage with slate blue,
+    // on gray with an ice tint, and a softer night page.
     private static final Palette SNOWFLAKE = new Palette(
             new int[] {0xFFF8F9FA, 0xFF202329},
             new int[][] {
                     {0xFFF0F0F0, 0xFF393C41}, {0xFFE0E0E0, 0xFF2C2F34}, {0xFFE3E8EF, 0xFF323C49}},
             new int[][] {
                     {0xFFAAC5E8, 0xFFA6C7EE, 0xFF9D8DBB, 0xFFB8A6D7},
-                    {0xFFC2AFE3, 0xFFC7B4EC, 0xFF7E9DBD, 0xFF9DB8D3},
+                    {0xFFF0B4C8, 0xFFF4B8CC, 0xFF879EBB, 0xFFA6C7EE},
                     {0xFFB3CCB9, 0xFFB7D5BF, 0xFF879EBB, 0xFFA3B9D5}});
-    // Monochrome: ink, graphite and pewter, each with a gray, on paper and charcoal; the tint is
-    // a warm gray.
+    // Monochrome+: obsidian with chalk silver, graphite with dandelion gold, warm titanium with
+    // pewter, on paper and charcoal; the tint is a warm gray.
     private static final Palette DANDELION = new Palette(
             new int[] {0xFFFAFAFA, 0xFF0A0A0A},
             new int[][] {
                     {0xFFF0F0F0, 0xFF303030}, {0xFFDEDEDE, 0xFF202020}, {0xFFE7E3E0, 0xFF302D2A}},
             new int[][] {
                     {0xFF262626, 0xFFE2E2E2, 0xFF666666, 0xFFA8A8A8},
-                    {0xFF464646, 0xFFC5C5C5, 0xFF747474, 0xFF969696},
-                    {0xFF626262, 0xFFA5A5A5, 0xFF383838, 0xFFD4D4D4}});
-    // Blue with red, red with violet, violet with magenta, on violet gray with a lavender tint.
+                    {0xFF464646, 0xFFC5C5C5, 0xFF8A6800, 0xFFE2B422},
+                    {0xFF635C54, 0xFFA89F94, 0xFF38332E, 0xFFD9D0C5}});
+    // Electric blue with crimson, crimson with violet, violet with cyber cyan,
+    // on violet gray with a lavender tint.
     private static final Palette KALEIDOSCOPE = new Palette(
             new int[] {0xFFFCF8FB, 0xFF100F14},
             new int[][] {
                     {0xFFF2EEF1, 0xFF302E36}, {0xFFE5E1E6, 0xFF222128}, {0xFFE6E1F4, 0xFF34324B}},
             new int[][] {
-                    {0xFF0055D8, 0xFF238DFF, 0xFFA50000, 0xFFFF3838},
-                    {0xFFA50000, 0xFFFF3838, 0xFF693CCD, 0xFF9460FF},
-                    {0xFF693CCD, 0xFF9460FF, 0xFFA51989, 0xFFE14CCC}});
+                    {0xFF0055D8, 0xFF238DFF, 0xFFA50000, 0xFFDC2222},
+                    {0xFFA50000, 0xFFDC2222, 0xFF693CCD, 0xFF9664FF},
+                    {0xFF693CCD, 0xFF9664FF, 0xFF00748A, 0xFF1ED2E8}});
     // The dashboard study (design/settings-dashboard-materials-2026-10-11): its page, its cards
-    // with their fields, and its accent and companion come first. Blue with violet, violet with
-    // blue, teal with blue; the darker gray and the blue tint complete the neutrals. The night
-    // blue and teal are a shade deeper than the study's, so white labels read on all three.
+    // with their fields, and its accent and companion come first. Study blue with violet, chrono
+    // amber with blue, avionics emerald with blue; the darker gray and the blue tint complete the
+    // neutrals.
     private static final Palette DASHBOARD = new Palette(
             new int[] {0xFFF5F7FB, 0xFF0D1318},
             new int[][] {
@@ -320,8 +316,78 @@ public final class AlphaPalette {
                     {0xFFDFE3E8, 0xFF151B20}, {0xFFDDE4F3, 0xFF212D3C}},
             new int[][] {
                     {0xFF245CAA, 0xFF70A4FA, 0xFF654FA1, 0xFFA990FF},
-                    {0xFF654FA1, 0xFFA990FF, 0xFF245CAA, 0xFF70A4FA},
-                    {0xFF006F72, 0xFF2DB4B9, 0xFF245CAA, 0xFF70A4FA}});
+                    {0xFF8A5800, 0xFFE8A830, 0xFF245CAA, 0xFF70A4FA},
+                    {0xFF006E5A, 0xFF26C4A4, 0xFF245CAA, 0xFF70A4FA}});
+    // Dune: caravan bronze with oasis teal, spiced clay with desert gold, oasis teal with bronze,
+    // on warm sand and espresso.
+    private static final Palette DUNE = new Palette(
+            new int[] {0xFFFAF7F2, 0xFF110E0B},
+            new int[][] {
+                    {0xFFF0EAE1, 0xFF2E2720}, {0xFFE3DACD, 0xFF201B16}, {0xFFEFE2CE, 0xFF382C1E}},
+            new int[][] {
+                    {0xFF824F1B, 0xFFD9984E, 0xFF0E6B68, 0xFF36B8B2},
+                    {0xFF963816, 0xFFDE683C, 0xFF7D6014, 0xFFCCA644},
+                    {0xFF0E6B68, 0xFF36B8B2, 0xFF824F1B, 0xFFD9984E}});
+    // Horizon: solar amber with twilight blue, twilight blue with solar amber, burnished copper
+    // with sea teal, on dusk slate with a warm horizon tint.
+    private static final Palette HORIZON = new Palette(
+            new int[] {0xFFF8F7F2, 0xFF0D1014},
+            new int[][] {
+                    {0xFFEEECE4, 0xFF282E34}, {0xFFE0DDD3, 0xFF1B2026}, {0xFFE8E3CE, 0xFF333628}},
+            new int[][] {
+                    {0xFF8A5600, 0xFFEBA618, 0xFF1652A8, 0xFF448FF2},
+                    {0xFF1652A8, 0xFF448FF2, 0xFF8A5600, 0xFFEBA618},
+                    {0xFF8C3F14, 0xFFD97836, 0xFF0D6B63, 0xFF35B2A4}});
+    // Nordic: fjord teal-blue with hearth amber, borealis green with glacier blue, cabin amber
+    // with fjord teal, on Scandinavian slate with a fjord tint.
+    private static final Palette NORDIC = new Palette(
+            new int[] {0xFFF6F8FA, 0xFF0B1014},
+            new int[][] {
+                    {0xFFEBEEF2, 0xFF262E36}, {0xFFDCE1E7, 0xFF192026}, {0xFFDAE6EC, 0xFF1F323C}},
+            new int[][] {
+                    {0xFF0E6478, 0xFF38B2CC, 0xFF8C5A14, 0xFFE09E3E},
+                    {0xFF146E52, 0xFF36C494, 0xFF24589E, 0xFF5C98E8},
+                    {0xFF8C5A14, 0xFFE09E3E, 0xFF0E6478, 0xFF38B2CC}});
+    // Ocean: pacific turquoise with coral amber, lagoon jade with marine blue, pelagic blue with
+    // turquoise, on marine gray with a lagoon tint.
+    private static final Palette OCEAN = new Palette(
+            new int[] {0xFFF6FAFA, 0xFF0A1113},
+            new int[][] {
+                    {0xFFECF2F2, 0xFF253134}, {0xFFDCE6E6, 0xFF182225}, {0xFFD6ECEF, 0xFF1C363C}},
+            new int[][] {
+                    {0xFF006B78, 0xFF18B8CC, 0xFF8F5E10, 0xFFDBA032},
+                    {0xFF007566, 0xFF20C4AE, 0xFF1E56A0, 0xFF5294E8},
+                    {0xFF14528A, 0xFF388EE0, 0xFF006B78, 0xFF18B8CC}});
+    // Olive: field olive with cartridge brass, khaki brass with olive, burnished oxide with olive,
+    // on field stone and olive charcoal.
+    private static final Palette OLIVE = new Palette(
+            new int[] {0xFFF8F8F4, 0xFF0F110C},
+            new int[][] {
+                    {0xFFEFEFE9, 0xFF2B2E24}, {0xFFE2E3DA, 0xFF1E2119}, {0xFFE3E6D3, 0xFF333822}},
+            new int[][] {
+                    {0xFF4A5D23, 0xFF8AA846, 0xFF8A6818, 0xFFD4A838},
+                    {0xFF7C6218, 0xFFC9A236, 0xFF4A5D23, 0xFF8AA846},
+                    {0xFF8C3B1A, 0xFFD66838, 0xFF4A5D23, 0xFF8AA846}});
+    // Titanium: gunmetal steel with brembo red, anodized gold with steel, brembo dark red with
+    // titanium silver, on carbon graphite with a blue-steel tint.
+    private static final Palette TITANIUM = new Palette(
+            new int[] {0xFFF7F8FA, 0xFF0B0D10},
+            new int[][] {
+                    {0xFFECEEF2, 0xFF272B31}, {0xFFDDE1E7, 0xFF1A1D22}, {0xFFDEE5EE, 0xFF232C37}},
+            new int[][] {
+                    {0xFF3A5068, 0xFF7898B8, 0xFFA81820, 0xFFD8242C},
+                    {0xFF856814, 0xFFD8B030, 0xFF3A5068, 0xFF7898B8},
+                    {0xFF8A121A, 0xFFC41E26, 0xFF525C68, 0xFF98A6B5}});
+    // Bourbon: cognac leather with champagne gold, champagne gold with espresso roast, deep
+    // mahogany with gold, on parchment and dark roast.
+    private static final Palette BOURBON = new Palette(
+            new int[] {0xFFFAF7F4, 0xFF110D0B},
+            new int[][] {
+                    {0xFFF0EAE4, 0xFF2E2622}, {0xFFE4DBD2, 0xFF211A17}, {0xFFEFE0D0, 0xFF3A2B20}},
+            new int[][] {
+                    {0xFF7D441B, 0xFFCC7A3B, 0xFF7D6318, 0xFFCFB046},
+                    {0xFF785E12, 0xFFD4B238, 0xFF5C3A24, 0xFFA87654},
+                    {0xFF781E18, 0xFFB8382C, 0xFF785E12, 0xFFD4B238}});
     /**
      * The study's inks, day then night: text, sub, the row divider and the card perimeter.
      * Decorative divider and edge have no contrast floor.
@@ -640,8 +706,11 @@ public final class AlphaPalette {
                 || STYLE_SUNSET.equals(style)) {
             return STYLE_EMBER;
         }
-        if (STYLE_SUMMER.equals(style)) {
-            return STYLE_COBALT;
+        if (STYLE_SUMMER.equals(style) || STYLE_COBALT.equals(style)) {
+            return STYLE_OCEAN;
+        }
+        if (STYLE_VERDANT.equals(style)) {
+            return STYLE_EVERGREEN;
         }
         if (STYLE_GENTLE.equals(style) || STYLE_PALE.equals(style)
                 || STYLE_MISTY.equals(style)) {
@@ -668,12 +737,8 @@ public final class AlphaPalette {
                 return STORM;
             case STYLE_SILHOUETTE:
                 return SILHOUETTE;
-            case STYLE_COBALT:
-                return COBALT;
             case STYLE_EVERGREEN:
                 return EVERGREEN;
-            case STYLE_VERDANT:
-                return VERDANT;
             case STYLE_SNOWFLAKE:
                 return SNOWFLAKE;
             case STYLE_DANDELION:
@@ -682,6 +747,20 @@ public final class AlphaPalette {
                 return KALEIDOSCOPE;
             case STYLE_DASHBOARD:
                 return DASHBOARD;
+            case STYLE_DUNE:
+                return DUNE;
+            case STYLE_HORIZON:
+                return HORIZON;
+            case STYLE_NORDIC:
+                return NORDIC;
+            case STYLE_OCEAN:
+                return OCEAN;
+            case STYLE_OLIVE:
+                return OLIVE;
+            case STYLE_TITANIUM:
+                return TITANIUM;
+            case STYLE_BOURBON:
+                return BOURBON;
             default:
                 return EMBER;
         }
@@ -812,6 +891,23 @@ public final class AlphaPalette {
     }
 
     /**
+     * In sRGB, pure red (#FF0000) has relative luminance Y = 0.2126, below what a 3:1 achromatic
+     * ratio against dark inset/glass beds demands (Y >= 0.24–0.27). Stepping L* above the red
+     * gamut knee clips R at 255 and raises G and B, turning crimson and dark red into pink.
+     */
+    public static boolean isRed(int color) {
+        final int r = (color >> 16) & 255;
+        final int g = (color >> 8) & 255;
+        final int b = color & 255;
+        return r >= 110 && r > g * 2 && r > b * 2 && g <= 60 && b <= 60;
+    }
+
+    /** Bed contrast floor for an accent: deep sRGB reds keep their red gamut without pink bleach. */
+    public static double accentFloor(int color, double floor) {
+        return isRed(color) ? Math.min(floor, 1.55) : floor;
+    }
+
+    /**
      * A white foreground gains contrast by darkening its shared fill. Stop before the accent
      * loses visibility on a state-bearing surface; never bleach it to force a black foreground.
      * Light fills that need dark ink keep that pair, including intentional pastels.
@@ -821,13 +917,14 @@ public final class AlphaPalette {
         final double target = PREFERRED_FILL_LABEL_LC[level];
         double bestContrast = apca(0xFFFFFFFF, base);
         if (bestContrast >= target) return base;
+        final double bedFloor = accentFloor(base, ACCENT_CONTRAST);
         final Cam cam = Cam.fromInt(base);
         final float start = CamUtils.lstarFromInt(base);
         int best = base;
         for (float delta = 0.25f; delta <= start; delta += 0.25f) {
             final int candidate = Cam.getInt(cam.getHue(), cam.getChroma(), start - delta);
             // Do not jump through a low-contrast band to the other side of the background.
-            if (!clears(candidate, backgrounds, ACCENT_CONTRAST)) break;
+            if (!clears(candidate, backgrounds, bedFloor)) break;
             final double value = apca(0xFFFFFFFF, candidate);
             if (value > bestContrast) {
                 best = candidate;
@@ -972,7 +1069,9 @@ public final class AlphaPalette {
      * mixing toward gray washes it out. Fit only when the shared readability floor needs it.
      */
     private static int fitAccent(int seed, int[] backgrounds, double floor, double label) {
-        if (clears(seed, backgrounds, floor) && apca(ink(seed), seed) >= label) return seed;
+        final boolean red = isRed(seed);
+        final double bedFloor = accentFloor(seed, floor);
+        if (clears(seed, backgrounds, bedFloor) && apca(ink(seed), seed) >= label) return seed;
         final Cam cam = Cam.fromInt(seed);
         final float start = CamUtils.lstarFromInt(seed);
         for (float delta = 0.5f; delta <= 100f; delta += 0.5f) {
@@ -980,7 +1079,8 @@ public final class AlphaPalette {
                 final float lightness = start + direction * delta;
                 if (lightness < 0f || lightness > 100f) continue;
                 final int color = Cam.getInt(cam.getHue(), cam.getChroma(), lightness);
-                if (clears(color, backgrounds, floor) && apca(ink(color), color) >= label) {
+                if (red && !isRed(color)) continue;
+                if (clears(color, backgrounds, bedFloor) && apca(ink(color), color) >= label) {
                     return color;
                 }
             }
