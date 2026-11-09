@@ -96,7 +96,7 @@ data class AlphaSliderStyle(
     /** With no gap the two parts of the track meet square under the thumb. */
     fun insideCorner(aosp: Dp): Dp =
         when {
-            filament != null -> FilamentInsideCorner
+            filament != null -> SplitSegmentInsideCorner
             terrace != null || thumbGap == 0.dp -> 0.dp
             else -> aosp
         }
@@ -182,8 +182,8 @@ data class AlphaSliderFilament(
 
 /** The split around Filament's thumb, past its edges. */
 private val FilamentSegmentGap = 3.dp
-/** The corners of Filament's segments that face the thumb, as the A16 split-segment slider's. */
-private val FilamentInsideCorner = 6.dp
+/** The corners of split-gap track segments that face the thumb (2dp inner radius). */
+private val SplitSegmentInsideCorner = 2.dp
 /** Filament's SystemUI capsule thumb: the Settings thumb is a 12dp handle on a 4dp rail. */
 private val FilamentThumbAlong = 16.dp
 
@@ -582,7 +582,7 @@ fun Modifier.alphaSliderTrack(
             val split = (length * if (reversed) 1 - fraction else fraction).coerceIn(inset, length - inset)
             val cut = ((style.thumbAlong() ?: 0.dp) / 2 + style.gap(0.dp)).toPx()
             val outer = corner.toPx()
-            val inside = FilamentInsideCorner.toPx()
+            val inside = SplitSegmentInsideCorner.toPx()
             val active =
                 filamentSegmentColors(
                     face = (if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor)
@@ -768,39 +768,46 @@ fun Modifier.alphaSliderTrack(
     }
     style.glass?.let { glass ->
         return drawBehind {
-            val path =
-                Path().apply {
-                    addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(corner.toPx())))
-                }
+            val outer = corner.toPx()
+            val inside = SplitSegmentInsideCorner.toPx()
             val fraction = state.coercedValueAsFraction
             val reversed = vertical || layoutDirection == LayoutDirection.Rtl
             val length = if (vertical) size.height else size.width
             val split = length * if (reversed) 1 - fraction else fraction
             val gap = ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx()
-            fun segment(start: Float, end: Float, active: Boolean) {
+            fun segment(start: Float, end: Float, active: Boolean, atStart: Boolean) {
                 if (end <= start) return
                 val rect =
                     if (vertical) Rect(0f, start, size.width, end)
                     else Rect(start, 0f, end, size.height)
-                clipRect(rect.left, rect.top, rect.right, rect.bottom) {
-                    drawGlassFace(
-                        path,
-                        glass,
-                        if (active) {
-                            if (enabled) colors.activeTrackColor
-                            else colors.disabledActiveTrackColor
-                        } else {
-                            if (enabled) glass.well else colors.disabledInactiveTrackColor
-                        },
-                        if (active) colors.activeTickColor else glass.text,
-                        active,
-                        enabled,
-                        well = !active,
-                    )
-                }
+                val half = minOf(rect.width, rect.height) / 2f
+                val o = CornerRadius(minOf(outer, half))
+                val i = CornerRadius(minOf(inside, half))
+                val (tl, tr, br, bl) =
+                    when {
+                        vertical && atStart -> listOf(o, o, i, i)
+                        vertical -> listOf(i, i, o, o)
+                        atStart -> listOf(o, i, i, o)
+                        else -> listOf(i, o, o, i)
+                    }
+                val segPath = Path().apply { addRoundRect(RoundRect(rect, tl, tr, br, bl)) }
+                drawGlassFace(
+                    segPath,
+                    glass,
+                    if (active) {
+                        if (enabled) colors.activeTrackColor
+                        else colors.disabledActiveTrackColor
+                    } else {
+                        if (enabled) glass.well else colors.disabledInactiveTrackColor
+                    },
+                    if (active) colors.activeTickColor else glass.text,
+                    active,
+                    enabled,
+                    well = !active,
+                )
             }
-            segment(0f, (split - gap).coerceIn(0f, length), !reversed)
-            segment((split + gap).coerceIn(0f, length), length, reversed)
+            segment(0f, (split - gap).coerceIn(0f, length), !reversed, atStart = true)
+            segment((split + gap).coerceIn(0f, length), length, reversed, atStart = false)
         }
     }
     val bevel = style.bevel ?: return this
