@@ -53,15 +53,19 @@ internal fun StyleSwitch(
                 onValueChange = onCheckedChange,
             )
     Canvas(Modifier.size(52.dp, 48.dp).then(interaction).contentDescription(description)) {
-        // A rail keeps the track's fill when checked; the accent is its edge and handle, as
-        // marks. Otherwise the checked track is a fill and the handle its label.
+        // Every style places the vivid accent mark on the checked handle. A rail keeps the
+        // track's fill when checked; Terrace and Filament fill the checked track/rail with the
+        // tonal active wash inside a 1dp mark edge.
         val rail = style.switchRail
         val track =
             if (!enabled) style.disabledTrack
-            else if (checked && !rail) style.control else style.switchTrack
+            else if (checked && !rail) style.active else style.switchTrack
         val handle =
             if (!enabled) style.disabledControl
-            else if (checked) (if (rail) style.mark else style.onControl) else style.boundary
+            else if (checked) style.mark else style.boundary
+        val edge =
+            if (!enabled) style.disabledControl
+            else if (checked) style.mark else style.boundary
         val trackTopLeft = Offset(0f, 8.dp.toPx())
         val trackSize = Size(52.dp.toPx(), 32.dp.toPx())
         val trackRadius = style.switchTrackRadius.toPx()
@@ -78,17 +82,34 @@ internal fun StyleSwitch(
             drawBevelFace(style, handleTopLeft, handleSize, handleRadius, handle, enabled = false)
             return@Canvas
         }
+        if (style.filament) {
+            // Filament (Option F1): slim 8dp horizontal rail centered in the 52x32dp bounds,
+            // with an over-riding 24dp handle.
+            val railTopLeft = Offset(1.dp.toPx(), 20.dp.toPx())
+            val railSize = Size(50.dp.toPx(), 8.dp.toPx())
+            val railRadius = minOf(4.dp.toPx(), trackRadius)
+            drawRoundRect(track, railTopLeft, railSize, CornerRadius(railRadius))
+            if (edge.isSpecified) drawEdge(edge, railTopLeft, railSize, railRadius)
+            drawRoundRect(handle, handleTopLeft, handleSize, CornerRadius(handleRadius))
+            return@Canvas
+        }
         drawRoundRect(track, trackTopLeft, trackSize, CornerRadius(trackRadius))
-        val edge =
-            if (rail) {
-                if (!enabled) style.disabledControl
-                else if (checked) style.mark else style.boundary
-            } else {
-                if (checked) Color.Unspecified
-                else if (!enabled) style.disabledControl else style.boundary
-            }
         if (edge.isSpecified) drawEdge(edge, trackTopLeft, trackSize, trackRadius)
-        drawRoundRect(handle, handleTopLeft, handleSize, CornerRadius(handleRadius))
+        if (!rail && style.groupLedge > 0.dp) {
+            // Terrace (Option T1): 24dp tactile handle with a 2dp lower ledge.
+            val faceSize = Size(24.dp.toPx(), 22.dp.toPx())
+            val ledgeTopLeft = Offset(handleTopLeft.x, 14.dp.toPx())
+            drawRoundRect(handle, ledgeTopLeft, faceSize, CornerRadius(handleRadius))
+            drawRoundRect(
+                Color.Black.copy(alpha = 0.4f),
+                ledgeTopLeft,
+                faceSize,
+                CornerRadius(handleRadius),
+            )
+            drawRoundRect(handle, handleTopLeft, faceSize, CornerRadius(handleRadius))
+        } else {
+            drawRoundRect(handle, handleTopLeft, handleSize, CornerRadius(handleRadius))
+        }
     }
 }
 

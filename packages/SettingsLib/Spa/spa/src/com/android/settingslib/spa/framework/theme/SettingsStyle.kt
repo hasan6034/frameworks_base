@@ -99,6 +99,7 @@ data class SettingsStyle(
     val bannerRadius: Dp = 28.dp,
     val popupRadius: Dp = 24.dp,
     val control: Color = Color.Unspecified,
+    val active: Color = Color.Unspecified,
     /** The accent as authored, the seed of the Channel lanes' wash. */
     val accent: Color = Color.Unspecified,
     /** The accent as a mark with no label: radios, checks, filled tracks, focus edges. */
@@ -309,6 +310,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         bannerRadius = androidDp("alpha_style_banner_radius", default.bannerRadius),
         popupRadius = androidDp("alpha_style_popup_radius", default.popupRadius),
         control = androidColor("alpha_role_control"),
+        active = androidColor("alpha_role_active"),
         accent = androidColor("alpha_role_accent"),
         mark = androidColor(if (atmos || dashboardGlass)
             "alpha_role_glass_mark" else "alpha_role_mark"),

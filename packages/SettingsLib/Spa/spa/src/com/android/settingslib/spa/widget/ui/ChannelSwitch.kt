@@ -82,12 +82,12 @@ internal fun ChannelSwitch(
             return@Canvas
         }
         val track =
-            if (!enabled) style.disabledTrack else if (checked) style.control else style.track
+            if (!enabled) style.disabledTrack else if (checked) style.active else style.track
         val thumb =
             if (!enabled) style.disabledControl
-            else if (checked) style.onControl else style.boundary
+            else if (checked) style.mark else style.boundary
         val glyph =
-            if (!enabled) style.disabledTrack else if (checked) style.control else style.track
+            if (!enabled) style.disabledTrack else if (checked) style.active else style.track
         drawRoundRect(
             track,
             Offset(0f, 8.dp.toPx()),

@@ -42,7 +42,7 @@ internal fun SettingsSwitch(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val style = LocalSettingsStyle.current
-    if (style.channel || style.glassPanes) {
+    if (style.channel && !style.filament || style.glassPanes) {
         ChannelSwitch(checked == true, checked != null && changeable(), contentDescription,
             wrapOnSwitchWithLog(onCheckedChange), interactionSource,
             dashboardGlass = style.glassPanes)
