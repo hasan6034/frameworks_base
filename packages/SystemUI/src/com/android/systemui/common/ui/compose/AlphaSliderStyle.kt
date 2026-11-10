@@ -184,6 +184,8 @@ data class AlphaSliderFilament(
 private val FilamentSegmentGap = 3.dp
 /** The corners of split-gap track segments that face the thumb (2dp inner radius). */
 private val SplitSegmentInsideCorner = 2.dp
+/** A side of a split track shorter than its two inside corners would be a sliver: it isn't drawn. */
+internal val MinSplitSegment = SplitSegmentInsideCorner * 2
 /** Filament's SystemUI capsule thumb: the Settings thumb is a 12dp handle on a 4dp rail. */
 private val FilamentThumbAlong = 16.dp
 
@@ -234,39 +236,17 @@ internal fun filamentSegmentColors(
 }
 
 internal fun DrawScope.drawFilamentFace(
-    rect: Rect,
-    tl: CornerRadius,
-    tr: CornerRadius,
-    br: CornerRadius,
-    bl: CornerRadius,
+    outline: (inset: Float) -> Path,
     colors: FilamentSegmentColors,
     active: Boolean,
 ) {
-    if (rect.width < 1f || rect.height < 1f) return
-    val roundRect = RoundRect(rect, tl, tr, br, bl)
-    val path = Path().apply { addRoundRect(roundRect) }
+    val path = outline(0f)
     clipPath(path) {
         drawPath(path, colors.fill)
         val outerStroke = 2.dp.toPx()
         drawPath(path, colors.outerBorder, style = Stroke(outerStroke * 2f))
-        val gap = 3.5.dp.toPx()
-        val innerInset = outerStroke + gap
-        if (rect.width > innerInset * 2f && rect.height > innerInset * 2f) {
-            val innerRect =
-                RoundRect(
-                    rect =
-                        Rect(
-                            rect.left + innerInset,
-                            rect.top + innerInset,
-                            rect.right - innerInset,
-                            rect.bottom - innerInset,
-                        ),
-                    topLeft = shrinkCorner(tl, innerInset),
-                    topRight = shrinkCorner(tr, innerInset),
-                    bottomRight = shrinkCorner(br, innerInset),
-                    bottomLeft = shrinkCorner(bl, innerInset),
-                )
-            val innerPath = Path().apply { addRoundRect(innerRect) }
+        val innerPath = outline(outerStroke + 3.5.dp.toPx())
+        if (!innerPath.isEmpty) {
             val innerWidth = if (active) 1.5.dp.toPx() else 1.dp.toPx()
             drawPath(innerPath, colors.innerFilament, style = Stroke(innerWidth))
         }
@@ -607,26 +587,14 @@ fun Modifier.alphaSliderTrack(
                 )
             // The start segment runs from the track's start, so its outer corners are there.
             fun segment(start: Float, end: Float, isActive: Boolean, atStart: Boolean) {
-                if (end - start < 1f) return
+                if (end - start < MinSplitSegment.toPx()) return
                 val rect =
                     if (vertical) Rect(0f, start, size.width, end)
                     else Rect(start, 0f, end, size.height)
-                val half = minOf(rect.width, rect.height) / 2f
-                val o = CornerRadius(minOf(outer, half))
-                val i = CornerRadius(minOf(inside, half))
-                val (tl, tr, br, bl) =
-                    when {
-                        vertical && atStart -> listOf(o, o, i, i)
-                        vertical -> listOf(i, i, o, o)
-                        atStart -> listOf(o, i, i, o)
-                        else -> listOf(i, o, o, i)
-                    }
                 drawFilamentFace(
-                    rect,
-                    tl,
-                    tr,
-                    br,
-                    bl,
+                    { inset ->
+                        splitSegmentPath(size, rect, outer, inside, vertical, atStart, inset)
+                    },
                     if (isActive) active else inactive,
                     isActive,
                 )
@@ -773,24 +741,16 @@ fun Modifier.alphaSliderTrack(
             val fraction = state.coercedValueAsFraction
             val reversed = vertical || layoutDirection == LayoutDirection.Rtl
             val length = if (vertical) size.height else size.width
-            val split = length * if (reversed) 1 - fraction else fraction
+            val inset = handleInset.toPx().coerceAtMost(length / 2)
+            val split =
+                (length * if (reversed) 1 - fraction else fraction).coerceIn(inset, length - inset)
             val gap = ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx()
             fun segment(start: Float, end: Float, active: Boolean, atStart: Boolean) {
-                if (end <= start) return
+                if (end - start < MinSplitSegment.toPx()) return
                 val rect =
                     if (vertical) Rect(0f, start, size.width, end)
                     else Rect(start, 0f, end, size.height)
-                val half = minOf(rect.width, rect.height) / 2f
-                val o = CornerRadius(minOf(outer, half))
-                val i = CornerRadius(minOf(inside, half))
-                val (tl, tr, br, bl) =
-                    when {
-                        vertical && atStart -> listOf(o, o, i, i)
-                        vertical -> listOf(i, i, o, o)
-                        atStart -> listOf(o, i, i, o)
-                        else -> listOf(i, o, o, i)
-                    }
-                val segPath = Path().apply { addRoundRect(RoundRect(rect, tl, tr, br, bl)) }
+                val segPath = splitSegmentPath(size, rect, outer, inside, vertical, atStart)
                 drawGlassFace(
                     segPath,
                     glass,

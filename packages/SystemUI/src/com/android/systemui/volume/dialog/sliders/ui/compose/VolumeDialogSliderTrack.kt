@@ -61,6 +61,8 @@ fun SliderTrack(
     trackInsideCornerSize: Dp = 2.dp,
     trackSize: Dp = 40.dp,
     isVertical: Boolean = false,
+    /** How far a handle that stays inside the slider at both limits keeps from the track's ends. */
+    handleInset: Dp = 0.dp,
     activeTrackStartIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
     activeTrackEndIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
     inactiveTrackStartIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
@@ -106,6 +108,7 @@ fun SliderTrack(
                             isEnabled,
                             trackCornerSize,
                             isVertical,
+                            handleInset,
                         )
                         .layoutId(Contents.Track),
             )

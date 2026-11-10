@@ -86,11 +86,13 @@ import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.common.shared.model.Icon as IconModel
+import com.android.systemui.common.ui.compose.MinSplitSegment
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.splitSegmentPath
 import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
@@ -466,6 +468,7 @@ internal fun ControlCentreSlider(
                         else colors,
                     trackSize = thickness,
                     isVertical = vertical,
+                    handleInset = ((handleAlong - thumbAlong) / 2).coerceAtLeast(0.dp),
                     trackCornerSize = corner,
                     modifier =
                         Modifier.controlSliderTrack(
@@ -503,10 +506,12 @@ internal fun ControlCentreSlider(
 }
 
 /**
- * A plain track: one silhouette that the value cuts. Material gives each of its two segments the
- * outer corner and shrinks it as the segment gets short, which flattens the track's end near either
- * limit. Alloy and glass paint their own this way, and only need a backing, cut alike so the gap
- * around the handle stays open, where the mirror takes away the panel behind a translucent face.
+ * A plain track, drawn here because Material gives each of its two segments the outer corner and
+ * shrinks it as the segment gets short, which flattens the track's end near either limit. A track
+ * split around its handle is drawn side by side as the styles draw theirs, so the corners that
+ * face the handle keep their size at any value. One that meets under the handle is a silhouette
+ * that the value cuts. Alloy and glass paint their own, and only need a backing of the same
+ * outline, where the mirror takes away the panel behind a translucent face.
  */
 private fun Modifier.controlSliderTrack(
     fraction: () -> Float,
@@ -519,10 +524,9 @@ private fun Modifier.controlSliderTrack(
     active: Color,
     inactive: Color,
 ): Modifier = drawWithCache {
+    val outer = corner.toPx()
     val silhouette =
-        Path().apply {
-            addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(corner.toPx())))
-        }
+        Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(outer))) }
     val inside = insideCorner.toPx()
     onDrawBehind {
         val reversed = vertical || layoutDirection == LayoutDirection.Rtl
@@ -531,19 +535,27 @@ private fun Modifier.controlSliderTrack(
         val position = length * if (reversed) 1 - value else value
         val center = position + qsSliderHandleShift(position, length, handle.toPx(), thumb.toPx())
         val cut = handle.toPx() / 2 + gap.toPx()
-        // Each segment runs past the track's end, so only the corners that face the handle show.
-        fun segment(start: Float, end: Float, color: Color) {
-            if (end <= start) return
-            drawRoundRect(
-                color,
-                if (vertical) Offset(0f, start) else Offset(start, 0f),
-                if (vertical) Size(size.width, end - start) else Size(end - start, size.height),
-                CornerRadius(inside),
-            )
-        }
-        clipPath(silhouette) {
-            segment(-inside, center - cut, if (reversed) inactive else active)
-            segment(center + cut, length + inside, if (reversed) active else inactive)
+        fun rect(start: Float, end: Float) =
+            if (vertical) Rect(0f, start, size.width, end) else Rect(start, 0f, end, size.height)
+        val startColor = if (reversed) inactive else active
+        val endColor = if (reversed) active else inactive
+        val startEnd = (center - cut).coerceIn(0f, length)
+        val endStart = (center + cut).coerceIn(0f, length)
+        if (inside > 0f) {
+            fun side(start: Float, end: Float, atStart: Boolean, color: Color) {
+                if (end - start < MinSplitSegment.toPx()) return
+                drawPath(
+                    splitSegmentPath(size, rect(start, end), outer, inside, vertical, atStart),
+                    color,
+                )
+            }
+            side(0f, startEnd, atStart = true, startColor)
+            side(endStart, length, atStart = false, endColor)
+        } else {
+            clipPath(silhouette) {
+                rect(0f, startEnd).let { drawRect(startColor, it.topLeft, it.size) }
+                rect(endStart, length).let { drawRect(endColor, it.topLeft, it.size) }
+            }
         }
     }
 }
