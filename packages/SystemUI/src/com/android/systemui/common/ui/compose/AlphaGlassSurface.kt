@@ -221,8 +221,7 @@ internal fun reflectiveFace(face: Color, ink: Color, backdrop: Color, strength: 
     val background = backdrop.copy(alpha = 1f).toArgb()
     val foreground = ink.copy(alpha = 1f).toArgb()
     val base = ColorUtils.compositeColors(face.toArgb(), background)
-    val label =
-        foreground == android.graphics.Color.WHITE || foreground == android.graphics.Color.BLACK
+    val label = AlphaPalette.isLabelInk(foreground)
     fun contrast(background: Int): Double =
         if (label) AlphaPalette.fillLabelContrast(foreground, background)
         else ColorUtils.calculateContrast(foreground, background)

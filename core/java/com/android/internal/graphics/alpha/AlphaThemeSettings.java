@@ -293,7 +293,8 @@ public final class AlphaThemeSettings {
         return new Selection(styleOverlay,
                 AlphaShapePolicy.knownName(json.optString(KEY_SHAPE, AlphaShapePolicy.NATIVE)),
                 alphaPalette, palette,
-                parseColor(json.optString(KEY_COLOR_PRIMARY), AlphaPalette.DEFAULT_PRIMARY),
+                AlphaPalette.accentTone(palette, parseColor(json.optString(KEY_COLOR_PRIMARY),
+                        AlphaPalette.DEFAULT_PRIMARY)),
                 knownNeutral(json.optInt(KEY_NEUTRAL, 0)));
     }
 

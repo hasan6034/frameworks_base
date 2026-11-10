@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -317,7 +319,7 @@ private fun satinEndpoints(face: Color, ink: Color, strength: Float): Pair<Color
 }
 
 private fun endpoint(face: Color, ink: Color, light: Color, strength: Float): Color {
-    val fillLabel = ink == Color.White || ink == Color.Black
+    val fillLabel = isLabelInk(ink)
     val floor = if (fillLabel) labelFloor(labelContrast(ink, face))
         else contrastFloor(contrast(ink, face))
     var alpha = Math.round(255f * strength.coerceIn(0f, 1f))
@@ -328,6 +330,23 @@ private fun endpoint(face: Color, ink: Color, light: Color, strength: Float): Co
         alpha--
     }
     return face
+}
+
+/**
+ * A fill's label as the framework's palette gives it: white, black or a near-black tint of the
+ * fill's hue (L* 10.5 and under). Neutral text has equal channels and is never one.
+ */
+private fun isLabelInk(ink: Color): Boolean {
+    if (ink.alpha < 1f) return false
+    if (ink == Color.White || ink == Color.Black) return true
+    val argb = ink.toArgb()
+    val red = (argb shr 16) and 255
+    val green = (argb shr 8) and 255
+    if (red == green && green == (argb and 255)) return false
+    val y = ink.luminance()
+    val lstar = if (y > 216f / 24389f) 116f * Math.cbrt(y.toDouble()).toFloat() - 16f
+        else y * 24389f / 27f
+    return lstar <= 10.5f
 }
 
 private fun labelFloor(actual: Double): Double {

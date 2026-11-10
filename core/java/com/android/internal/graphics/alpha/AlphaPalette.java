@@ -102,6 +102,30 @@ public final class AlphaPalette {
     /** Retired. Reads as {@link #STYLE_STORM}. */
     public static final String STYLE_PALE = "alpha_pale";
 
+    /**
+     * Accent keys retired by a palette revision, each with the key now in its slot. The palettes
+     * that replaced Cobalt and Verdant take theirs.
+     */
+    private static final int[][] RETIRED_ACCENTS = {
+            // Dahlia
+            {0xBD1A20, 0xB8181E}, {0x9E0C28, 0x7A0F18},
+            // Ember
+            {0xC83F4F, 0x9E3D1C},
+            // Silhouette
+            {0x275FAB, 0x225294}, {0x006A71, 0x00636A}, {0x4954C1, 0x3B46AD},
+            // Cobalt, now Ocean
+            {0x1859D9, 0x006B78}, {0x0075BA, 0x007566}, {0x7040D8, 0x14528A},
+            // Evergreen, and Verdant, now Evergreen
+            {0x2E6240, 0x1F613B}, {0x00814B, 0x246B0B}, {0x007D70, 0x1F613B},
+            {0x687B00, 0x477100},
+            // Snowflake
+            {0xC2AFE3, 0xF0B4C8},
+            // Dandelion
+            {0x626262, 0x635C54},
+            // Dashboard
+            {0x654FA1, 0x8A5800}, {0x006F72, 0x006E5A},
+    };
+
     /** The accent every palette shared before palettes had their own. */
     public static final int DEFAULT_PRIMARY = 0xFF17477F;
     /** Container neutrals per palette: a lighter gray, a darker gray, a tint. */
@@ -177,11 +201,41 @@ public final class AlphaPalette {
     private static final int ON_DISABLED_TRACK = 23;
     private static final double[] LABEL_CONTRAST = {4.5, 5.5, 7.0};
     /**
-     * Minimum for foregrounds on the curated accent, in APCA Lc. Higher contrast prefers
-     * the targets below where darkening the shared accent preserves state visibility. Neutral content text has its own contrast ladder above.
+     * Minimum for a dark foreground on the curated accent, in APCA Lc; a white one has its own
+     * floor below. Higher contrast prefers the targets below where darkening the shared accent
+     * preserves state visibility. Neutral content text has its own contrast ladder above.
      */
     private static final double FILL_LABEL_LC = 54.0;
     private static final double[] PREFERRED_FILL_LABEL_LC = {54.0, 67.5, 75.0};
+    /**
+     * White's floor on a fill, in APCA Lc. Lc measures lightness alone. A gray parts from white by
+     * nothing else, so white needs {@link #GRAY_WHITE_LABEL_LC} on it at any hue. A saturated
+     * fill also parts from white by its color, and how much depends on the color: red, orange,
+     * blue and violet carry white with less, yellow, green and cyan need more. Between gray and
+     * saturated the floor runs from the one to the other.
+     */
+    private static final double GRAY_WHITE_LABEL_LC = 60.0;
+    private static final float GRAY_CHROMA = 15f;
+    private static final float SATURATED_CHROMA = 40f;
+    /**
+     * White's floor on a saturated fill by its CAM16 hue: hue and floor pairs around the circle,
+     * read with straight lines between them. The last pair is the first one round again.
+     */
+    private static final float[][] WHITE_LABEL_LC_BY_HUE = {
+            {30f, 40f},     // red
+            {60f, 40f},     // orange
+            {75f, 62f},     // amber
+            {105f, 62f},    // yellow and gold
+            {125f, 55f},    // green
+            {220f, 55f},    // cyan
+            {240f, 40f},    // blue
+            {390f, 40f},    // violet and pink, back to red
+    };
+    /** The dark label: near black, with a little of the fill's hue. */
+    private static final float DARK_LABEL_LSTAR = 10f;
+    private static final float DARK_LABEL_CHROMA = 12f;
+    /** Contrast the dark label's tint may cost against black, in Lc. */
+    private static final double DARK_LABEL_TINT_LC = 2.5;
     /** A shared accent must remain identifiable on its actual state-bearing surfaces. */
     private static final double ACCENT_CONTRAST = 3.0;
     /** Disabled labels read at this contrast on the page and on the panel. */
@@ -286,7 +340,7 @@ public final class AlphaPalette {
                     {0xFFF0B4C8, 0xFFF4B8CC, 0xFF879EBB, 0xFFA6C7EE},
                     {0xFFB3CCB9, 0xFFB7D5BF, 0xFF879EBB, 0xFFA3B9D5}});
     // Monochrome+: obsidian with chalk silver, graphite with dandelion gold, warm titanium with
-    // pewter, on paper and charcoal; the tint is a warm gray.
+    // bronze pewter, on paper and charcoal; the tint is a warm gray.
     private static final Palette DANDELION = new Palette(
             new int[] {0xFFFAFAFA, 0xFF0A0A0A},
             new int[][] {
@@ -294,7 +348,7 @@ public final class AlphaPalette {
             new int[][] {
                     {0xFF262626, 0xFFE2E2E2, 0xFF666666, 0xFFA8A8A8},
                     {0xFF464646, 0xFFC5C5C5, 0xFF8A6800, 0xFFE2B422},
-                    {0xFF635C54, 0xFFA89F94, 0xFF38332E, 0xFFD9D0C5}});
+                    {0xFF635C54, 0xFFC9C0B5, 0xFF806A52, 0xFFB59E84}});
     // Electric blue with crimson, crimson with violet, violet with cyber cyan,
     // on violet gray with a lavender tint.
     private static final Palette KALEIDOSCOPE = new Palette(
@@ -573,6 +627,14 @@ public final class AlphaPalette {
         return usesMonet(style) ? 0 : palette(style).accents[0][0];
     }
 
+    /**
+     * {@code color} as an accent key of {@code style}. A key the palette had before a revision
+     * reads as the accent now in its slot, so a stored choice keeps its place.
+     */
+    public static int accentTone(String style, int color) {
+        return usesMonet(style) ? color : successor(palette(style), color);
+    }
+
     /** True when {@code color} is one of {@link #accentTones}. */
     public static boolean isAccentTone(String style, int color) {
         final int rgb = color & 0xFFFFFF;
@@ -679,14 +741,27 @@ public final class AlphaPalette {
                 onControl);
     }
 
-    /** The accent whose key is {@code primary}, or the palette's default. */
+    /** The accent whose key is {@code primary} or its successor, or the palette's default. */
     private static int[] accent(Palette palette, int primary) {
+        final int key = successor(palette, primary) & 0xFFFFFF;
         for (int[] accent : palette.accents) {
-            if (primary != 0 && (primary & 0xFFFFFF) == (accent[0] & 0xFFFFFF)) {
+            if (primary != 0 && key == (accent[0] & 0xFFFFFF)) {
                 return accent;
             }
         }
         return palette.accents[0];
+    }
+
+    /** {@code color}, or the key now in its slot when it is a retired key of {@code palette}. */
+    private static int successor(Palette palette, int color) {
+        final int rgb = color & 0xFFFFFF;
+        for (int[] retired : RETIRED_ACCENTS) {
+            if (retired[0] != rgb) continue;
+            for (int[] accent : palette.accents) {
+                if ((accent[0] & 0xFFFFFF) == retired[1]) return accent[0];
+            }
+        }
+        return color;
     }
 
     /** The palette {@code style} reads as: itself, a retired id's successor, or null. */
@@ -875,13 +950,86 @@ public final class AlphaPalette {
     }
 
     /**
-     * Opaque neutral ink, never a sampled palette hue: white wherever it reads at the standard
-     * fill label floor, otherwise whichever of black and white reads better.
+     * The label on a fill: white wherever it reads at its floor for the fill's color, otherwise
+     * the fill's dark label.
      */
-    private static int ink(int background) {
-        final double white = apca(0xFFFFFFFF, background);
-        return white >= FILL_LABEL_LC || white >= apca(0xFF000000, background)
-                ? 0xFFFFFFFF : 0xFF000000;
+    private static int ink(int fill) {
+        return whiteLabel(fill) ? 0xFFFFFFFF : darkLabel(fill);
+    }
+
+    /** White or black on an inverse surface: text there stays neutral, as on any surface. */
+    private static int neutralInk(int surface) {
+        return whiteLabel(surface) ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    private static boolean whiteLabel(int fill) {
+        return apca(0xFFFFFFFF, fill) >= whiteLabelFloor(fill);
+    }
+
+    /** The Lc white needs on {@code fill}, by its chroma and its hue. */
+    public static double whiteLabelFloor(int fill) {
+        final Cam cam = Cam.fromInt(fill);
+        final double saturation = Math.max(0.0, Math.min(1.0,
+                (cam.getChroma() - GRAY_CHROMA) / (SATURATED_CHROMA - GRAY_CHROMA)));
+        return GRAY_WHITE_LABEL_LC
+                + (whiteLabelFloorByHue(cam.getHue()) - GRAY_WHITE_LABEL_LC) * saturation;
+    }
+
+    private static double whiteLabelFloorByHue(float hue) {
+        final float[][] table = WHITE_LABEL_LC_BY_HUE;
+        final float h = hue < table[0][0] ? hue + 360f : hue;
+        for (int i = 1; i < table.length; i++) {
+            if (h <= table[i][0]) {
+                final float[] from = table[i - 1];
+                final float[] to = table[i];
+                return from[1] + (to[1] - from[1]) * (h - from[0]) / (to[0] - from[0]);
+            }
+        }
+        return table[table.length - 1][1];
+    }
+
+    /**
+     * Near black with a little of the fill's hue, costing at most {@link #DARK_LABEL_TINT_LC}
+     * against black and never under the label floor; darker where it must be, black at the end.
+     * A gray fill takes black.
+     */
+    private static int darkLabel(int fill) {
+        final int red = (fill >> 16) & 255;
+        final int green = (fill >> 8) & 255;
+        if (red == green && green == (fill & 255)) return 0xFF000000;
+        final Cam cam = Cam.fromInt(fill);
+        final float chroma = Math.min(cam.getChroma(), DARK_LABEL_CHROMA);
+        final double floor = Math.max(FILL_LABEL_LC,
+                apca(0xFF000000, fill) - DARK_LABEL_TINT_LC);
+        for (float lstar = DARK_LABEL_LSTAR; lstar > 0f; lstar -= 0.5f) {
+            final int tint = Cam.getInt(cam.getHue(), chroma, lstar);
+            if (apca(tint, fill) >= floor) return tint;
+        }
+        return 0xFF000000;
+    }
+
+    /**
+     * Whether {@code color} is a label this resolver gives a fill: white, black or a dark label.
+     * Neutral text is never one: its channels are equal.
+     */
+    public static boolean isLabelInk(int color) {
+        if ((color >>> 24) != 0xFF) return false;
+        final int rgb = color & 0xFFFFFF;
+        if (rgb == 0xFFFFFF || rgb == 0) return true;
+        final int red = (rgb >> 16) & 255;
+        final int green = (rgb >> 8) & 255;
+        return !(red == green && green == (rgb & 255))
+                && CamUtils.lstarFromInt(color) <= DARK_LABEL_LSTAR + 0.5f;
+    }
+
+    /**
+     * Whether {@code fill}'s label reads on it. At the standard tier a white label has its own
+     * floor, which it met to be chosen; a higher tier asks the same of either ink. A dark label
+     * is measured as black: its tint gives way to the floor.
+     */
+    private static boolean labelReads(int fill, double tier) {
+        if (whiteLabel(fill)) return tier <= FILL_LABEL_LC || apca(0xFFFFFFFF, fill) >= tier;
+        return apca(0xFF000000, fill) >= tier;
     }
 
     private static int[] append(int[] colors, int color) {
@@ -1071,7 +1219,7 @@ public final class AlphaPalette {
     private static int fitAccent(int seed, int[] backgrounds, double floor, double label) {
         final boolean red = isRed(seed);
         final double bedFloor = accentFloor(seed, floor);
-        if (clears(seed, backgrounds, bedFloor) && apca(ink(seed), seed) >= label) return seed;
+        if (clears(seed, backgrounds, bedFloor) && labelReads(seed, label)) return seed;
         final Cam cam = Cam.fromInt(seed);
         final float start = CamUtils.lstarFromInt(seed);
         for (float delta = 0.5f; delta <= 100f; delta += 0.5f) {
@@ -1080,7 +1228,7 @@ public final class AlphaPalette {
                 if (lightness < 0f || lightness > 100f) continue;
                 final int color = Cam.getInt(cam.getHue(), cam.getChroma(), lightness);
                 if (red && !isRed(color)) continue;
-                if (clears(color, backgrounds, bedFloor) && apca(ink(color), color) >= label) {
+                if (clears(color, backgrounds, bedFloor) && labelReads(color, label)) {
                     return color;
                 }
             }
@@ -1366,7 +1514,7 @@ public final class AlphaPalette {
             case "inverse_on_surface":
             case "text_primary_inverse":
             case "text_primary_inverse_disable_only":
-                return ink(tokens.text);
+                return neutralInk(tokens.text);
             case "text_hint_inverse":
             case "text_secondary_and_tertiary_inverse":
             case "text_secondary_and_tertiary_inverse_disabled":
@@ -1416,7 +1564,7 @@ public final class AlphaPalette {
 
     /** Neutral ink on the inverse surface. */
     private static int inversePrimary(Tokens tokens, boolean night) {
-        return ink(tokens.text);
+        return neutralInk(tokens.text);
     }
 
     /**
@@ -1438,7 +1586,7 @@ public final class AlphaPalette {
             if (ColorUtils.calculateContrast(color, page) >= LABEL_CONTRAST[level]
                     && ColorUtils.calculateContrast(color, panel) >= CONTROL_CONTRAST[level]
                     && ColorUtils.calculateContrast(color, inset) >= CONTROL_CONTRAST[level]
-                    && apca(ink(color), color) >= PREFERRED_FILL_LABEL_LC[level]) {
+                    && labelReads(color, PREFERRED_FILL_LABEL_LC[level])) {
                 return color;
             }
         }

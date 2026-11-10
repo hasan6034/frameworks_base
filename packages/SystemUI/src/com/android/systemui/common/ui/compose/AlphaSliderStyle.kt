@@ -907,7 +907,7 @@ internal fun satin(face: Int, ink: Int, strength: Float): Pair<Color, Color>? {
 }
 
 private fun endpoint(face: Int, ink: Int, light: Int, strength: Float): Int {
-    val fillLabel = ink == AndroidColor.WHITE || ink == AndroidColor.BLACK
+    val fillLabel = AlphaPalette.isLabelInk(ink)
     val contrast = { background: Int ->
         if (fillLabel) {
             labelContrast(ink, background)
