@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 AlphaDroid
+    SPDX-License-Identifier: Apache-2.0
+-->
+<!-- The switch's track: the style's own drawable, or the design chosen in its place. -->
+<drawable xmlns:android="http://schemas.android.com/apk/res/android"
+    class="com.android.internal.graphics.drawable.AlphaSwitchDrawable"
+    android:drawable="@drawable/settingslib_switch_track_shape"
+    android:tag="track" />

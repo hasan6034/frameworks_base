@@ -42,6 +42,14 @@ internal fun SettingsSwitch(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val style = LocalSettingsStyle.current
+    if (style.switchDesign != 0) {
+        val parts = rememberSwitchParts()
+        if (parts != null) {
+            DesignSwitch(parts, checked == true, checked != null && changeable(),
+                contentDescription, wrapOnSwitchWithLog(onCheckedChange), interactionSource)
+            return
+        }
+    }
     if (style.channel && !style.filament || style.glassPanes) {
         ChannelSwitch(checked == true, checked != null && changeable(), contentDescription,
             wrapOnSwitchWithLog(onCheckedChange), interactionSource,

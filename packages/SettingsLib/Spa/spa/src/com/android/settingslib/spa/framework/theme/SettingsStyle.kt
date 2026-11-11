@@ -78,6 +78,11 @@ data class SettingsStyle(
      * [switchTrackRadius] and a fixed handle at [switchThumbRadius], not Material's pill.
      */
     val switchShapes: Boolean = false,
+    /**
+     * The switch the selection draws: 0 for the style's own, otherwise a design that the
+     * switch's part drawables draw, in View pages and here alike.
+     */
+    val switchDesign: Int = 0,
     val disabledControl: Color = Color.Unspecified,
     val switchTrackRadius: Dp = 16.dp,
     val switchThumbRadius: Dp = 12.dp,
@@ -271,6 +276,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         boundary = androidColor("alpha_role_boundary"),
         switchRail = alloy || atmos || dashboard,
         switchShapes = localBool("settingslib_switch_shapes"),
+        switchDesign = androidInt("alpha_style_switch"),
         disabledControl = androidColor("alpha_role_disabled_control"),
         switchTrackRadius = androidDp("alpha_shape_switch_track", default.switchTrackRadius),
         switchThumbRadius = androidDp("alpha_shape_switch_thumb", default.switchThumbRadius),

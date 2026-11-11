@@ -69,6 +69,7 @@ import android.util.TypedValue;
 import com.android.internal.graphics.alpha.AlphaPalette;
 import com.android.internal.graphics.alpha.AlphaShapePolicy;
 import com.android.internal.graphics.alpha.AlphaThemeSettings;
+import com.android.internal.graphics.drawable.AlphaSwitchDrawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
@@ -710,6 +711,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             setShapeDimension(AlphaShapePolicy.resourceName(i),
                     AlphaShapePolicy.radiusDp(policy, i, selection.styleOverlay));
         }
+        mShapeOverlay.setResourceValue("android:integer/alpha_style_switch",
+                TypedValue.TYPE_INT_DEC,
+                AlphaSwitchDrawable.design(selection.styleOverlay, selection.switchChoice), null);
         final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
         mShapeOverlay.setResourceValue("android:bool/alpha_shape_native",
                 TypedValue.TYPE_INT_BOOLEAN, nativeShape ? 1 : 0, null);

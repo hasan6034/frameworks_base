@@ -44,6 +44,11 @@ public final class AlphaThemeSettings {
             "android.theme.customization.alpha_color_primary";
     /** The container neutral, an index into the palette's {@link AlphaPalette#NEUTRALS}. */
     public static final String KEY_NEUTRAL = "android.theme.customization.alpha_neutral";
+    /**
+     * The switch a style draws. Each style keeps its own choice, under this prefix and the
+     * style's name, so going back to a style brings its switch back.
+     */
+    public static final String KEY_SWITCH = "android.theme.customization.alpha_switch";
     private static final String KEY_VERSION = "android.theme.customization.alpha_theme_version";
 
     /** No style overlay: AOSP's objects. */
@@ -103,15 +108,18 @@ public final class AlphaThemeSettings {
         public final int primary;
         /** The container neutral, 0 to {@link AlphaPalette#NEUTRALS} - 1. */
         public final int neutral;
+        /** Which of the style's switches is drawn. 0 is the style's own. */
+        public final int switchChoice;
 
         Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette,
-                int primary, int neutral) {
+                int primary, int neutral, int switchChoice) {
             this.styleOverlay = styleOverlay;
             this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
             this.palette = palette;
             this.primary = primary;
             this.neutral = neutral;
+            this.switchChoice = switchChoice;
         }
 
         /** The palette id, or {@link AlphaPalette#STYLE_MONET} while Monet is chosen. */
@@ -172,6 +180,20 @@ public final class AlphaThemeSettings {
     public static boolean setShape(ContentResolver resolver, int userId, String shape) {
         return update(resolver, userId,
                 json -> json.put(KEY_SHAPE, AlphaShapePolicy.knownName(shape)));
+    }
+
+    /**
+     * Chooses which of the current style's switches is drawn, 0 for the style's own. Stock has
+     * only AOSP's switch, so nothing is stored for it.
+     */
+    public static boolean setSwitch(ContentResolver resolver, int userId, int choice) {
+        return update(resolver, userId, json -> {
+            final String key = componentKey(KEY_SWITCH,
+                    knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE)));
+            if (key != null) {
+                json.put(key, Math.max(0, choice));
+            }
+        });
     }
 
     /**
@@ -295,7 +317,21 @@ public final class AlphaThemeSettings {
                 alphaPalette, palette,
                 AlphaPalette.accentTone(palette, parseColor(json.optString(KEY_COLOR_PRIMARY),
                         AlphaPalette.DEFAULT_PRIMARY)),
-                knownNeutral(json.optInt(KEY_NEUTRAL, 0)));
+                knownNeutral(json.optInt(KEY_NEUTRAL, 0)),
+                componentChoice(json, KEY_SWITCH, style));
+    }
+
+    private static int componentChoice(JSONObject json, String prefix, String style) {
+        final String key = componentKey(prefix, style);
+        return key == null ? 0 : Math.max(0, json.optInt(key, 0));
+    }
+
+    /** A component's key for {@code style}: the prefix and the style's name. Null for Stock. */
+    private static String componentKey(String prefix, String style) {
+        if (STYLE_STOCK.equals(style)) {
+            return null;
+        }
+        return prefix + style.substring(style.lastIndexOf('.'));
     }
 
     /** Unknown or retired style ids never reach OverlayManager as arbitrary package names. */

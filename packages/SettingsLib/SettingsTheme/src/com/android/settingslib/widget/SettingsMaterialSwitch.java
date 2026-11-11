@@ -7,6 +7,7 @@ package com.android.settingslib.widget;
 
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.DrawableWrapper;
@@ -32,6 +33,7 @@ public class SettingsMaterialSwitch extends MaterialSwitch {
     private static final float TRACK_HEIGHT_DP = 32f;
     private static final float THUMB_DP = 32f;
     private static final float HANDLE_GAP_DP = 4f;
+    private boolean mDesignSwitch;
 
     public SettingsMaterialSwitch(android.content.Context context) {
         super(context);
@@ -54,6 +56,9 @@ public class SettingsMaterialSwitch extends MaterialSwitch {
         if (resources == null) {
             return;
         }
+        int designId = resources.getIdentifier("alpha_style_switch", "integer", "android");
+        mDesignSwitch = designId != 0 && resources.getInteger(designId) != 0;
+        if (mDesignSwitch) return;
         int radius = resources.getDimensionPixelSize(R.dimen.settingslib_preference_button_radius);
         int pill = resources.getDimensionPixelSize(R.dimen.settingslib_expressive_radius_full);
         if (radius >= pill || !(peel(getTrackDrawable()) instanceof VectorDrawable)) {
@@ -82,6 +87,23 @@ public class SettingsMaterialSwitch extends MaterialSwitch {
         if (thumbTint != null) {
             setThumbTintList(thumbTint);
         }
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (mDesignSwitch) {
+            // The gap must follow SwitchCompat's actual position during taps and drags.
+            int level = 1 + Math.round(getThumbPosition() * 9999f);
+            position(getTrackDrawable(), level);
+            position(getThumbDrawable(), level);
+        }
+        super.onDraw(canvas);
+    }
+
+    private void position(Drawable drawable, int level) {
+        if (drawable == null) return;
+        drawable.setLayoutDirection(getLayoutDirection());
+        drawable.setLevel(level);
     }
 
     private static Drawable peel(Drawable drawable) {
