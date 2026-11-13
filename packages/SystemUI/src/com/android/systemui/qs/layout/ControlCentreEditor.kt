@@ -851,14 +851,13 @@ internal fun EditorButton(
 @Composable
 internal fun controlCentreEditorShape(control: QsControl?, cellWidth: Dp): Shape =
     when {
-        control == null -> RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius)
         control == QsControl.MEDIA -> alphaMediaShape(RoundedCornerShape(32.dp))
-        control.isSlider ->
+        control?.isSlider == true ->
             RoundedCornerShape(
                 alphaSliderStyle()
                     .trackCorner(controlCentreSliderThickness(cellWidth, control.isVerticalSlider))
             )
-        else -> alphaButtonShape(RoundedCornerShape(28.dp))
+        else -> controlCentreCellShape()
     }
 
 private fun ControlCentreController.resetDialog(onReset: () -> Unit): SystemUIDialog =

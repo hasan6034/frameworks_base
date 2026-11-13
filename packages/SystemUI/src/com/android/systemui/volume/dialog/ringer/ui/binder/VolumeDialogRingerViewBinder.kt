@@ -385,11 +385,11 @@ constructor(
             // progress update once because these changes should be applied once on volume dialog
             // background and ringer drawer views.
             coroutineScope {
-                val selectedCornerRadius = selectedButton.backgroundShape().cornerRadius
-                if (selectedCornerRadius.toInt() != selectedButtonUiModel.cornerRadius) {
+                if (selectedButton.differsFrom(selectedButtonUiModel)) {
                     launchTraced("VDRVB#selectedButtonAnimation") {
                         selectedButton.animateTo(
                             selectedButtonUiModel,
+                            selected = true,
                             if (uiModel.currentButtonIndex == count - 1) {
                                 onProgressChanged
                             } else {
@@ -401,11 +401,11 @@ constructor(
                 if (previousIndex >= 0) {
                     val unselectedButton = getChildAt(count - previousIndex) as ImageButton
 
-                    val unselectedCornerRadius = unselectedButton.backgroundShape().cornerRadius
-                    if (unselectedCornerRadius.toInt() != unselectedButtonUiModel.cornerRadius) {
+                    if (unselectedButton.differsFrom(unselectedButtonUiModel)) {
                         launchTraced("VDRVB#unselectedButtonAnimation") {
                             unselectedButton.animateTo(
                                 unselectedButtonUiModel,
+                                selected = false,
                                 if (previousIndex == count - 1) {
                                     onProgressChanged
                                 } else {
@@ -479,9 +479,10 @@ constructor(
             setColorFilter(context.getColor(internalR.color.materialColorOnSurface))
             background = background.mutate()
         }
-        if (!resources.getBoolean(internalR.bool.alpha_shape_native)) {
+        if (!RingerButtonUiModel.keepsAospCorners(context)) {
+            // In whole pixels, as the button's model has it.
             backgroundShape().cornerRadius =
-                resources.getDimension(internalR.dimen.alpha_shape_control)
+                resources.getDimensionPixelSize(internalR.dimen.alpha_shape_tile).toFloat()
         }
         applyAlphaStyleBackground()
         setOnClickListener {
@@ -521,8 +522,18 @@ constructor(
         transitionToState(R.id.volume_dialog_ringer_drawer_close)
     }
 
+    /**
+     * Whether the button still has to change into [model]. AOSP tells by the corner, but only
+     * its own two states differ there: under a style or a shape both have the tile's corner, so
+     * the colour tells.
+     */
+    private fun ImageButton.differsFrom(model: RingerButtonUiModel): Boolean =
+        backgroundShape().cornerRadius.toInt() != model.cornerRadius ||
+            backgroundShape().color?.defaultColor != model.backgroundColor
+
     private suspend fun ImageButton.animateTo(
         ringerButtonUiModel: RingerButtonUiModel,
+        selected: Boolean,
         onProgressChanged: (Float, Boolean) -> Unit = { _, _ -> },
     ) {
         val roundnessAnimation =
@@ -555,7 +566,8 @@ constructor(
                 }
             }
             roundnessAnimation.suspendAnimate { value ->
-                onProgressChanged(value, cornerRadiusDiff > 0F)
+                // AOSP read the direction from the corner, which grows only into its circle.
+                onProgressChanged(value, selected)
                 backgroundShape().cornerRadius = radius + value * cornerRadiusDiff
                 background.invalidateSelf()
             }

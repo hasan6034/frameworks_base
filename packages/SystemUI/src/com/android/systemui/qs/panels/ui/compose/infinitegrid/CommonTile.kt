@@ -89,6 +89,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import com.android.compose.modifiers.size
 import com.android.compose.modifiers.thenIf
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
@@ -430,7 +432,7 @@ object CommonTileDefaults {
             if (booleanResource(InternalR.bool.alpha_shape_native)) {
                 dimensionResource(id = R.dimen.common_tile_default_active_icon_corner_radius)
             } else {
-                dimensionResource(InternalR.dimen.alpha_shape_control)
+                shapedIconCornerRadius
             }
 
     val ActiveTileCornerRadius: Dp
@@ -440,7 +442,7 @@ object CommonTileDefaults {
             if (booleanResource(InternalR.bool.alpha_shape_native)) {
                 dimensionResource(id = R.dimen.common_tile_default_active_tile_corner_radius)
             } else {
-                dimensionResource(InternalR.dimen.alpha_shape_button)
+                dimensionResource(InternalR.dimen.alpha_shape_tile)
             }
 
     val DualTargetEndPadding: Dp
@@ -455,7 +457,7 @@ object CommonTileDefaults {
             if (booleanResource(InternalR.bool.alpha_shape_native)) {
                 dimensionResource(id = R.dimen.common_tile_default_inactive_icon_corner_radius)
             } else {
-                dimensionResource(InternalR.dimen.alpha_shape_control)
+                shapedIconCornerRadius
             }
 
     val InactiveTileCornerRadius: Dp
@@ -465,8 +467,21 @@ object CommonTileDefaults {
             if (booleanResource(InternalR.bool.alpha_shape_native)) {
                 dimensionResource(id = R.dimen.common_tile_default_inactive_tile_corner_radius)
             } else {
-                dimensionResource(InternalR.dimen.alpha_shape_button)
+                dimensionResource(InternalR.dimen.alpha_shape_tile)
             }
+
+    /**
+     * The icon's background lies inside its tile, so it is never squarer than the tile's corner
+     * carried in to it, as AOSP's 16dp inside 24dp: a pill holds a circle.
+     */
+    private val shapedIconCornerRadius: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() {
+            val inset = (TileHeight - ToggleTargetSize) / 2
+            val tile = min(dimensionResource(InternalR.dimen.alpha_shape_tile), TileHeight / 2)
+            return max(dimensionResource(InternalR.dimen.alpha_shape_control), tile - inset)
+        }
 
     /** Dimensions for focus rings with wide corners */
     val TileDetailsEntryWideCornerRadius: Dp

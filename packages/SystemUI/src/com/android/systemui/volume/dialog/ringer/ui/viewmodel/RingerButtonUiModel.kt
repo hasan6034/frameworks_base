@@ -28,6 +28,14 @@ data class RingerButtonUiModel(
     val cornerRadius: Int,
 ) {
     companion object {
+        /**
+         * AOSP's corners, a square that turns into a circle when selected, are Stock's under the
+         * Native shape. A style or another shape gives both states the tile's corner.
+         */
+        fun keepsAospCorners(context: Context): Boolean =
+            context.resources.getBoolean(internalR.bool.alpha_shape_native) &&
+                !context.resources.getBoolean(R.bool.alpha_style_applied)
+
         fun getUnselectedButton(context: Context): RingerButtonUiModel {
             return RingerButtonUiModel(
                 tintColor = context.getColor(internalR.color.materialColorOnSurface),
@@ -35,9 +43,9 @@ data class RingerButtonUiModel(
                     context.getColor(internalR.color.materialColorSurfaceContainerHighest),
                 cornerRadius =
                     context.resources.getDimensionPixelSize(
-                        if (context.resources.getBoolean(internalR.bool.alpha_shape_native))
+                        if (keepsAospCorners(context))
                             R.dimen.volume_dialog_background_square_corner_radius
-                        else internalR.dimen.alpha_shape_control
+                        else internalR.dimen.alpha_shape_tile
                     ),
             )
         }
@@ -48,9 +56,9 @@ data class RingerButtonUiModel(
                 backgroundColor = context.getColor(internalR.color.materialColorPrimary),
                 cornerRadius =
                     context.resources.getDimensionPixelSize(
-                        if (context.resources.getBoolean(internalR.bool.alpha_shape_native))
+                        if (keepsAospCorners(context))
                             R.dimen.volume_dialog_ringer_selected_button_background_radius
-                        else internalR.dimen.alpha_shape_control
+                        else internalR.dimen.alpha_shape_tile
                     ),
             )
         }

@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -649,7 +650,7 @@ private fun ControlButton(
     modifier: Modifier,
     icon: @Composable (Modifier, Color) -> Unit,
 ) {
-    val shape = alphaButtonShape(RoundedCornerShape(28.dp))
+    val shape = controlCentreCellShape()
     val face =
         colorResource(
             if (active) InternalR.color.alpha_role_control else InternalR.color.alpha_role_panel
@@ -677,6 +678,11 @@ private fun ControlButton(
     }
 }
 
+/** A button or the ringer is a cell of the grid, so it has the corners of the tiles beside it. */
+@Composable
+internal fun controlCentreCellShape(): Shape =
+    RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius)
+
 /** A16's ringer: a dot for each mode, and a knob that moves to the one that is set. */
 @Composable
 private fun ControlRinger(controller: ControlCentreController, modifier: Modifier) {
@@ -697,7 +703,7 @@ private fun ControlRinger(controller: ControlCentreController, modifier: Modifie
     LaunchedEffect(index) {
         position.animateTo(index.toFloat(), tween(250, easing = LinearOutSlowInEasing))
     }
-    val shape = alphaButtonShape(RoundedCornerShape(28.dp))
+    val shape = controlCentreCellShape()
     val knobShape = alphaButtonShape(CircleShape)
     val face = colorResource(InternalR.color.alpha_role_panel)
     val ink = colorResource(InternalR.color.alpha_role_text)
