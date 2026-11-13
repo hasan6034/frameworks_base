@@ -20,6 +20,7 @@ import android.view.View
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -28,18 +29,29 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.theme.PlatformTheme
+import com.android.systemui.common.ui.compose.AlphaContainedThumb
+import com.android.systemui.common.ui.compose.ControlBarIcon
+import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
+import com.android.systemui.common.ui.compose.handleSize
+import com.android.systemui.common.ui.compose.hasBarIcon
+import com.android.systemui.common.ui.compose.hasControlIcons
+import com.android.systemui.common.ui.compose.hasThumbIcon
 import com.android.systemui.haptics.slider.SliderHapticFeedbackFilter
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.res.R
@@ -125,13 +137,19 @@ private fun VolumeDialogSlider(
                 )
             }
         )
-    val thumbSize =
-        style.thumbSize(
-            DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
-            isVolumeDialogVertical,
-        )
+    val customIcons = style.catalog.hasControlIcons()
+    if (customIcons) style.catalog?.useControlIcons()
+    val thumbSlot = DpSize(dimensions.thumbWidth, dimensions.thumbHeight)
+    val thumbSize = style.handleSize(thumbSlot, dimensions.trackSize, isVolumeDialogVertical)
+    // A lens or a dial stays inside the track: M3 lays out AOSP's slot, and the handle shifts.
+    // The horizontal dialog runs its values in reverse, and keeps M3's own layout.
+    val contained = style.catalog?.contained == true && isVolumeDialogVertical
+    var trackLength by remember { mutableIntStateOf(0) }
     val collectedSliderStateModel by viewModel.state.collectAsStateWithLifecycle(null)
     val sliderStateModel = collectedSliderStateModel ?: return
+    val controlIcon: @Composable (Modifier, Color) -> Unit = { iconModifier, ink ->
+        Icon(icon = sliderStateModel.icon, tint = ink, modifier = iconModifier)
+    }
     val interactionSource = remember { MutableInteractionSource() }
 
     LaunchedEffect(interactionSource) {
@@ -175,41 +193,86 @@ private fun VolumeDialogSlider(
             ),
         stepDistance = 1f,
         track = { sliderState ->
-            SliderTrack(
-                sliderState,
-                colors = colors,
-                isEnabled = !sliderStateModel.isDisabled,
-                isVertical = isVolumeDialogVertical,
-                activeTrackEndIcon = { iconsState ->
-                    SliderIcon(
-                        icon = {
-                            Icon(
-                                icon = sliderStateModel.icon,
-                                tint = null,
-                                modifier = Modifier.size(dimensions.iconSize),
-                            )
+            Box {
+                SliderTrack(
+                    sliderState,
+                    colors = colors,
+                    isEnabled = !sliderStateModel.isDisabled,
+                    isVertical = isVolumeDialogVertical,
+                    modifier =
+                        Modifier.onSizeChanged {
+                            trackLength = if (isVolumeDialogVertical) it.height else it.width
                         },
-                        isVisible = !iconsState.isInactiveTrackEndIconVisible,
+                    handleInset =
+                        if (contained) (thumbSize.height - thumbSlot.height) / 2 else 0.dp,
+                    style = style,
+                    activeTrackEndIcon =
+                        if (customIcons) null
+                        else
+                            { iconsState ->
+                                SliderIcon(
+                                    icon = {
+                                        Icon(
+                                            icon = sliderStateModel.icon,
+                                            tint = null,
+                                            modifier = Modifier.size(dimensions.iconSize),
+                                        )
+                                    },
+                                    isVisible = !iconsState.isInactiveTrackEndIconVisible,
+                                )
+                            },
+                    inactiveTrackEndIcon =
+                        if (customIcons) null
+                        else
+                            { iconsState ->
+                                SliderIcon(
+                                    icon = {
+                                        Icon(
+                                            icon = sliderStateModel.icon,
+                                            tint = null,
+                                            modifier = Modifier.size(dimensions.iconSize),
+                                        )
+                                    },
+                                    isVisible = iconsState.isInactiveTrackEndIconVisible,
+                                )
+                            },
+                    trackSize = dimensions.trackSize,
+                    trackCornerSize = style.trackCorner(dimensions.trackSize),
+                )
+                if (style.catalog.hasBarIcon())
+                    ControlBarIcon(
+                        { sliderState.coercedValueAsFraction },
+                        dimensions.trackSize,
+                        style.trackCorner(dimensions.trackSize),
+                        isVolumeDialogVertical,
+                        !sliderStateModel.isDisabled,
+                        Modifier.matchParentSize(),
+                        controlIcon,
                     )
-                },
-                inactiveTrackEndIcon = { iconsState ->
-                    SliderIcon(
-                        icon = {
-                            Icon(
-                                icon = sliderStateModel.icon,
-                                tint = null,
-                                modifier = Modifier.size(dimensions.iconSize),
-                            )
-                        },
-                        isVisible = iconsState.isInactiveTrackEndIconVisible,
-                    )
-                },
-                trackSize = dimensions.trackSize,
-                trackCornerSize = style.trackCorner(dimensions.trackSize),
-            )
+            }
         },
         thumb = { sliderState, interactions ->
-            SliderDefaults.Thumb(
+            if (contained)
+                AlphaContainedThumb(
+                    style,
+                    thumbSlot,
+                    thumbSize,
+                    colors,
+                    interactions,
+                    !sliderStateModel.isDisabled,
+                    vertical = true,
+                    trackLength = { trackLength },
+                    position = { trackLength * (1 - sliderState.coercedValueAsFraction) },
+                ) {
+                    if (style.catalog.hasThumbIcon())
+                        ControlThumbIcon(
+                            style.catalog!!.design,
+                            dimensions.trackSize,
+                            !sliderStateModel.isDisabled,
+                            controlIcon,
+                        )
+                }
+            else SliderDefaults.Thumb(
                 sliderState = sliderState,
                 interactionSource = interactions,
                 enabled = !sliderStateModel.isDisabled,
@@ -222,6 +285,7 @@ private fun VolumeDialogSlider(
                         colors,
                         interactions,
                         !sliderStateModel.isDisabled,
+                        isVolumeDialogVertical,
                     ),
             )
         },

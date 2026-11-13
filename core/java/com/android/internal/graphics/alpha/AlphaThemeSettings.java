@@ -49,6 +49,13 @@ public final class AlphaThemeSettings {
      * style's name, so going back to a style brings its switch back.
      */
     public static final String KEY_SWITCH = "android.theme.customization.alpha_switch";
+    /** The system slider per style: every slider outside the QS style's surfaces. */
+    public static final String KEY_SLIDER = "android.theme.customization.alpha_slider";
+    /**
+     * The QS style per style. It picks the slider that QS, the brightness bars and the volume
+     * dialog's side panel draw. A style without one follows its system slider.
+     */
+    public static final String KEY_QS_STYLE = "android.theme.customization.alpha_qs";
     private static final String KEY_VERSION = "android.theme.customization.alpha_theme_version";
 
     /** No style overlay: AOSP's objects. */
@@ -110,9 +117,13 @@ public final class AlphaThemeSettings {
         public final int neutral;
         /** Which of the style's switches is drawn. 0 is the style's own. */
         public final int switchChoice;
+        /** Which of the style's sliders the system draws. 0 is the style's own. */
+        public final int sliderChoice;
+        /** Which of the style's sliders the QS style draws. 0 is the style's own. */
+        public final int qsChoice;
 
         Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette,
-                int primary, int neutral, int switchChoice) {
+                int primary, int neutral, int switchChoice, int sliderChoice, int qsChoice) {
             this.styleOverlay = styleOverlay;
             this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
@@ -120,6 +131,8 @@ public final class AlphaThemeSettings {
             this.primary = primary;
             this.neutral = neutral;
             this.switchChoice = switchChoice;
+            this.sliderChoice = sliderChoice;
+            this.qsChoice = qsChoice;
         }
 
         /** The palette id, or {@link AlphaPalette#STYLE_MONET} while Monet is chosen. */
@@ -193,6 +206,30 @@ public final class AlphaThemeSettings {
             if (key != null) {
                 json.put(key, Math.max(0, choice));
             }
+        });
+    }
+
+    /**
+     * Chooses the current style's system slider. A style whose QS style was never chosen keeps
+     * the slider QS drew until now, so the two choices part without QS changing.
+     */
+    public static boolean setSlider(ContentResolver resolver, int userId, int choice) {
+        return update(resolver, userId, json -> {
+            final String style = knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE));
+            final String key = componentKey(KEY_SLIDER, style);
+            if (key == null) return;
+            final String qs = componentKey(KEY_QS_STYLE, style);
+            if (!json.has(qs)) json.put(qs, Math.max(0, json.optInt(key, 0)));
+            json.put(key, Math.max(0, choice));
+        });
+    }
+
+    /** Chooses the current style's QS style. Stock has only AOSP's, so nothing is stored. */
+    public static boolean setQsStyle(ContentResolver resolver, int userId, int choice) {
+        return update(resolver, userId, json -> {
+            final String key = componentKey(KEY_QS_STYLE,
+                    knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE)));
+            if (key != null) json.put(key, Math.max(0, choice));
         });
     }
 
@@ -312,18 +349,22 @@ public final class AlphaThemeSettings {
         final String styleOverlay = STYLE_STOCK.equals(style) ? null : style;
         final boolean alphaPalette = SOURCE_ALPHA.equals(json.optString(KEY_PALETTE_SOURCE));
         final String palette = knownPalette(json.optString(KEY_PALETTE, DEFAULT_PALETTE));
+        final int slider = componentChoice(json, KEY_SLIDER, style, 0);
         return new Selection(styleOverlay,
                 AlphaShapePolicy.knownName(json.optString(KEY_SHAPE, AlphaShapePolicy.NATIVE)),
                 alphaPalette, palette,
                 AlphaPalette.accentTone(palette, parseColor(json.optString(KEY_COLOR_PRIMARY),
                         AlphaPalette.DEFAULT_PRIMARY)),
                 knownNeutral(json.optInt(KEY_NEUTRAL, 0)),
-                componentChoice(json, KEY_SWITCH, style));
+                componentChoice(json, KEY_SWITCH, style, 0), slider,
+                componentChoice(json, KEY_QS_STYLE, style, slider));
     }
 
-    private static int componentChoice(JSONObject json, String prefix, String style) {
+    /** The stored choice for {@code style}, or {@code fallback} when none is stored. */
+    private static int componentChoice(JSONObject json, String prefix, String style,
+            int fallback) {
         final String key = componentKey(prefix, style);
-        return key == null ? 0 : Math.max(0, json.optInt(key, 0));
+        return key == null ? 0 : Math.max(0, json.optInt(key, fallback));
     }
 
     /** A component's key for {@code style}: the prefix and the style's name. Null for Stock. */

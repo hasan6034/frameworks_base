@@ -86,12 +86,18 @@ import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.common.shared.model.Icon as IconModel
+import com.android.systemui.common.ui.compose.ControlBarIcon
+import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.MinSplitSegment
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.handleSize
+import com.android.systemui.common.ui.compose.hasBarIcon
+import com.android.systemui.common.ui.compose.hasControlIcons
+import com.android.systemui.common.ui.compose.hasThumbIcon
 import com.android.systemui.common.ui.compose.splitSegmentPath
 import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
@@ -353,6 +359,8 @@ internal fun ControlCentreSlider(
             thumbEdge =
                 Color(com.android.systemui.shade.ui.ShadeSurfaceColors.thumbEdge(boundary.toArgb()))
         )
+    val customIcons = style.catalog.hasControlIcons()
+    if (customIcons) style.catalog?.useControlIcons()
     val colors =
         style
             .foregroundColors(
@@ -402,106 +410,155 @@ internal fun ControlCentreSlider(
         val across = if (vertical) maxWidth else HorizontalHandleLength
         val thumbAlong = ThumbAlongTrack * scale
         val thumb = if (vertical) DpSize(across, thumbAlong) else DpSize(thumbAlong, across)
-        val handle = style.thumbSize(thumb, vertical)
+        val handle = style.handleSize(thumb, thickness, vertical)
         val handleAlong = if (vertical) handle.height else handle.width
         val trackLength = (if (vertical) maxHeight else maxWidth) - thumbAlong
         val iconSize = if (vertical) VerticalIconSize * scale else HorizontalIconSize
         val corner = style.trackCorner(thickness)
-        val plainTrack = style.bevel == null && style.glass == null && style.terrace == null
-        Slider(
-            value = value,
-            valueRange = range,
-            onValueChanged = { userValue ->
-                if (enabled) {
-                    gesture.change(userValue)
-                    onChange(userValue)
-                    // Keyboard and accessibility changes have no pointer-up event.
-                    if (!gesture.pointerDown) gesture.finish()?.let(finish)
-                }
-            },
-            onValueChangeFinished = { gesture.finish()?.let(finish) },
-            // A preview's focus properties reach only the first of the slider's focus targets, and
-            // the preview swallows keys, so focus must not get in. The look follows [enabled].
-            isEnabled = enabled && !LocalControlCentrePreview.current,
-            accessibilityParams = AccessibilityParams(label),
-            modifier = Modifier.fillMaxSize(),
-            stepDistance = step,
-            colors = colors,
-            haptics = haptics,
-            isVertical = vertical,
-            isReverseDirection = vertical,
-            thumb = { state, interactions ->
-                // Material shortens its thumb while held. This one keeps its size, and keeps inside
-                // the slider at both limits.
-                Box(Modifier.size(thumb), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.offset {
-                                val track = trackLength.toPx()
-                                val fraction = state.coercedValueAsFraction
-                                val shift =
-                                    qsSliderHandleShift(
-                                            track * if (vertical) 1 - fraction else fraction,
-                                            track,
-                                            handleAlong.toPx(),
-                                            thumbAlong.toPx(),
+        val plainTrack =
+            style.catalog == null &&
+                style.bevel == null &&
+                style.glass == null &&
+                style.terrace == null
+        Box(Modifier.fillMaxSize()) {
+            Slider(
+                value = value,
+                valueRange = range,
+                onValueChanged = { userValue ->
+                    if (enabled) {
+                        gesture.change(userValue)
+                        onChange(userValue)
+                        // Keyboard and accessibility changes have no pointer-up event.
+                        if (!gesture.pointerDown) gesture.finish()?.let(finish)
+                    }
+                },
+                onValueChangeFinished = { gesture.finish()?.let(finish) },
+                // A preview swallows keys, so focus must stay out of every slider target.
+                // Its appearance still follows [enabled].
+                isEnabled = enabled && !LocalControlCentrePreview.current,
+                accessibilityParams = AccessibilityParams(label),
+                modifier = Modifier.fillMaxSize(),
+                stepDistance = step,
+                colors = colors,
+                haptics = haptics,
+                isVertical = vertical,
+                isReverseDirection = vertical,
+                thumb = { state, interactions ->
+                    // Keep the handle's size while held, and keep it inside both limits.
+                    Box(Modifier.size(thumb), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.offset {
+                                    val track = trackLength.toPx()
+                                    val fraction = state.coercedValueAsFraction
+                                    val shift =
+                                        qsSliderHandleShift(
+                                                track * if (vertical) 1 - fraction else fraction,
+                                                track,
+                                                handleAlong.toPx(),
+                                                thumbAlong.toPx(),
+                                            )
+                                            .roundToInt()
+                                    if (vertical) IntOffset(0, shift) else IntOffset(shift, 0)
+                                }
+                                .requiredSize(handle)
+                                .alphaSliderThumb(
+                                    style,
+                                    handle,
+                                    colors,
+                                    interactions,
+                                    enabled,
+                                    vertical,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (style.catalog.hasThumbIcon())
+                                ControlThumbIcon(style.catalog!!.design, thickness, enabled, icon)
+                        }
+                    }
+                },
+                track = { state ->
+                    Box {
+                        SliderTrack(
+                            sliderState = state,
+                            style = style,
+                            isEnabled = enabled,
+                            colors =
+                                if (plainTrack)
+                                    colors.copy(
+                                        activeTrackColor = Color.Transparent,
+                                        inactiveTrackColor = Color.Transparent,
+                                        disabledActiveTrackColor = Color.Transparent,
+                                        disabledInactiveTrackColor = Color.Transparent,
+                                    )
+                                else colors,
+                            trackSize = thickness,
+                            isVertical = vertical,
+                            handleInset = ((handleAlong - thumbAlong) / 2).coerceAtLeast(0.dp),
+                            trackCornerSize = corner,
+                            modifier =
+                                Modifier.controlSliderTrack(
+                                    { state.coercedValueAsFraction },
+                                    vertical,
+                                    corner,
+                                    style.insideCorner(2.dp),
+                                    handleAlong,
+                                    thumbAlong,
+                                    style.gap(6.dp),
+                                    if (plainTrack) activeTrack else trackBacking,
+                                    if (plainTrack) inactiveTrack else trackBacking,
+                                ),
+                            // One rule decides for both, so the icon always has a side to be on.
+                            activeTrackEndIcon =
+                                if (customIcons) null
+                                else
+                                    { icons ->
+                                        SliderIcon(
+                                            icon = {
+                                                icon(
+                                                    Modifier.size(iconSize),
+                                                    if (style.catalog != null)
+                                                        colors.activeTickColor
+                                                    else activeInk,
+                                                )
+                                            },
+                                            isVisible =
+                                                if (vertical) icons.isActiveTrackEndIconVisible
+                                                else !icons.isInactiveTrackEndIconVisible,
                                         )
-                                        .roundToInt()
-                                if (vertical) IntOffset(0, shift) else IntOffset(shift, 0)
-                            }
-                            .requiredSize(handle)
-                            .alphaSliderThumb(style, handle, colors, interactions, enabled)
-                    )
-                }
-            },
-            track = { state ->
-                SliderTrack(
-                    sliderState = state,
-                    isEnabled = enabled,
-                    colors =
-                        if (plainTrack)
-                            colors.copy(
-                                activeTrackColor = Color.Transparent,
-                                inactiveTrackColor = Color.Transparent,
-                                disabledActiveTrackColor = Color.Transparent,
-                                disabledInactiveTrackColor = Color.Transparent,
+                                    },
+                            inactiveTrackEndIcon =
+                                if (customIcons) null
+                                else
+                                    { icons ->
+                                        SliderIcon(
+                                            icon = {
+                                                icon(
+                                                    Modifier.size(iconSize),
+                                                    if (style.catalog != null)
+                                                        colors.inactiveTickColor
+                                                    else inactiveInk,
+                                                )
+                                            },
+                                            isVisible =
+                                                if (vertical) !icons.isActiveTrackEndIconVisible
+                                                else icons.isInactiveTrackEndIconVisible,
+                                        )
+                                    },
+                        )
+                        if (style.catalog.hasBarIcon())
+                            ControlBarIcon(
+                                { state.coercedValueAsFraction },
+                                thickness,
+                                corner,
+                                vertical,
+                                enabled,
+                                Modifier.matchParentSize(),
+                                icon,
                             )
-                        else colors,
-                    trackSize = thickness,
-                    isVertical = vertical,
-                    handleInset = ((handleAlong - thumbAlong) / 2).coerceAtLeast(0.dp),
-                    trackCornerSize = corner,
-                    modifier =
-                        Modifier.controlSliderTrack(
-                            { state.coercedValueAsFraction },
-                            vertical,
-                            corner,
-                            style.insideCorner(2.dp),
-                            handleAlong,
-                            thumbAlong,
-                            style.gap(6.dp),
-                            if (plainTrack) activeTrack else trackBacking,
-                            if (plainTrack) inactiveTrack else trackBacking,
-                        ),
-                    // One rule decides for both, so the icon always has a side to be on.
-                    activeTrackEndIcon = { icons ->
-                        SliderIcon(
-                            icon = { icon(Modifier.size(iconSize), activeInk) },
-                            isVisible =
-                                if (vertical) icons.isActiveTrackEndIconVisible
-                                else !icons.isInactiveTrackEndIconVisible,
-                        )
-                    },
-                    inactiveTrackEndIcon = { icons ->
-                        SliderIcon(
-                            icon = { icon(Modifier.size(iconSize), inactiveInk) },
-                            isVisible =
-                                if (vertical) !icons.isActiveTrackEndIconVisible
-                                else icons.isInactiveTrackEndIconVisible,
-                        )
-                    },
-                )
-            },
-        )
+                    }
+                },
+            )
+        }
     }
 }
 

@@ -5,9 +5,14 @@
 package com.android.settingslib.widget;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 
@@ -17,6 +22,8 @@ import com.google.android.material.slider.Slider;
 /** Material input/labels/accessibility, with optional resource-selected thumb and track rim. */
 public class SettingsSlider extends Slider {
     private Drawable mMaterialEdge;
+    private Drawable mDesignTrack;
+    private Paint mTrackBehind;
 
     public SettingsSlider(Context context) { this(context, null); }
     public SettingsSlider(Context context, AttributeSet attrs) {
@@ -24,12 +31,39 @@ public class SettingsSlider extends Slider {
     }
     public SettingsSlider(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+        int designId = getResources().getIdentifier("alpha_style_slider", "integer", "android");
+        if (designId != 0 && getResources().getInteger(designId) != 0) {
+            Drawable thumb = getContext().getDrawable(R.drawable.settingslib_slider_design_thumb);
+            mDesignTrack = getContext().getDrawable(R.drawable.settingslib_slider_design_track);
+            mTrackBehind = new Paint();
+            mTrackBehind.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OVER));
+            setThumbWidth(thumb.getIntrinsicWidth());
+            setThumbHeight(thumb.getIntrinsicHeight());
+            setTrackHeight(mDesignTrack.getIntrinsicHeight());
+            setTrackTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+            setTrackStopIndicatorSize(0);
+            setCustomThumbDrawable(new MaterialThumb(thumb));
+            return;
+        }
         // getContext() includes Material's theme wrapper. Null keeps the native path intact.
         final Drawable thumb = StyleDrawables.optional(getContext(), R.drawable.settingslib_slider_material_thumb);
         if (thumb != null) {
             mMaterialEdge = StyleDrawables.optional(getContext(), R.drawable.settingslib_slider_material_edge);
             setCustomThumbDrawable(new MaterialThumb(thumb));
         }
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (mDesignTrack == null) {
+            super.onDraw(canvas);
+            return;
+        }
+        // The thumb callback supplies Material's exact center and rotation. Its track goes
+        // behind this isolated native layer, preserving ticks, track icons and the focus halo.
+        int save = canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null);
+        super.onDraw(canvas);
+        canvas.restoreToCount(save);
     }
 
     /**
@@ -45,6 +79,24 @@ public class SettingsSlider extends Slider {
 
         @Override
         public void draw(Canvas canvas) {
+            if (mDesignTrack != null && getTrackWidth() > 0) {
+                float fraction = (getValue() - getValueFrom()) / (getValueTo() - getValueFrom());
+                boolean reversed = SettingsSlider.this.getLayoutDirection() == LAYOUT_DIRECTION_RTL || isVertical();
+                float physical = reversed ? 1f - fraction : fraction;
+                int x = getTrackSidePadding() + (int) (physical * getTrackWidth());
+                int saved = canvas.save();
+                canvas.translate(getBounds().width() / 2f - x, getBounds().height() / 2f);
+                int half = getTrackHeight() / 2;
+                mDesignTrack.setBounds(getTrackSidePadding(), -half,
+                        getTrackSidePadding() + getTrackWidth(), getTrackHeight() - half);
+                mDesignTrack.setLevel(Math.round(fraction * 10000f));
+                mDesignTrack.setLayoutDirection(reversed ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+                mDesignTrack.setState(SettingsSlider.this.getDrawableState());
+                int behind = canvas.saveLayer(null, mTrackBehind);
+                mDesignTrack.draw(canvas);
+                canvas.restoreToCount(behind);
+                canvas.restoreToCount(saved);
+            }
             if (mMaterialEdge != null && getTrackWidth() > 0) {
                 float fraction = (getValue() - getValueFrom()) / (getValueTo() - getValueFrom());
                 if (getLayoutDirection() == LAYOUT_DIRECTION_RTL || isVertical()) fraction = 1 - fraction;
@@ -72,10 +124,10 @@ public class SettingsSlider extends Slider {
         @Override public ConstantState getConstantState() {
             return new ConstantState() {
                 @Override public Drawable newDrawable() {
-                    return new MaterialThumb(mFaceState.newDrawable().mutate());
+                    return new MaterialThumb(mFaceState == null ? mFace : mFaceState.newDrawable().mutate());
                 }
                 @Override public int getChangingConfigurations() {
-                    return mFaceState.getChangingConfigurations();
+                    return mFaceState == null ? mFace.getChangingConfigurations() : mFaceState.getChangingConfigurations();
                 }
             };
         }

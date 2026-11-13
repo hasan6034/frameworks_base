@@ -18,6 +18,8 @@ package com.android.settingslib.spa.widget.ui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -29,17 +31,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import kotlin.math.roundToInt
 
 /**
- * A thick neutral track with the active part in the primary color and an on-accent thumb. The
- * gap around the thumb shows the row behind it.
+ * A thick neutral track with the active part in the primary color and an on-accent thumb. The gap
+ * around the thumb shows the row behind it.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSlider(
     initValue: Int,
@@ -51,22 +55,52 @@ fun SettingsSlider(
 ) {
     var sliderPosition by rememberSaveable { mutableStateOf(initValue.toFloat()) }
     val interactionSource = remember { MutableInteractionSource() }
+    val design = rememberSliderParts()
+    val density = LocalDensity.current
     val style = LocalSettingsStyle.current
     val styled = style.buttons != null
-    val colors = SliderDefaults.colors(
-        thumbColor = style.sliderThumb.takeOrElse { MaterialTheme.colorScheme.onSurface },
-        activeTrackColor = if (styled) style.mark.takeOrElse { MaterialTheme.colorScheme.primary }
-            else MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = if (style.channel) style.track else if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
-            else MaterialTheme.colorScheme.surfaceVariant,
-        disabledActiveTrackColor = if (styled) style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
-            else MaterialTheme.colorScheme.surfaceVariant,
-        disabledInactiveTrackColor = if (styled) style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
-            else MaterialTheme.colorScheme.surfaceVariant,
-    )
-    val thumbSize = if (styled) DpSize(style.sliderThumbWidth, style.sliderThumbHeight) else SliderThumbSize
-    val trackHeight = if (styled) style.sliderTrackHeight else SliderTrackHeight
+    val colors =
+        SliderDefaults.colors(
+            thumbColor = style.sliderThumb.takeOrElse { MaterialTheme.colorScheme.onSurface },
+            activeTrackColor =
+                if (styled) style.mark.takeOrElse { MaterialTheme.colorScheme.primary }
+                else MaterialTheme.colorScheme.primary,
+            inactiveTrackColor =
+                if (style.channel) style.track
+                else if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+                else MaterialTheme.colorScheme.surfaceVariant,
+            disabledActiveTrackColor =
+                if (styled)
+                    style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+                else MaterialTheme.colorScheme.surfaceVariant,
+            disabledInactiveTrackColor =
+                if (styled)
+                    style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
+                else MaterialTheme.colorScheme.surfaceVariant,
+        )
+    val styleThumb = DpSize(style.sliderThumbWidth, style.sliderThumbHeight)
+    // As the View slider: SliderPreference gives it the style's track height and thumb size, and
+    // Material scales a custom thumb until its larger side fills that thumb.
+    val thumbSize =
+        if (design != null)
+            with(density) {
+                val face =
+                    DpSize(design.thumb.intrinsicWidth.toDp(), design.thumb.intrinsicHeight.toDp())
+                face * (maxOf(styleThumb.width, styleThumb.height) / maxOf(face.width, face.height))
+            }
+        else if (styled) styleThumb
+        else SliderThumbSize
+    val trackHeight =
+        if (design != null || styled) style.sliderTrackHeight else SliderTrackHeight
     val thumbGap = if (styled) style.sliderThumbGap else SliderThumbTrackGap
+    val thumbColors = if (design == null) colors else colors.copy(thumbColor = Color.Transparent)
+    val trackColors =
+        if (design == null) colors
+        else
+            colors.copy(
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent,
+            )
     Slider(
         value = sliderPosition,
         onValueChange = {
@@ -83,15 +117,23 @@ fun SettingsSlider(
             SliderDefaults.Thumb(
                 interactionSource = interactionSource,
                 sliderState = state,
-                colors = colors,
+                modifier =
+                    if (design == null) Modifier
+                    else Modifier.requiredSize(thumbSize).sliderPart(design.thumb),
+                colors = thumbColors,
                 thumbSize = thumbSize,
             )
         },
         track = { state ->
             SliderDefaults.Track(
                 sliderState = state,
-                modifier = Modifier.height(trackHeight),
-                colors = colors,
+                modifier =
+                    Modifier.height(trackHeight)
+                        .then(
+                            if (design == null) Modifier
+                            else Modifier.sliderPart(design.track) { state.coercedValueAsFraction }
+                        ),
+                colors = trackColors,
                 drawStopIndicator = null,
                 thumbTrackGapSize = thumbGap,
             )

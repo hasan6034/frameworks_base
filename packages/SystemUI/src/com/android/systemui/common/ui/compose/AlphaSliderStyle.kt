@@ -75,11 +75,13 @@ data class AlphaSliderStyle(
     val thumbEdge: Color = Color.Unspecified,
     val terrace: AlphaSliderTerrace? = null,
     val filament: AlphaSliderFilament? = null,
+    val catalog: AlphaSliderCatalog? = null,
 ) {
     fun trackCorner(trackSize: Dp): Dp = min(trackShape, trackSize / 2)
 
     fun gap(aosp: Dp): Dp =
         when {
+            catalog != null -> catalog.track.gapDp.dp
             filament != null -> FilamentSegmentGap
             terrace != null -> 0.dp
             else -> thumbGap ?: aosp
@@ -88,6 +90,7 @@ data class AlphaSliderStyle(
     /** How far a track's icons stay from the value: where that part of the track ends. */
     fun iconGap(aosp: Dp): Dp =
         when {
+            catalog != null -> catalog.width / 2 + gap(aosp)
             thumbWidth == null || thumbGap == null -> aosp
             filament != null -> thumbAlong()!! / 2 + gap(aosp)
             else -> thumbWidth / 2 + gap(aosp)
@@ -96,6 +99,7 @@ data class AlphaSliderStyle(
     /** With no gap the two parts of the track meet square under the thumb. */
     fun insideCorner(aosp: Dp): Dp =
         when {
+            catalog != null -> if (gap(aosp) > 0.dp) SplitSegmentInsideCorner else 0.dp
             filament != null -> SplitSegmentInsideCorner
             terrace != null || thumbGap == 0.dp -> 0.dp
             else -> aosp
@@ -104,6 +108,7 @@ data class AlphaSliderStyle(
     /** The thumb's width along the track that SystemUI draws, or null without a style. */
     fun thumbAlong(): Dp? =
         when {
+            catalog != null -> catalog.width
             thumbWidth == null -> null
             filament != null -> maxOf(thumbWidth, FilamentThumbAlong)
             terrace != null && thumbWidth < 10.dp -> 12.dp
@@ -112,6 +117,7 @@ data class AlphaSliderStyle(
 
     /** The thumb's size: the style's width along the track, SystemUI's length across it. */
     fun thumbSize(aosp: DpSize, vertical: Boolean = false): DpSize {
+        catalog?.let { return it.thumbSize(aosp, vertical) }
         val along = thumbAlong()
         return when {
             along == null -> aosp
@@ -122,12 +128,13 @@ data class AlphaSliderStyle(
 
     /** Whether the thumb is drawn here: M3 can only round it fully. */
     fun drawsThumb(thumb: DpSize): Boolean =
-        thumbEdge != Color.Unspecified || bevel != null || glass != null || terrace != null ||
-            filament != null || thumbShape < min(thumb.width, thumb.height) / 2
+        catalog != null || thumbEdge != Color.Unspecified || bevel != null || glass != null ||
+            terrace != null || filament != null || thumbShape < min(thumb.width, thumb.height) / 2
 
     /** [colors] for M3's track, which leaves its faces to the bevel when there is one. */
     fun foregroundColors(colors: SliderColors): SliderColors =
-        if (bevel == null) {
+        if (catalog != null) catalog.foregroundColors(colors)
+        else if (bevel == null) {
             if (thumbInk == Color.Unspecified) colors else colors.copy(thumbColor = thumbInk)
         } else
             colors.copy(
@@ -137,7 +144,7 @@ data class AlphaSliderStyle(
             )
 
     fun trackColors(colors: SliderColors): SliderColors =
-        if (bevel == null && glass == null && terrace == null && filament == null) {
+        if (catalog == null && bevel == null && glass == null && terrace == null && filament == null) {
             colors
         } else {
             colors.copy(
@@ -277,9 +284,14 @@ data class AlphaSliderBevel(
 /** check-alloy.py ties this to the overlay's 1dp rim and outline. */
 private val Rim = 1.dp
 
+/**
+ * The slider of the QS style when [qs], drawn by QS, the brightness bars and the volume dialog's
+ * side panel; otherwise the system slider, drawn by panels such as the volume sheet.
+ */
 @Composable
-fun alphaSliderStyle(): AlphaSliderStyle {
+fun alphaSliderStyle(qs: Boolean = true): AlphaSliderStyle {
     val styled = booleanResource(R.bool.alpha_style_applied)
+    val glass = alphaGlassMaterial()
     return AlphaSliderStyle(
         thumbWidth =
             if (styled) dimensionResource(InternalR.dimen.alpha_style_slider_thumb_width) else null,
@@ -291,7 +303,8 @@ fun alphaSliderStyle(): AlphaSliderStyle {
         thumbInk =
             if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
             else Color.White,
-        glass = alphaGlassMaterial(),
+        glass = glass,
+        catalog = alphaSliderCatalog(glass, qs),
         thumbEdge =
             if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
             else Color(
@@ -373,7 +386,9 @@ fun Modifier.alphaSliderThumb(
     colors: SliderColors,
     interactionSource: InteractionSource,
     enabled: Boolean,
+    vertical: Boolean = false,
 ): Modifier {
+    style.catalog?.let { return it.thumb(this, thumb, enabled, vertical) }
     if (!style.drawsThumb(thumb)) return this
     style.filament?.let { filament ->
         return drawBehind {
@@ -553,6 +568,7 @@ fun Modifier.alphaSliderTrack(
     /** How far a handle wider than M3's thumb slot keeps from the track's ends. */
     handleInset: Dp = 0.dp,
 ): Modifier {
+    style.catalog?.let { return it.track(this, state, enabled, vertical, handleInset) }
     style.filament?.let { filament ->
         return drawBehind {
             val fraction = state.coercedValueAsFraction

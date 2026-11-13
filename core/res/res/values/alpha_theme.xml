@@ -152,6 +152,12 @@
     <!-- The switch the selection draws: 0 for the style's own drawables, otherwise one of
          AlphaSwitchDrawable's designs. The theme coordinator sets it. -->
     <integer name="alpha_style_switch">0</integer>
+    <!-- The system slider: every slider outside the QS style's surfaces. 0 keeps the style's own;
+         otherwise one of AlphaSliderDrawable's designs. The theme coordinator sets it. -->
+    <integer name="alpha_style_slider">0</integer>
+    <!-- The QS style's slider, drawn by QS, the brightness bars and the volume dialog's side
+         panel. Same values as alpha_style_slider. The theme coordinator sets it. -->
+    <integer name="alpha_style_qs">0</integer>
     <!-- Native keeps each component’s own shape; other presets use the shared shape roles. -->
     <bool name="alpha_shape_native">true</bool>
     <!-- Whether the selected style blurs. Only a style with translucent faces sets it; under every

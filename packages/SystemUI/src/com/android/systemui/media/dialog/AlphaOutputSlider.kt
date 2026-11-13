@@ -9,17 +9,21 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.DpSize
@@ -30,6 +34,7 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
+import com.android.systemui.common.ui.compose.alphaSystemSlider
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
 import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
@@ -116,70 +121,89 @@ internal class AlphaOutputSlider private constructor(private val model: Material
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun Content() {
-        val style = alphaSliderStyle()
+        val style = alphaSliderStyle(qs = false)
+        // The system slider at Settings size, with the device's icon beside it.
+        val system = alphaSystemSlider()
         val colors = style.foregroundColors(SystemUISliderColors.Defaults)
         val thumbSize = style.thumbSize(DpSize(ThumbWidth, ThumbHeight))
         val end = icon?.let { Icon.Loaded(it, contentDescription = null) }
         val range = 0f..max.coerceAtLeast(1f)
-        Slider(
-            value = value.coerceIn(range),
-            valueRange = range,
-            onValueChanged = ::change,
-            onValueChangeFinished = { finish() },
-            isEnabled = enabled,
-            accessibilityParams = AccessibilityParams(label, state),
-            stepDistance = 1f,
-            colors = colors,
-            track = { sliderState ->
-                SliderTrack(
-                    sliderState = sliderState,
-                    colors = colors,
-                    isEnabled = enabled,
-                    trackSize = TrackHeight,
-                    trackCornerSize = style.trackCorner(TrackHeight),
-                    activeTrackEndIcon =
-                        end?.let { icon ->
-                            { iconsState ->
-                                SliderIcon(
-                                    icon = {
-                                        Icon(icon, tint = null, modifier = Modifier.size(IconSize))
-                                    },
-                                    isVisible = !iconsState.isInactiveTrackEndIconVisible,
-                                )
-                            }
-                        },
-                    inactiveTrackEndIcon =
-                        end?.let { icon ->
-                            { iconsState ->
-                                SliderIcon(
-                                    icon = {
-                                        Icon(icon, tint = null, modifier = Modifier.size(IconSize))
-                                    },
-                                    isVisible = iconsState.isInactiveTrackEndIconVisible,
-                                )
-                            }
-                        },
-                )
-            },
-            thumb = { sliderState, interactionSource ->
-                SliderDefaults.Thumb(
-                    sliderState = sliderState,
-                    interactionSource = interactionSource,
-                    enabled = enabled,
-                    colors = style.thumbColors(colors, thumbSize),
-                    thumbSize = thumbSize,
-                    modifier =
-                        Modifier.alphaSliderThumb(
-                            style,
-                            thumbSize,
-                            colors,
-                            interactionSource,
-                            enabled,
-                        ),
-                )
-            },
-            modifier = Modifier.fillMaxWidth().height(ThumbHeight),
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Slider(
+                value = value.coerceIn(range),
+                valueRange = range,
+                onValueChanged = ::change,
+                onValueChangeFinished = { finish() },
+                isEnabled = enabled,
+                accessibilityParams = AccessibilityParams(label, state),
+                stepDistance = 1f,
+                colors = system?.colors ?: colors,
+                track = { sliderState ->
+                    if (system != null) system.Track(sliderState, enabled)
+                    else SliderTrack(
+                        sliderState = sliderState,
+                        colors = colors,
+                        isEnabled = enabled,
+                        trackSize = TrackHeight,
+                        trackCornerSize = style.trackCorner(TrackHeight),
+                        style = style,
+                        activeTrackEndIcon =
+                            end?.let { icon ->
+                                { iconsState ->
+                                    SliderIcon(
+                                        icon = {
+                                            Icon(icon, tint = null, modifier = Modifier.size(IconSize))
+                                        },
+                                        isVisible = !iconsState.isInactiveTrackEndIconVisible,
+                                    )
+                                }
+                            },
+                        inactiveTrackEndIcon =
+                            end?.let { icon ->
+                                { iconsState ->
+                                    SliderIcon(
+                                        icon = {
+                                            Icon(icon, tint = null, modifier = Modifier.size(IconSize))
+                                        },
+                                        isVisible = iconsState.isInactiveTrackEndIconVisible,
+                                    )
+                                }
+                            },
+                    )
+                },
+                thumb = { sliderState, interactionSource ->
+                    if (system != null) system.Thumb(sliderState, interactionSource, enabled)
+                    else SliderDefaults.Thumb(
+                        sliderState = sliderState,
+                        interactionSource = interactionSource,
+                        enabled = enabled,
+                        colors = style.thumbColors(colors, thumbSize),
+                        thumbSize = thumbSize,
+                        modifier =
+                            Modifier.alphaSliderThumb(
+                                style,
+                                thumbSize,
+                                colors,
+                                interactionSource,
+                                enabled,
+                            ),
+                    )
+                },
+                modifier = Modifier.weight(1f).height(ThumbHeight),
+            )
+            if (system != null) {
+                end?.let { icon ->
+                    Icon(
+                        icon,
+                        modifier = Modifier.padding(start = 8.dp).size(IconSize),
+                        tint =
+                            MaterialTheme.colorScheme.onSurface.copy(
+                                alpha = if (enabled) 1f else .38f
+                            ),
+                    )
+                }
+            }
+        }
     }
 
     companion object {

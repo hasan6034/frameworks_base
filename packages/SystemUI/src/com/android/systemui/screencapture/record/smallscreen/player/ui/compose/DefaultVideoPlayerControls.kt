@@ -62,6 +62,7 @@ import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.common.ui.compose.alphaSliderTrack
+import com.android.systemui.common.ui.compose.alphaSystemSlider
 import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.screencapture.common.ui.compose.LoadingIcon
@@ -183,7 +184,8 @@ private fun StyledScrubber(
     nativeColors: SliderColors,
     modifier: Modifier = Modifier,
 ) {
-    val style = alphaSliderStyle()
+    val style = alphaSliderStyle(qs = false)
+    val system = alphaSystemSlider()
     val colors =
         style.foregroundColors(
             when {
@@ -203,10 +205,11 @@ private fun StyledScrubber(
         valueRange = valueRange,
         onValueChange = onValueChange,
         onValueChangeFinished = onValueChangeFinished,
-        colors = colors,
+        colors = system?.colors ?: colors,
         interactionSource = interactionSource,
-        thumb = {
-            SliderDefaults.Thumb(
+        thumb = { sliderState ->
+            if (system != null) system.Thumb(sliderState, interactionSource, true)
+            else SliderDefaults.Thumb(
                 interactionSource = interactionSource,
                 colors = style.thumbColors(colors, thumbSize),
                 thumbSize = thumbSize,
@@ -215,7 +218,8 @@ private fun StyledScrubber(
             )
         },
         track = { sliderState ->
-            SliderDefaults.Track(
+            if (system != null) system.Track(sliderState, true)
+            else SliderDefaults.Track(
                 sliderState = sliderState,
                 trackCornerSize = trackCorner,
                 modifier =

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirst
+import com.android.systemui.common.ui.compose.AlphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderTrack
 import kotlin.math.min
@@ -63,13 +64,13 @@ fun SliderTrack(
     isVertical: Boolean = false,
     /** How far a handle that stays inside the slider at both limits keeps from the track's ends. */
     handleInset: Dp = 0.dp,
+    style: AlphaSliderStyle = alphaSliderStyle(),
     activeTrackStartIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
     activeTrackEndIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
     inactiveTrackStartIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
     inactiveTrackEndIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val style = alphaSliderStyle()
     val gapSize = style.gap(thumbTrackGapSize)
     val iconGap = style.iconGap(thumbTrackGapSize)
     val measurePolicy =

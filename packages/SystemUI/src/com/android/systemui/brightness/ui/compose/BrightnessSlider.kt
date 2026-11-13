@@ -17,8 +17,9 @@
 package com.android.systemui.brightness.ui.compose
 
 import com.android.systemui.shade.ui.ShadeColors
-import com.android.systemui.common.ui.compose.alphaStyleSurface
-import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.AlphaContainedThumb
+import com.android.systemui.common.ui.compose.ControlBarIcon
+import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import android.content.ContentResolver
 import android.content.Context
@@ -84,6 +85,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
@@ -118,6 +120,12 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.common.ui.compose.alphaSliderTrack
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.handleSize
+import com.android.systemui.common.ui.compose.hasBarIcon
+import com.android.systemui.common.ui.compose.hasControlIcons
+import com.android.systemui.common.ui.compose.hasThumbIcon
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
@@ -170,16 +178,29 @@ fun BrightnessSlider(
             )
         }
     val style = alphaSliderStyle()
+    val customIcons = style.catalog.hasControlIcons()
+    if (customIcons) style.catalog?.useControlIcons()
     val nativeColors = SystemUISliderColors.Defaults
-    val colors = style.foregroundColors(
-        if (booleanResource(com.android.internal.R.bool.alpha_style_blur)) nativeColors
-        else nativeColors.copy(
-            inactiveTrackColor = colorResource(com.android.internal.R.color.alpha_role_inset)
+    val colors =
+        style.foregroundColors(
+            if (booleanResource(com.android.internal.R.bool.alpha_style_blur)) nativeColors
+            else
+                nativeColors.copy(
+                    inactiveTrackColor =
+                        colorResource(com.android.internal.R.color.alpha_role_inset)
+                )
         )
-    )
     val gap = style.gap(ThumbTrackGapSize)
     val iconGap = style.iconGap(ThumbTrackGapSize)
-    val thumbSize = style.thumbSize(DpSize(dimensions.thumbWidth, dimensions.thumbHeight))
+    val thumbSize =
+        style.handleSize(
+            DpSize(dimensions.thumbWidth, dimensions.thumbHeight),
+            dimensions.trackHeight,
+        )
+    // A lens or a dial stays inside the track: M3 lays out AOSP's slot, and the handle shifts.
+    val contained = style.catalog?.contained == true
+    val thumbSlot = DpSize(dimensions.thumbWidth, thumbSize.height)
+    var trackLength by remember { mutableIntStateOf(0) }
 
     // The value state is recreated every time gammaValue changes, so we recreate this derivedState
     // We have to use value as that's the value that changes when the user is dragging (gammaValue
@@ -207,6 +228,9 @@ fun BrightnessSlider(
                 }
             }
         }
+    val controlIcon: @Composable (Modifier, Color) -> Unit = { iconModifier, ink ->
+        Icon(painter = painter, contentDescription = null, modifier = iconModifier, tint = ink)
+    }
     val activeIconColor = colors.activeTickColor
     val iconSize = dimensions.iconSize
     val inactiveIconColor = colors.inactiveTickColor
@@ -269,143 +293,199 @@ fun BrightnessSlider(
         }
     }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-    ) {
-        Slider(
-            value = animatedValue,
-            valueRange = floatValueRange,
-            enabled = enabled,
-            colors = colors,
-            onValueChange = {
-                if (enabled) {
-                    if (!overriddenByAppState) {
-                        hapticsViewModel.onValueChange(it)
-                        value = it.toInt()
-                        onDrag(value)
-                    }
-                }
-            },
-            onValueChangeFinished = {
-                if (enabled) {
-                    if (!overriddenByAppState) {
-                        hapticsViewModel.onValueChangeEnded()
-                        onStop(value)
-                    }
-                }
-            },
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .sysuiResTag("slider")
-                    .semantics(mergeDescendants = true) {
-                        this.text = AnnotatedString(contentDescription)
-                    }
-                .sliderPercentage {
-                    (value - valueRange.first).toFloat() / (valueRange.last - valueRange.first)
-                }
-                .thenIf(isRestricted) {
-                    Modifier.clickable {
-                        if (restriction is PolicyRestriction.Restricted) {
-                            onRestrictedClick(restriction)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        Box(Modifier.weight(1f)) {
+            Slider(
+                value = animatedValue,
+                valueRange = floatValueRange,
+                enabled = enabled,
+                colors = colors,
+                onValueChange = {
+                    if (enabled) {
+                        if (!overriddenByAppState) {
+                            hapticsViewModel.onValueChange(it)
+                            value = it.toInt()
+                            onDrag(value)
                         }
                     }
                 },
-        interactionSource = interactionSource,
-        thumb = {
-            SliderDefaults.Thumb(
-                interactionSource = interactionSource,
-                enabled = enabled,
-                thumbSize = thumbSize,
-                colors = style.thumbColors(colors, thumbSize),
-                modifier =
-                    Modifier.alphaSliderThumb(style, thumbSize, colors, interactionSource, enabled),
-            )
-        },
-        track = { sliderState ->
-            var showIconActive by remember { mutableStateOf(true) }
-            val iconActiveAlphaAnimatable = remember {
-                Animatable(
-                    initialValue = 1f,
-                    typeConverter = Float.VectorConverter,
-                    label = "iconActiveAlpha",
-                )
-            }
-
-            val iconInactiveAlphaAnimatable = remember {
-                Animatable(
-                    initialValue = 0f,
-                    typeConverter = Float.VectorConverter,
-                    label = "iconInactiveAlpha",
-                )
-            }
-
-            LaunchedEffect(iconActiveAlphaAnimatable, iconInactiveAlphaAnimatable, showIconActive) {
-                if (showIconActive) {
-                    launch { iconActiveAlphaAnimatable.appear() }
-                    launch { iconInactiveAlphaAnimatable.disappear() }
-                } else {
-                    launch { iconActiveAlphaAnimatable.disappear() }
-                    launch { iconInactiveAlphaAnimatable.appear() }
-                }
-            }
-
-            val trackCorner = style.trackCorner(dimensions.trackHeight)
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                enabled = if (style.bevel != null) enabled else true,
-                modifier =
-                    Modifier.motionTestValues {
-                            iconActiveAlphaAnimatable.value exportAs
-                                BrightnessSliderMotionTestKeys.ActiveIconAlpha
-                            iconInactiveAlphaAnimatable.value exportAs
-                                BrightnessSliderMotionTestKeys.InactiveIconAlpha
+                onValueChangeFinished = {
+                    if (enabled) {
+                        if (!overriddenByAppState) {
+                            hapticsViewModel.onValueChangeEnded()
+                            onStop(value)
                         }
-                        .height(dimensions.trackHeight)
-                        .alphaSliderTrack(style, sliderState, colors, enabled, trackCorner)
-                        .drawWithContent {
-                            drawContent()
-
-                            val yOffset = size.height / 2 - iconSize.toSize().height / 2
-                            val activeTrackStart = 0f
-                            val activeTrackEnd =
-                                size.width * sliderState.coercedValueAsFraction - iconGap.toPx()
-                            val inactiveTrackStart = activeTrackEnd + iconGap.toPx() * 2
-                            val inactiveTrackEnd = size.width
-
-                            val activeTrackWidth = activeTrackEnd - activeTrackStart
-                            val inactiveTrackWidth = inactiveTrackEnd - inactiveTrackStart
-
-                            if (
-                                iconSize.toSize().width <
-                                    inactiveTrackWidth - IconPadding.toPx() * 2
-                            ) {
-                                showIconActive = false
-                                trackIcon(
-                                    Offset(inactiveTrackEnd, yOffset),
-                                    inactiveIconColor,
-                                    iconInactiveAlphaAnimatable.value,
-                                )
-                            } else if (
-                                iconSize.toSize().width < activeTrackWidth - IconPadding.toPx() * 2
-                            ) {
-                                showIconActive = true
-                                trackIcon(
-                                    Offset(activeTrackEnd, yOffset),
-                                    activeIconColor,
-                                    iconActiveAlphaAnimatable.value,
-                                )
+                    }
+                },
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .sysuiResTag("slider")
+                        .semantics(mergeDescendants = true) {
+                            this.text = AnnotatedString(contentDescription)
+                        }
+                        .sliderPercentage {
+                            (value - valueRange.first).toFloat() /
+                                (valueRange.last - valueRange.first)
+                        }
+                        .thenIf(isRestricted) {
+                            Modifier.clickable {
+                                if (restriction is PolicyRestriction.Restricted) {
+                                    onRestrictedClick(restriction)
+                                }
                             }
                         },
-                trackCornerSize = trackCorner,
-                trackInsideCornerSize = style.insideCorner(2.dp),
-                drawStopIndicator = null,
-                thumbTrackGapSize = gap,
-                colors = style.trackColors(colors),
+                interactionSource = interactionSource,
+                thumb = { sliderState ->
+                    if (contained) {
+                        AlphaContainedThumb(
+                            style,
+                            thumbSlot,
+                            thumbSize,
+                            colors,
+                            interactionSource,
+                            enabled,
+                            vertical = false,
+                            trackLength = { trackLength },
+                            position = { trackLength * sliderState.coercedValueAsFraction },
+                        ) {
+                            if (style.catalog.hasThumbIcon())
+                                ControlThumbIcon(
+                                    style.catalog!!.design,
+                                    dimensions.trackHeight,
+                                    enabled,
+                                    controlIcon,
+                                )
+                        }
+                    } else
+                        SliderDefaults.Thumb(
+                            interactionSource = interactionSource,
+                            enabled = enabled,
+                            thumbSize = thumbSize,
+                            colors = style.thumbColors(colors, thumbSize),
+                            modifier =
+                                Modifier.alphaSliderThumb(
+                                    style,
+                                    thumbSize,
+                                    colors,
+                                    interactionSource,
+                                    enabled,
+                                ),
+                        )
+                },
+                track = { sliderState ->
+                    var showIconActive by remember { mutableStateOf(true) }
+                    val iconActiveAlphaAnimatable = remember {
+                        Animatable(
+                            initialValue = 1f,
+                            typeConverter = Float.VectorConverter,
+                            label = "iconActiveAlpha",
+                        )
+                    }
+
+                    val iconInactiveAlphaAnimatable = remember {
+                        Animatable(
+                            initialValue = 0f,
+                            typeConverter = Float.VectorConverter,
+                            label = "iconInactiveAlpha",
+                        )
+                    }
+
+                    LaunchedEffect(
+                        iconActiveAlphaAnimatable,
+                        iconInactiveAlphaAnimatable,
+                        showIconActive,
+                    ) {
+                        if (showIconActive) {
+                            launch { iconActiveAlphaAnimatable.appear() }
+                            launch { iconInactiveAlphaAnimatable.disappear() }
+                        } else {
+                            launch { iconActiveAlphaAnimatable.disappear() }
+                            launch { iconInactiveAlphaAnimatable.appear() }
+                        }
+                    }
+
+                    val trackCorner = style.trackCorner(dimensions.trackHeight)
+                    Box {
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            enabled = if (style.bevel != null) enabled else true,
+                            modifier =
+                                Modifier.motionTestValues {
+                                        iconActiveAlphaAnimatable.value exportAs
+                                            BrightnessSliderMotionTestKeys.ActiveIconAlpha
+                                        iconInactiveAlphaAnimatable.value exportAs
+                                            BrightnessSliderMotionTestKeys.InactiveIconAlpha
+                                    }
+                                    .height(dimensions.trackHeight)
+                                    .onSizeChanged { trackLength = it.width }
+                                    .alphaSliderTrack(
+                                        style,
+                                        sliderState,
+                                        colors,
+                                        enabled,
+                                        trackCorner,
+                                        handleInset =
+                                            if (contained) (thumbSize.width - thumbSlot.width) / 2
+                                            else 0.dp,
+                                    )
+                                    .drawWithContent {
+                                        drawContent()
+                                        if (customIcons) return@drawWithContent
+
+                                        val yOffset = size.height / 2 - iconSize.toSize().height / 2
+                                        val activeTrackStart = 0f
+                                        val activeTrackEnd =
+                                            size.width * sliderState.coercedValueAsFraction -
+                                                iconGap.toPx()
+                                        val inactiveTrackStart = activeTrackEnd + iconGap.toPx() * 2
+                                        val inactiveTrackEnd = size.width
+
+                                        val activeTrackWidth = activeTrackEnd - activeTrackStart
+                                        val inactiveTrackWidth =
+                                            inactiveTrackEnd - inactiveTrackStart
+
+                                        if (
+                                            iconSize.toSize().width <
+                                                inactiveTrackWidth - IconPadding.toPx() * 2
+                                        ) {
+                                            showIconActive = false
+                                            trackIcon(
+                                                Offset(inactiveTrackEnd, yOffset),
+                                                inactiveIconColor,
+                                                iconInactiveAlphaAnimatable.value,
+                                            )
+                                        } else if (
+                                            iconSize.toSize().width <
+                                                activeTrackWidth - IconPadding.toPx() * 2
+                                        ) {
+                                            showIconActive = true
+                                            trackIcon(
+                                                Offset(activeTrackEnd, yOffset),
+                                                activeIconColor,
+                                                iconActiveAlphaAnimatable.value,
+                                            )
+                                        }
+                                    },
+                            trackCornerSize = trackCorner,
+                            trackInsideCornerSize = style.insideCorner(2.dp),
+                            drawStopIndicator = null,
+                            thumbTrackGapSize = gap,
+                            colors = style.trackColors(colors),
+                        )
+                        if (style.catalog.hasBarIcon())
+                            ControlBarIcon(
+                                { sliderState.coercedValueAsFraction },
+                                dimensions.trackHeight,
+                                trackCorner,
+                                vertical = false,
+                                enabled,
+                                Modifier.matchParentSize(),
+                                controlIcon,
+                            )
+                    }
+                },
             )
-        },
-    )
+        }
 
         if (hasAutoBrightness && showAutoBrightness) {
             Spacer(modifier = Modifier.width(10.dp))

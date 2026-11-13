@@ -21,6 +21,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -38,8 +39,13 @@ import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -49,9 +55,17 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.android.compose.PlatformSliderColors
 import com.android.systemui.common.shared.colors.SystemUISliderColors
+import com.android.systemui.common.ui.compose.AlphaContainedThumb
+import com.android.systemui.common.ui.compose.ControlBarIcon
+import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
+import com.android.systemui.common.ui.compose.alphaSystemSlider
+import com.android.systemui.common.ui.compose.handleSize
+import com.android.systemui.common.ui.compose.hasBarIcon
+import com.android.systemui.common.ui.compose.hasControlIcons
+import com.android.systemui.common.ui.compose.hasThumbIcon
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.qs.ui.compose.borderOnFocus
@@ -79,10 +93,22 @@ fun VolumeSlider(
     showLabel: Boolean = true,
     dimensions: VolumeSliderDimensions = VolumeSliderDimensions.Defaults,
     materialSliderColors: SliderColors = SystemUISliderColors.Defaults,
+    /** The QS style's slider, as in the QS shade; otherwise the system slider of the volume sheet. */
+    qs: Boolean = false,
 ) {
-    val style = alphaSliderStyle()
+    val style = alphaSliderStyle(qs)
+    // The sheet draws the system slider at Settings size, with the stream's icon beside it.
+    val system = if (qs) null else alphaSystemSlider()
     val resolvedColors = style.foregroundColors(materialSliderColors)
-    val thumbSize = style.thumbSize(DpSize(dimensions.thumbWidth, dimensions.thumbHeight))
+    val thumbSlot = DpSize(dimensions.thumbWidth, dimensions.thumbHeight)
+    val thumbSize = style.handleSize(thumbSlot, dimensions.trackHeight)
+    val customIcons = system == null && style.catalog.hasControlIcons()
+    if (customIcons) style.catalog?.useControlIcons()
+    // A lens or a dial stays inside the track: M3 lays out AOSP's slot, and the handle shifts.
+    val contained = system == null && style.catalog?.contained == true
+    var trackLength by remember { mutableIntStateOf(0) }
+    // A design that places its own icon takes none at the track's ends.
+    val trackIcon = state.icon.takeUnless { customIcons }
     Column(
         modifier =
             modifier
@@ -114,7 +140,7 @@ fun VolumeSlider(
                     valueRange = state.valueRange,
                     onValueChanged = onValueChange,
                     onValueChangeFinished = { onValueChangeFinished?.invoke() },
-                    colors = resolvedColors,
+                    colors = system?.colors ?: resolvedColors,
                     isEnabled = state.isEnabled,
                     stepDistance = state.step,
                     accessibilityParams =
@@ -123,70 +149,122 @@ fun VolumeSlider(
                             stateDescription = state.a11yStateDescription,
                         ),
                     track = { sliderState ->
-                        SliderTrack(
-                            sliderState = sliderState,
-                            colors = resolvedColors,
-                            isEnabled = state.isEnabled,
-                            trackSize = dimensions.trackHeight,
-                            activeTrackEndIcon =
-                                state.icon?.let { icon ->
-                                    { iconsState ->
-                                        SliderIcon(
-                                            icon = {
-                                                Icon(
-                                                    icon = icon,
-                                                    tint = null,
-                                                    modifier =
-                                                        Modifier.size(dimensions.iconSize)
-                                                            .testTag(
-                                                                VolumeSlidersMotionTestKeys
-                                                                    .ACTIVE_ICON_TAG
-                                                            ),
+                        if (system != null) system.Track(sliderState, state.isEnabled)
+                        else
+                            Box {
+                                SliderTrack(
+                                    sliderState = sliderState,
+                                    colors = resolvedColors,
+                                    isEnabled = state.isEnabled,
+                                    trackSize = dimensions.trackHeight,
+                                    modifier = Modifier.onSizeChanged { trackLength = it.width },
+                                    handleInset =
+                                        if (contained) (thumbSize.width - thumbSlot.width) / 2
+                                        else 0.dp,
+                                    activeTrackEndIcon =
+                                        trackIcon?.let { icon ->
+                                            { iconsState ->
+                                                SliderIcon(
+                                                    icon = {
+                                                        Icon(
+                                                            icon = icon,
+                                                            tint = null,
+                                                            modifier =
+                                                                Modifier.size(dimensions.iconSize)
+                                                                    .testTag(
+                                                                        VolumeSlidersMotionTestKeys
+                                                                            .ACTIVE_ICON_TAG
+                                                                    ),
+                                                        )
+                                                    },
+                                                    isVisible =
+                                                        !iconsState.isInactiveTrackEndIconVisible,
                                                 )
-                                            },
-                                            isVisible = !iconsState.isInactiveTrackEndIconVisible,
-                                        )
-                                    }
-                                },
-                            inactiveTrackEndIcon =
-                                state.icon?.let { icon ->
-                                    { iconsState ->
-                                        SliderIcon(
-                                            icon = {
-                                                Icon(
-                                                    icon = icon,
-                                                    tint = null,
-                                                    modifier =
-                                                        Modifier.size(dimensions.iconSize)
-                                                            .testTag(
-                                                                VolumeSlidersMotionTestKeys
-                                                                    .INACTIVE_ICON_TAG
-                                                            ),
+                                            }
+                                        },
+                                    inactiveTrackEndIcon =
+                                        trackIcon?.let { icon ->
+                                            { iconsState ->
+                                                SliderIcon(
+                                                    icon = {
+                                                        Icon(
+                                                            icon = icon,
+                                                            tint = null,
+                                                            modifier =
+                                                                Modifier.size(dimensions.iconSize)
+                                                                    .testTag(
+                                                                        VolumeSlidersMotionTestKeys
+                                                                            .INACTIVE_ICON_TAG
+                                                                    ),
+                                                        )
+                                                    },
+                                                    isVisible =
+                                                        iconsState.isInactiveTrackEndIconVisible,
                                                 )
-                                            },
-                                            isVisible = iconsState.isInactiveTrackEndIconVisible,
-                                        )
+                                            }
+                                        },
+                                    trackCornerSize = style.trackCorner(dimensions.trackHeight),
+                                    style = style,
+                                )
+                                state.icon
+                                    ?.takeIf { style.catalog.hasBarIcon() }
+                                    ?.let { icon ->
+                                        ControlBarIcon(
+                                            { sliderState.coercedValueAsFraction },
+                                            dimensions.trackHeight,
+                                            style.trackCorner(dimensions.trackHeight),
+                                            vertical = false,
+                                            state.isEnabled,
+                                            Modifier.matchParentSize(),
+                                        ) { iconModifier, ink ->
+                                            Icon(icon = icon, tint = ink, modifier = iconModifier)
+                                        }
                                     }
-                                },
-                            trackCornerSize = style.trackCorner(dimensions.trackHeight),
-                        )
+                            }
                     },
                     thumb = { sliderState, interactionSource ->
-                        SliderDefaults.Thumb(
-                            sliderState = sliderState,
-                            interactionSource = interactionSource,
-                            enabled = state.isEnabled,
-                            colors = style.thumbColors(resolvedColors, thumbSize),
-                            thumbSize = thumbSize,
-                            modifier =
-                                Modifier.alphaSliderThumb(
-                                    style,
-                                    thumbSize,
-                                    resolvedColors,
-                                    interactionSource,
-                                    state.isEnabled,
-                                ),
-                        )
+                        if (system != null)
+                            system.Thumb(sliderState, interactionSource, state.isEnabled)
+                        else if (contained)
+                            AlphaContainedThumb(
+                                style,
+                                thumbSlot,
+                                thumbSize,
+                                resolvedColors,
+                                interactionSource,
+                                state.isEnabled,
+                                vertical = false,
+                                trackLength = { trackLength },
+                                position = { trackLength * sliderState.coercedValueAsFraction },
+                            ) {
+                                state.icon
+                                    ?.takeIf { style.catalog.hasThumbIcon() }
+                                    ?.let { icon ->
+                                        ControlThumbIcon(
+                                            style.catalog!!.design,
+                                            dimensions.trackHeight,
+                                            state.isEnabled,
+                                        ) { iconModifier, ink ->
+                                            Icon(icon = icon, tint = ink, modifier = iconModifier)
+                                        }
+                                    }
+                            }
+                        else
+                            SliderDefaults.Thumb(
+                                sliderState = sliderState,
+                                interactionSource = interactionSource,
+                                enabled = state.isEnabled,
+                                colors = style.thumbColors(resolvedColors, thumbSize),
+                                thumbSize = thumbSize,
+                                modifier =
+                                    Modifier.alphaSliderThumb(
+                                        style,
+                                        thumbSize,
+                                        resolvedColors,
+                                        interactionSource,
+                                        state.isEnabled,
+                                    ),
+                            )
                     },
                     haptics =
                         hapticsViewModelFactory?.let {
@@ -202,6 +280,18 @@ fun VolumeSlider(
                     modifier =
                         Modifier.weight(1f).height(dimensions.thumbHeight).sysuiResTag(state.label),
                 )
+                if (system != null) {
+                    state.icon?.let { icon ->
+                        Icon(
+                            icon = icon,
+                            modifier = Modifier.size(dimensions.iconSize),
+                            tint =
+                                MaterialTheme.colorScheme.onSurface.copy(
+                                    alpha = if (state.isEnabled) 1f else .38f
+                                ),
+                        )
+                    }
+                }
             }
             button?.invoke(this)
         }
