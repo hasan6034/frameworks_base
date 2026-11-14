@@ -23,6 +23,7 @@ import android.graphics.drawable.Drawable
 import android.text.TextUtils
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.DefaultAlpha
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -89,6 +91,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import com.android.compose.modifiers.size
@@ -96,7 +99,10 @@ import com.android.compose.modifiers.thenIf
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.AlphaQsPackage
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.load
@@ -106,6 +112,7 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.SideIconWidth
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TILE_INITIAL_DELAY_MILLIS
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TILE_MARQUEE_ITERATIONS
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileArrangementPadding
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileEndPadding
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileLabelBlurWidth
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelSettings
@@ -138,6 +145,7 @@ fun LargeTileContent(
     onLongClick: (() -> Unit)? = null,
 ) {
     val isDualTarget = toggleClick != null
+    val pack = LocalAlphaQsPackage.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = tileHorizontalArrangement(),
@@ -149,20 +157,27 @@ fun LargeTileContent(
             animateColorAsState(colors.iconBackground, label = "QSTileDualTargetBackgroundColor")
         val plainBackground = alphaSurfaceColor(animatedBackgroundColor)
         val focusBorderColor = MaterialTheme.colorScheme.secondary
-        val material =
-            Modifier.alphaStyleSurface(
-                iconShape,
-                animatedBackgroundColor,
-                colors.icon,
-                active = colors.iconBackground == MaterialTheme.colorScheme.primary,
-            )
+        // A QS package has no chip: the tile's face shows its state. Where its icon has no key
+        // either, a line parts the icon that toggles from the labels, as Control centre's.
+        val chip =
+            when {
+                pack == null ->
+                    Modifier.clip(iconShape)
+                        .drawBehind { drawRect(plainBackground) }
+                        .alphaStyleSurface(
+                            iconShape,
+                            animatedBackgroundColor,
+                            colors.icon,
+                            active = colors.iconBackground == MaterialTheme.colorScheme.primary,
+                        )
+                pack.hasIconKey || pack.hasSplitTile -> Modifier.clip(iconShape)
+                else -> Modifier.toggleDivider(colors.label.copy(alpha = .2f)).clip(iconShape)
+            }
         Box(
             modifier =
                 Modifier.size(CommonTileDefaults.ToggleTargetSize).thenIf(isDualTarget) {
                     Modifier.borderOnFocus(color = focusBorderColor, iconShape.topEnd)
-                        .clip(iconShape)
-                        .drawBehind { drawRect(plainBackground) }
-                        .then(material)
+                        .then(chip)
                         // apply the squish effect after the bg is drawn
                         .verticalSquish(squishiness)
                         .combinedClickable(
@@ -190,6 +205,7 @@ fun LargeTileContent(
                 color = colors.icon,
                 size = { CommonTileDefaults.LargeTileIconSize },
                 modifier = Modifier.align(Alignment.Center),
+                keyLit = colors.key,
             )
         }
 
@@ -200,7 +216,10 @@ fun LargeTileContent(
             colors = colors,
             accessibilityUiState = accessibilityUiState,
             isVisible = isVisible,
-            modifier = Modifier.weight(1f).bounceScale(TransformOrigin(0f, .5f), textScale),
+            modifier =
+                Modifier.weight(1f)
+                    .padding(start = CommonTileDefaults.LargeTileLabelPadding)
+                    .bounceScale(TransformOrigin(0f, .5f), textScale),
         )
 
         if (sideDrawable != null) {
@@ -251,6 +270,10 @@ fun LargeTileLabels(
     }
 }
 
+/**
+ * @param keyLit whether the icon sits on a QS package's key, lit or not; null for no key
+ * @param tileCorner the corner of the tile the key is on, where the tile's state does not set it
+ */
 @Composable
 fun SmallTileContent(
     iconProvider: Context.() -> Icon,
@@ -258,14 +281,24 @@ fun SmallTileContent(
     modifier: Modifier = Modifier,
     size: @Composable () -> Dp = { CommonTileDefaults.SmallTileIconSize },
     animateToEnd: Boolean = false,
+    keyLit: Boolean? = null,
+    tileCorner: Dp = Dp.Unspecified,
 ) {
     val context = LocalContext.current
     val icon = iconProvider(context)
     val animatedColor by animateColorAsState(color, label = "QSTileIconColor")
     val sizeValue = size()
+    val pack = LocalAlphaQsPackage.current
     val iconModifier =
         modifier
             .size({ sizeValue.roundToPx() }, { sizeValue.roundToPx() })
+            .then(
+                if (keyLit != null && pack?.hasIconKey == true) {
+                    Modifier.iconKey(pack, keyLit, sizeValue + IconKeyMargin * 2, tileCorner)
+                } else {
+                    Modifier
+                }
+            )
             .sysuiResTag(TEST_TAG_TILE_ICON)
 
     val loadedDrawable =
@@ -378,6 +411,42 @@ private fun TileLabel(
     )
 }
 
+private val IconKeyMargin = 8.dp
+
+/** A QS package's key, [side] wide around the icon and as round as its tile. */
+@Composable
+private fun Modifier.iconKey(
+    pack: AlphaQsPackage,
+    lit: Boolean,
+    side: Dp,
+    tileCorner: Dp,
+): Modifier {
+    val tile =
+        when {
+            tileCorner.isSpecified -> tileCorner
+            lit -> CommonTileDefaults.ActiveTileCornerRadius
+            else -> CommonTileDefaults.InactiveTileCornerRadius
+        }
+    val corner by
+        animateDpAsState(
+            CommonTileDefaults.iconCornerRadius(side, tile),
+            label = "QSTileIconKeyCornerRadius",
+        )
+    return drawBehind {
+        val px = side.toPx()
+        translate((size.width - px) / 2f, (size.height - px) / 2f) {
+            pack.draw(this, AlphaQsPart.Key, px, px, corner.toPx(), lit, enabled = true)
+        }
+    }
+}
+
+private fun Modifier.toggleDivider(color: Color): Modifier = drawBehind {
+    val x = TileArrangementPadding.toPx() / 2f
+    val half = 8.dp.toPx()
+    val at = if (layoutDirection == LayoutDirection.Rtl) -x else size.width + x
+    drawLine(color, Offset(at, center.y - half), Offset(at, center.y + half), 1.dp.toPx())
+}
+
 fun Modifier.tileTestTag(iconOnly: Boolean): Modifier {
     return sysuiResTag(if (iconOnly) TEST_TAG_SMALL else TEST_TAG_LARGE)
 }
@@ -391,7 +460,7 @@ fun Modifier.tileTestTag(iconOnly: Boolean): Modifier {
 @Composable
 fun Modifier.largeTilePadding(isDualTarget: Boolean = false): Modifier {
     return padding(
-        start = CommonTileDefaults.StartPadding,
+        start = CommonTileDefaults.LargeTileStartPadding,
         end = if (isDualTarget) CommonTileDefaults.DualTargetEndPadding else TileEndPadding,
     )
 }
@@ -432,7 +501,7 @@ object CommonTileDefaults {
             if (booleanResource(InternalR.bool.alpha_shape_native)) {
                 dimensionResource(id = R.dimen.common_tile_default_active_icon_corner_radius)
             } else {
-                shapedIconCornerRadius
+                iconCornerRadius(ToggleTargetSize)
             }
 
     val ActiveTileCornerRadius: Dp
@@ -457,7 +526,7 @@ object CommonTileDefaults {
             if (booleanResource(InternalR.bool.alpha_shape_native)) {
                 dimensionResource(id = R.dimen.common_tile_default_inactive_icon_corner_radius)
             } else {
-                shapedIconCornerRadius
+                iconCornerRadius(ToggleTargetSize)
             }
 
     val InactiveTileCornerRadius: Dp
@@ -471,17 +540,21 @@ object CommonTileDefaults {
             }
 
     /**
-     * The icon's background lies inside its tile, so it is never squarer than the tile's corner
-     * carried in to it, as AOSP's 16dp inside 24dp: a pill holds a circle.
+     * What lies under a tile's icon, [box] wide and centred across the tile, is never squarer than
+     * the [tile]'s corner carried in to it, as AOSP's 16dp inside 24dp: a pill holds a circle.
      */
-    private val shapedIconCornerRadius: Dp
-        @Composable
-        @ReadOnlyComposable
-        get() {
-            val inset = (TileHeight - ToggleTargetSize) / 2
-            val tile = min(dimensionResource(InternalR.dimen.alpha_shape_tile), TileHeight / 2)
-            return max(dimensionResource(InternalR.dimen.alpha_shape_control), tile - inset)
-        }
+    @Composable
+    @ReadOnlyComposable
+    internal fun iconCornerRadius(
+        box: Dp,
+        tile: Dp = dimensionResource(InternalR.dimen.alpha_shape_tile),
+    ): Dp {
+        val inset = (TileHeight - box) / 2
+        return max(
+            dimensionResource(InternalR.dimen.alpha_shape_control),
+            min(tile, TileHeight / 2) - inset,
+        )
+    }
 
     /** Dimensions for focus rings with wide corners */
     val TileDetailsEntryWideCornerRadius: Dp
@@ -521,6 +594,36 @@ object CommonTileDefaults {
         @Composable
         @ReadOnlyComposable
         get() = dimensionResource(id = R.dimen.common_tile_default_start_padding)
+
+    // A split package cuts a large tile in two, 3dp apart: a block that holds the icon, 2dp clear
+    // of its toggle target on each side, and one that holds the labels, 10dp past the gap.
+    private val SplitIconMargin = 2.dp
+    private val SplitLabelInset = 3.dp + 10.dp
+
+    private val isSplit: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAlphaQsPackage.current?.hasSplitTile == true
+
+    /** Where a large tile's toggle target starts. */
+    val LargeTileStartPadding: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = if (isSplit) SplitIconMargin else StartPadding
+
+    /** What a split package adds before a large tile's labels, to clear its icon's block. */
+    val LargeTileLabelPadding: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = if (isSplit) SplitIconMargin + SplitLabelInset - TileArrangementPadding else 0.dp
+
+    /** Where a split package cuts a large tile: the end of its icon's block. */
+    @Composable
+    @ReadOnlyComposable
+    fun splitPosition(): DrawScope.() -> Float {
+        val block = ToggleTargetSize + SplitIconMargin * 2
+        return { block.toPx() }
+    }
 
     val TileHeight: Dp
         @Composable

@@ -87,10 +87,12 @@ import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.common.shared.model.Icon as IconModel
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.ControlBarIcon
 import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.MinSplitSegment
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.common.ui.compose.alphaStyleSurface
@@ -656,14 +658,18 @@ private fun ControlButton(
             if (active) InternalR.color.alpha_role_control else InternalR.color.alpha_role_panel
         )
     val ink =
-        colorResource(
-            if (active) InternalR.color.alpha_role_on_control else InternalR.color.alpha_role_text
+        alphaQsInk(
+            colorResource(
+                if (active) InternalR.color.alpha_role_on_control
+                else InternalR.color.alpha_role_text
+            ),
+            active,
         )
     Box(
         modifier
             .clip(shape)
             .background(alphaSurfaceColor(face))
-            .alphaStyleSurface(shape, face, ink, active, enabled)
+            .alphaStyleSurface(shape, face, ink, active, enabled, part = AlphaQsPart.Button)
             .semantics {
                 contentDescription = description
                 selected = active
@@ -673,7 +679,13 @@ private fun ControlButton(
     ) {
         icon(
             Modifier.size(ButtonIconSize),
-            if (enabled) ink else colorResource(InternalR.color.alpha_role_on_disabled_surface),
+            if (enabled) ink
+            else
+                alphaQsInk(
+                    colorResource(InternalR.color.alpha_role_on_disabled_surface),
+                    active,
+                    enabled = false,
+                ),
         )
     }
 }
@@ -706,15 +718,26 @@ private fun ControlRinger(controller: ControlCentreController, modifier: Modifie
     val shape = controlCentreCellShape()
     val knobShape = alphaButtonShape(CircleShape)
     val face = colorResource(InternalR.color.alpha_role_panel)
-    val ink = colorResource(InternalR.color.alpha_role_text)
+    val ink =
+        alphaQsInk(
+            colorResource(InternalR.color.alpha_role_text),
+            active = false,
+            part = AlphaQsPart.Bar,
+        )
     val accent = colorResource(InternalR.color.alpha_role_control)
-    val onAccent = colorResource(InternalR.color.alpha_role_on_control)
+    val onAccent =
+        alphaQsInk(
+            colorResource(InternalR.color.alpha_role_on_control),
+            active = true,
+            enabled = !blocked,
+            part = AlphaQsPart.Knob,
+        )
     BoxWithConstraints(
         modifier
             .graphicsLayer { alpha = if (blocked) .5f else 1f }
             .clip(shape)
             .background(alphaSurfaceColor(face))
-            .alphaStyleSurface(shape, face, ink),
+            .alphaStyleSurface(shape, face, ink, part = AlphaQsPart.Bar),
         contentAlignment = Alignment.CenterStart,
     ) {
         val slot = minOf(RingerKnobSize, maxHeight, (maxWidth - RingerPadding * 2) / modes.size)
@@ -747,7 +770,14 @@ private fun ControlRinger(controller: ControlCentreController, modifier: Modifie
                 .size(slot)
                 .clip(knobShape)
                 .background(alphaSurfaceColor(accent))
-                .alphaStyleSurface(knobShape, accent, onAccent, true, !blocked),
+                .alphaStyleSurface(
+                    knobShape,
+                    accent,
+                    onAccent,
+                    true,
+                    !blocked,
+                    part = AlphaQsPart.Knob,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

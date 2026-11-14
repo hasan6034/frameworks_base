@@ -166,8 +166,10 @@ import com.android.internal.R as InternalR
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.shared.model.asImageBitmap
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.byLayoutId
@@ -1417,7 +1419,12 @@ private fun ContentScope.CompactCardForeground(
                 .clickable(onClick = { viewModel.onClick(expandable) })
                 .semantics { contentDescription = viewModel.contentDescription }
                 .background(alphaSurfaceColor(face))
-                .alphaStyleSurface(alphaMediaShape(RoundedCornerShape(32.dp)), face, ink)
+                .alphaStyleSurface(
+                    alphaMediaShape(RoundedCornerShape(32.dp)),
+                    face,
+                    ink,
+                    part = AlphaQsPart.Media,
+                )
                 .padding(16.dp),
     ) {
         Icon(icon = viewModel.icon, tint = ink, modifier = Modifier.size(24.dp))
@@ -1506,6 +1513,7 @@ private fun CardBackground(
                         alphaMediaShape(RoundedCornerShape(32.dp)),
                         colorScheme.background,
                         LocalMediaInk.current,
+                        part = AlphaQsPart.Media,
                     )
             )
         }
@@ -2055,7 +2063,7 @@ private fun DeviceChip(
     val styled = alphaMediaEnabled()
     val filled = style.fillColor != Color.Transparent
     val outlineInk = if (styled) LocalMediaInk.current else style.contentColor
-    val contentColor = if (filled) style.contentColor else outlineInk
+    val contentColor = if (filled) alphaQsInk(style.contentColor, active = true) else outlineInk
     val face = if (filled) alphaSurfaceColor(style.fillColor) else style.fillColor
     val clickInteractionSource = remember { MutableInteractionSource() }
     val expandable = remember { Expandable() }
@@ -2090,6 +2098,7 @@ private fun DeviceChip(
                                     style.fillColor,
                                     style.contentColor,
                                     active = true,
+                                    part = AlphaQsPart.Button,
                                 )
                             else Modifier
                         )
@@ -2156,12 +2165,16 @@ private fun ContentScope.PlayPauseAction(
             )
         else buttonColor
     val ink =
-        if (styled)
-            colorResource(
-                if (enabled) InternalR.color.alpha_role_on_control
-                else InternalR.color.alpha_role_on_disabled_surface
-            )
-        else iconColor
+        alphaQsInk(
+            if (styled)
+                colorResource(
+                    if (enabled) InternalR.color.alpha_role_on_control
+                    else InternalR.color.alpha_role_on_disabled_surface
+                )
+            else iconColor,
+            active = true,
+            enabled = enabled,
+        )
     // The material is drawn outside M3's face; that face must not cover its lighting.
     val nativeFace = if (hasAlphaSurface()) Color.Transparent else alphaSurfaceColor(face)
     val buttonColors =
@@ -2207,7 +2220,14 @@ private fun ContentScope.PlayPauseAction(
             modifier =
                 Modifier.size(buttonSize)
                     .scale(scaleAnimatable.value)
-                    .alphaStyleSurface(shape, face, ink, active = true, enabled = enabled),
+                    .alphaStyleSurface(
+                        shape,
+                        face,
+                        ink,
+                        active = true,
+                        enabled = enabled,
+                        part = AlphaQsPart.Button,
+                    ),
         ) {
             when (viewModel.state) {
                 is MediaSessionState.Playing,

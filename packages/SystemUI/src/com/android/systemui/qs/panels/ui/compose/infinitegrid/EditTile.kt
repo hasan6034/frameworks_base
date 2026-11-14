@@ -166,7 +166,10 @@ import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
 import com.android.internal.R as InternalR
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.AlphaQsPart
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.hasAlphaSurface
@@ -292,7 +295,8 @@ fun DefaultEditTileGrid(
             ) {
                 // Inside the button, which pads itself out to the touch target.
                 Box(
-                    Modifier.fillMaxSize().alphaStyleSurface(shape, face, ink),
+                    Modifier.fillMaxSize()
+                        .alphaStyleSurface(shape, face, ink, part = AlphaQsPart.Button),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -594,8 +598,11 @@ private fun RemoveButton(
         if (styled) colorResource(InternalR.color.alpha_role_panel)
         else MaterialTheme.colorScheme.onSurface.copy(alpha = .1f)
     val activeInk =
-        if (styled) colorResource(InternalR.color.alpha_role_on_control)
-        else MaterialTheme.colorScheme.onPrimary
+        alphaQsInk(
+            if (styled) colorResource(InternalR.color.alpha_role_on_control)
+            else MaterialTheme.colorScheme.onPrimary,
+            active = true,
+        )
     val idleInk =
         (if (styled) colorResource(InternalR.color.alpha_role_text)
             else MaterialTheme.colorScheme.onSurface)
@@ -626,6 +633,7 @@ private fun RemoveButton(
                         contentColor,
                         active = enabled,
                         enabled = enabled || isAlphaAlloy(),
+                        part = AlphaQsPart.Button,
                     )
                 } else {
                     Modifier
@@ -1154,6 +1162,7 @@ private fun LazyGridItemScope.TileGridCell(
                             colors.label,
                             hasInnerTarget = !cell.isIcon && cell.tile.isDualTarget,
                             iconTile = cell.isIcon,
+                            splitAt = CommonTileDefaults.splitPosition(),
                         )
                 )
             }
@@ -1268,6 +1277,7 @@ private fun AvailableTileGridCell(
                     color = colors.icon,
                     animateToEnd = true,
                     modifier = Modifier.align(Alignment.Center).clearAndSetSemantics {},
+                    keyLit = colors.key,
                 )
             }
 
@@ -1352,7 +1362,7 @@ fun EditTile(
     progress: () -> Float,
     colors: TileColors = EditModeTileDefaults.editTileColors(),
 ) {
-    val defaultStartPadding = CommonTileDefaults.StartPadding
+    val defaultStartPadding = CommonTileDefaults.LargeTileStartPadding
     val iconSizeDiff = CommonTileDefaults.SmallTileIconSize - CommonTileDefaults.LargeTileIconSize
     val toggleTargetSize = ToggleTargetSize
     Row(
@@ -1401,13 +1411,17 @@ fun EditTile(
     ) {
         // Icon
         Box(Modifier.size(ToggleTargetSize)) {
-            if (tile.isDualTarget) IconWell(colors, progress)
+            // A QS package has no well: its key, where it has one, is under every icon.
+            if (tile.isDualTarget && LocalAlphaQsPackage.current == null) {
+                IconWell(colors, progress)
+            }
             SmallTileContent(
                 iconProvider = { tile.icon },
                 color = colors.icon,
                 animateToEnd = true,
                 size = { CommonTileDefaults.SmallTileIconSize - iconSizeDiff * progress() },
                 modifier = Modifier.align(Alignment.Center),
+                keyLit = colors.key,
             )
         }
 
@@ -1416,7 +1430,10 @@ fun EditTile(
             label = tile.label.text,
             secondaryLabel = tile.appName?.text,
             colors = colors,
-            modifier = Modifier.weight(1f).graphicsLayer { this.alpha = progress() },
+            modifier =
+                Modifier.weight(1f)
+                    .padding(start = CommonTileDefaults.LargeTileLabelPadding)
+                    .graphicsLayer { this.alpha = progress() },
         )
     }
 }

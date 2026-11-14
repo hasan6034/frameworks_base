@@ -17,11 +17,16 @@ import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.view.WindowManager
 import com.android.internal.R as InternalR
+import com.android.internal.graphics.ColorUtils
+import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.systemui.res.R
 
 /** Native volume owns the blur and its single veil; this adds only the reflective edge. */
-internal class AlphaGlassBackground(private val context: Context, source: GradientDrawable) :
-    GradientDrawable() {
+internal class AlphaGlassBackground(
+    private val context: Context,
+    source: GradientDrawable,
+    private val qs: AlphaQsFaces? = null,
+) : GradientDrawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val rim = context.resources.displayMetrics.density
@@ -51,7 +56,9 @@ internal class AlphaGlassBackground(private val context: Context, source: Gradie
         if (solid) {
             paint.shader = null
             paint.style = Paint.Style.FILL
-            paint.color = if (fill == accent || fill == primary) fill else panel
+            paint.color =
+                if (qs != null) ColorUtils.setAlphaComponent(fill, 255)
+                else if (fill == accent || fill == primary) fill else panel
             paint.alpha = alpha
             canvas.drawPath(path, paint)
         } else {

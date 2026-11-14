@@ -10,10 +10,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
@@ -22,12 +24,15 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 @Composable
 @ReadOnlyComposable
@@ -95,7 +100,8 @@ internal fun channelColors(
 /**
  * Channel's Split-Chamber & Orbital Conduit (Option B) inside the owner's shape:
  * - 135° contrast-bounded tonal surface with a 1.5dp perimeter contour rim and 1dp top glint.
- * - On 1x1 tiles and square toggle wells: a centered recessed Orbital Conduit Ring around the glyph.
+ * - On 1x1 tiles and square toggle wells: a centered recessed Orbital Conduit Ring around the
+ *   glyph, as round as the tile's corner carried in to it and never squarer than a control.
  * - On 2x1 connectivity tiles without a separate inner toggle box: a full-height leading
  *   Split-Chamber separated by a 1.5dp structural seam.
  */
@@ -110,6 +116,7 @@ fun Modifier.alphaChannelSurface(
 ): Modifier {
     if (!isAlphaChannel()) return this
     val edge = colorResource(InternalR.color.alpha_role_boundary)
+    val controlCorner = dimensionResource(InternalR.dimen.alpha_shape_control)
     val fill = face.copy(alpha = 1f)
     val colors =
         remember(fill, foreground, edge, active, enabled) {
@@ -136,6 +143,13 @@ fun Modifier.alphaChannelSurface(
                 size.width in (size.height * 1.65f)..(size.height * 3.4f)
         val chamberWidth = 60.dp.toPx().coerceAtMost(size.width * 0.38f)
         val orbitalRadius = size.minDimension * 0.30f
+        val tileCorner = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
+        val orbitalInset = size.minDimension / 2f - orbitalRadius
+        val orbitalCorner =
+            min(
+                max(controlCorner.toPx(), min(tileCorner, size.minDimension / 2f) - orbitalInset),
+                orbitalRadius,
+            )
         onDrawBehind {
             clipPath(outerPath) {
                 drawPath(
@@ -148,26 +162,31 @@ fun Modifier.alphaChannelSurface(
                 )
                 if (isSquareWell) {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    drawCircle(
+                    val shadow = (orbitalRadius - 1.25f * rim).coerceAtLeast(1f)
+                    val shadowCorner = max(orbitalCorner - (orbitalRadius - shadow), 0f)
+                    drawRoundRect(
                         color = colors.chamberFill,
-                        radius = orbitalRadius,
-                        center = center,
+                        topLeft = center - Offset(orbitalRadius, orbitalRadius),
+                        size = Size(2f * orbitalRadius, 2f * orbitalRadius),
+                        cornerRadius = CornerRadius(orbitalCorner),
                     )
-                    drawCircle(
+                    drawRoundRect(
                         color = Color(0x33000000),
-                        radius = (orbitalRadius - 1.25f * rim).coerceAtLeast(1f),
-                        center = center,
+                        topLeft = center - Offset(shadow, shadow),
+                        size = Size(2f * shadow, 2f * shadow),
+                        cornerRadius = CornerRadius(shadowCorner),
                         style = Stroke(2.5f * rim),
                     )
-                    drawCircle(
+                    drawRoundRect(
                         brush =
                             Brush.verticalGradient(
                                 colors = listOf(colors.conduitRimTop, colors.conduitRimBottom),
                                 startY = center.y - orbitalRadius,
                                 endY = center.y + orbitalRadius,
                             ),
-                        radius = orbitalRadius,
-                        center = center,
+                        topLeft = center - Offset(orbitalRadius, orbitalRadius),
+                        size = Size(2f * orbitalRadius, 2f * orbitalRadius),
+                        cornerRadius = CornerRadius(orbitalCorner),
                         style = Stroke(1.5f * rim),
                     )
                 } else if (isSplitChamber) {

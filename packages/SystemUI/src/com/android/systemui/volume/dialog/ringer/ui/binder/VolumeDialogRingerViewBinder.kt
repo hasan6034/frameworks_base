@@ -38,7 +38,10 @@ import androidx.dynamicanimation.animation.SpringForce
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.internal.R as internalR
+import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.common.ui.drawable.AlphaQsView
+import com.android.systemui.common.ui.drawable.alphaQsFaces
 import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
@@ -320,7 +323,8 @@ constructor(
                         }
                     }
                 }
-                volumeDialogBackgroundView.applyAlphaStyleBackground()
+                volumeDialogBackgroundView.applyAlphaStyleBackground(AlphaQsView.Body)
+                volumeDialogBackgroundView.applyQsBackgroundColor()
             }
             .launchInTraced("VDRVB#ringerViewModel", this)
     }
@@ -343,7 +347,17 @@ constructor(
                     else R.color.volume_dialog_view_background_blur_fallback
                 )
             )
+            applyQsBackgroundColor()
         }
+    }
+
+    /** Keep the native hierarchy and its animated corners; the package owns the neutral fill. */
+    private fun View.applyQsBackgroundColor() {
+        val faces = context.alphaQsFaces() ?: return
+        val surface =
+            if (background is LayerDrawable) (background as LayerDrawable).getDrawable(1)
+            else background
+        (surface as? GradientDrawable)?.setColor(faces.face(AlphaQsFaces.TILE, false, true))
     }
 
     private fun startEarlyWakeup() {
@@ -484,7 +498,14 @@ constructor(
             backgroundShape().cornerRadius =
                 resources.getDimensionPixelSize(internalR.dimen.alpha_shape_tile).toFloat()
         }
-        applyAlphaStyleBackground()
+        applyAlphaStyleBackground(AlphaQsView.Button)
+        if (!isAnimated && context.alphaQsFaces() != null) {
+            val colors =
+                if (isSelected) RingerButtonUiModel.getSelectedButton(context)
+                else RingerButtonUiModel.getUnselectedButton(context)
+            backgroundShape().setColor(colors.backgroundColor)
+            setColorFilter(colors.tintColor)
+        }
         setOnClickListener {
             viewModel.onRingerButtonClicked(buttonViewModel.ringerMode, isSelected)
         }
@@ -523,9 +544,9 @@ constructor(
     }
 
     /**
-     * Whether the button still has to change into [model]. AOSP tells by the corner, but only
-     * its own two states differ there: under a style or a shape both have the tile's corner, so
-     * the colour tells.
+     * Whether the button still has to change into [model]. AOSP tells by the corner, but only its
+     * own two states differ there: under a style or a shape both have the tile's corner, so the
+     * colour tells.
      */
     private fun ImageButton.differsFrom(model: RingerButtonUiModel): Boolean =
         backgroundShape().cornerRadius.toInt() != model.cornerRadius ||
@@ -587,7 +608,7 @@ constructor(
     }
 
     private fun View.updateBackground() {
-        applyAlphaStyleBackground()
+        applyAlphaStyleBackground(AlphaQsView.Body)
         if (viewModel.showBlur && background is GradientDrawable) {
             val surfaceEffect = background as GradientDrawable
 
@@ -604,6 +625,7 @@ constructor(
         } else {
             background = background.mutate()
         }
+        applyQsBackgroundColor()
     }
 
     companion object {

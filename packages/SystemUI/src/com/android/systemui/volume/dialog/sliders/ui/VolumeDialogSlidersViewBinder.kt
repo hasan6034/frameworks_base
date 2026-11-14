@@ -26,7 +26,10 @@ import androidx.annotation.LayoutRes
 import androidx.compose.ui.util.fastForEachIndexed
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
+import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.common.ui.drawable.AlphaQsView
+import com.android.systemui.common.ui.drawable.alphaQsFaces
 import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
 import com.android.systemui.res.R
 import com.android.systemui.util.children
@@ -84,7 +87,12 @@ constructor(
                 )
                 floatingSliderViewBinders.fastForEachIndexed { index, sliderComponent ->
                     val sliderContainer = floatingSlidersContainer.getChildAt(index)
-                    sliderContainer.applyAlphaStyleBackground()
+                    sliderContainer.applyAlphaStyleBackground(AlphaQsView.Body)
+                    (sliderContainer.background as? GradientDrawable)?.let { surface ->
+                        sliderContainer.context.alphaQsFaces()?.let { faces ->
+                            surface.setColor(faces.face(AlphaQsFaces.TILE, false, true))
+                        }
+                    }
                     if (viewModel.showBlur) {
                         sliderContainer.updateBackground()
                     }
@@ -132,13 +140,14 @@ constructor(
             }
         )
         (layers.getDrawable(1) as GradientDrawable).setColor(
-            context.getColor(
-                if (supported) {
-                    R.color.volume_dialog_view_background_blur
-                } else {
-                    R.color.volume_dialog_view_background_blur_fallback
-                }
-            )
+            context.alphaQsFaces()?.face(AlphaQsFaces.TILE, false, true)
+                ?: context.getColor(
+                    if (supported) {
+                        R.color.volume_dialog_view_background_blur
+                    } else {
+                        R.color.volume_dialog_view_background_blur_fallback
+                    }
+                )
         )
     }
 

@@ -63,6 +63,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.internal.R as InternalR
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
@@ -145,7 +146,7 @@ private fun NavigationArrow(
     ) {
         // Inside the button, which pads itself out to the touch target.
         Box(
-            Modifier.fillMaxSize().alphaStyleSurface(shape, face, ink),
+            Modifier.fillMaxSize().alphaStyleSurface(shape, face, ink, part = AlphaQsPart.Button),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

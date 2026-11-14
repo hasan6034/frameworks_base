@@ -92,8 +92,10 @@ import com.android.compose.theme.colorAttr
 import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.hasAlphaSurface
@@ -405,6 +407,7 @@ private fun IconButton(
     val colors = buttonColorsForModel(model)
     CircleExpandable(
         color = colors.background,
+        active = model is FooterActionsButtonViewModel.PowerActionViewModel,
         contentColor =
             if (colors.icon == Color.Unspecified) MaterialTheme.colorScheme.onSurface
             else colors.icon,
@@ -483,6 +486,7 @@ private fun NumberButton(
 @Composable
 private fun CircleExpandable(
     color: Color,
+    active: Boolean = false,
     modifier: Modifier = Modifier,
     contentColor: Color = contentColorFor(color),
     borderStroke: BorderStroke? = null,
@@ -516,7 +520,8 @@ private fun CircleExpandable(
                         shape,
                         color,
                         contentColor,
-                        active = color == MaterialTheme.colorScheme.primary,
+                        active = active,
+                        part = AlphaQsPart.Button,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
@@ -685,22 +690,32 @@ private fun numberButtonColors(): TextButtonColors {
 @Composable
 @ReadOnlyComposable
 private fun buttonColorsForModel(footerAction: FooterActionsButtonViewModel): ButtonColors {
-    return if (notificationShadeBlur()) {
-        when (footerAction) {
-            is FooterActionsButtonViewModel.PowerActionViewModel ->
-                FooterActionsDefaults.activeButtonColors()
-            is FooterActionsButtonViewModel.EditActionViewModel,
-            is FooterActionsButtonViewModel.SettingsActionViewModel ->
-                FooterActionsDefaults.inactiveButtonColors()
-            is FooterActionsButtonViewModel.UserSwitcherViewModel ->
-                FooterActionsDefaults.userSwitcherButtonColors()
+    val colors =
+        if (notificationShadeBlur()) {
+            when (footerAction) {
+                is FooterActionsButtonViewModel.PowerActionViewModel ->
+                    FooterActionsDefaults.activeButtonColors()
+                is FooterActionsButtonViewModel.EditActionViewModel,
+                is FooterActionsButtonViewModel.SettingsActionViewModel ->
+                    FooterActionsDefaults.inactiveButtonColors()
+                is FooterActionsButtonViewModel.UserSwitcherViewModel ->
+                    FooterActionsDefaults.userSwitcherButtonColors()
+            }
+        } else {
+            ButtonColors(
+                icon = footerAction.iconTintFallback?.let { Color(it) } ?: Color.Unspecified,
+                background = colorAttr(footerAction.backgroundColorFallback),
+            )
         }
-    } else {
-        ButtonColors(
-            icon = footerAction.iconTintFallback?.let { Color(it) } ?: Color.Unspecified,
-            background = colorAttr(footerAction.backgroundColorFallback),
+    return if (footerAction is FooterActionsButtonViewModel.UserSwitcherViewModel) colors
+    else
+        colors.copy(
+            icon =
+                alphaQsInk(
+                    colors.icon,
+                    footerAction is FooterActionsButtonViewModel.PowerActionViewModel,
+                )
         )
-    }
 }
 
 private data class ButtonColors(val icon: Color, val background: Color)

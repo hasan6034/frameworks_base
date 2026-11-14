@@ -353,7 +353,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
                                 mBackgroundBlurDrawable.setXfermode(null);
                                 mBackgroundBlurDrawable.setCallback(
                                         NotificationBackgroundView.this);
-                                mBackgroundBlurDrawable.setColor(mNormalColor);
+                                // A package tint can arrive before the deferred blur is attached.
+                                mBackgroundBlurDrawable.setColor(
+                                        mTintColor != 0 ? mTintColor : mNormalColor);
 
                                 updateBackgroundRadii();
                                 invalidate();

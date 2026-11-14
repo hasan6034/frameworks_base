@@ -24,7 +24,6 @@ import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.qs.QSHost
 import com.android.systemui.qs.QsEventLogger
 import com.android.systemui.qs.logging.QSLogger
-import com.android.systemui.qs.shared.QSSettingsPackageRepository
 import com.android.systemui.qs.tileimpl.QSTileImpl
 import com.android.systemui.qs.tiles.dialog.AlphaStylesDialog
 import com.android.systemui.qs.tiles.dialog.visibleAlphaStyle
@@ -48,7 +47,6 @@ constructor(
     private val userTracker: UserTracker,
     private val keyguardStateController: KeyguardStateController,
     private val picker: AlphaStylesDialog,
-    private val settingsPackageRepository: QSSettingsPackageRepository,
 ) :
     QSTileImpl<QSTile.State>(
         host,
@@ -127,14 +125,21 @@ constructor(
         super.handleDestroy()
     }
 
+    /** Alpha Visuals' Theme page, where the style's shape, palette and component choices live. */
     override fun getLongClickIntent() =
-        Intent(Settings.ACTION_DISPLAY_SETTINGS)
-            .setPackage(settingsPackageRepository.getSettingsPackageName())
+        Intent(ACTION_ALPHA_VISUALS)
+            .setPackage(ALPHA_VISUALS_PACKAGE)
+            .putExtra(SPA_DESTINATION, THEME_PAGE)
 
     override fun getTileLabel(): CharSequence =
         mContext.getString(R.string.quick_settings_alpha_styles_label)
 
     companion object {
         const val TILE_SPEC = "alpha_styles"
+        private const val ALPHA_VISUALS_PACKAGE = "com.alpha.visuals"
+        private const val ACTION_ALPHA_VISUALS = "com.alpha.visuals.action.VISUALS"
+        // SettingsLib SPA's start-page extra and the route of Alpha Visuals' ThemePageProvider.
+        private const val SPA_DESTINATION = "spaActivityDestination"
+        private const val THEME_PAGE = "Theme"
     }
 }

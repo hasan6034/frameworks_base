@@ -18,6 +18,8 @@ package com.android.systemui.volume.dialog.ringer.ui.viewmodel
 
 import android.content.Context
 import com.android.internal.R as internalR
+import com.android.internal.graphics.drawable.AlphaQsFaces
+import com.android.systemui.common.ui.drawable.alphaQsFaces
 import com.android.systemui.res.R
 
 /** Models the UI state of ringer button */
@@ -37,10 +39,14 @@ data class RingerButtonUiModel(
                 !context.resources.getBoolean(R.bool.alpha_style_applied)
 
         fun getUnselectedButton(context: Context): RingerButtonUiModel {
+            val qs = context.alphaQsFaces()
             return RingerButtonUiModel(
-                tintColor = context.getColor(internalR.color.materialColorOnSurface),
+                tintColor =
+                    qs?.ink(AlphaQsFaces.BUTTON, false, true)
+                        ?: context.getColor(internalR.color.materialColorOnSurface),
                 backgroundColor =
-                    context.getColor(internalR.color.materialColorSurfaceContainerHighest),
+                    qs?.face(AlphaQsFaces.BUTTON, false, true)
+                        ?: context.getColor(internalR.color.materialColorSurfaceContainerHighest),
                 cornerRadius =
                     context.resources.getDimensionPixelSize(
                         if (keepsAospCorners(context))
@@ -51,9 +57,14 @@ data class RingerButtonUiModel(
         }
 
         fun getSelectedButton(context: Context): RingerButtonUiModel {
+            val qs = context.alphaQsFaces()
             return RingerButtonUiModel(
-                tintColor = context.getColor(internalR.color.materialColorOnPrimary),
-                backgroundColor = context.getColor(internalR.color.materialColorPrimary),
+                tintColor =
+                    qs?.ink(AlphaQsFaces.KNOB, true, true)
+                        ?: context.getColor(internalR.color.materialColorOnPrimary),
+                backgroundColor =
+                    qs?.face(AlphaQsFaces.KNOB, true, true)
+                        ?: context.getColor(internalR.color.materialColorPrimary),
                 cornerRadius =
                     context.resources.getDimensionPixelSize(
                         if (keepsAospCorners(context))

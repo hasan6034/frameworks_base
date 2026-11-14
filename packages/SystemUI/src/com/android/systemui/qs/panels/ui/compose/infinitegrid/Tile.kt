@@ -23,6 +23,7 @@ import android.content.res.Resources
 import android.os.Trace
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
+import android.service.quicksettings.Tile.STATE_UNAVAILABLE
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -74,8 +75,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.trace
-import com.android.internal.graphics.ColorUtils
-import com.android.systemui.shade.ui.ShadeColors
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.bounceable
@@ -84,6 +83,7 @@ import com.android.compose.animation.scene.ContentScope
 import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.internal.R as InternalR
+import com.android.internal.graphics.ColorUtils
 import com.android.mechanics.compose.modifier.verticalFadeContentReveal
 import com.android.mechanics.compose.modifier.verticalTactileSurfaceReveal
 import com.android.mechanics.effects.VerticalTactileSurfaceRevealEffect
@@ -91,6 +91,9 @@ import com.android.systemui.Flags
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.AlphaQsPackage
+import com.android.systemui.common.ui.compose.AlphaQsPart
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.hasAlphaSurface
@@ -101,6 +104,7 @@ import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.layout.ControlCentreWideTileContent
+import com.android.systemui.qs.layout.controlCentreSplitPosition
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
@@ -122,6 +126,7 @@ import com.android.systemui.qs.tileimpl.QSTileImpl
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.compose.borderOnFocus
 import com.android.systemui.res.R
+import com.android.systemui.shade.ui.ShadeColors
 import kotlinx.coroutines.CoroutineScope
 import platform.test.motion.compose.values.MotionTestValueKey
 import platform.test.motion.compose.values.motionTestValues
@@ -188,9 +193,11 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
+        val pack = LocalAlphaQsPackage.current
         // Control centre's wide tile has no chip, so its face shows the state, as a small tile's.
-        val wholeFace = iconOnly || controlCentre
-        val colors = TileDefaults.getColorForState(uiState, wholeFace)
+        // A QS package draws no chip either.
+        val wholeFace = iconOnly || controlCentre || pack != null
+        val colors = TileDefaults.getColorForState(uiState, iconOnly, wholeFace)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -336,11 +343,12 @@ fun ContentScope.Tile(
                             colors.label,
                             active =
                                 uiState.visualState == STATE_ACTIVE && (wholeFace || !isDualTarget),
-                            // Alloy's bevel outlines a disabled tile, whose faded face can be the
-                            // panel's color.
-                            enabled = isClickable || isAlphaAlloy(),
+                            enabled = TileDefaults.surfaceEnabled(uiState),
                             hasInnerTarget = !iconOnly && isDualTarget && !controlCentre,
                             iconTile = iconOnly,
+                            splitAt =
+                                if (controlCentre) controlCentreSplitPosition()
+                                else CommonTileDefaults.splitPosition(),
                         ),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
@@ -348,6 +356,9 @@ fun ContentScope.Tile(
                         SmallTileContent(
                             iconProvider = iconProvider,
                             color = colors.icon,
+                            keyLit = colors.key,
+                            tileCorner =
+                                if (controlCentre) ActiveTileCornerRadius else Dp.Unspecified,
                             size = { compactIconSize ?: CommonTileDefaults.SmallTileIconSize },
                             modifier =
                                 Modifier.align(Alignment.Center).bounceScale {
@@ -416,7 +427,11 @@ private fun TileExpandable(
     modifier: Modifier = Modifier,
     content: @Composable (Expandable) -> Unit,
 ) {
-    val nativeColor: () -> Color = if (isAlphaGlass()) ({ Color.Transparent }) else color
+    // Glass and a QS package draw the whole face. A fill under them would show at its edge, and
+    // through a split package's gap.
+    val nativeColor: () -> Color =
+        if (isAlphaGlass() || LocalAlphaQsPackage.current != null) ({ Color.Transparent })
+        else color
     Expandable(
         expandable = expandable,
         controller = rememberExpandableController(color = nativeColor, shape = shape),
@@ -479,7 +494,7 @@ fun SmallStaticTile(
                 colors.background,
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
-                enabled = uiState.handlesMainClick || isAlphaAlloy(),
+                enabled = TileDefaults.surfaceEnabled(uiState),
                 iconTile = true,
             )
             .size(TileHeight)
@@ -489,6 +504,7 @@ fun SmallStaticTile(
             iconProvider = { getTileIcon(icon = iconProvider) },
             color = colors.icon,
             modifier = Modifier.align(Alignment.Center),
+            keyLit = colors.key,
         )
     }
 }
@@ -511,7 +527,8 @@ fun LargeStaticTile(
                 colors.background,
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
-                enabled = uiState.handlesMainClick || isAlphaAlloy(),
+                enabled = TileDefaults.surfaceEnabled(uiState),
+                splitAt = CommonTileDefaults.splitPosition(),
             )
             .height(TileHeight)
             .clickable(onClick = onClick)
@@ -590,6 +607,8 @@ data class TileColors(
     val label: Color,
     val secondaryLabel: Color,
     val icon: Color,
+    /** Whether the icon sits on a QS package's key, lit or not. Null for no key. */
+    val key: Boolean? = null,
 )
 
 @VisibleForTesting
@@ -648,13 +667,46 @@ private object TileDefaults {
     @Composable
     @ReadOnlyComposable
     fun inactiveTileColors(): TileColors =
-        TileColors(
-            background = neutralTileSurface(),
+        LocalAlphaQsPackage.current?.let { packageColors(it, STATE_INACTIVE) }
+            ?: TileColors(
+                background = neutralTileSurface(),
+                iconBackground = Color.Transparent,
+                label = MaterialTheme.colorScheme.onSurface,
+                secondaryLabel = MaterialTheme.colorScheme.onSurface,
+                icon = MaterialTheme.colorScheme.onSurface,
+            )
+
+    /** A QS package's faces and inks. The whole face shows the state, with no chip. */
+    private fun packageColors(pack: AlphaQsPackage, state: Int, wide: Boolean = false): TileColors {
+        val on = state == STATE_ACTIVE
+        val enabled = state != STATE_UNAVAILABLE
+        val part = if (wide) AlphaQsPart.WideTile else AlphaQsPart.Tile
+        val ink = pack.ink(part, on, enabled)
+        val keyed = pack.hasIconKey && enabled
+        return TileColors(
+            background = pack.face(part, on, enabled),
             iconBackground = Color.Transparent,
-            label = MaterialTheme.colorScheme.onSurface,
-            secondaryLabel = MaterialTheme.colorScheme.onSurface,
-            icon = MaterialTheme.colorScheme.onSurface,
+            label = ink,
+            secondaryLabel = ink,
+            icon =
+                when {
+                    keyed -> pack.ink(AlphaQsPart.Key, on)
+                    pack.hasSplitTile -> pack.ink(AlphaQsPart.Tile, on, enabled)
+                    else -> ink
+                },
+            key = on.takeIf { keyed },
         )
+    }
+
+    /**
+     * Whether the tile's surface is drawn enabled. Alloy's bevel outlines a disabled tile, whose
+     * faded face can be the panel's color. A QS package has an unavailable face of its own.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun surfaceEnabled(uiState: TileUiState): Boolean =
+        if (LocalAlphaQsPackage.current != null) uiState.visualState != STATE_UNAVAILABLE
+        else uiState.handlesMainClick || isAlphaAlloy()
 
     @Composable
     @ReadOnlyComposable
@@ -662,12 +714,13 @@ private object TileDefaults {
         val panel = ShadeColors.shadePanel(LocalContext.current, false, true)
         if (isAlphaGlass()) {
             // Disabled Monet roles are translucent inks, not opaque surface colors.
-            val face = Color(
-                ColorUtils.compositeColors(
-                    colorResource(InternalR.color.alpha_role_disabled_surface).toArgb(),
-                    panel,
+            val face =
+                Color(
+                    ColorUtils.compositeColors(
+                        colorResource(InternalR.color.alpha_role_disabled_surface).toArgb(),
+                        panel,
+                    )
                 )
-            )
             val ink = colorResource(InternalR.color.alpha_role_on_disabled_surface)
             return TileColors(face, face, ink, ink, ink)
         }
@@ -696,10 +749,17 @@ private object TileDefaults {
 
     @Composable
     @ReadOnlyComposable
-    fun getColorForState(uiState: TileUiState, iconOnly: Boolean): TileColors {
+    fun getColorForState(
+        uiState: TileUiState,
+        iconOnly: Boolean,
+        wholeFace: Boolean = iconOnly,
+    ): TileColors {
+        LocalAlphaQsPackage.current?.let {
+            return packageColors(it, uiState.visualState, wide = !iconOnly)
+        }
         return when (uiState.visualState) {
             STATE_ACTIVE -> {
-                if (uiState.handlesToggleClick && !iconOnly) {
+                if (uiState.handlesToggleClick && !wholeFace) {
                     activeDualTargetTileColors()
                 } else {
                     activeTileColors()
@@ -707,7 +767,7 @@ private object TileDefaults {
             }
 
             STATE_INACTIVE -> {
-                if (uiState.handlesToggleClick && !iconOnly) {
+                if (uiState.handlesToggleClick && !wholeFace) {
                     inactiveDualTargetTileColors()
                 } else {
                     inactiveTileColors()

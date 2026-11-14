@@ -29,6 +29,7 @@ import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
 import com.android.systemui.brightness.ui.compose.BrightnessSliderDimensions
 import com.android.systemui.brightness.ui.compose.ContainerColors
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
+import com.android.systemui.common.ui.compose.AlphaQsScope
 import com.android.systemui.lifecycle.rememberViewModel
 
 object ComposeDialogComposableProvider {
@@ -36,7 +37,7 @@ object ComposeDialogComposableProvider {
     fun setComposableBrightness(composeView: ComposeView, content: ComposableProvider) {
         composeView.apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { PlatformTheme { content.ProvideComposableContent() } }
+            setContent { PlatformTheme { AlphaQsScope { content.ProvideComposableContent() } } }
         }
     }
 }

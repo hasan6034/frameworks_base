@@ -44,13 +44,27 @@ fun isAlphaGlass(): Boolean =
 @Composable
 @ReadOnlyComposable
 fun hasAlphaSurface(): Boolean =
-    isAlphaAlloy() || isAlphaTerrace() || isAlphaChannel() || isAlphaAtmos() || isAlphaFilament() || isAlphaDashboard() || isAlphaGlass()
+    isAlphaAlloy() ||
+        isAlphaTerrace() ||
+        isAlphaChannel() ||
+        isAlphaAtmos() ||
+        isAlphaFilament() ||
+        isAlphaDashboard() ||
+        isAlphaGlass()
 
-/** The material owns the face; a native fill below it would apply a second coat. */
+/**
+ * The material owns the face; a native fill below it would apply a second coat. A QS package draws
+ * its whole face too, and a fill of another color would show at its edge.
+ */
 @Composable
 @ReadOnlyComposable
-fun alphaSurfaceColor(native: Color): Color = if (isAlphaGlass()) Color.Transparent else native
+fun alphaSurfaceColor(native: Color): Color =
+    if (isAlphaGlass() || LocalAlphaQsPackage.current != null) Color.Transparent else native
 
+/**
+ * The style's surface inside [shape]. In QS, under a QS package, the package's face for [part]
+ * replaces it, and [face] and [foreground] are not used.
+ */
 @Composable
 fun Modifier.alphaStyleSurface(
     shape: Shape,
@@ -60,7 +74,13 @@ fun Modifier.alphaStyleSurface(
     enabled: Boolean = true,
     hasInnerTarget: Boolean = false,
     iconTile: Boolean = false,
+    part: AlphaQsPart = AlphaQsPart.Tile,
+    splitAt: (DrawScope.() -> Float)? = null,
 ): Modifier {
+    LocalAlphaQsPackage.current?.let {
+        val facePart = if (part == AlphaQsPart.Tile && !iconTile) AlphaQsPart.WideTile else part
+        return alphaQsFace(it, shape, facePart, active, enabled, splitAt)
+    }
     val glass = alphaGlassMaterial()
     if (glass == null) {
         return when {

@@ -18,9 +18,11 @@ package com.android.systemui.brightness.ui.compose
 
 import com.android.systemui.shade.ui.ShadeColors
 import com.android.systemui.common.ui.compose.AlphaContainedThumb
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.ControlBarIcon
 import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import android.content.ContentResolver
 import android.content.Context
 import android.database.ContentObserver
@@ -543,11 +545,14 @@ private fun drawAutoBrightnessButton(
         }
     )
     val iconTint by animateColorAsState(
-        targetValue = if (autoMode) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
+        targetValue = alphaQsInk(
+            if (autoMode) {
+                MaterialTheme.colorScheme.onPrimary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            autoMode,
+        )
     )
     val painterRes = if (autoMode) {
         R.drawable.ic_qs_brightness_auto_on
@@ -563,7 +568,13 @@ private fun drawAutoBrightnessButton(
             .size(52.dp)
             .clip(buttonShape)
             .background(alphaSurfaceColor(backgroundColor))
-            .alphaStyleSurface(buttonShape, backgroundColor, iconTint, active = autoMode)
+            .alphaStyleSurface(
+                buttonShape,
+                backgroundColor,
+                iconTint,
+                active = autoMode,
+                part = AlphaQsPart.Button,
+            )
     ) {
         Icon(
             painter = painterResource(painterRes),

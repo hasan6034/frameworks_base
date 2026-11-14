@@ -23,7 +23,10 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
+import com.android.systemui.common.ui.compose.AlphaQsPart
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
 import com.android.systemui.common.ui.compose.alphaGlassMaterial
+import com.android.systemui.common.ui.compose.alphaQsFace
 import com.android.systemui.common.ui.compose.insetOutlinePath
 import com.android.systemui.common.ui.compose.isAlphaAlloy
 import com.android.systemui.common.ui.compose.isAlphaAtmos
@@ -62,6 +65,9 @@ internal fun alphaMediaShape(native: Shape, control: Boolean = false): Shape =
 internal fun Modifier.alphaMediaRim(): Modifier {
     if (!alphaMediaEnabled()) return this
     val shape = alphaMediaShape(RoundedCornerShape(32.dp))
+    LocalAlphaQsPackage.current?.let {
+        return alphaQsFace(it, shape, AlphaQsPart.Rim, on = false, enabled = true)
+    }
     val alloy = isAlphaAlloy()
     val terrace = isAlphaTerrace()
     val channel = isAlphaChannel()

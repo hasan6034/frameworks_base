@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
@@ -91,8 +92,9 @@ private val ChamberSize = 42.dp
 
 /**
  * Dashboard's Cockpit Modules (Option B) inside the owner's shape: top and bottom bevels and a
- * 1.5dp micro-rim. A 1x1 tile ([iconTile]) also gets a chamber around its glyph, cornered by the
- * shape layer's control radius. Wider tiles, their toggle wells and controls stay one card.
+ * 1.5dp micro-rim. A 1x1 tile ([iconTile]) also gets a chamber around its glyph, as round as the
+ * tile's corner carried in to it and never squarer than a control. Wider tiles, their toggle wells
+ * and controls stay one card.
  */
 @Composable
 fun Modifier.alphaDashboardSurface(
@@ -127,7 +129,13 @@ fun Modifier.alphaDashboardSurface(
         val rim = 1.dp.toPx()
         // A small tile keeps a margin of its own face around the chamber.
         val chamberSize = min(ChamberSize.toPx(), size.minDimension * 0.66f)
-        val chamberRadius = min(chamberCorner.toPx(), chamberSize / 2f)
+        val tileCorner = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
+        val chamberInset = (size.minDimension - chamberSize) / 2f
+        val chamberRadius =
+            min(
+                max(chamberCorner.toPx(), min(tileCorner, size.minDimension / 2f) - chamberInset),
+                chamberSize / 2f,
+            )
         val chamberRect =
             Rect(
                 (size.width - chamberSize) / 2f,

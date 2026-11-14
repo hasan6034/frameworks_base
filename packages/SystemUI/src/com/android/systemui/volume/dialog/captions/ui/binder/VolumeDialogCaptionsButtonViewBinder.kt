@@ -21,7 +21,12 @@ import android.os.Handler
 import android.view.View
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
+import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.systemui.Flags
+import com.android.systemui.common.ui.drawable.AlphaQsView
+import com.android.systemui.common.ui.drawable.alphaQsFaces
+import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
+import com.android.systemui.common.ui.drawable.setQsFill
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.res.R
 import com.android.systemui.volume.CaptionsToggleImageButton
@@ -50,6 +55,13 @@ constructor(
         }
 
         val captionsButton = view.requireViewById<CaptionsToggleImageButton>(R.id.odi_captions_icon)
+        val qs = captionsButton.context.alphaQsFaces()
+        if (qs != null) {
+            captionsButton.applyAlphaStyleBackground(AlphaQsView.Button)
+            val transition = captionsButton.background as TransitionDrawable
+            transition.getDrawable(0).setQsFill(qs.face(AlphaQsFaces.BUTTON, false, true))
+            transition.getDrawable(1).setQsFill(qs.face(AlphaQsFaces.BUTTON, true, true))
+        }
 
         launchTraced("VDCBVB#addTouchableBounds") {
             dialogViewModel.addTouchableBounds(captionsButton)
@@ -79,13 +91,14 @@ constructor(
                     )
 
                     setColorFilter(
-                        captionsButton.context.getColor(
-                            if (isEnabled) {
-                                com.android.internal.R.color.materialColorOnPrimary
-                            } else {
-                                com.android.internal.R.color.materialColorOnSurface
-                            }
-                        )
+                        qs?.ink(AlphaQsFaces.BUTTON, isEnabled, true)
+                            ?: captionsButton.context.getColor(
+                                if (isEnabled) {
+                                    com.android.internal.R.color.materialColorOnPrimary
+                                } else {
+                                    com.android.internal.R.color.materialColorOnSurface
+                                }
+                            )
                     )
 
                     val transition = background as TransitionDrawable

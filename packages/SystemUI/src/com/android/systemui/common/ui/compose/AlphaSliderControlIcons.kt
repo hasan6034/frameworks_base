@@ -112,11 +112,13 @@ internal fun ControlBarIcon(
     Layout(content = { icon(Modifier, ink) }, modifier = modifier) { measurables, constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
+        // The editor's size sliders and a stream without an icon yet compose no icon.
+        val measurable = measurables.firstOrNull() ?: return@Layout layout(width, height) {}
         val length = if (vertical) height else width
         val bars =
             AlphaSliderLayout.bars(length.toDp().value, thickness.value, corner.value, fraction())
         val side = bars.icon.dp.roundToPx()
-        val placeable = measurables.first().measure(Constraints.fixed(side, side))
+        val placeable = measurable.measure(Constraints.fixed(side, side))
         layout(width, height) {
             // The track's start is at the bottom when vertical, and at the right in RTL.
             val centre = bars.centre().dp.toPx()

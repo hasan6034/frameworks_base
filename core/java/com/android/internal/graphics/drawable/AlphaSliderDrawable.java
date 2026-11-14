@@ -114,6 +114,7 @@ public final class AlphaSliderDrawable extends Drawable {
         mFace.page = r.getColor(R.color.alpha_role_page, theme);
         mFace.inset = r.getColor(R.color.alpha_role_inset, theme);
         mFace.active = r.getColor(R.color.alpha_role_active, theme);
+        mFace.onActive = r.getColor(R.color.alpha_role_on_active, theme);
         mFace.track = r.getColor(R.color.alpha_role_track, theme);
         mFace.boundary = r.getColor(R.color.alpha_role_boundary, theme);
         mFace.sub = r.getColor(R.color.alpha_role_sub, theme);

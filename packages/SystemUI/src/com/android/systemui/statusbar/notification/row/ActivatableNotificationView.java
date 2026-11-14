@@ -42,6 +42,8 @@ import android.view.animation.Interpolator;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.app.animation.Interpolators;
+import com.android.internal.graphics.ColorUtils;
+import com.android.internal.graphics.drawable.AlphaQsFaces;
 import com.android.internal.jank.InteractionJankMonitor;
 import com.android.internal.jank.InteractionJankMonitor.Configuration;
 import com.android.systemui.Flags;
@@ -108,6 +110,8 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     private float mAppearAnimationTranslation;
     protected int mNormalColor;
     protected int mOpaqueColor;
+    private boolean mHasQsBackground;
+    private boolean mHasOpaqueQsBackground;
     private boolean mIsBelowSpeedBump;
     private long mLastActionUpTime;
 
@@ -159,6 +163,19 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
         } else {
             mNormalColor = mContext.getColor(
                     com.android.internal.R.color.materialColorSurfaceContainerHigh);
+        }
+        AlphaQsFaces qs = AlphaQsFaces.create(getResources(), mContext.getTheme());
+        mHasQsBackground = qs != null;
+        mHasOpaqueQsBackground = qs != null && (!qs.isGlass()
+                || !getResources().getBoolean(R.bool.alpha_dashboard_glass));
+        if (qs != null) {
+            if (qs.isGlass()) {
+                qs.setGlass(getResources().getFloat(R.dimen.alpha_glass_coat),
+                        mHasOpaqueQsBackground, 0f, 0f);
+            }
+            mNormalColor = qs.face(AlphaQsFaces.TILE, false, true);
+            mOpaqueColor = ColorUtils.setAlphaComponent(mNormalColor, 255);
+            if (!notificationRowTransparency()) mNormalColor = mOpaqueColor;
         }
         mTintedRippleColor = mContext.getColor(
                 R.color.notification_ripple_tinted_color);
@@ -346,7 +363,8 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     protected void setBackgroundTintColor(int color) {
         if (color != mCurrentBackgroundTint) {
             mCurrentBackgroundTint = color;
-            if (notificationBackgroundTintOptimization() && color == mNormalColor) {
+            if (notificationBackgroundTintOptimization() && !mHasQsBackground
+                    && color == mNormalColor) {
                 // We don't need to tint a normal notification
                 color = 0;
             }
@@ -375,7 +393,7 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     protected boolean usesTransparentBackground() {
-        return mIsBlurSupported && notificationRowTransparency()
+        return !mHasOpaqueQsBackground && mIsBlurSupported && notificationRowTransparency()
                 && (!mOnKeyguard || lockscreenBlurForNotifications());
     }
 

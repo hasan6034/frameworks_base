@@ -22,6 +22,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +71,16 @@ private val WideTileLabelRoom = 78.dp
 internal fun controlCentreWideSpacing(width: Dp, scale: Float): Float {
     val room = width - 24.dp * scale - 1.dp - WideTileLabelRoom
     return (room / (WideTileSpacing * scale)).coerceIn(.5f, 1f)
+}
+
+/** The split follows the existing icon box, including its narrow-screen spacing. */
+@Composable
+internal fun controlCentreSplitPosition(): DrawScope.() -> Float {
+    val scale = controlCentreTileScale()
+    return {
+        val spacing = scale * controlCentreWideSpacing(size.width.toDp(), scale)
+        (24.dp * scale + 36.dp * spacing).toPx()
+    }
 }
 
 /**
@@ -139,9 +150,12 @@ fun ControlCentreWideTileContent(
                     iconProvider = iconProvider,
                     color = colors.icon,
                     size = { 24.dp * scale },
+                    keyLit = colors.key,
+                    tileCorner = CommonTileDefaults.ActiveTileCornerRadius,
                 )
             }
-            if (toggleClick != null && !channel) {
+            // A key under the icon parts it from the labels by itself.
+            if (toggleClick != null && !channel && colors.key == null) {
                 Box(
                     Modifier.width(1.dp)
                         .height(16.dp * scale)

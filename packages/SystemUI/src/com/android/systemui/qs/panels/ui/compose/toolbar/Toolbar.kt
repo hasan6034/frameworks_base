@@ -65,8 +65,10 @@ import androidx.core.graphics.drawable.toBitmap
 import com.android.compose.animation.Expandable
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.hasAlphaSurface
@@ -229,13 +231,15 @@ private fun IconButton(
                         buttonShape,
                         protectionColor,
                         MaterialTheme.colorScheme.onSurface,
+                        part = AlphaQsPart.Button,
                     ),
             contentAlignment = Alignment.Center,
         ) {
             ToolbarIcon(
                 icon = model.icon,
                 modifier = Modifier.size(IconButtonDimensions.IconSize),
-                tint = iconColor,
+                tint =
+                    if (iconColor == Color.Unspecified) iconColor else alphaQsInk(iconColor, false),
             )
         }
     }
@@ -270,8 +274,11 @@ private fun PowerMenuToggleButton(
     val materialFace =
         if (viewModel.isSelected) bgColor else LocalAndroidColorScheme.current.surfaceEffect1
     val materialInk =
-        if (viewModel.isSelected) MaterialTheme.colorScheme.onPrimary
-        else MaterialTheme.colorScheme.onSurface
+        alphaQsInk(
+            if (viewModel.isSelected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurface,
+            viewModel.isSelected,
+        )
     val stateDescription = stringResource(viewModel.stateDescriptionRes)
 
     Row(
@@ -282,7 +289,13 @@ private fun PowerMenuToggleButton(
                 .focusable()
                 .clickable(role = Role.Button, onClick = viewModel.onClick)
                 .background(alphaSurfaceColor(bgColor))
-                .alphaStyleSurface(shape, materialFace, materialInk, active = viewModel.isSelected)
+                .alphaStyleSurface(
+                    shape,
+                    materialFace,
+                    materialInk,
+                    active = viewModel.isSelected,
+                    part = AlphaQsPart.Button,
+                )
                 .padding(
                     start = PowerMenuToggleButtonConstants.PaddingStart,
                     end = PowerMenuToggleButtonConstants.PaddingEnd,
@@ -296,12 +309,7 @@ private fun PowerMenuToggleButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PowerMenuToggleButtonConstants.IconSpacing),
     ) {
-        val fgColor =
-            if (viewModel.isSelected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
+        val fgColor = materialInk
 
         Icon(icon = viewModel.icon, tint = fgColor)
 

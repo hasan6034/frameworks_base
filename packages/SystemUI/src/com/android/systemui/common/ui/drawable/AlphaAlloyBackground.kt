@@ -21,8 +21,20 @@ import com.android.internal.R as InternalR
 import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
 
-/** Keep the native drawable hierarchy and GradientDrawable's animated colour/corner API. */
-fun View.applyAlphaStyleBackground() {
+/**
+ * What a View of the compact volume panel is to the QS package. A package draws its buttons; the
+ * panel's body and the backgrounds around the buttons keep a plain fill of its neutral.
+ */
+enum class AlphaQsView {
+    Body,
+    Button,
+}
+
+/**
+ * Keep the native drawable hierarchy and GradientDrawable's animated colour/corner API. [qs] is
+ * set for the compact volume panel, which follows the QS package.
+ */
+fun View.applyAlphaStyleBackground(qs: AlphaQsView? = null) {
     if (
         !resources.getBoolean(R.bool.alpha_style_applied) ||
             !resources.getBoolean(R.bool.alpha_slider_bevel) &&
@@ -34,10 +46,10 @@ fun View.applyAlphaStyleBackground() {
                 !resources.getBoolean(R.bool.alpha_dashboard_glass)
     )
         return
-    background = background?.mutate()?.withAlphaMaterial(context)
+    background = background?.mutate()?.withAlphaMaterial(context, qs)
 }
 
-private fun Drawable.withAlphaMaterial(context: Context): Drawable =
+private fun Drawable.withAlphaMaterial(context: Context, qs: AlphaQsView?): Drawable =
     when (this) {
         is AlphaAlloyBackground,
         is AlphaTerraceBackground,
@@ -45,12 +57,21 @@ private fun Drawable.withAlphaMaterial(context: Context): Drawable =
         is AlphaAtmosBackground,
         is AlphaFilamentBackground,
         is AlphaDashboardBackground,
-        is AlphaGlassBackground -> this
+        is AlphaGlassBackground,
+        is AlphaQsBackground -> this
         is GradientDrawable ->
             if (shape == GradientDrawable.RECTANGLE && color != null) {
+                val faces = if (qs != null) context.alphaQsFaces() else null
                 when {
+                    qs == AlphaQsView.Button && faces?.hasViewMaterial() == true ->
+                        AlphaQsBackground(faces, this)
+                    qs == AlphaQsView.Body && faces?.isFlat == true -> this
                     context.resources.getBoolean(R.bool.alpha_dashboard_glass) ->
-                        AlphaGlassBackground(context, this)
+                        AlphaGlassBackground(
+                            context,
+                            this,
+                            if (qs != null) context.alphaQsFaces() else null,
+                        )
                     context.resources.getBoolean(R.bool.alpha_style_terrace) ->
                         AlphaTerraceBackground(context, this)
                     context.resources.getBoolean(R.bool.alpha_style_channel) ->
@@ -64,12 +85,12 @@ private fun Drawable.withAlphaMaterial(context: Context): Drawable =
                     else -> AlphaAlloyBackground(context, this)
                 }
             } else this
-        is InsetDrawable -> apply { drawable = drawable?.withAlphaMaterial(context) }
+        is InsetDrawable -> apply { drawable = drawable?.withAlphaMaterial(context, qs) }
         is LayerDrawable ->
             apply {
                 for (index in 0 until numberOfLayers) {
                     if (getId(index) != android.R.id.mask) {
-                        setDrawable(index, getDrawable(index).withAlphaMaterial(context))
+                        setDrawable(index, getDrawable(index).withAlphaMaterial(context, qs))
                     }
                 }
             }

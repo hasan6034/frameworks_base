@@ -94,7 +94,9 @@ import com.android.compose.PlatformTextButton
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.dialog.AlertDialogContent
 import com.android.internal.R as InternalR
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
@@ -788,12 +790,19 @@ private fun EditorTile(tile: EditTileViewModel, span: QsSpan, modifier: Modifier
                 colors.background,
                 colors.label,
                 iconTile = span.columns == 1,
+                splitAt = controlCentreSplitPosition(),
             ),
         contentAlignment = Alignment.Center,
     ) {
         if (span.columns == 1) {
             val iconSize = controlCentreIconSize(minOf(maxWidth, maxHeight))
-            SmallTileContent(iconProvider = { tile.icon }, color = colors.icon, size = { iconSize })
+            SmallTileContent(
+                iconProvider = { tile.icon },
+                color = colors.icon,
+                size = { iconSize },
+                keyLit = colors.key,
+                tileCorner = CommonTileDefaults.ActiveTileCornerRadius,
+            )
         } else {
             ControlCentreWideTileContent(
                 label = tile.label.text,
@@ -821,15 +830,19 @@ internal fun EditorButton(
             if (active) InternalR.color.alpha_role_control else InternalR.color.alpha_role_panel
         )
     val ink =
-        colorResource(
-            if (active) InternalR.color.alpha_role_on_control else InternalR.color.alpha_role_text
+        alphaQsInk(
+            colorResource(
+                if (active) InternalR.color.alpha_role_on_control
+                else InternalR.color.alpha_role_text
+            ),
+            active,
         )
     Box(
         modifier
             .minimumInteractiveComponentSize()
             .clip(shape)
             .background(alphaSurfaceColor(face))
-            .alphaStyleSurface(shape, face, ink, active)
+            .alphaStyleSurface(shape, face, ink, active, part = AlphaQsPart.Button)
             .semantics { if (role == Role.Tab || role == Role.RadioButton) selected = active }
             .clickable(role = role, onClick = onClick)
             .heightIn(min = 40.dp)

@@ -20,7 +20,11 @@ import android.view.View
 import android.widget.ImageButton
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
+import com.android.internal.graphics.drawable.AlphaQsFaces
+import com.android.systemui.common.ui.drawable.AlphaQsView
+import com.android.systemui.common.ui.drawable.alphaQsFaces
 import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
+import com.android.systemui.common.ui.drawable.setQsFill
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.settings.ui.viewmodel.VolumeDialogSettingsButtonViewModel
@@ -40,7 +44,11 @@ constructor(
 
     override fun CoroutineScope.bind(view: View) {
         val button = view.requireViewById<ImageButton>(R.id.volume_dialog_settings)
-        button.applyAlphaStyleBackground()
+        button.applyAlphaStyleBackground(AlphaQsView.Button)
+        button.context.alphaQsFaces()?.let { faces ->
+            button.background?.setQsFill(faces.face(AlphaQsFaces.BUTTON, false, true))
+            button.setColorFilter(faces.ink(AlphaQsFaces.BUTTON, false, true))
+        }
         launchTraced("VDSBVB#addTouchableBounds") { dialogViewModel.addTouchableBounds(button) }
         viewModel.isVisible
             .onEach { isVisible -> button.visibility = if (isVisible) View.VISIBLE else View.GONE }

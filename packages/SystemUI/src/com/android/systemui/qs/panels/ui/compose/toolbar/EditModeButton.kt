@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.theme.LocalAndroidColorScheme
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.icons.Edit
@@ -169,6 +170,7 @@ fun EditModeButton(
                                 buttonShape,
                                 LocalAndroidColorScheme.current.surfaceEffect1,
                                 MaterialTheme.colorScheme.onSurface,
+                                part = AlphaQsPart.Button,
                             ),
                     contentAlignment = androidx.compose.ui.Alignment.Center,
                 ) {

@@ -13,7 +13,7 @@ import com.android.internal.graphics.ColorUtils;
 
 /** Selected slider faces; coordinates are dp along the value axis. */
 final class AlphaSliderDesigns {
-    int mark, control, onControl, panel, page, inset, active, track, boundary, sub;
+    int mark, control, onControl, panel, page, inset, active, onActive, track, boundary, sub;
     int disabledTrack, disabledControl;
     float coat = 1f;
     boolean thumbIcon;
@@ -100,7 +100,8 @@ final class AlphaSliderDesigns {
         int neutral = enabled ? track : disabledTrack;
         int wash = enabled ? active : disabledTrack;
         int fill = enabled ? (qs ? control : mark) : disabledTrack;
-        int glass = mix(page, inset, d / 10 == 7 ? .56f : .55f);
+        int glass = d / 10 == 7 ? AlphaQsDesigns.glassNeutral(page, inset)
+                : mix(page, inset, .55f);
         if (gap(d) > 0f) {
             float cut = thumb / 2f + gap(d);
             // Channel's split carries its leading band at Settings size only; in QS it is flat.
@@ -177,6 +178,10 @@ final class AlphaSliderDesigns {
                 }
                 break;
             case 42:
+                if (qs) {
+                    ribbon(c, w, h, lit, r, enabled);
+                    break;
+                }
                 continuous(c, w, h, lit, r, neutral, wash, 0, 0, 0f);
                 break;
             case 51:
@@ -197,9 +202,10 @@ final class AlphaSliderDesigns {
                 break;
             case 52:
                 if (qs) {
-                    // Wireframe: the lit part is a wash in its own contour, the rest an outline.
-                    int tint = ColorUtils.setAlphaComponent(ink, 51);
-                    continuous(c, w, h, lit, r, 0, tint, edge, 0, 1.2f);
+                    // Match the tile's neutral and wash regardless of the surface below the track.
+                    int body = enabled ? AlphaQsDesigns.inactiveColor(d, page, inset) : disabledTrack;
+                    int tint = enabled ? AlphaQsDesigns.wireframeWash(page, mark) : disabledTrack;
+                    continuous(c, w, h, lit, r, body, tint, edge, 0, 1.2f);
                     litPart(c, 0f, 0f, w, h, r, lit, 0, ink, 1.8f);
                     break;
                 }
@@ -340,6 +346,12 @@ final class AlphaSliderDesigns {
                 if (!qs) fill(c, cx - 1f, cy - 6f, cx + 1f, cy + 6f, 1f, active);
                 break;
             case 42:
+                if (qs) {
+                    // The accent, held apart from the lit part by its ink.
+                    fill(c, 0f, 0f, w, h, r, control);
+                    stroke(c, 0f, 0f, w, h, r, onControl, 1.5f);
+                    break;
+                }
                 fill(c, 0f, 0f, w, h, r, mark);
                 break;
             case 51:
@@ -473,6 +485,31 @@ final class AlphaSliderDesigns {
         if (edge != 0) stroke(c, 0f, 0f, w, h, r, edge, stroke);
         c.restoreToCount(half);
         c.restoreToCount(save);
+    }
+
+    /**
+     * Ribbon bar in QS: its tiles' faces, off along the track and on in the lit part, both cut by
+     * the tiles' diagonal. The edge keeps the track apart from a body of the same neutral.
+     */
+    private void ribbon(Canvas c, float w, float h, float lit, float r, boolean enabled) {
+        Path facet = AlphaQsDesigns.facetPath(w, h, .64f);
+        int save = c.save();
+        clip(c, 0f, 0f, w, h, r);
+        fill(c, 0f, 0f, w, h, r, enabled ? panel : disabledTrack);
+        if (enabled) {
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(inset);
+            c.drawPath(facet, paint);
+            Path litPart = litPath(0f, 0f, w, h, r, lit);
+            if (!litPart.isEmpty()) {
+                c.clipPath(litPart);
+                fill(c, 0f, 0f, w, h, r, active);
+                paint.setColor(AlphaQsDesigns.readableBlend(active, control, .28f, onActive, page));
+                c.drawPath(facet, paint);
+            }
+        }
+        c.restoreToCount(save);
+        stroke(c, 0f, 0f, w, h, r, enabled ? boundary : disabledControl, 1f);
     }
 
     /** A lit bar inside the track's edge. */
