@@ -74,11 +74,10 @@ internal fun terraceColors(
             innerRimBottom = Color(ColorUtils.blendARGB(face, 0xFF000000.toInt(), 0.22f)),
         )
     }
-    val island = satin(face, foreground, 0.12f)
     return TerraceSurfaceColors(
         outerFill = Color(ColorUtils.blendARGB(face, 0xFF000000.toInt(), 0.16f)),
         outerRim = Color(ColorUtils.blendARGB(face, edge, 0.46f)),
-        innerTop = island?.first ?: Color(face),
+        innerTop = Color(face),
         innerBottom = Color(face),
         innerRimTop = Color(ColorUtils.blendARGB(face, 0xFFFFFFFF.toInt(), 0.20f)),
         innerRimBottom = Color(ColorUtils.blendARGB(face, edge, 0.36f)),

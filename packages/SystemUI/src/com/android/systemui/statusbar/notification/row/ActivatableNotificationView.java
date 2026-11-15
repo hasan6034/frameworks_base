@@ -361,6 +361,7 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     protected void setBackgroundTintColor(int color) {
+        mBackgroundNormal.setOwnColor(color == mNormalColor || color == mOpaqueColor);
         if (color != mCurrentBackgroundTint) {
             mCurrentBackgroundTint = color;
             if (notificationBackgroundTintOptimization() && !mHasQsBackground

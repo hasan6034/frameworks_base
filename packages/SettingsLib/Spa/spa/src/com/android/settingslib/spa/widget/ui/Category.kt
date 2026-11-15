@@ -54,6 +54,9 @@ import com.android.settingslib.spa.framework.theme.groupLedge
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import com.android.settingslib.spa.framework.theme.VariationSurface
+import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
+import com.android.settingslib.spa.framework.theme.variationSurface
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
 
@@ -127,6 +130,10 @@ fun Category(
     }
     val groupShape = RoundedCornerShape(style.groupRadius)
     val groupLine = style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
+    // A variation's card replaces the style's tray, border and row faces; glass keeps its own.
+    val variation = style.hasVariationSurfaces
+    val alloyRows = style.alloy && !variation
+    val card = Modifier.variationSurface(VariationSurface.Card)
     Column(
         modifier =
             Modifier.thenIf(isSpaExpressiveEnabled && displayTitle) {
@@ -148,8 +155,8 @@ fun Category(
                             .groupLedge(style, style.groupLedge > 0.dp, style.groupRadius)
                             .padding(bottom = style.groupLedge)
                             .clip(groupShape)
-                            .thenIf(style.alloy) { Modifier.background(style.alloyTray) }
-                            .thenIf(style.groupBorder > 0.dp) {
+                            .thenIf(alloyRows) { Modifier.background(style.alloyTray) }
+                            .thenIf(style.groupBorder > 0.dp && !variation) {
                                 Modifier.border(
                                     style.groupBorder,
                                     if (style.alloy) style.alloyTrayEdge
@@ -159,12 +166,13 @@ fun Category(
                             }.thenIf(style.glass) {
                                 Modifier.glassPane(style, cut = true, lit = true,
                                     style.groupRadius, style.groupRadius)
-                            }.thenIf(style.alloy) {
+                            }.then(card)
+                            .thenIf(alloyRows) {
                                 Modifier.padding(AlloyBevel.RowInset)
                             }
                     },
             verticalArrangement =
-                if (style.alloy) Arrangement.spacedBy(AlloyBevel.RowInset)
+                if (alloyRows) Arrangement.spacedBy(AlloyBevel.RowInset)
                 else if (isSpaExpressiveEnabled) Arrangement.spacedBy(style.groupGap)
                 else Arrangement.Top,
             content = { CompositionLocalProvider(LocalIsInCategory provides true) { content() } },

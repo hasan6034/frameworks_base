@@ -83,6 +83,11 @@ data class SettingsStyle(
      * switch's part drawables draw, in View pages and here alike.
      */
     val switchDesign: Int = 0,
+    /**
+     * The selected variation, family × 10 + choice; 0 under Stock. Choices 1 and 2 draw their
+     * groups, buttons and dividers from the framework's table ([variationSurface]).
+     */
+    val variation: Int = 0,
     val disabledControl: Color = Color.Unspecified,
     val switchTrackRadius: Dp = 16.dp,
     val switchThumbRadius: Dp = 12.dp,
@@ -105,6 +110,11 @@ data class SettingsStyle(
     val popupRadius: Dp = 24.dp,
     val control: Color = Color.Unspecified,
     val active: Color = Color.Unspecified,
+    /**
+     * A filled button's label: under a variation with its own buttons, its filled button's ink,
+     * which the theme controller writes; else the label on a control on the page.
+     */
+    val filledInk: Color = Color.Unspecified,
     /** The accent as authored, the seed of the Channel lanes' wash. */
     val accent: Color = Color.Unspecified,
     /** The accent as a mark with no label: radios, checks, filled tracks, focus edges. */
@@ -277,6 +287,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         switchRail = alloy || atmos || dashboard,
         switchShapes = localBool("settingslib_switch_shapes"),
         switchDesign = androidInt("alpha_style_switch"),
+        variation = androidInt("alpha_style_variation"),
         disabledControl = androidColor("alpha_role_disabled_control"),
         switchTrackRadius = androidDp("alpha_shape_switch_track", default.switchTrackRadius),
         switchThumbRadius = androidDp("alpha_shape_switch_thumb", default.switchThumbRadius),
@@ -317,6 +328,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         popupRadius = androidDp("alpha_style_popup_radius", default.popupRadius),
         control = androidColor("alpha_role_control"),
         active = androidColor("alpha_role_active"),
+        filledInk = androidColor("alpha_role_filled_ink"),
         accent = androidColor("alpha_role_accent"),
         mark = androidColor(if (atmos || dashboardGlass)
             "alpha_role_glass_mark" else "alpha_role_mark"),
@@ -402,6 +414,13 @@ fun SettingsStyle.cornerOr(fallback: Shape, radius: Dp): Shape =
 /** Filled-button colours. A painted face is transparent so the face shows through. */
 @Composable
 fun SettingsStyle.filledButtonColors(): ButtonColors {
+    // The variation's face is drawn behind a clear button, with its package's ink.
+    if (hasVariationSurfaces) return ButtonDefaults.buttonColors(
+        containerColor = Color.Transparent,
+        contentColor = filledInk.takeOrElse { MaterialTheme.colorScheme.onPrimary },
+        disabledContainerColor = Color.Transparent,
+        disabledContentColor = onDisabledSurface.takeOrElse { text.copy(alpha = 0.38f) },
+    )
     if (channel || glassPanes) return ButtonDefaults.buttonColors(
         // Dashboard glass paints its accent face behind a clear button.
         containerColor = if (glassPanes) Color.Transparent else control,

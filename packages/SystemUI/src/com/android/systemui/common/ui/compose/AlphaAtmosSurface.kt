@@ -75,7 +75,6 @@ internal fun atmosColors(
             lumenRimBottom = Color(ColorUtils.blendARGB(face, 0xFFFFFFFF.toInt(), 0.48f)),
         )
     }
-    val body = satin(face, foreground, 0.14f)
     val bloomTint = ColorUtils.blendARGB(chip, accent, 0.35f)
     val rimTint =
         ColorUtils.blendARGB(
@@ -84,7 +83,7 @@ internal fun atmosColors(
             0.38f,
         )
     return AtmosSurfaceColors(
-        bodyTop = body?.first ?: Color(face),
+        bodyTop = Color(face),
         bodyBottom = Color(face),
         haloBloomTop = Color(ColorUtils.setAlphaComponent(bloomTint, 0x62)),
         haloBloomBottom = Color(ColorUtils.setAlphaComponent(bloomTint, 0x2E)),

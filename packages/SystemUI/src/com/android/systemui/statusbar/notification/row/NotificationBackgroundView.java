@@ -38,6 +38,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.internal.graphics.drawable.AlphaVariationSurfaces;
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.internal.util.ContrastColorUtil;
 import com.android.systemui.Dumpable;
@@ -65,6 +66,11 @@ public class NotificationBackgroundView extends View implements Dumpable,
     private int mTintColor;
     @Nullable private Integer mRippleColor;
     private final float[] mCornerRadii = new float[8];
+    /** The selected variation's notification surface; null where the style's own body stays. */
+    private @Nullable AlphaVariationSurfaces mSurfaces;
+    /** Whether the body is the notification's own color, which the surface may cover. */
+    private boolean mOwnColor;
+    private final float[] mSurfaceRadii = new float[4];
     private final float[] mFocusOverlayCornerRadii = new float[8];
     private float mFocusOverlayStroke = 0;
     private boolean mBottomIsRounded;
@@ -153,6 +159,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 mBackground.setBounds(backgroundBounds);
                 mBackground.draw(canvas);
             }
+            if (backgroundBounds != null) drawSurface(canvas, backgroundBounds);
 
             canvas.restore();
         }
@@ -246,7 +253,39 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
             drawable.setBounds(left, top, right, bottom);
             drawable.draw(canvas);
+            drawSurface(canvas, drawable.getBounds());
         }
+    }
+
+    /**
+     * Draws the selected variation's notification surface over the body, with the body's corners:
+     * its paint and its marks, or a glass variation's marks over its own coat. A colorized
+     * notification keeps its own color.
+     */
+    private void drawSurface(Canvas canvas, Rect bounds) {
+        if (mSurfaces == null || !mOwnColor || bounds.isEmpty()) return;
+        mSurfaceRadii[0] = mCornerRadii[0];
+        mSurfaceRadii[1] = mCornerRadii[2];
+        mSurfaceRadii[2] = mCornerRadii[4];
+        mSurfaceRadii[3] = mCornerRadii[6];
+        final int save = mDrawableAlpha < 255
+                ? canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                        mDrawableAlpha)
+                : canvas.save();
+        canvas.translate(bounds.left, bounds.top);
+        mSurfaces.draw(canvas, AlphaVariationSurfaces.NOTIFICATION, bounds.width(),
+                bounds.height(), mSurfaceRadii, AlphaVariationSurfaces.EDGES, true, isLayoutRtl());
+        canvas.restoreToCount(save);
+    }
+
+    /**
+     * Whether the body is the notification's own color, rather than an app's or a transition's
+     * tint: only then does the variation's surface cover it.
+     */
+    public void setOwnColor(boolean ownColor) {
+        if (ownColor == mOwnColor) return;
+        mOwnColor = ownColor;
+        invalidate();
     }
 
     @Override
@@ -321,6 +360,11 @@ public class NotificationBackgroundView extends View implements Dumpable,
     public void setCustomBackground(int drawableResId) {
         final Drawable d = mContext.getDrawable(drawableResId);
         setCustomBackground(d);
+        // The theme's resources come with the background, on every theme change.
+        final AlphaVariationSurfaces surfaces =
+                AlphaVariationSurfaces.create(mContext.getResources(), mContext.getTheme());
+        mSurfaces = surfaces != null && surfaces.draws(AlphaVariationSurfaces.NOTIFICATION)
+                ? surfaces : null;
     }
 
     /**

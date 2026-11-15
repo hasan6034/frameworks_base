@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -41,6 +42,11 @@ import com.android.settingslib.spa.framework.theme.AlloyBevel
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsStyle
 import com.android.settingslib.spa.framework.theme.groupLedge
+import com.android.settingslib.spa.framework.theme.VariationSurface
+import com.android.settingslib.spa.framework.theme.drawSurface
+import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
+import com.android.settingslib.spa.framework.theme.rememberSurfaceDrawable
+import com.android.settingslib.spa.framework.theme.variationOverOwnBody
 
 /** Shared by eager and lazy categories. The style recipe is independent of palette selection. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -97,7 +103,7 @@ internal fun CategoryPanel(
             .padding(bottom = if (last) style.groupLedge else 0.dp)
             .then(categoryFace(first, last, hasTitle))
             .then(
-                if (style.alloy) {
+                if (style.alloy && !style.hasVariationSurfaces) {
                     Modifier.padding(
                         start = AlloyBevel.RowInset,
                         end = AlloyBevel.RowInset,
@@ -123,6 +129,26 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
     val topEnd = if (first && !flowingJoin) style.groupRadius else 0.dp
     val bottom = if (last) style.groupRadius else 0.dp
     val shape = RoundedCornerShape(topStart, topEnd, bottom, bottom)
+    if (style.hasVariationSurfaces) {
+        // The variation's card is the panel's face and its edge; glass keeps its own under it.
+        val card = rememberSurfaceDrawable(
+            if (first && hasTitle) VariationSurface.CardTab else VariationSurface.Card,
+            style.variation,
+        )
+        val place = when {
+            first && last -> android.R.attr.state_single
+            first -> android.R.attr.state_first
+            last -> android.R.attr.state_last
+            else -> android.R.attr.state_middle
+        }
+        val own = if (style.glass && style.variationOverOwnBody) {
+            Modifier.glassPane(style, cut = first, lit = first && !flowingJoin, topStart, topEnd)
+        } else Modifier
+        return Modifier.clip(shape).then(own).then(
+            if (card != null) Modifier.drawBehind { drawSurface(card, true, null, place = place) }
+            else Modifier
+        )
+    }
     val fill = if (style.alloy) style.alloyTray
         else style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright }
     val line = if (style.alloy) style.alloyTrayEdge

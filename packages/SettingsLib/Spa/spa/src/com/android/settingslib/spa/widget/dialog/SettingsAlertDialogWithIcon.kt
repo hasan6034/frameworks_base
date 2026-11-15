@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.DialogProperties
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSize
+import com.android.settingslib.spa.framework.theme.outlinedButtonBorder
+import com.android.settingslib.spa.framework.theme.outlinedButtonColors
+import com.android.settingslib.spa.framework.theme.styleOutlinedFace
 
 @Composable
 fun SettingsAlertDialogWithIcon(
@@ -116,9 +119,10 @@ private fun OutlinedButton(button: AlertDialogButton) {
     OutlinedButton(
         onClick = { button.onClick() },
         enabled = enabled,
+        modifier = Modifier.styleOutlinedFace(style, enabled),
         shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
-        colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
-        border = buttons?.outlinedBorder(enabled = enabled) ?: ButtonDefaults.outlinedButtonBorder(),
+        colors = style.outlinedButtonColors(),
+        border = style.outlinedButtonBorder(enabled),
     ) {
         Text(button.text)
     }

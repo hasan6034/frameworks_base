@@ -34,24 +34,29 @@ public final class AlphaQsFaces {
     private AlphaQsFaces(Resources r, Theme theme, int design) {
         mDesign = design;
         mDensity = r.getDisplayMetrics().density;
-        mFaces.mark = r.getColor(R.color.alpha_role_mark, theme);
-        mFaces.control = r.getColor(R.color.alpha_role_control, theme);
-        mFaces.onControl = r.getColor(R.color.alpha_role_on_control, theme);
-        mFaces.panel = r.getColor(R.color.alpha_role_panel, theme);
-        mFaces.page = r.getColor(R.color.alpha_role_page, theme);
-        mFaces.inset = r.getColor(R.color.alpha_role_inset, theme);
-        mFaces.active = r.getColor(R.color.alpha_role_active, theme);
-        mFaces.onActive = r.getColor(R.color.alpha_role_on_active, theme);
-        mFaces.track = r.getColor(R.color.alpha_role_track, theme);
-        mFaces.boundary = r.getColor(R.color.alpha_role_boundary, theme);
-        mFaces.text = r.getColor(R.color.alpha_role_text, theme);
-        mFaces.disabled = r.getColor(R.color.alpha_role_disabled, theme);
-        mFaces.disabledTrack = r.getColor(R.color.alpha_role_disabled_track, theme);
-        mFaces.onDisabledTrack = r.getColor(R.color.alpha_role_on_disabled_track, theme);
-        mFaces.disabledControl = r.getColor(R.color.alpha_role_disabled_control, theme);
-        mFaces.glassMark = r.getColor(R.color.alpha_role_glass_mark, theme);
-        mFaces.onGlassMark = r.getColor(R.color.alpha_role_on_glass_mark, theme);
-        mFaces.onMark = r.getColor(R.color.alpha_role_on_mark, theme);
+        loadRoles(mFaces, r, theme);
+    }
+
+    /** Reads the palette's roles, as resolved for {@code theme}. */
+    static void loadRoles(AlphaQsDesigns f, Resources r, Theme theme) {
+        f.mark = r.getColor(R.color.alpha_role_mark, theme);
+        f.control = r.getColor(R.color.alpha_role_control, theme);
+        f.onControl = r.getColor(R.color.alpha_role_on_control, theme);
+        f.panel = r.getColor(R.color.alpha_role_panel, theme);
+        f.page = r.getColor(R.color.alpha_role_page, theme);
+        f.inset = r.getColor(R.color.alpha_role_inset, theme);
+        f.active = r.getColor(R.color.alpha_role_active, theme);
+        f.onActive = r.getColor(R.color.alpha_role_on_active, theme);
+        f.track = r.getColor(R.color.alpha_role_track, theme);
+        f.boundary = r.getColor(R.color.alpha_role_boundary, theme);
+        f.text = r.getColor(R.color.alpha_role_text, theme);
+        f.disabled = r.getColor(R.color.alpha_role_disabled, theme);
+        f.disabledTrack = r.getColor(R.color.alpha_role_disabled_track, theme);
+        f.onDisabledTrack = r.getColor(R.color.alpha_role_on_disabled_track, theme);
+        f.disabledControl = r.getColor(R.color.alpha_role_disabled_control, theme);
+        f.glassMark = r.getColor(R.color.alpha_role_glass_mark, theme);
+        f.onGlassMark = r.getColor(R.color.alpha_role_on_glass_mark, theme);
+        f.onMark = r.getColor(R.color.alpha_role_on_mark, theme);
     }
 
     /** The faces of QS design {@code design}, or null where the style's own are kept. */
@@ -88,7 +93,7 @@ public final class AlphaQsFaces {
     /** These packages replace the old style's decoration on the volume panel's buttons. */
     public boolean hasViewMaterial() {
         return mDesign == 22 || mDesign == 31 || mDesign == 32 || mDesign == 41 || mDesign == 42
-                || mDesign == 61 || mDesign == 62;
+                || mDesign == 52 || mDesign == 61 || mDesign == 62;
     }
 
     /** A flat package: the volume panel's body takes no decoration either. */

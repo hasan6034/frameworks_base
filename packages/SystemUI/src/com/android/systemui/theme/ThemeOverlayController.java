@@ -71,6 +71,7 @@ import com.android.internal.graphics.alpha.AlphaShapePolicy;
 import com.android.internal.graphics.alpha.AlphaThemeSettings;
 import com.android.internal.graphics.drawable.AlphaSliderDrawable;
 import com.android.internal.graphics.drawable.AlphaSwitchDrawable;
+import com.android.internal.graphics.drawable.AlphaVariationSurfaces;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
@@ -721,6 +722,10 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         mShapeOverlay.setResourceValue("android:integer/alpha_style_qs",
                 TypedValue.TYPE_INT_DEC,
                 AlphaSliderDrawable.design(selection.styleOverlay, selection.qsChoice), null);
+        mShapeOverlay.setResourceValue("android:integer/alpha_style_variation",
+                TypedValue.TYPE_INT_DEC,
+                AlphaVariationSurfaces.variation(selection.styleOverlay, selection.variation),
+                null);
         final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
         mShapeOverlay.setResourceValue("android:bool/alpha_shape_native",
                 TypedValue.TYPE_INT_BOOLEAN, nativeShape ? 1 : 0, null);
@@ -795,6 +800,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getFixedColorsMapped());
         // Custom Colors
         assignColorsToOverlay(mDynamicOverlay, DynamicColors.getCustomColorsMapped());
+        assignVariationInks(mDynamicOverlay, this::monetRoleColor);
     }
 
     /**
@@ -827,7 +833,64 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
             mDynamicOverlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
                     AlphaPalette.overlayColor(role, true, light, dark), null);
         }
+        assignVariationInks(mDynamicOverlay,
+                (role, night) -> AlphaPalette.overlayColor("alpha_" + role, night, light, dark));
         mNeedsOverlayCreation = true;
+    }
+
+    /** A theme role's color, by its name without {@code alpha_} and the appearance. */
+    private interface RoleColor {
+        int get(String role, boolean night);
+    }
+
+    /**
+     * Writes the button labels of the selected variation's own buttons: the alpha_role_*_ink
+     * colors, which a resource can't pick by the variation. Its filled button's ink labels the
+     * filled buttons, its outlined button's the tonal one. Under a style's own look nothing is
+     * written, so each keeps the label of the style's own face.
+     */
+    private void assignVariationInks(FabricatedOverlay overlay, RoleColor color) {
+        final AlphaThemeSettings.Selection selection = AlphaThemeSettings.read(
+                mContext.getContentResolver(), mUserTracker.getUserId());
+        final int variation = AlphaVariationSurfaces.variation(selection.styleOverlay,
+                selection.variation);
+        final String filled = AlphaVariationSurfaces.inkRole(variation,
+                AlphaVariationSurfaces.FILLED);
+        final String outlined = AlphaVariationSurfaces.inkRole(variation,
+                AlphaVariationSurfaces.OUTLINED);
+        if (filled == null || outlined == null) return;
+        final String[][] inks = {
+                {"alpha_filled_ink", filled},
+                {"alpha_dialog_filled_ink", filled},
+                {"alpha_tonal_ink", outlined},
+        };
+        for (String[] ink : inks) {
+            final String prefix = "android:color/system_" + ink[0];
+            overlay.setResourceValue(prefix + "_light", TYPE_INT_COLOR_ARGB8,
+                    color.get(ink[1], false), null);
+            overlay.setResourceValue(prefix + "_dark", TYPE_INT_COLOR_ARGB8,
+                    color.get(ink[1], true), null);
+        }
+    }
+
+    /**
+     * A label role's color under Monet: the Material role alpha_theme.xml defaults it to. Only
+     * the roles a variation labels its buttons with.
+     */
+    private int monetRoleColor(String role, boolean night) {
+        final String material;
+        if ("on_active".equals(role)) {
+            material = "on_secondary_container";
+        } else if ("text".equals(role)) {
+            material = "on_surface";
+        } else {
+            material = "on_primary";
+        }
+        final ColorScheme scheme = night ? mDarkColorScheme : mLightColorScheme;
+        for (Pair<String, DynamicColor> p : DynamicColors.getAllDynamicColorsMapped()) {
+            if (p.first.equals(material)) return p.second.getArgb(scheme.getMaterialScheme());
+        }
+        throw new IllegalStateException("no Material role " + material);
     }
 
     private void assignAlphaColors(FabricatedOverlay overlay,

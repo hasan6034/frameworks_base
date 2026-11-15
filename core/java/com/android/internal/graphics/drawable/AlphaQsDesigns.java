@@ -294,7 +294,10 @@ final class AlphaQsDesigns {
     void drawSurface(Canvas c, int d, int part, float w, float h, float r, boolean on, int color) {
         r = Math.min(r, Math.min(w, h) / 2f);
         if (d == 42) facet(c, part, w, h, r, on, true, color);
-        else if (d == 61 || d == 62) edged(c, d, w, h, r, on, color);
+        else if (d == 52) {
+            fill(c, 0f, 0f, w, h, r, color);
+            stroke(c, 0f, 0f, w, h, r, on ? mark : boundary, on ? 1.8f : 1.4f);
+        } else if (d == 61 || d == 62) edged(c, d, w, h, r, on, color);
         else if (d == 22) plate(c, part, w, h, r, on, true, color);
         else if (d == 31) lumen(c, part, w, h, r, on, true, color);
         else if (d == 32) {

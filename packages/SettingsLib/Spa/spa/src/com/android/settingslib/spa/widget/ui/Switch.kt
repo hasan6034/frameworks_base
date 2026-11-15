@@ -33,8 +33,12 @@ import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.util.wrapOnSwitchWithLog
 
+/**
+ * The Settings switch on its own, as [com.android.settingslib.spa.widget.preference.SwitchPreference]
+ * places it at a row's end. [checked] null draws it off and disabled.
+ */
 @Composable
-internal fun SettingsSwitch(
+fun SettingsSwitch(
     checked: Boolean?,
     changeable: () -> Boolean,
     contentDescription: String? = null,

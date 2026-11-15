@@ -46,6 +46,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
+import kotlin.math.roundToInt
 import com.android.settingslib.spa.framework.compose.highlightBackground
 import com.android.settingslib.spa.framework.compose.thenIf
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
@@ -56,6 +60,12 @@ import com.android.settingslib.spa.framework.theme.SettingsSize
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import com.android.settingslib.spa.framework.theme.VariationSurface
+import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
+import com.android.settingslib.spa.framework.theme.rememberSurfaceDrawable
+import com.android.settingslib.spa.framework.theme.variationDividerFullWidth
+import com.android.settingslib.spa.framework.theme.variationDraws
+import com.android.settingslib.spa.framework.theme.variationOverOwnBody
 import com.android.settingslib.spa.widget.ui.LocalIsInCategory
 import com.android.settingslib.spa.widget.ui.SettingsTitle
 
@@ -82,6 +92,13 @@ internal fun BaseLayout(
         style.groupLine.takeOrElse { MaterialTheme.colorScheme.outlineVariant }
     }
     val dividerStart = if (icon != null) style.groupDividerInsetIcon else style.groupDividerInset
+    // Under a variation the group's card lies under its rows, and the variation may draw the
+    // divider; glass keeps its own row faces under the card's marks.
+    val clearRows = style.hasVariationSurfaces && !style.variationOverOwnBody
+    val divider =
+        if (style.variationDraws(VariationSurface.Divider)) {
+            rememberSurfaceDrawable(VariationSurface.Divider, style.variation)
+        } else null
     Row(
         modifier =
             modifier
@@ -95,12 +112,28 @@ internal fun BaseLayout(
                     if (channel) {
                         // The category owns the opaque face and continuous lane; keep ripple/search.
                         Modifier.highlightBackground()
-                    } else if (style.alloy) {
+                    } else if (style.alloy && !clearRows) {
                         Modifier.alloyRow(style, enabled())
                     } else Modifier.highlightBackground(
-                        originalColor = fill,
+                        originalColor = if (clearRows) Color.Transparent else fill,
                         shape = RoundedCornerShape(style.groupJointRadius),
-                    ).thenIf(style.groupDivider > 0.dp) {
+                    ).thenIf(divider != null) {
+                        // The variation's divider, just above each row: the group's clip hides
+                        // the first one's.
+                        Modifier.drawBehind {
+                            val d = divider ?: return@drawBehind
+                            val full = style.variationDividerFullWidth
+                            val start = if (full) 0f else dividerStart.toPx()
+                            val end = if (full) 0f else style.groupDividerInset.toPx()
+                            val rtl = layoutDirection == LayoutDirection.Rtl
+                            val height = 1.dp.toPx().roundToInt().coerceAtLeast(1)
+                            translate(left = if (rtl) end else start, top = -height.toFloat()) {
+                                d.setBounds(0, 0, (size.width - start - end).roundToInt(), height)
+                                d.setState(intArrayOf(android.R.attr.state_enabled))
+                                d.draw(drawContext.canvas.nativeCanvas)
+                            }
+                        }
+                    }.thenIf(divider == null && style.groupDivider > 0.dp) {
                         // Each row draws the divider above it; the first one's lies under the
                         // group's border.
                         Modifier.drawBehind {

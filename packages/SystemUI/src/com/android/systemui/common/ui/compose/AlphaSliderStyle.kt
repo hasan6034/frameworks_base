@@ -340,7 +340,7 @@ private fun filamentSlider(): AlphaSliderFilament =
 @Composable
 private fun terraceSlider(): AlphaSliderTerrace =
     AlphaSliderTerrace(
-        well = colorResource(InternalR.color.alpha_role_inset),
+        well = colorResource(InternalR.color.alpha_role_panel),
         edge = colorResource(InternalR.color.alpha_role_boundary),
         panel = colorResource(InternalR.color.alpha_role_panel),
         control = colorResource(InternalR.color.alpha_role_control),
@@ -349,7 +349,7 @@ private fun terraceSlider(): AlphaSliderTerrace =
 
 @Composable
 private fun alloyBevel(): AlphaSliderBevel {
-    val well = colorResource(InternalR.color.alpha_role_inset)
+    val well = colorResource(InternalR.color.alpha_role_panel)
     val ink = colorResource(InternalR.color.alpha_role_text)
     val strength = LocalContext.current.resources.getFloat(R.dimen.alpha_alloy_satin_strength)
     val satin = remember(well, ink, strength) { satin(well.toArgb(), ink.toArgb(), strength) }
@@ -592,7 +592,7 @@ fun Modifier.alphaSliderTrack(
             val inactive =
                 filamentSegmentColors(
                     face =
-                        (if (enabled) colors.inactiveTrackColor
+                        (if (enabled) filament.panel
                             else colors.disabledInactiveTrackColor)
                             .toArgb(),
                     edge = filament.edge.toArgb(),
@@ -625,13 +625,7 @@ fun Modifier.alphaSliderTrack(
             val fraction = state.coercedValueAsFraction
             val wellFill =
                 if (enabled) {
-                    Color(
-                        ColorUtils.blendARGB(
-                            terrace.well.toArgb(),
-                            0xFF000000.toInt(),
-                            0.18f,
-                        )
-                    )
+                    terrace.well
                 } else {
                     colors.disabledInactiveTrackColor
                 }
@@ -774,12 +768,12 @@ fun Modifier.alphaSliderTrack(
                         if (enabled) colors.activeTrackColor
                         else colors.disabledActiveTrackColor
                     } else {
-                        if (enabled) glass.well else colors.disabledInactiveTrackColor
+                        if (enabled) glass.panel else colors.disabledInactiveTrackColor
                     },
                     if (active) colors.activeTickColor else glass.text,
                     active,
                     enabled,
-                    well = !active,
+                    well = false,
                 )
             }
             segment(0f, (split - gap).coerceIn(0f, length), !reversed, atStart = true)

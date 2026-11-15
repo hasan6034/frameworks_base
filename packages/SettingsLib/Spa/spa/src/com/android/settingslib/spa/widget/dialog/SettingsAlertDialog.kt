@@ -53,6 +53,9 @@ import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.filledButtonColors
 import com.android.settingslib.spa.framework.theme.styleFilledFace
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import com.android.settingslib.spa.framework.theme.outlinedButtonBorder
+import com.android.settingslib.spa.framework.theme.outlinedButtonColors
+import com.android.settingslib.spa.framework.theme.styleOutlinedFace
 
 data class AlertDialogButton(
     val text: String,
@@ -193,11 +196,10 @@ private fun AlertDialogPresenter.DismissButton(button: AlertDialogButton) {
             button.onClick()
         },
         enabled = button.enabled,
+        modifier = Modifier.styleOutlinedFace(LocalSettingsStyle.current, button.enabled),
         shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
-        colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
-        border =
-            buttons?.outlinedBorder(button.enabled)
-                ?: ButtonDefaults.outlinedButtonBorder(button.enabled),
+        colors = LocalSettingsStyle.current.outlinedButtonColors(),
+        border = LocalSettingsStyle.current.outlinedButtonBorder(button.enabled),
     ) {
         Text(button.text)
     }

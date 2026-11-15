@@ -52,4 +52,7 @@
     <color name="alpha_role_disabled_track">@color/system_alpha_disabled_track_dark</color>
     <color name="alpha_role_on_disabled_track">@color/system_alpha_on_disabled_track_dark</color>
     <color name="alpha_role_disabled_control">@color/system_alpha_disabled_control_dark</color>
+    <color name="alpha_role_filled_ink">@color/system_alpha_filled_ink_dark</color>
+    <color name="alpha_role_dialog_filled_ink">@color/system_alpha_dialog_filled_ink_dark</color>
+    <color name="alpha_role_tonal_ink">@color/system_alpha_tonal_ink_dark</color>
 </resources>

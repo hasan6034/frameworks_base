@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- The selected variation's divider surface (AlphaVariationSurfaces), for SettingsLib's
+     Compose pages, which reach it by name. It draws nothing where the variation keeps the
+     style's own. -->
+<drawable xmlns:android="http://schemas.android.com/apk/res/android"
+    class="com.android.internal.graphics.drawable.AlphaSurfaceDrawable"
+    android:tag="divider" />

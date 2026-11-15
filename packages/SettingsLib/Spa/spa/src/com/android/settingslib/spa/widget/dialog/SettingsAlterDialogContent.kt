@@ -52,10 +52,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
+import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.cornerOr
 import com.android.settingslib.spa.framework.theme.filledButtonColors
+import com.android.settingslib.spa.framework.theme.outlinedButtonBorder
+import com.android.settingslib.spa.framework.theme.outlinedButtonColors
 import com.android.settingslib.spa.framework.theme.styleFilledFace
-import com.android.settingslib.spa.framework.theme.SettingsShape
+import com.android.settingslib.spa.framework.theme.styleOutlinedFace
 import kotlin.math.max
 
 @Composable
@@ -78,11 +81,10 @@ fun SettingsAlertDialogContent(
                 dismissButton?.let {
                     OutlinedButton(
                         onClick = it.onClick,
+                        modifier = Modifier.styleOutlinedFace(LocalSettingsStyle.current, true),
                         shape = buttons?.shape ?: ButtonDefaults.outlinedShape,
-                        colors = buttons?.outlinedColors() ?: ButtonDefaults.outlinedButtonColors(),
-                        border =
-                            buttons?.outlinedBorder(enabled = true)
-                                ?: ButtonDefaults.outlinedButtonBorder(),
+                        colors = LocalSettingsStyle.current.outlinedButtonColors(),
+                        border = LocalSettingsStyle.current.outlinedButtonBorder(true),
                     ) {
                         Text(it.text)
                     }

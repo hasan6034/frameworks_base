@@ -4,6 +4,7 @@
  */
 package com.android.settingslib.spa.framework.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.isSpecified
@@ -165,21 +167,23 @@ internal fun DrawScope.drawBevelFace(
 
 /** Atmos's button coat: the overlay's fill and edge, and a clear disabled face. */
 internal fun Modifier.atmosCoat(fill: Color, edge: Color, radius: Dp, enabled: Boolean): Modifier =
-    drawBehind {
-        val corner = CornerRadius(radius.toPx(), radius.toPx())
-        if (enabled && fill.isSpecified) drawRoundRect(fill, cornerRadius = corner)
-        if (edge.isSpecified) {
-            val width = AlloyBevel.Rim.toPx()
-            val half = width / 2f
-            drawRoundRect(
-                edge,
-                topLeft = Offset(half, half),
-                size = Size(size.width - width, size.height - width),
-                cornerRadius = CornerRadius((radius.toPx() - half).coerceAtLeast(0f)),
-                style = Stroke(width),
-            )
-        }
+    drawBehind { drawAtmosCoat(fill, edge, radius.toPx(), enabled) }
+
+private fun DrawScope.drawAtmosCoat(fill: Color, edge: Color, radiusPx: Float, enabled: Boolean) {
+    val corner = CornerRadius(radiusPx, radiusPx)
+    if (enabled && fill.isSpecified) drawRoundRect(fill, cornerRadius = corner)
+    if (edge.isSpecified) {
+        val width = AlloyBevel.Rim.toPx()
+        val half = width / 2f
+        drawRoundRect(
+            edge,
+            topLeft = Offset(half, half),
+            size = Size(size.width - width, size.height - width),
+            cornerRadius = CornerRadius((radiusPx - half).coerceAtLeast(0f)),
+            style = Stroke(width),
+        )
     }
+}
 
 /** Terrace's action tile: clear, with the outline colour. */
 internal fun Modifier.outlinedFace(edge: Color, radius: Dp): Modifier = drawBehind {
@@ -196,18 +200,27 @@ internal fun Modifier.outlinedFace(edge: Color, radius: Dp): Modifier = drawBehi
 }
 
 /**
- * Terrace's filled button. The ledge is the same 3dp as the group ledge, drawn inside the
- * button: the inset colour below, the control colour above it.
+ * Alloy's raised icon, Atmos's coat, or Terrace's outline, at [radius]; under a variation, its
+ * outlined button. Stock keeps AOSP's button. An app's own tiles take it at the shape's control
+ * corner.
  */
-/**
- * Alloy's raised icon, Atmos's coat, or Terrace's outline, at [radius]. Stock keeps AOSP's
- * button. An app's own tiles take it at the shape's control corner.
- */
+@Composable
 fun Modifier.styleIconFace(
     style: SettingsStyle,
     enabled: Boolean,
     radius: Dp = style.buttonRadius,
-): Modifier = when {
+): Modifier =
+    if (style.hasVariationSurfaces && !style.variationOverOwnBody) {
+        variationSurface(VariationSurface.Outlined, enabled, radius)
+    } else {
+        val own = ownIconFace(style, enabled, radius)
+        if (style.variationOverOwnBody) {
+            own.variationSurface(VariationSurface.Outlined, enabled, radius)
+        } else own
+    }
+
+private fun Modifier.ownIconFace(style: SettingsStyle, enabled: Boolean, radius: Dp): Modifier =
+    when {
     style.alloy -> bevelFace(style, radius, style.groupFill, enabled)
     style.glassPanes -> dashboardGlassCoat(style, enabled, radius)
     style.atmosButton.alpha > 0f -> atmosCoat(
@@ -223,45 +236,66 @@ fun Modifier.styleIconFace(
     else -> this
 }
 
-/** A filled button's face. Dialogs use Atmos's dialog coat; Terrace stands on its ledge. */
-fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier = when {
-    style.alloy -> bevelFace(
-        style, style.buttonRadius,
-        if (enabled) style.control else style.disabledSurface,
-        enabled,
-        if (enabled) style.onControl else style.onDisabledSurface,
-    )
-    style.glassPanes -> dashboardGlassAccent(style, enabled)
-    style.atmosDialog.alpha > 0f -> atmosCoat(
-        style.atmosDialog,
-        if (enabled) style.atmosButtonEdge else style.disabledTrack,
-        style.buttonRadius,
-        enabled,
-    )
-    style.groupLedge > 0.dp -> terraceFilled(style, enabled)
-    else -> this
+/**
+ * A filled button's face. Dialogs use Atmos's dialog coat; Terrace stands on its ledge. Under a
+ * variation, the variation's filled button.
+ */
+@Composable
+fun Modifier.styleFilledFace(style: SettingsStyle, enabled: Boolean): Modifier =
+    if (style.hasVariationSurfaces) {
+        variationSurface(VariationSurface.Filled, enabled, style.buttonRadius)
+    } else ownFilledFace(style, enabled)
+
+/** The style's own filled face, on the button's visible face. */
+private fun Modifier.ownFilledFace(style: SettingsStyle, enabled: Boolean): Modifier {
+    val paints =
+        style.alloy || style.glassPanes || style.atmosDialog.alpha > 0f || style.groupLedge > 0.dp
+    if (!paints) return this
+    return drawBehind {
+        onButtonFace {
+            when {
+                style.alloy -> drawBevelFace(
+                    style, Offset.Zero, size, style.buttonRadius.toPx(),
+                    if (enabled) style.control else style.disabledSurface,
+                    enabled,
+                    if (enabled) style.onControl else style.onDisabledSurface,
+                )
+                style.glassPanes -> drawGlassAccent(style, enabled)
+                style.atmosDialog.alpha > 0f -> drawAtmosCoat(
+                    style.atmosDialog,
+                    if (enabled) style.atmosButtonEdge else style.disabledTrack,
+                    style.buttonRadius.toPx(),
+                    enabled,
+                )
+                else -> drawTerraceFilled(style, enabled)
+            }
+        }
+    }
 }
 
 /** Dashboard glass's accent action: the accent lit by its satin, its edge and its glint. */
-internal fun Modifier.dashboardGlassAccent(style: SettingsStyle, enabled: Boolean): Modifier =
-    drawBehind {
-        val accent = style.control
-        if (!enabled || !accent.isSpecified) return@drawBehind
-        val corner = CornerRadius(style.buttonRadius.toPx(), style.buttonRadius.toPx())
-        val satin = endpoint(accent, style.onControl, Color.White, style.atmosAccentSatin.alpha)
-        drawRoundRect(
-            brush = Brush.verticalGradient(
-                listOf(satin, accent)),
-            cornerRadius = corner,
-        )
-        drawRoundRect(
-            style.atmosAccentEdge.compositeOver(accent),
-            cornerRadius = corner, style = Stroke(1.dp.toPx()),
-        )
-        drawRoundRect(
-            style.atmosAccentGlint, size = Size(size.width, 1.dp.toPx()), cornerRadius = corner,
-        )
+private fun DrawScope.drawGlassAccent(style: SettingsStyle, enabled: Boolean) {
+    val accent = style.control
+    if (!enabled || !accent.isSpecified) return
+    val radius = style.buttonRadius.toPx()
+    val corner = CornerRadius(radius, radius)
+    val satin = endpoint(accent, style.onControl, Color.White, style.atmosAccentSatin.alpha)
+    drawRoundRect(brush = Brush.verticalGradient(listOf(satin, accent)), cornerRadius = corner)
+    drawRoundRect(
+        style.atmosAccentEdge.compositeOver(accent),
+        cornerRadius = corner, style = Stroke(1.dp.toPx()),
+    )
+    drawTopGlint(style.atmosAccentGlint, radius)
+}
+
+/** A 1dp highlight along the top of a face with [radius] corners, inside its outline. */
+private fun DrawScope.drawTopGlint(color: Color, radius: Float) {
+    if (!color.isSpecified) return
+    val outline = Path().apply {
+        addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius, radius)))
     }
+    clipPath(outline) { drawRect(color, size = Size(size.width, 1.dp.toPx())) }
+}
 
 /** Dashboard glass's secondary action: the coat, its sheen, a top highlight and its edge. */
 internal fun Modifier.dashboardGlassCoat(
@@ -274,27 +308,28 @@ internal fun Modifier.dashboardGlassCoat(
         if (enabled) {
             drawRoundRect(style.atmosButton, cornerRadius = corner)
             drawRoundRect(style.atmosButtonSheen, cornerRadius = corner)
-            drawRoundRect(
-                style.groupHighlight, size = Size(size.width, 1.dp.toPx()),
-                cornerRadius = corner,
-            )
+            drawTopGlint(style.groupHighlight, radius.toPx())
         }
         drawRoundRect(style.atmosButtonEdge, cornerRadius = corner, style = Stroke(1.dp.toPx()))
     }
 
 /** Whether [styleIconFace] paints a face, rather than leaving AOSP's button. */
 fun SettingsStyle.paintsIconButtons(): Boolean =
-    alloy || atmosButton.alpha > 0f || buttons != null
+    alloy || atmosButton.alpha > 0f || buttons != null || hasVariationSurfaces
 
 internal fun SettingsStyle.paintsFilledButtons(): Boolean =
-    alloy || atmosDialog.alpha > 0f || groupLedge > 0.dp
+    alloy || atmosDialog.alpha > 0f || groupLedge > 0.dp || hasVariationSurfaces
 
-internal fun Modifier.terraceFilled(style: SettingsStyle, enabled: Boolean): Modifier = drawBehind {
+/**
+ * Terrace's filled button. The ledge is the same 3dp as the group ledge, drawn inside the
+ * button: the inset colour below, the control colour above it.
+ */
+private fun DrawScope.drawTerraceFilled(style: SettingsStyle, enabled: Boolean) {
     val radiusPx = style.buttonRadius.toPx()
     val corner = CornerRadius(radiusPx, radiusPx)
     if (!enabled) {
         if (style.disabledSurface.isSpecified) drawRoundRect(style.disabledSurface, cornerRadius = corner)
-        return@drawBehind
+        return
     }
     val ledge = style.groupLedge.toPx()
     if (ledge > 0f && style.inset.isSpecified) {

@@ -399,6 +399,8 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
                 (adapter.getItem(position) as? PreferenceCategory)?.title.isNullOrEmpty() == false
 
         private val dividerPaint = Paint()
+        private var variationDivider: android.graphics.drawable.Drawable? = null
+        private var variationDividerFor = -1
 
         /**
          * A style can draw an inset divider between two rows of one group (alpha_style.xml).
@@ -410,7 +412,18 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
             val homepage = if (grouped == null) parent.adapter as? GroupRowSpacing else null
             if (grouped == null && homepage == null) return
             val res = parent.resources
-            val height = res.getDimension(R.dimen.settingslib_preference_row_divider_height)
+            // Dashboard's variations draw their own divider, the group's full width. Channel's
+            // and Filament's rows draw theirs (ChannelPreferenceRows).
+            val variation = VariationSurfaces.variation(res)
+            val surface = if (VariationSurfaces.dividerFullWidth(variation)) {
+                if (variationDividerFor != variation) {
+                    variationDivider = VariationSurfaces.drawable(parent.context, "divider")
+                    variationDividerFor = variation
+                }
+                variationDivider
+            } else null
+            val height = if (surface != null) VariationSurfaces.dividerHeight(variation, res)
+                else res.getDimension(R.dimen.settingslib_preference_row_divider_height)
             if (height <= 0f) return
             // The homepage glass board sets an ink hairline while blur is on. A missing tag,
             // and every other list, keeps the style's divider color.
@@ -468,12 +481,23 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
                         startInset = insetIcon
                     }
                 }
+                if (surface != null) {
+                    startInset = 0f
+                    endInset = 0f
+                }
                 val left = child.left +
                     if (rtl) paddingEnd + endInset else paddingStart + startInset
                 val right = child.right -
                     if (rtl) paddingStart + startInset else paddingEnd + endInset
                 val top = child.top + child.translationY
-                canvas.drawRect(left, top, right, top + height, dividerPaint)
+                if (surface != null) {
+                    surface.setBounds(left.toInt(), top.toInt(), right.toInt(),
+                        (top + height).toInt())
+                    surface.setState(intArrayOf(android.R.attr.state_enabled))
+                    surface.draw(canvas)
+                } else {
+                    canvas.drawRect(left, top, right, top + height, dividerPaint)
+                }
             }
         }
 

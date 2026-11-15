@@ -21,6 +21,10 @@ import com.android.settingslib.spa.framework.theme.AlloyBevel
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.alloyRow
 import com.android.settingslib.spa.framework.theme.groupLedge
+import com.android.settingslib.spa.framework.theme.VariationSurface
+import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
+import com.android.settingslib.spa.framework.theme.variationOverOwnBody
+import com.android.settingslib.spa.framework.theme.variationSurface
 
 /**
  * A group's face around free content: what [Category] draws for a group of one row, for apps
@@ -34,16 +38,22 @@ fun SettingsGroupPanel(
 ) {
     val style = LocalSettingsStyle.current
     val shape = RoundedCornerShape(style.groupRadius)
+    // A variation's card replaces the style's tray, border, lane and row faces; glass keeps its
+    // own under the card's marks.
+    val variation = style.hasVariationSurfaces
+    val card = Modifier.variationSurface(VariationSurface.Card)
     if (style.channel) {
         Column(
             modifier
                 .fillMaxWidth()
                 .thenIf(!style.filament) { Modifier.clip(shape) }
-                .background(style.groupFill)
-                .drawBehind {
-                    if (style.filament) drawFilament(style, icons = false, 0f, size.height)
-                    else drawLane(style, icons = false)
+                .thenIf(!variation) {
+                    Modifier.background(style.groupFill).drawBehind {
+                        if (style.filament) drawFilament(style, icons = false, 0f, size.height)
+                        else drawLane(style, icons = false)
+                    }
                 }
+                .then(card)
                 .padding(start = style.channelBandWidth),
             content = content,
         )
@@ -56,8 +66,8 @@ fun SettingsGroupPanel(
             .groupLedge(style, style.groupLedge > 0.dp, style.groupRadius)
             .padding(bottom = style.groupLedge)
             .clip(shape)
-            .thenIf(style.alloy) { Modifier.background(style.alloyTray) }
-            .thenIf(style.groupBorder > 0.dp) {
+            .thenIf(style.alloy && !variation) { Modifier.background(style.alloyTray) }
+            .thenIf(style.groupBorder > 0.dp && !variation) {
                 Modifier.border(
                     style.groupBorder,
                     if (style.alloy) style.alloyTrayEdge else style.groupEdge.takeOrElse { line },
@@ -68,13 +78,15 @@ fun SettingsGroupPanel(
                 Modifier.glassPane(style, cut = false, lit = true, style.groupRadius,
                     style.groupRadius)
             }
-            .thenIf(style.alloy) { Modifier.padding(AlloyBevel.RowInset) }
+            .then(card)
+            .thenIf(style.alloy && !variation) { Modifier.padding(AlloyBevel.RowInset) }
     ) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .then(
-                    if (style.alloy) Modifier.alloyRow(style, enabled)
+                    if (variation && !style.variationOverOwnBody) Modifier
+                    else if (style.alloy) Modifier.alloyRow(style, enabled)
                     else Modifier.background(
                         style.groupFill.takeOrElse { MaterialTheme.colorScheme.surfaceBright },
                         RoundedCornerShape(style.groupJointRadius),

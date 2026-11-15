@@ -35,6 +35,15 @@ import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsStyle
 import com.android.settingslib.spa.framework.theme.channelLane
+import com.android.settingslib.spa.framework.theme.VariationSurface
+import com.android.settingslib.spa.framework.theme.drawSurface
+import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
+import com.android.settingslib.spa.framework.theme.rememberSurfaceDrawable
+import com.android.settingslib.spa.framework.theme.variationDraws
+import android.graphics.drawable.Drawable
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
+import kotlin.math.roundToInt
 
 /** Eager categories observe every composed row, including mixed and dynamically hidden rows. */
 internal class ChannelGroup {
@@ -102,6 +111,8 @@ internal fun ChannelCategory(
 ) {
     val group = remember { ChannelGroup() }
     val style = LocalSettingsStyle.current
+    val card = variationCard(style)
+    val divider = variationDivider(style)
     var hasContent by remember { mutableStateOf(false) }
     Column(
         Modifier.padding(horizontal = SettingsSpace.small1, vertical = SettingsSpace.extraSmall4)
@@ -116,20 +127,25 @@ internal fun ChannelCategory(
                     hasContent = it.size.height > 0
                 }
                 .then(if (style.filament) Modifier else Modifier.clip(RoundedCornerShape(style.groupRadius)))
-                .background(style.groupFill)
-                .drawBehind {
-                    if (style.filament) {
-                        val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
-                        val top = if (group.hasIcons) rows.firstOrNull()?.center?.y ?: 0f else 0f
-                        val bottom = if (group.hasIcons) rows.lastOrNull()?.center?.y ?: size.height else size.height
-                        drawFilament(style, group.hasIcons, top, bottom)
-                    } else drawLane(style, group.hasIcons)
-                }
+                .then(
+                    if (card != null) Modifier.drawBehind { drawSurface(card, true, null) }
+                    else Modifier.background(style.groupFill).drawBehind {
+                        if (style.filament) {
+                            val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
+                            val top = if (group.hasIcons) rows.firstOrNull()?.center?.y ?: 0f else 0f
+                            val bottom = if (group.hasIcons) rows.lastOrNull()?.center?.y ?: size.height else size.height
+                            drawFilament(style, group.hasIcons, top, bottom)
+                        } else drawLane(style, group.hasIcons)
+                    }
+                )
                 .drawWithContent {
                     drawContent()
                     // The group owns all dividers. No first-row line or rule through the icon lane.
                     val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
-                    for (row in rows.dropLast(1)) drawDivider(style, group.hasIcons, row.bottom)
+                    for (row in rows.dropLast(1)) {
+                        if (divider != null) drawVariationDivider(style, divider, group.hasIcons, row.bottom)
+                        else drawDivider(style, group.hasIcons, row.bottom)
+                    }
                 }
         ) {
             CompositionLocalProvider(
@@ -154,19 +170,33 @@ internal fun ChannelCategorySegment(
     val style = LocalSettingsStyle.current
     val top = if (first) style.groupRadius else 0.dp
     val bottom = if (last) style.groupRadius else 0.dp
+    val card = variationCard(style)
+    val divider = variationDivider(style)
+    val place = when {
+        first && last -> android.R.attr.state_single
+        first -> android.R.attr.state_first
+        last -> android.R.attr.state_last
+        else -> android.R.attr.state_middle
+    }
     Box(
         Modifier.fillMaxWidth()
             .then(if (style.filament) Modifier else Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)))
-            .background(style.groupFill)
-            .drawBehind {
-                if (style.filament) drawFilament(style, hasIcons,
-                    if (first && hasIcons) size.height / 2 else 0f,
-                    if (last && hasIcons) size.height / 2 else size.height)
-                else drawLane(style, hasIcons)
-            }
+            .then(
+                if (card != null) {
+                    Modifier.drawBehind { drawSurface(card, true, null, place = place) }
+                } else Modifier.background(style.groupFill).drawBehind {
+                    if (style.filament) drawFilament(style, hasIcons,
+                        if (first && hasIcons) size.height / 2 else 0f,
+                        if (last && hasIcons) size.height / 2 else size.height)
+                    else drawLane(style, hasIcons)
+                }
+            )
             .drawWithContent {
                 drawContent()
-                if (!last) drawDivider(style, hasIcons, size.height)
+                if (!last) {
+                    if (divider != null) drawVariationDivider(style, divider, hasIcons, size.height)
+                    else drawDivider(style, hasIcons, size.height)
+                }
             }
     ) {
         CompositionLocalProvider(
@@ -214,6 +244,39 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDivider(
         Offset(if (rtl) size.width - end else end, y),
         strokeWidth = 1.dp.toPx(),
     )
+}
+
+/** The variation's card: it replaces the group's face, its lane and its filament. */
+@Composable
+private fun variationCard(style: SettingsStyle): Drawable? =
+    if (style.hasVariationSurfaces) rememberSurfaceDrawable(VariationSurface.Card, style.variation)
+    else null
+
+@Composable
+private fun variationDivider(style: SettingsStyle): Drawable? =
+    if (style.variationDraws(VariationSurface.Divider)) {
+        rememberSurfaceDrawable(VariationSurface.Divider, style.variation)
+    } else null
+
+/** The variation's divider where [drawDivider] would draw the style's: Lit well's is 3dp. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawVariationDivider(
+    style: SettingsStyle,
+    divider: Drawable,
+    icons: Boolean,
+    bottom: Float,
+) {
+    val start =
+        (if (icons) style.channelLaneWidth else style.channelBandWidth).toPx() +
+            style.channelContentGap.toPx()
+    val end = size.width - style.channelContentGap.toPx()
+    if (end <= start) return
+    val height = (if (style.variation == 51) 3.dp else 1.dp).toPx().roundToInt()
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    translate(left = if (rtl) size.width - end else start, top = bottom - height) {
+        divider.setBounds(0, 0, (end - start).roundToInt(), height)
+        divider.setState(intArrayOf(android.R.attr.state_enabled))
+        divider.draw(drawContext.canvas.nativeCanvas)
+    }
 }
 
 /** One shared line; each real icon slot paints its page-colored interruption above it. */

@@ -45,6 +45,11 @@ public final class AlphaThemeSettings {
     /** The container neutral, an index into the palette's {@link AlphaPalette#NEUTRALS}. */
     public static final String KEY_NEUTRAL = "android.theme.customization.alpha_neutral";
     /**
+     * The unified variation per style (0..2), synchronizing its paired switch, slider and QS
+     * package under this prefix and the style's name.
+     */
+    public static final String KEY_VARIATION = "android.theme.customization.alpha_variation";
+    /**
      * The switch a style draws. Each style keeps its own choice, under this prefix and the
      * style's name, so going back to a style brings its switch back.
      */
@@ -121,9 +126,12 @@ public final class AlphaThemeSettings {
         public final int sliderChoice;
         /** Which of the style's sliders the QS style draws. 0 is the style's own. */
         public final int qsChoice;
+        /** Which of the style's three complete variations is selected (0..2). */
+        public final int variation;
 
         Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette,
-                int primary, int neutral, int switchChoice, int sliderChoice, int qsChoice) {
+                int primary, int neutral, int switchChoice, int sliderChoice, int qsChoice,
+                int variation) {
             this.styleOverlay = styleOverlay;
             this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
@@ -133,6 +141,7 @@ public final class AlphaThemeSettings {
             this.switchChoice = switchChoice;
             this.sliderChoice = sliderChoice;
             this.qsChoice = qsChoice;
+            this.variation = variation;
         }
 
         /** The palette id, or {@link AlphaPalette#STYLE_MONET} while Monet is chosen. */
@@ -166,13 +175,20 @@ public final class AlphaThemeSettings {
     public static Selection ensureInitialized(ContentResolver resolver, int userId) {
         final JSONObject json = readJson(resolver, userId);
         if (json.has(KEY_VERSION)) {
+            boolean changed = false;
             if (RETIRED_STYLE_ALPHA.equals(json.optString(KEY_STYLE))) {
                 try {
                     json.put(KEY_STYLE, STYLE_TERRACE);
-                    writeJson(resolver, userId, json);
+                    changed = true;
                 } catch (JSONException e) {
                     Log.w(TAG, "Could not retire the Alpha style", e);
                 }
+            }
+            if (migrateVariations(json)) {
+                changed = true;
+            }
+            if (changed) {
+                writeJson(resolver, userId, json);
             }
             return parse(json);
         }
@@ -196,40 +212,47 @@ public final class AlphaThemeSettings {
     }
 
     /**
-     * Chooses which of the current style's switches is drawn, 0 for the style's own. Stock has
-     * only AOSP's switch, so nothing is stored for it.
+     * Maps a unified variation choice (0..2, in the style's QS/slider choice order) to its paired
+     * switch choice in {@code switch_<style>_entries}.
      */
-    public static boolean setSwitch(ContentResolver resolver, int userId, int choice) {
-        return update(resolver, userId, json -> {
-            final String key = componentKey(KEY_SWITCH,
-                    knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE)));
-            if (key != null) {
-                json.put(key, Math.max(0, choice));
-            }
-        });
+    public static int variationSwitchChoice(String style, int variation) {
+        final int v = Math.max(0, Math.min(2, variation));
+        if (style == null || STYLE_STOCK.equals(style)) return 0;
+        switch (knownStyle(style)) {
+            case STYLE_TERRACE:
+            case STYLE_FILAMENT:
+                return v == 0 ? 2 : (v == 1 ? 0 : 1);
+            case STYLE_DASHBOARD:
+            case STYLE_DASHBOARD_GLASS:
+                return v == 0 ? 2 : (v == 1 ? 1 : 0);
+            default:
+                return v;
+        }
+    }
+
+    /** Inverse of {@link #variationSwitchChoice} for migrating legacy switch-only records. */
+    public static int variationForSwitchChoice(String style, int switchChoice) {
+        final int sw = Math.max(0, Math.min(2, switchChoice));
+        for (int v = 0; v < 3; v++) {
+            if (variationSwitchChoice(style, v) == sw) return v;
+        }
+        return 0;
     }
 
     /**
-     * Chooses the current style's system slider. A style whose QS style was never chosen keeps
-     * the slider QS drew until now, so the two choices part without QS changing.
+     * Chooses the current style's unified variation (0..2), synchronizing its paired switch,
+     * system slider and QS style slots in {@link Settings.Secure#THEME_CUSTOMIZATION_OVERLAY_PACKAGES}.
      */
-    public static boolean setSlider(ContentResolver resolver, int userId, int choice) {
+    public static boolean setVariation(ContentResolver resolver, int userId, int choice) {
+        final int v = Math.max(0, Math.min(2, choice));
         return update(resolver, userId, json -> {
             final String style = knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE));
-            final String key = componentKey(KEY_SLIDER, style);
-            if (key == null) return;
-            final String qs = componentKey(KEY_QS_STYLE, style);
-            if (!json.has(qs)) json.put(qs, Math.max(0, json.optInt(key, 0)));
-            json.put(key, Math.max(0, choice));
-        });
-    }
-
-    /** Chooses the current style's QS style. Stock has only AOSP's, so nothing is stored. */
-    public static boolean setQsStyle(ContentResolver resolver, int userId, int choice) {
-        return update(resolver, userId, json -> {
-            final String key = componentKey(KEY_QS_STYLE,
-                    knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE)));
-            if (key != null) json.put(key, Math.max(0, choice));
+            final String varKey = componentKey(KEY_VARIATION, style);
+            if (varKey == null) return;
+            json.put(varKey, v);
+            json.put(componentKey(KEY_QS_STYLE, style), v);
+            json.put(componentKey(KEY_SLIDER, style), v);
+            json.put(componentKey(KEY_SWITCH, style), variationSwitchChoice(style, v));
         });
     }
 
@@ -349,22 +372,77 @@ public final class AlphaThemeSettings {
         final String styleOverlay = STYLE_STOCK.equals(style) ? null : style;
         final boolean alphaPalette = SOURCE_ALPHA.equals(json.optString(KEY_PALETTE_SOURCE));
         final String palette = knownPalette(json.optString(KEY_PALETTE, DEFAULT_PALETTE));
-        final int slider = componentChoice(json, KEY_SLIDER, style, 0);
+        int variation = 0;
+        int switchChoice = 0;
+        int sliderChoice = 0;
+        int qsChoice = 0;
+        if (styleOverlay != null) {
+            final String varKey = componentKey(KEY_VARIATION, style);
+            final String qsKey = componentKey(KEY_QS_STYLE, style);
+            final String slKey = componentKey(KEY_SLIDER, style);
+            final String swKey = componentKey(KEY_SWITCH, style);
+            if (varKey != null && json.has(varKey)) {
+                variation = Math.max(0, Math.min(2, json.optInt(varKey, 0)));
+            } else if (qsKey != null && json.has(qsKey)) {
+                variation = Math.max(0, Math.min(2, json.optInt(qsKey, 0)));
+            } else if (slKey != null && json.has(slKey)) {
+                variation = Math.max(0, Math.min(2, json.optInt(slKey, 0)));
+            } else if (swKey != null && json.has(swKey)) {
+                variation = variationForSwitchChoice(style, json.optInt(swKey, 0));
+            }
+            qsChoice = variation;
+            sliderChoice = variation;
+            switchChoice = variationSwitchChoice(style, variation);
+        }
         return new Selection(styleOverlay,
                 AlphaShapePolicy.knownName(json.optString(KEY_SHAPE, AlphaShapePolicy.NATIVE)),
                 alphaPalette, palette,
                 AlphaPalette.accentTone(palette, parseColor(json.optString(KEY_COLOR_PRIMARY),
                         AlphaPalette.DEFAULT_PRIMARY)),
                 knownNeutral(json.optInt(KEY_NEUTRAL, 0)),
-                componentChoice(json, KEY_SWITCH, style, 0), slider,
-                componentChoice(json, KEY_QS_STYLE, style, slider));
+                switchChoice, sliderChoice, qsChoice, variation);
     }
 
-    /** The stored choice for {@code style}, or {@code fallback} when none is stored. */
-    private static int componentChoice(JSONObject json, String prefix, String style,
-            int fallback) {
-        final String key = componentKey(prefix, style);
-        return key == null ? 0 : Math.max(0, json.optInt(key, fallback));
+    /**
+     * Migrates pre-variation component keys ({@code alpha_qs}, {@code alpha_slider},
+     * {@code alpha_switch}) into {@code alpha_variation.<style>} once per style.
+     */
+    private static boolean migrateVariations(JSONObject json) {
+        final String[] styles = {
+            STYLE_TERRACE, STYLE_ALLOY, STYLE_ATMOS, STYLE_CHANNEL,
+            STYLE_FILAMENT, STYLE_DASHBOARD, STYLE_DASHBOARD_GLASS
+        };
+        boolean changed = false;
+        for (String style : styles) {
+            final String varKey = componentKey(KEY_VARIATION, style);
+            if (varKey == null || json.has(varKey)) continue;
+            final String qsKey = componentKey(KEY_QS_STYLE, style);
+            final String slKey = componentKey(KEY_SLIDER, style);
+            final String swKey = componentKey(KEY_SWITCH, style);
+            if ((qsKey == null || !json.has(qsKey))
+                    && (slKey == null || !json.has(slKey))
+                    && (swKey == null || !json.has(swKey))) {
+                continue;
+            }
+            final int v;
+            if (qsKey != null && json.has(qsKey)) {
+                v = Math.max(0, Math.min(2, json.optInt(qsKey, 0)));
+            } else if (slKey != null && json.has(slKey)) {
+                v = Math.max(0, Math.min(2, json.optInt(slKey, 0)));
+            } else {
+                v = variationForSwitchChoice(style, json.optInt(swKey, 0));
+            }
+            try {
+                json.put(varKey, v);
+                json.put(qsKey, v);
+                json.put(slKey, v);
+                json.put(swKey, variationSwitchChoice(style, v));
+                changed = true;
+            } catch (JSONException e) {
+                Log.w(TAG, "Could not migrate variation for " + style, e);
+            }
+        }
+        return changed;
     }
 
     /** A component's key for {@code style}: the prefix and the style's name. Null for Stock. */

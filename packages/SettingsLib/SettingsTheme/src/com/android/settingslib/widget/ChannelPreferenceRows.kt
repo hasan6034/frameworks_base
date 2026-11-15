@@ -246,6 +246,17 @@ object ChannelPreferenceRows {
         val radius = res.getDimension(R.dimen.settingslib_channel_group_radius)
         val line = context.getColor(R.color.settingslib_channel_line)
         val stroke = res.displayMetrics.density
+        // A variation's card replaces the face, the lane and the filament; Filament's
+        // variations draw their own divider too.
+        val variation = VariationSurfaces.variation(res)
+        val surfaces = VariationSurfaces.drawable(context, "card")
+            ?.takeIf { VariationSurfaces.has(variation) }
+            ?.let { card ->
+                Surfaces(card,
+                    if (VariationSurfaces.drawsDivider(variation))
+                        VariationSurfaces.drawable(context, "divider") else null,
+                    VariationSurfaces.dividerHeight(variation, res))
+            }
         // Resolve the actual glyph center at draw time: summaries can change row height,
         // and some native layouts top-align the icon instead of centering it.
         val iconRef = java.lang.ref.WeakReference(icon)
@@ -266,7 +277,7 @@ object ChannelPreferenceRows {
         fun segment(mask: Boolean) = Segment(position, outerStart.toFloat(),
             outerEnd.toFloat(), lane.toFloat(), gap.toFloat(), radius, face, laneColor,
             line, control, stroke, mask, filament, icons, trails, hasIcon, glyph.toFloat(),
-            glyphCenter)
+            glyphCenter, surfaces)
         // Clearing the tint leaves mHasTintList set, so setBackground mutates this ripple.
         // The segment has to clone; a child with no constant state is reused while it
         // already belongs to the ripple, and that shared owner is the homepage flicker.
@@ -276,12 +287,15 @@ object ChannelPreferenceRows {
             outerEnd + if (trails) laneInset else openInset, 0)
     }
 
+    /** The variation's card, and its divider where it draws one. */
+    private class Surfaces(val card: Drawable, val divider: Drawable?, val dividerHeight: Float)
+
     private class Segment(
         val position: Int, val start: Float, val end: Float,
         val lane: Float, val gap: Float, val radius: Float, val face: Int, val laneColor: Int,
         val line: Int, val control: Int, val stroke: Float, val mask: Boolean,
         val filament: Boolean, val icons: Boolean, val trails: Boolean, val hasIcon: Boolean,
-        val glyph: Float, val glyphCenter: () -> Float?,
+        val glyph: Float, val glyphCenter: () -> Float?, val surfaces: Surfaces?,
     ) : Drawable() {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val path = Path()
@@ -317,6 +331,10 @@ object ChannelPreferenceRows {
             path.reset()
             path.addRoundRect(rect, floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom),
                 Path.Direction.CW)
+            if (!mask && surfaces != null) {
+                drawSurfaces(canvas, surfaces, rtl, laneRight, last)
+                return
+            }
             paint.style = Paint.Style.FILL
             paint.color = if (mask) Color.WHITE else face
             paint.alpha = drawAlpha
@@ -356,6 +374,42 @@ object ChannelPreferenceRows {
             }
             canvas.restoreToCount(save)
         }
+        private fun drawSurfaces(canvas: Canvas, s: Surfaces, rtl: Boolean, laneRight: Boolean,
+                                 last: Boolean) {
+            val direction = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+            s.card.setBounds(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(),
+                rect.bottom.toInt())
+            s.card.setLayoutDirection(direction)
+            s.card.setState(intArrayOf(android.R.attr.state_enabled,
+                VariationSurfaces.place(position)))
+            s.card.alpha = drawAlpha
+            s.card.draw(canvas)
+            if (!last) {
+                val left = rect.left + if (laneRight) gap else lane + gap
+                val right = rect.right - if (laneRight) lane + gap else gap
+                val divider = s.divider
+                if (divider != null) {
+                    divider.setBounds(left.toInt(), (rect.bottom - s.dividerHeight).toInt(),
+                        right.toInt(), rect.bottom.toInt())
+                    divider.setLayoutDirection(direction)
+                    divider.setState(intArrayOf(android.R.attr.state_enabled))
+                    divider.draw(canvas)
+                } else {
+                    paint.style = Paint.Style.FILL
+                    paint.color = line
+                    paint.alpha = drawAlpha
+                    canvas.drawRect(left, rect.bottom - stroke, right, rect.bottom, paint)
+                }
+            }
+            if (state.contains(android.R.attr.state_focused) ||
+                    state.contains(android.R.attr.state_activated)) {
+                paint.color = control
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2 * stroke
+                canvas.drawPath(path, paint)
+            }
+        }
+
         override fun setAlpha(alpha: Int) { drawAlpha = alpha; invalidateSelf() }
         override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
         @Deprecated("Deprecated in Java")
@@ -382,6 +436,7 @@ object ChannelPreferenceRows {
         private val hasIcon = segment.hasIcon
         private val glyph = segment.glyph
         private val glyphCenter = segment.glyphCenter
+        private val surfaces = segment.surfaces
         private val alpha = segment.drawAlpha
 
         override fun newDrawable(): Drawable = newDrawable(null)
@@ -389,7 +444,7 @@ object ChannelPreferenceRows {
         override fun newDrawable(res: Resources?): Drawable =
             Segment(position, start, end, lane, gap, radius, face, laneColor,
                 line, control, stroke, mask, filament, icons, trails, hasIcon, glyph,
-                glyphCenter).also { it.drawAlpha = alpha }
+                glyphCenter, surfaces).also { it.drawAlpha = alpha }
 
         override fun getChangingConfigurations() = 0
     }

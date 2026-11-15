@@ -66,6 +66,10 @@ private fun Drawable.withAlphaMaterial(context: Context, qs: AlphaQsView?): Draw
                     qs == AlphaQsView.Button && faces?.hasViewMaterial() == true ->
                         AlphaQsBackground(faces, this)
                     qs == AlphaQsView.Body && faces?.isFlat == true -> this
+                    qs == AlphaQsView.Body &&
+                        faces?.hasViewMaterial() == true &&
+                        context.resources.getBoolean(R.bool.alpha_style_filament) ->
+                        AlphaQsBackground(faces, this)
                     context.resources.getBoolean(R.bool.alpha_dashboard_glass) ->
                         AlphaGlassBackground(
                             context,
