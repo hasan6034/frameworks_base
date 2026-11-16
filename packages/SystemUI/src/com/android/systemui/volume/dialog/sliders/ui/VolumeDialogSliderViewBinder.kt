@@ -242,8 +242,6 @@ private fun VolumeDialogSlider(
                 if (style.catalog.hasBarIcon())
                     ControlBarIcon(
                         { sliderState.coercedValueAsFraction },
-                        dimensions.trackSize,
-                        style.trackCorner(dimensions.trackSize),
                         isVolumeDialogVertical,
                         !sliderStateModel.isDisabled,
                         Modifier.matchParentSize(),

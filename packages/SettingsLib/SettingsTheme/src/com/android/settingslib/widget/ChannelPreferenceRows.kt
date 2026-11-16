@@ -155,14 +155,24 @@ object ChannelPreferenceRows {
     /** Homepage glyphs are unplated by their owner before using the same group geometry. */
     @JvmStatic
     fun bindHomepage(holder: PreferenceViewHolder, position: Int, icons: Boolean,
-                     hasIcon: Boolean, selected: Boolean) {
+                     hasIcon: Boolean, selected: Boolean) =
+        bindHomepage(holder, position, icons, hasIcon, selected, 0)
+
+    /**
+     * As [bindHomepage], with the glyph in a well of its owner's: [well] is its size in pixels,
+     * or 0 for none. The well takes the glyph's place in the lane, and the glyph keeps its size
+     * inside it.
+     */
+    @JvmStatic
+    fun bindHomepage(holder: PreferenceViewHolder, position: Int, icons: Boolean,
+                     hasIcon: Boolean, selected: Boolean, well: Int) {
         if (position == 0) return
-        bindRow(holder, position, icons, false, hasIcon, selected, true, true, false)
+        bindRow(holder, position, icons, false, hasIcon, selected, true, true, false, well)
     }
 
     private fun bindRow(holder: PreferenceViewHolder, position: Int, icons: Boolean,
                         trails: Boolean, hasIcon: Boolean, selected: Boolean, homepage: Boolean,
-                        iconLeads: Boolean, hosted: Boolean) {
+                        iconLeads: Boolean, hosted: Boolean, well: Int = 0) {
         val row = holder.itemView
         val context = row.context
         val res = row.resources
@@ -179,8 +189,12 @@ object ChannelPreferenceRows {
             else R.dimen.settingslib_channel_band_width)
         val gap = dimen(R.dimen.settingslib_channel_content_gap)
         val glyph = dimen(R.dimen.settingslib_channel_glyph_size)
+        // What the lane holds: the glyph, or the well around it. A well starts where the glyph
+        // would, clear of a variation's leading line, and the content keeps its place.
+        val box = maxOf(glyph, well)
         val inLane = iconLeads != trails
         val slot = (lane - glyph) / 2
+        val after = maxOf(0, lane - slot - box)
         // A trailing frame beside a start lane stays the layout's own. A start frame beside a
         // trailing lane holds no icon, or the group's lane would lead.
         val frame = if (!iconLeads && !trails) null
@@ -191,13 +205,13 @@ object ChannelPreferenceRows {
         row.setTag(R.id.settingslib_channel_original, original)
         if (frame != null) {
             frame.visibility = if (icons && inLane) View.VISIBLE else View.GONE
-            frame.minimumWidth = glyph
-            frame.minimumHeight = glyph
+            frame.minimumWidth = box
+            frame.minimumHeight = box
             frame.setPadding(0, 0, 0, 0)
             frame.layoutParams = frame.layoutParams.apply {
-                width = glyph
+                width = box
                 if (this is ViewGroup.MarginLayoutParams) {
-                    if (trails) marginStart = slot + gap else marginEnd = slot + gap
+                    if (trails) marginStart = after + gap else marginEnd = after + gap
                 }
             }
         }
@@ -215,7 +229,11 @@ object ChannelPreferenceRows {
         }
         if (icons && icon != null) {
             icon.visibility = if (hasIcon) View.VISIBLE else View.INVISIBLE
-            icon.layoutParams = icon.layoutParams.apply { width = glyph; height = glyph }
+            icon.layoutParams = icon.layoutParams.apply { width = box; height = box }
+            if (box > glyph) {
+                val inset = (box - glyph) / 2
+                icon.setPaddingRelative(inset, inset, inset, inset)
+            }
             // Tint a copy of a vector glyph. Pushing the tint through the ImageView
             // sticks, and clearing it calls setTintList(null). A signal icon is a
             // layer whose bars reject that and lose their own tint. A trailing icon is

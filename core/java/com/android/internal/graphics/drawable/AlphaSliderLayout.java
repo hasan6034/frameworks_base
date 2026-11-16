@@ -39,8 +39,9 @@ public final class AlphaSliderLayout {
     }
 
     /**
-     * The bar meter: equal bars along the track, of which the one at the value is the thumb. The
-     * pitch follows the thickness, so a thicker slider never has thinner bars.
+     * The bar meter: bars along the track, of which the one at the value is the thumb. The pitch
+     * follows the thickness, so a thicker slider never has thinner bars. The thumb's bar is
+     * wider than the others where it must be, to hold the icon at its full size inside its frame.
      */
     public static final class Bars {
         /** The bars' own corner, and the corner where an end bar faces its neighbour. */
@@ -55,12 +56,16 @@ public final class AlphaSliderLayout {
         /** The frame around the bars. */
         public final float inset;
         public final float gap;
-        /** One bar, along the track. */
+        /** Every bar but the thumb's, along the track. */
         public final float width;
+        /** The thumb's bar, along the track. */
+        public final float thumb;
         /** The outer corner of the two end bars. */
         public final float well;
-        /** The largest icon the thumb's bar holds inside its frame. */
+        /** The icon in the thumb's bar. */
         public final float icon;
+        // How far an end bar's curve cuts into the icon's frame.
+        private final float mCurve;
 
         private Bars(float length, float thickness, float radius, float fraction) {
             inset = thickness * .1f;
@@ -68,28 +73,39 @@ public final class AlphaSliderLayout {
             well = Math.max(CORNER, Math.min(radius, thickness / 2f) - inset);
             float usable = Math.max(0f, length - 2f * inset);
             count = Math.max(3, Math.round((usable + gap) / Math.max(7f, thickness * .42f)));
-            width = Math.max(0f, (usable - (count - 1) * gap) / count);
             index = Math.round(Math.max(0f, Math.min(1f, fraction)) * (count - 1));
             float half = thickness / 2f - inset;
-            float room = Math.min(width / 2f, half);
-            if (index == 0 || index == count - 1) {
-                // An end bar's curve narrows the room: the distance to the well's rounded outline.
-                float x = Math.abs(centre() - length / 2f) - (usable / 2f - well);
-                float y = well - half;
-                float outside = (float) Math.hypot(Math.max(x, 0f), Math.max(y, 0f));
-                room = Math.min(room, well - outside - Math.min(Math.max(x, y), 0f));
-            }
-            icon = Math.max(0f, Math.min(iconSize(thickness), 2f * (room - FRAME - AIR)));
+            float full = iconSize(thickness);
+            // Across the track the icon's frame reaches this far from its middle; where that is
+            // past an end bar's straight side, the bar's curve cuts into the frame.
+            float y = Math.min(half, full / 2f + FRAME + AIR) - (half - well);
+            mCurve = y > 0f ? well - (float) Math.sqrt(Math.max(0f, well * well - y * y)) : 0f;
+            float bars = usable - (count - 1) * gap;
+            // The thumb keeps the same size at every value, the ends' curve included, so the
+            // bars never shift as it moves; the others keep room for their own corners.
+            float holds = full + 2f * (FRAME + AIR) + mCurve;
+            thumb = Math.max(0f, Math.min(Math.max(bars / count, holds),
+                    bars - (count - 1) * 2f * CORNER));
+            width = Math.max(0f, (bars - thumb) / (count - 1));
+            icon = Math.max(0f, Math.min(full, thumb - mCurve - 2f * (FRAME + AIR)));
         }
 
         /** Where a bar starts, from the track's start. */
         public float left(int bar) {
-            return inset + bar * (width + gap);
+            return inset + bar * (width + gap) + (bar > index ? thumb - width : 0f);
         }
 
-        /** The centre of the thumb's bar, from the track's start. */
+        /** A bar's length along the track. */
+        public float width(int bar) {
+            return bar == index ? thumb : width;
+        }
+
+        /** The icon's centre, from the track's start: the thumb's, clear of an end bar's curve. */
         public float centre() {
-            return left(index) + width / 2f;
+            float centre = left(index) + thumb / 2f;
+            if (index == 0) return centre + mCurve / 2f;
+            if (index == count - 1) return centre - mCurve / 2f;
+            return centre;
         }
     }
 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -92,12 +93,14 @@ internal fun AlphaContainedThumb(
     }
 }
 
-/** The bar meter's icon, centred in the bar that is the thumb. It is laid over the whole track. */
+/**
+ * The bar meter's icon, centred in the bar that is the thumb. It is laid over the whole track, and
+ * reads the bars from the track's own size and the drawable's corner, as the drawable does: a
+ * nominal thickness can fall on the other side of a bar count's rounding.
+ */
 @Composable
 internal fun ControlBarIcon(
     fraction: () -> Float,
-    thickness: Dp,
-    corner: Dp,
     vertical: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
@@ -108,6 +111,7 @@ internal fun ControlBarIcon(
             if (enabled) InternalR.color.alpha_role_text
             else InternalR.color.alpha_role_on_disabled_surface
         )
+    val corner = dimensionResource(InternalR.dimen.alpha_shape_button)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Layout(content = { icon(Modifier, ink) }, modifier = modifier) { measurables, constraints ->
         val width = constraints.maxWidth
@@ -115,8 +119,14 @@ internal fun ControlBarIcon(
         // The editor's size sliders and a stream without an icon yet compose no icon.
         val measurable = measurables.firstOrNull() ?: return@Layout layout(width, height) {}
         val length = if (vertical) height else width
+        val thickness = if (vertical) width else height
         val bars =
-            AlphaSliderLayout.bars(length.toDp().value, thickness.value, corner.value, fraction())
+            AlphaSliderLayout.bars(
+                length.toDp().value,
+                thickness.toDp().value,
+                corner.value,
+                fraction(),
+            )
         val side = bars.icon.dp.roundToPx()
         val placeable = measurable.measure(Constraints.fixed(side, side))
         layout(width, height) {

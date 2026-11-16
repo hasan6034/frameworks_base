@@ -149,7 +149,7 @@ final class AlphaSliderDesigns {
                         edge,
                         ink,
                         1.2f);
-                if (!qs) innerBar(c, w, h, lit, 2f, 4f, ink);
+                if (!qs) innerBar(c, w, h, r, lit, 2f, 4f, ink);
                 break;
             case 32:
                 if (!qs && enabled && lit > 0f) {
@@ -197,7 +197,7 @@ final class AlphaSliderDesigns {
                 }
                 int rail = c.save();
                 c.translate(0f, cy - 4f);
-                continuous(c, w, 8f, lit, Math.min(r, 4f), neutral, wash, edge, ink, 1f);
+                continuous(c, w, 8f, lit, innerCorner(r, h, 8f), neutral, wash, edge, ink, 1f);
                 c.restoreToCount(rail);
                 break;
             case 52:
@@ -257,7 +257,7 @@ final class AlphaSliderDesigns {
                 }
                 fill(c, 0f, 0f, w, h, r, glass(enabled ? glass : disabledTrack, enabled));
                 stroke(c, 0f, 0f, w, h, r, edge, 1f);
-                innerBar(c, w, h, lit, 2f, 6f, ink);
+                innerBar(c, w, h, r, lit, 2f, 6f, ink);
                 break;
             case 72:
                 continuous(
@@ -554,7 +554,7 @@ final class AlphaSliderDesigns {
         float corner = AlphaSliderLayout.Bars.CORNER, top = meter.inset, bottom = h - meter.inset;
         fill(c, 0f, 0f, w, h, r, enabled ? track : disabledTrack);
         for (int i = 0; i < meter.count; i++) {
-            float l = meter.left(i), e = l + meter.width;
+            float l = meter.left(i), e = l + meter.width(i);
             Path bar;
             if (i == 0 || i == meter.count - 1) {
                 bar =
@@ -574,7 +574,7 @@ final class AlphaSliderDesigns {
                 c.drawPath(bar, paint);
                 continue;
             }
-            // The thumb keeps the bar's exact size: its frame is drawn inside the bar.
+            // The thumb's frame is drawn inside its bar.
             paint.setColor(enabled ? panel : disabledTrack);
             c.drawPath(bar, paint);
             int save = c.save();
@@ -588,14 +588,21 @@ final class AlphaSliderDesigns {
         stroke(c, 0f, 0f, w, h, r, enabled ? boundary : disabledControl, 1f);
     }
 
-    private void innerBar(
-            Canvas c, float w, float h, float x, float inset, float height, int color) {
+    /** A bar along the middle of the track, inside its outline and as round as it is. */
+    private void innerBar(Canvas c, float w, float h, float r, float x, float inset, float height,
+            int color) {
         if (x <= inset) return;
         float top = (h - height) / 2f;
         int save = c.save();
-        clip(c, 0f, 0f, w, h, h / 2f);
-        fill(c, inset, top, Math.min(w - inset, x), top + height, height / 2f, color);
+        clip(c, 0f, 0f, w, h, r);
+        fill(c, inset, top, Math.min(w - inset, x), top + height, innerCorner(r, h, height),
+                color);
         c.restoreToCount(save);
+    }
+
+    /** The corner of a bar {@code height} tall inside a track {@code h} tall with corner r. */
+    private static float innerCorner(float r, float h, float height) {
+        return Math.min(height / 2f, r * height / h);
     }
 
     private void clip(Canvas c, float l, float t, float r, float b, float radius) {

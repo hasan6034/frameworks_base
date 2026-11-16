@@ -551,8 +551,6 @@ internal fun ControlCentreSlider(
                         if (style.catalog.hasBarIcon())
                             ControlBarIcon(
                                 { state.coercedValueAsFraction },
-                                thickness,
-                                corner,
                                 vertical,
                                 enabled,
                                 Modifier.matchParentSize(),

@@ -273,7 +273,8 @@ final class AlphaVariationDesigns {
 
     private void well(Canvas c, float w, float h, float[] rad) {
         final AlphaQsDesigns t = mRoles;
-        final float[] round = {h / 2f, h / 2f, h / 2f, h / 2f};
+        // Every well takes the corner it is given, the shape's: a lens or a dial is round only
+        // where the shape is.
         switch (mVariation) {
             case 11:
                 fill(c, w, h, rad, t.boundary);
@@ -297,10 +298,9 @@ final class AlphaVariationDesigns {
                 ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, alpha(t.glassMark, .6f));
                 break;
             case 32:
-                reclip(c, w, h, round);
-                fill(c, w, h, round, wellFace());
+                fill(c, w, h, rad, wellFace());
                 band(c, w, 0f, 1f, alpha(WHITE, .25f));
-                ring(c, 0f, 0f, w, h, round, EDGES, 0f, 1f, t.glassMark);
+                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, t.glassMark);
                 break;
             case 41: {
                 // The icon block: its outer corners the group's, its inner ones tight.
@@ -326,14 +326,12 @@ final class AlphaVariationDesigns {
                 ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, t.boundary);
                 break;
             case 62:
-                reclip(c, w, h, round);
-                fill(c, w, h, round, t.panel);
-                ring(c, 0f, 0f, w, h, round, EDGES, 0f, 2f, t.mark);
+                fill(c, w, h, rad, t.panel);
+                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 2f, t.mark);
                 break;
             case 71:
-                reclip(c, w, h, round);
-                fill(c, w, h, round, t.mark);
-                ring(c, 0f, 0f, w, h, round, EDGES, 0f, 1.2f, t.onMark);
+                fill(c, w, h, rad, t.mark);
+                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f, t.onMark);
                 break;
             case 72:
                 fill(c, w, h, rad, wellFace());

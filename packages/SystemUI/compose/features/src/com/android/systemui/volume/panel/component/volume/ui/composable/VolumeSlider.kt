@@ -211,8 +211,6 @@ fun VolumeSlider(
                                     ?.let { icon ->
                                         ControlBarIcon(
                                             { sliderState.coercedValueAsFraction },
-                                            dimensions.trackHeight,
-                                            style.trackCorner(dimensions.trackHeight),
                                             vertical = false,
                                             state.isEnabled,
                                             Modifier.matchParentSize(),

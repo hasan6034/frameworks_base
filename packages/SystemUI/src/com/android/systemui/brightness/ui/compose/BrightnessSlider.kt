@@ -477,8 +477,6 @@ fun BrightnessSlider(
                         if (style.catalog.hasBarIcon())
                             ControlBarIcon(
                                 { sliderState.coercedValueAsFraction },
-                                dimensions.trackHeight,
-                                trackCorner,
                                 vertical = false,
                                 enabled,
                                 Modifier.matchParentSize(),
