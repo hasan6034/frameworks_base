@@ -16,23 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.unit.dp
-import com.android.internal.R as InternalR
-import com.android.internal.graphics.ColorUtils
-import com.android.internal.graphics.alpha.AlphaPalette
 import com.android.systemui.res.R
 import java.util.function.Consumer
 
@@ -82,48 +70,28 @@ fun Modifier.alphaStyleSurface(
         return alphaQsFace(it, shape, facePart, active, enabled, splitAt)
     }
     val glass = alphaGlassMaterial()
-    if (glass == null) {
-        return when {
-            isAlphaTerrace() -> alphaTerraceSurface(shape, face, foreground, active, enabled)
-            isAlphaChannel() ->
-                alphaChannelSurface(shape, face, foreground, active, enabled, hasInnerTarget)
-            isAlphaAtmos() -> alphaAtmosSurface(shape, face, foreground, active, enabled)
-            isAlphaFilament() -> alphaFilamentSurface(shape, face, foreground, active, enabled)
-            isAlphaDashboard() ->
-                alphaDashboardSurface(shape, face, foreground, active, enabled, iconTile)
-            else -> alphaAlloySurface(shape, face, foreground, active, enabled)
-        }
-    }
-    return drawWithCache {
-        val path =
-            Path().apply {
-                addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))
-            }
-        onDrawBehind {
-            drawGlassFace(
-                path,
-                glass,
-                face,
-                foreground,
-                active,
-                enabled,
-                well = face.copy(alpha = 1f) == glass.well,
-            )
-        }
-    }
+    val own = alphaOwnLook() ?: return this
+    return alphaOwnSurface(
+        own,
+        shape,
+        face,
+        foreground,
+        active,
+        enabled,
+        hasInnerTarget,
+        iconTile,
+        part,
+        glass,
+    )
 }
 
+/** What Dashboard glass's consumer owns: its coat, and the live solid fallback. */
 @Immutable
 data class AlphaGlassMaterial(
     val coat: Float,
     val wellShare: Float,
     val reflection: Float,
     val glint: Float,
-    val panel: Color,
-    val well: Color,
-    val page: Color,
-    val edge: Color,
-    val text: Color,
     val solid: Boolean,
 )
 
@@ -142,11 +110,6 @@ fun alphaGlassMaterial(): AlphaGlassMaterial? {
         wellShare = res.getFloat(R.dimen.alpha_glass_well_share),
         reflection = res.getFloat(R.dimen.alpha_glass_reflection),
         glint = res.getFloat(R.dimen.alpha_glass_glint),
-        panel = colorResource(InternalR.color.alpha_role_panel),
-        well = colorResource(InternalR.color.alpha_role_inset),
-        page = colorResource(InternalR.color.alpha_role_page),
-        edge = colorResource(InternalR.color.alpha_role_edge),
-        text = colorResource(InternalR.color.alpha_role_text),
         solid = GlassFallback.solid(context),
     )
 }
@@ -186,81 +149,4 @@ private object GlassFallback {
         uiMode.removeContrastChangeListener(contrastListener)
         windows.removeCrossWindowBlurEnabledListener(blurListener)
     }
-}
-
-/** One coat with a reflective upper face; edges are ink, not another surface. */
-internal fun DrawScope.drawGlassFace(
-    path: Path,
-    glass: AlphaGlassMaterial,
-    face: Color,
-    ink: Color,
-    active: Boolean,
-    enabled: Boolean,
-    well: Boolean = false,
-) {
-    val opacity =
-        if (active || glass.solid || !enabled) 1f
-        else 1f - (1f - glass.coat) * if (well) glass.wellShare else 1f
-    val fill =
-        (if (active || !enabled) face else if (well) glass.well else glass.panel).copy(
-            alpha = opacity
-        )
-    clipPath(path) {
-        if (glass.solid || !enabled) {
-            drawPath(path, fill)
-        } else {
-            val top = reflectiveFace(fill, ink, glass.page, glass.reflection)
-            drawPath(
-                path,
-                Brush.verticalGradient(
-                    0f to top,
-                    0.34f to fill,
-                    1f to fill,
-                    startY = 0f,
-                    endY = size.height,
-                ),
-            )
-        }
-        drawPath(path, glass.edge, style = Stroke(2.dp.toPx()))
-        if (!glass.solid && enabled) {
-            drawPath(
-                path,
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = glass.glint), Color.Transparent),
-                    0f,
-                    size.height / 2,
-                ),
-                style = Stroke(2.dp.toPx()),
-            )
-        }
-    }
-}
-
-/** Bound the reflection against the composited face; preserve its single coat's alpha. */
-internal fun reflectiveFace(face: Color, ink: Color, backdrop: Color, strength: Float): Color {
-    val background = backdrop.copy(alpha = 1f).toArgb()
-    val foreground = ink.copy(alpha = 1f).toArgb()
-    val base = ColorUtils.compositeColors(face.toArgb(), background)
-    val label = AlphaPalette.isLabelInk(foreground)
-    fun contrast(background: Int): Double =
-        if (label) AlphaPalette.fillLabelContrast(foreground, background)
-        else ColorUtils.calculateContrast(foreground, background)
-    val actual = contrast(base)
-    val tiers =
-        if (label) doubleArrayOf(75.0, 67.5, 54.0) else doubleArrayOf(7.0, 5.5, 4.5, 3.5, 3.0)
-    val floor = tiers.firstOrNull { actual >= it } ?: actual
-    val red = AlphaPalette.isRed(base)
-    for (step in (255 * strength).toInt() downTo 1) {
-        val blended =
-            ColorUtils.blendARGB(
-                face.copy(alpha = 1f).toArgb(),
-                android.graphics.Color.WHITE,
-                step / 255f,
-            )
-        if (red && !AlphaPalette.isRed(blended)) continue
-        val candidate = Color(blended).copy(alpha = face.alpha)
-        if (contrast(ColorUtils.compositeColors(candidate.toArgb(), background)) >= floor)
-            return candidate
-    }
-    return face
 }

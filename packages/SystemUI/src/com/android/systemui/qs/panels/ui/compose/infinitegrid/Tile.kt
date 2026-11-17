@@ -55,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -255,6 +256,9 @@ fun ContentScope.Tile(
                 hapticsViewModel = hapticsViewModel,
                 modifier =
                     modifier
+                        .thenIf(TileDefaults.fadesUnavailable(uiState)) {
+                            Modifier.alpha(TileDefaults.UnavailableAlpha)
+                        }
                         .then(surfaceRevealModifier)
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
@@ -487,6 +491,9 @@ fun SmallStaticTile(
 
     Box(
         modifier
+            .thenIf(TileDefaults.fadesUnavailable(uiState)) {
+                Modifier.alpha(TileDefaults.UnavailableAlpha)
+            }
             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
             .background(alphaSurfaceColor(colors.background))
             .alphaStyleSurface(
@@ -520,6 +527,9 @@ fun LargeStaticTile(
 
     Box(
         modifier
+            .thenIf(TileDefaults.fadesUnavailable(uiState)) {
+                Modifier.alpha(TileDefaults.UnavailableAlpha)
+            }
             .clip(TileDefaults.animateTileShapeAsState(uiState).value)
             .background(alphaSurfaceColor(colors.background))
             .alphaStyleSurface(
@@ -698,15 +708,30 @@ private object TileDefaults {
         )
     }
 
+    /** How much of an unavailable tile shows under an Alpha style. */
+    const val UnavailableAlpha = .5f
+
     /**
-     * Whether the tile's surface is drawn enabled. Alloy's bevel outlines a disabled tile, whose
-     * faded face can be the panel's color. A QS package has an unavailable face of its own.
+     * Whether an unavailable tile is its variation's off tile, its whole material kept and faded
+     * to [UnavailableAlpha], rather than a disabled face of its own. Stock keeps AOSP's.
+     */
+    @Composable
+    @ReadOnlyComposable
+    fun fadesUnavailable(uiState: TileUiState): Boolean =
+        uiState.visualState == STATE_UNAVAILABLE && hasAlphaSurface()
+
+    /**
+     * Whether the tile's surface is drawn enabled. A QS package and a faded unavailable tile draw
+     * their whole face; Alloy's bevel outlines a tile without a main click, whose faded face can
+     * be the panel's color.
      */
     @Composable
     @ReadOnlyComposable
     fun surfaceEnabled(uiState: TileUiState): Boolean =
-        if (LocalAlphaQsPackage.current != null) uiState.visualState != STATE_UNAVAILABLE
-        else uiState.handlesMainClick || isAlphaAlloy()
+        fadesUnavailable(uiState) ||
+            LocalAlphaQsPackage.current != null ||
+            uiState.handlesMainClick ||
+            isAlphaAlloy()
 
     @Composable
     @ReadOnlyComposable
@@ -754,10 +779,11 @@ private object TileDefaults {
         iconOnly: Boolean,
         wholeFace: Boolean = iconOnly,
     ): TileColors {
+        val state = if (fadesUnavailable(uiState)) STATE_INACTIVE else uiState.visualState
         LocalAlphaQsPackage.current?.let {
-            return packageColors(it, uiState.visualState, wide = !iconOnly)
+            return packageColors(it, state, wide = !iconOnly)
         }
-        return when (uiState.visualState) {
+        return when (state) {
             STATE_ACTIVE -> {
                 if (uiState.handlesToggleClick && !wholeFace) {
                     activeDualTargetTileColors()

@@ -8,6 +8,7 @@ package com.android.systemui.shade.ui;
 import android.graphics.Color;
 
 import com.android.internal.graphics.ColorUtils;
+import com.android.internal.graphics.drawable.AlphaQsFaces;
 
 /** Opaque shade beds fitted around the palette's existing card and control faces. */
 public final class ShadeSurfaceColors {
@@ -47,7 +48,7 @@ public final class ShadeSurfaceColors {
     }
 
     public static int thumbEdge(int boundary) {
-        return separate(boundary, Color.WHITE, Color.BLACK, 3.0);
+        return AlphaQsFaces.thumbEdge(boundary);
     }
 
     private static int opaque(int color) {

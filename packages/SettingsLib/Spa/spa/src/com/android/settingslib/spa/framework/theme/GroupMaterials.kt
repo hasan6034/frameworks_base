@@ -261,15 +261,64 @@ private fun Modifier.ownFilledFace(style: SettingsStyle, enabled: Boolean): Modi
                     if (enabled) style.onControl else style.onDisabledSurface,
                 )
                 style.glassPanes -> drawGlassAccent(style, enabled)
-                style.atmosDialog.alpha > 0f -> drawAtmosCoat(
-                    style.atmosDialog,
-                    if (enabled) style.atmosButtonEdge else style.disabledTrack,
-                    style.buttonRadius.toPx(),
-                    enabled,
-                )
+                style.atmosDialog.alpha > 0f -> drawAtmosAccent(style, enabled)
                 else -> drawTerraceFilled(style, enabled)
             }
         }
+    }
+}
+
+/** How far down an Atmos accent face its glint fades, as its overlay's glint does. */
+private const val AtmosGlintReach = 0.15f
+
+/**
+ * Atmos's accent action, as its overlay's satin drawable draws it: the accent on the page, lit
+ * from its top right as far as its label keeps its tier, a glint under its top and a faint edge.
+ * The glint is the face's outline, so it stays inside any corner. Disabled, only its edge.
+ */
+private fun DrawScope.drawAtmosAccent(style: SettingsStyle, enabled: Boolean) {
+    val radius = style.buttonRadius.toPx()
+    if (!enabled) {
+        drawAtmosCoat(Color.Unspecified, style.disabledTrack, radius, false)
+        return
+    }
+    val face = style.controlOnPage
+    if (!face.isSpecified) return
+    val corner = CornerRadius(radius, radius)
+    val satin = satinEndpoints(face, style.filledInk, style.atmosAccentSatin.alpha)
+    if (satin == null) {
+        drawRoundRect(face, cornerRadius = corner)
+    } else {
+        drawRoundRect(
+            Brush.linearGradient(
+                listOf(satin.first, satin.second),
+                start = Offset(size.width, 0f),
+                end = Offset(0f, size.height),
+            ),
+            cornerRadius = corner,
+        )
+    }
+    if (style.atmosAccentGlint.isSpecified) {
+        val inset = 4.dp.toPx()
+        drawRoundRect(
+            Brush.verticalGradient(
+                0f to style.atmosAccentGlint,
+                AtmosGlintReach to Color.Transparent,
+            ),
+            topLeft = Offset(inset, 0f),
+            size = Size(size.width - 2 * inset, size.height),
+            cornerRadius = corner,
+        )
+    }
+    if (style.atmosAccentEdge.isSpecified) {
+        val width = 1.dp.toPx()
+        drawRoundRect(
+            style.atmosAccentEdge,
+            topLeft = Offset(width / 2, width / 2),
+            size = Size(size.width - width, size.height - width),
+            cornerRadius = corner,
+            style = Stroke(width),
+        )
     }
 }
 

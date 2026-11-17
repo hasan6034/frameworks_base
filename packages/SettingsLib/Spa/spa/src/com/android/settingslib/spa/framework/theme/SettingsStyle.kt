@@ -109,6 +109,8 @@ data class SettingsStyle(
     val bannerRadius: Dp = 28.dp,
     val popupRadius: Dp = 24.dp,
     val control: Color = Color.Unspecified,
+    /** The accent fitted as a fill on the page: Atmos's filled button. */
+    val controlOnPage: Color = Color.Unspecified,
     val active: Color = Color.Unspecified,
     /**
      * A filled button's label: under a variation with its own buttons, its filled button's ink,
@@ -327,6 +329,7 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         bannerRadius = androidDp("alpha_style_banner_radius", default.bannerRadius),
         popupRadius = androidDp("alpha_style_popup_radius", default.popupRadius),
         control = androidColor("alpha_role_control"),
+        controlOnPage = androidColor("alpha_role_control_on_page"),
         active = androidColor("alpha_role_active"),
         filledInk = androidColor("alpha_role_filled_ink"),
         accent = androidColor("alpha_role_accent"),
@@ -351,11 +354,11 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         atmosButtonSheen =
             if (glassPanes) localColor("alpha_atmos_button_sheen") else Color.Unspecified,
         atmosAccentEdge =
-            if (glassPanes) localColor("alpha_atmos_accent_edge") else Color.Unspecified,
+            if (glassPanes || atmos) localColor("alpha_atmos_accent_edge") else Color.Unspecified,
         atmosAccentGlint =
-            if (glassPanes) localColor("alpha_atmos_accent_glint") else Color.Unspecified,
+            if (glassPanes || atmos) localColor("alpha_atmos_accent_glint") else Color.Unspecified,
         atmosAccentSatin =
-            if (glassPanes) localColor("alpha_atmos_accent_satin") else Color.Unspecified,
+            if (glassPanes || atmos) localColor("alpha_atmos_accent_satin") else Color.Unspecified,
         cardElevation = if (glassPanes) 4.dp else 0.dp,
         popupElevation =
             if (glassPanes) localDp("settingslib_dialog_elevation", 12.dp) else 0.dp,
@@ -429,13 +432,19 @@ fun SettingsStyle.filledButtonColors(): ButtonColors {
         disabledContentColor = text.copy(alpha = 0.38f),
     )
     if (!paintsFilledButtons()) return ButtonDefaults.buttonColors()
-    val content = (if (alloy || (groupLedge > 0.dp && atmosDialog.alpha == 0f)) onControl else text)
-        .takeOrElse { MaterialTheme.colorScheme.onPrimary }
+    // Atmos's filled face is the accent on the page, labelled with the filled ink.
+    val atmosAccent = atmosDialog.alpha > 0f
+    val content =
+        when {
+            atmosAccent -> filledInk
+            alloy || groupLedge > 0.dp -> onControl
+            else -> text
+        }.takeOrElse { MaterialTheme.colorScheme.onPrimary }
     return ButtonDefaults.buttonColors(
         containerColor = Color.Transparent,
         contentColor = content,
         disabledContainerColor = Color.Transparent,
-        disabledContentColor = if (alloy || groupLedge > 0.dp) onDisabledSurface
+        disabledContentColor = if (alloy || groupLedge > 0.dp || atmosAccent) onDisabledSurface
             else content.copy(alpha = 0.38f),
     )
 }

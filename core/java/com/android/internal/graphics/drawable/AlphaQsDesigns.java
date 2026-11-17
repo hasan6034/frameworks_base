@@ -30,6 +30,8 @@ final class AlphaQsDesigns {
     int mark, control, onControl, panel, page, inset, active, onActive, track, boundary, text;
     int disabled, disabledTrack, onDisabledTrack, disabledControl;
     int glassMark, onGlassMark, onMark;
+    /** The own looks' roles. */
+    int accent, line, chip, edge;
     float coat = 1f, reflection, glint;
     boolean solid;
     /** Ledge's lower edge, as deep as its slider's. */
@@ -139,8 +141,9 @@ final class AlphaQsDesigns {
         }
         if (d == 41) {
             if (!enabled) return disabledTrack;
-            if (part == WIDE_TILE) return lit ? active : panel;
-            return lit ? control : inset;
+            // Unlit, both pieces take the neutral of the slider's track and the panels.
+            if (!lit) return inset;
+            return part == WIDE_TILE ? active : control;
         }
         if (d == 42) return !enabled ? disabledTrack : lit ? active : panel;
         int neutral = inactiveColor(d, page, inset);

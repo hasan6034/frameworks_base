@@ -7,7 +7,6 @@
 
 package com.android.systemui.common.ui.compose
 
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -17,24 +16,17 @@ import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -44,12 +36,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.android.internal.R as InternalR
-import com.android.internal.graphics.ColorUtils
-import com.android.internal.graphics.alpha.AlphaPalette
+import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.systemui.res.R
 import com.android.systemui.shade.ui.ShadeSurfaceColors
-import kotlin.math.abs
-import kotlin.math.pow
 
 /**
  * How the brightness and volume sliders follow the applied look. Their corners come from the shape
@@ -71,7 +60,7 @@ data class AlphaSliderStyle(
     val thumbShape: Dp,
     val bevel: AlphaSliderBevel?,
     val thumbInk: Color = Color.Unspecified,
-    val glass: AlphaGlassMaterial? = null,
+    val glass: AlphaSliderGlass? = null,
     val thumbEdge: Color = Color.Unspecified,
     val terrace: AlphaSliderTerrace? = null,
     val filament: AlphaSliderFilament? = null,
@@ -164,28 +153,38 @@ data class AlphaSliderStyle(
         }
 }
 
+/**
+ * Terrace's slider, also Channel's, Atmos's and Dashboard's own: a sunk well around a satin
+ * conduit, painted by [own]. The well is [panel].
+ */
 @Immutable
-data class AlphaSliderTerrace(
-    val well: Color,
-    val edge: Color,
-    val panel: Color,
-    val control: Color,
-    val onControl: Color,
-)
+data class AlphaSliderTerrace(val own: AlphaQsFaces, val panel: Color)
 
 /**
  * Filament's A16 split-segment slider: the value cuts the track into two twin-filament segments
- * with a gap around a core-lit capsule thumb. Each segment keeps the palette's track fill, so its
- * icon keeps its contrast, under a 2dp tinted outer contour and a fine concentric inner filament.
+ * with a gap around a core-lit capsule thumb, painted by [own]. The unfilled segment is [panel].
  */
 @Immutable
-data class AlphaSliderFilament(
-    val edge: Color,
-    val line: Color,
-    val accent: Color,
-    val panel: Color,
-    val control: Color,
-)
+data class AlphaSliderFilament(val own: AlphaQsFaces, val panel: Color)
+
+/**
+ * Dashboard glass's own slider: split glass segments around a white key, painted by [own] in the
+ * consumer's live [material].
+ */
+@Immutable
+data class AlphaSliderGlass(val own: AlphaQsFaces, val material: AlphaGlassMaterial) {
+    /** Hands [own] the coat and fallback it is drawn with now. */
+    fun own(): AlphaQsFaces =
+        own.apply {
+            setGlass(
+                material.coat,
+                material.solid,
+                material.reflection,
+                material.glint,
+                material.wellShare,
+            )
+        }
+}
 
 /** The split around Filament's thumb, past its edges. */
 private val FilamentSegmentGap = 3.dp
@@ -196,89 +195,18 @@ internal val MinSplitSegment = SplitSegmentInsideCorner * 2
 /** Filament's SystemUI capsule thumb: the Settings thumb is a 12dp handle on a 4dp rail. */
 private val FilamentThumbAlong = 16.dp
 
-internal data class FilamentThumbColors(
-    val body: Color,
-    val border: Color,
-)
-
-internal data class FilamentSegmentColors(
-    val fill: Color,
-    val outerBorder: Color,
-    val innerFilament: Color,
-)
-
-internal fun filamentThumbColors(panel: Int, control: Int): FilamentThumbColors =
-    FilamentThumbColors(
-        body = Color(ColorUtils.blendARGB(panel, control, 0.45f)),
-        border = Color(ColorUtils.blendARGB(control, AndroidColor.WHITE, 0.65f)),
-    )
-
-internal fun filamentSegmentColors(
-    face: Int,
-    edge: Int,
-    line: Int,
-    accent: Int,
-    active: Boolean,
-    enabled: Boolean,
-): FilamentSegmentColors {
-    if (!enabled) {
-        return FilamentSegmentColors(
-            fill = Color(face),
-            outerBorder = Color(ColorUtils.blendARGB(face, edge, 0.30f)),
-            innerFilament = Color(ColorUtils.blendARGB(face, edge, 0.18f)),
-        )
-    }
-    if (active) {
-        return FilamentSegmentColors(
-            fill = Color(face),
-            outerBorder = Color(ColorUtils.blendARGB(accent, AndroidColor.WHITE, 0.60f)),
-            innerFilament = Color(0x6BFFFFFF),
-        )
-    }
-    return FilamentSegmentColors(
-        fill = Color(face),
-        outerBorder = Color(ColorUtils.blendARGB(edge, accent, 0.28f)),
-        innerFilament = Color(ColorUtils.blendARGB(line, 0x00000000, 0.35f)),
-    )
-}
-
-internal fun DrawScope.drawFilamentFace(
-    outline: (inset: Float) -> Path,
-    colors: FilamentSegmentColors,
-    active: Boolean,
-) {
-    val path = outline(0f)
-    clipPath(path) {
-        drawPath(path, colors.fill)
-        val outerStroke = 2.dp.toPx()
-        drawPath(path, colors.outerBorder, style = Stroke(outerStroke * 2f))
-        val innerPath = outline(outerStroke + 3.5.dp.toPx())
-        if (!innerPath.isEmpty) {
-            val innerWidth = if (active) 1.5.dp.toPx() else 1.dp.toPx()
-            drawPath(innerPath, colors.innerFilament, style = Stroke(innerWidth))
-        }
-    }
-}
-
 /**
  * Alloy's slider material, the recipe of its Settings slider (settingslib_seekbar_track and
- * settingslib_seekbar_thumb in the Alloy overlay): a face, a rim lit from above, or from below on
- * the sunk well, the face again inside the rim, a satin wash on the well, and an outline.
+ * settingslib_seekbar_thumb in the Alloy overlay), painted by [own]: a sunk well, the raised value
+ * over it and a bevelled [knob]. M3 colours its ticks with [knob] and the well's [wellInk]; a knob
+ * without a themed edge takes [outline].
  */
 @Immutable
 data class AlphaSliderBevel(
-    val well: Color,
+    val own: AlphaQsFaces,
     val wellInk: Color,
-    val wellSatin: Pair<Color, Color>?,
     val knob: Color,
-    val disabledWell: Color,
-    val disabledFace: Color,
-    /** Highlight and shadow, on the active face. */
-    val activeLight: List<Color>,
-    /** Highlight and shadow, on the well and the knob. */
-    val inactiveLight: List<Color>,
-    val activeOutline: Color,
-    val inactiveOutline: Color,
+    val outline: Color,
 )
 
 /** check-alloy.py ties this to the overlay's 1dp rim and outline. */
@@ -303,7 +231,7 @@ fun alphaSliderStyle(qs: Boolean = true): AlphaSliderStyle {
         thumbInk =
             if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
             else Color.White,
-        glass = glass,
+        glass = glassSlider(glass),
         catalog = alphaSliderCatalog(glass, qs),
         thumbEdge =
             if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
@@ -328,51 +256,28 @@ fun alphaSliderStyle(qs: Boolean = true): AlphaSliderStyle {
 }
 
 @Composable
-private fun filamentSlider(): AlphaSliderFilament =
-    AlphaSliderFilament(
-        edge = colorResource(InternalR.color.alpha_role_boundary),
-        line = colorResource(InternalR.color.alpha_role_line),
-        accent = colorResource(InternalR.color.alpha_role_accent),
-        panel = colorResource(InternalR.color.alpha_role_panel),
-        control = colorResource(InternalR.color.alpha_role_control),
-    )
+private fun glassSlider(material: AlphaGlassMaterial?): AlphaSliderGlass? {
+    val own = alphaOwnLook()
+    return if (material == null || own == null) null else AlphaSliderGlass(own, material)
+}
 
 @Composable
-private fun terraceSlider(): AlphaSliderTerrace =
-    AlphaSliderTerrace(
-        well = colorResource(InternalR.color.alpha_role_panel),
-        edge = colorResource(InternalR.color.alpha_role_boundary),
-        panel = colorResource(InternalR.color.alpha_role_panel),
-        control = colorResource(InternalR.color.alpha_role_control),
-        onControl = colorResource(InternalR.color.alpha_role_on_control),
-    )
+private fun filamentSlider(): AlphaSliderFilament? {
+    val panel = colorResource(InternalR.color.alpha_role_panel)
+    return alphaOwnLook()?.let { AlphaSliderFilament(it, panel) }
+}
 
 @Composable
-private fun alloyBevel(): AlphaSliderBevel {
-    val well = colorResource(InternalR.color.alpha_role_panel)
+private fun terraceSlider(): AlphaSliderTerrace? {
+    val panel = colorResource(InternalR.color.alpha_role_panel)
+    return alphaOwnLook()?.let { AlphaSliderTerrace(it, panel) }
+}
+
+@Composable
+private fun alloyBevel(): AlphaSliderBevel? {
     val ink = colorResource(InternalR.color.alpha_role_text)
-    val strength = LocalContext.current.resources.getFloat(R.dimen.alpha_alloy_satin_strength)
-    val satin = remember(well, ink, strength) { satin(well.toArgb(), ink.toArgb(), strength) }
-    return AlphaSliderBevel(
-        well = well,
-        wellInk = ink,
-        wellSatin = satin,
-        knob = Color.White,
-        disabledWell = colorResource(InternalR.color.alpha_role_disabled_track),
-        disabledFace = colorResource(InternalR.color.alpha_role_disabled_control),
-        activeLight =
-            listOf(
-                colorResource(R.color.alpha_alloy_active_highlight),
-                colorResource(R.color.alpha_alloy_active_shadow),
-            ),
-        inactiveLight =
-            listOf(
-                colorResource(R.color.alpha_alloy_inactive_highlight),
-                colorResource(R.color.alpha_alloy_inactive_shadow),
-            ),
-        activeOutline = colorResource(R.color.alpha_alloy_outline_active),
-        inactiveOutline = colorResource(R.color.alpha_alloy_outline_inactive),
-    )
+    val outline = colorResource(R.color.alpha_alloy_outline_inactive)
+    return alphaOwnLook()?.let { AlphaSliderBevel(it, ink, Color.White, outline) }
 }
 
 /**
@@ -392,120 +297,50 @@ fun Modifier.alphaSliderThumb(
     if (!style.drawsThumb(thumb)) return this
     style.filament?.let { filament ->
         return drawBehind {
-            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
-            if (!enabled) {
-                drawRoundRect(colors.disabledThumbColor, cornerRadius = CornerRadius(radius))
-                return@drawBehind
+            drawIntoCanvas {
+                filament.own.drawOwnThumb(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    style.thumbShape.toPx(),
+                    colors.disabledThumbColor.toArgb(),
+                    0,
+                    enabled,
+                    false,
+                )
             }
-            val colorsOf = filamentThumbColors(filament.panel.toArgb(), filament.control.toArgb())
-            drawRoundRect(colorsOf.body, cornerRadius = CornerRadius(radius))
-            val border = 2.dp.toPx()
-            drawRoundRect(
-                colorsOf.border,
-                topLeft = Offset(border / 2f, border / 2f),
-                size =
-                    Size(
-                        (size.width - border).coerceAtLeast(0f),
-                        (size.height - border).coerceAtLeast(0f),
-                    ),
-                cornerRadius = CornerRadius((radius - border / 2f).coerceAtLeast(0f)),
-                style = Stroke(border),
-            )
-            // The core runs across the track, lit by a soft halo of itself.
-            val acrossX = size.width < size.height
-            val coreThin = 4.dp.toPx().coerceAtMost(size.minDimension * 0.4f)
-            val coreLong =
-                (size.maxDimension * 0.45f).coerceIn(10.dp.toPx(), 22.dp.toPx())
-            val coreW = if (acrossX) coreThin else coreLong
-            val coreH = if (acrossX) coreLong else coreThin
-            val glow = 2.dp.toPx()
-            drawRoundRect(
-                Color.White.copy(alpha = 0.32f),
-                topLeft =
-                    Offset((size.width - coreW) / 2f - glow, (size.height - coreH) / 2f - glow),
-                size = Size(coreW + 2f * glow, coreH + 2f * glow),
-                cornerRadius = CornerRadius(minOf(coreW, coreH) / 2f + glow),
-            )
-            drawRoundRect(
-                Color.White,
-                topLeft = Offset((size.width - coreW) / 2f, (size.height - coreH) / 2f),
-                size = Size(coreW, coreH),
-                cornerRadius = CornerRadius(minOf(coreW, coreH) / 2f),
-            )
         }
     }
     style.terrace?.let { terrace ->
         return drawBehind {
-            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
-            if (!enabled) {
-                drawRoundRect(
-                    colors.disabledThumbColor,
-                    cornerRadius = CornerRadius(radius),
+            drawIntoCanvas {
+                terrace.own.drawOwnThumb(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    style.thumbShape.toPx(),
+                    colors.disabledThumbColor.toArgb(),
+                    0,
+                    enabled,
+                    false,
                 )
-                return@drawBehind
             }
-            val body =
-                Color(
-                    ColorUtils.blendARGB(
-                        terrace.panel.toArgb(),
-                        terrace.control.toArgb(),
-                        0.70f,
-                    )
-                )
-            drawRoundRect(body, cornerRadius = CornerRadius(radius))
-            val border = 2.dp.toPx()
-            drawRoundRect(
-                Color.White,
-                topLeft = Offset(border / 2f, border / 2f),
-                size =
-                    Size(
-                        (size.width - border).coerceAtLeast(0f),
-                        (size.height - border).coerceAtLeast(0f),
-                    ),
-                cornerRadius = CornerRadius((radius - border / 2f).coerceAtLeast(0f)),
-                style = Stroke(border),
-            )
-            val horizontalThumb = size.width > size.height
-            val coreWidth =
-                if (horizontalThumb) {
-                    (size.width * 0.45f).coerceIn(10.dp.toPx(), 18.dp.toPx())
-                } else {
-                    4.dp.toPx().coerceAtMost(size.width * 0.4f)
-                }
-            val coreHeight =
-                if (horizontalThumb) {
-                    4.dp.toPx().coerceAtMost(size.height * 0.4f)
-                } else {
-                    (size.height * 0.45f).coerceIn(10.dp.toPx(), 18.dp.toPx())
-                }
-            val coreRadius = minOf(coreWidth, coreHeight) / 2f
-            drawRoundRect(
-                Color.White,
-                topLeft = Offset((size.width - coreWidth) / 2f, (size.height - coreHeight) / 2f),
-                size = Size(coreWidth, coreHeight),
-                cornerRadius = CornerRadius(coreRadius),
-            )
         }
     }
     style.glass?.let { glass ->
         return drawBehind {
-            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
-            drawRoundRect(
-                if (enabled) Color.White else colors.disabledThumbColor,
-                cornerRadius = CornerRadius(radius),
-            )
-            val rim = Rim.toPx()
-            drawRoundRect(
-                if (enabled && style.thumbEdge != Color.Unspecified) style.thumbEdge else glass.edge,
-                topLeft = Offset(rim / 2, rim / 2),
-                size =
-                    Size(
-                        (size.width - rim).coerceAtLeast(0f),
-                        (size.height - rim).coerceAtLeast(0f),
-                    ),
-                cornerRadius = CornerRadius((radius - rim / 2).coerceAtLeast(0f)),
-                style = Stroke(rim),
-            )
+            drawIntoCanvas {
+                glass.own().drawOwnThumb(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    style.thumbShape.toPx(),
+                    colors.disabledThumbColor.toArgb(),
+                    style.thumbEdge.toArgb(),
+                    enabled,
+                    false,
+                )
+            }
         }
     }
     val bevel = style.bevel
@@ -536,18 +371,18 @@ fun Modifier.alphaSliderThumb(
         val dragged by interactionSource.collectIsDraggedAsState()
         val held = pressed || dragged
         drawBehind {
-            val radius = minOf(style.thumbShape.toPx(), size.minDimension / 2)
-            if (enabled) {
-                drawFace(
-                    bevel.knob,
-                    if (held) bevel.inactiveLight.reversed() else bevel.inactiveLight,
-                    null,
-                    if (style.thumbEdge != Color.Unspecified) style.thumbEdge
-                    else bevel.inactiveOutline,
-                    radius,
+            drawIntoCanvas {
+                bevel.own.drawOwnThumb(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    style.thumbShape.toPx(),
+                    0,
+                    (if (style.thumbEdge != Color.Unspecified) style.thumbEdge else bevel.outline)
+                        .toArgb(),
+                    enabled,
+                    held,
                 )
-            } else {
-                drawFace(bevel.disabledFace, null, null, bevel.inactiveOutline, radius)
             }
         }
     }
@@ -576,351 +411,103 @@ fun Modifier.alphaSliderTrack(
             val length = if (vertical) size.height else size.width
             val inset = handleInset.toPx().coerceAtMost(length / 2)
             val split = (length * if (reversed) 1 - fraction else fraction).coerceIn(inset, length - inset)
-            val cut = ((style.thumbAlong() ?: 0.dp) / 2 + style.gap(0.dp)).toPx()
-            val outer = corner.toPx()
-            val inside = SplitSegmentInsideCorner.toPx()
-            val active =
-                filamentSegmentColors(
-                    face = (if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor)
+            drawIntoCanvas {
+                filament.own.drawOwnTrack(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    vertical,
+                    layoutDirection == LayoutDirection.Rtl,
+                    fraction,
+                    split,
+                    ((style.thumbAlong() ?: 0.dp) / 2 + style.gap(0.dp)).toPx(),
+                    corner.toPx(),
+                    SplitSegmentInsideCorner.toPx(),
+                    MinSplitSegment.toPx(),
+                    (if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor)
                         .toArgb(),
-                    edge = filament.edge.toArgb(),
-                    line = filament.line.toArgb(),
-                    accent = filament.accent.toArgb(),
-                    active = true,
-                    enabled = enabled,
-                )
-            val inactive =
-                filamentSegmentColors(
-                    face =
-                        (if (enabled) filament.panel
-                            else colors.disabledInactiveTrackColor)
-                            .toArgb(),
-                    edge = filament.edge.toArgb(),
-                    line = filament.line.toArgb(),
-                    accent = filament.accent.toArgb(),
-                    active = false,
-                    enabled = enabled,
-                )
-            // The start segment runs from the track's start, so its outer corners are there.
-            fun segment(start: Float, end: Float, isActive: Boolean, atStart: Boolean) {
-                if (end - start < MinSplitSegment.toPx()) return
-                val rect =
-                    if (vertical) Rect(0f, start, size.width, end)
-                    else Rect(start, 0f, end, size.height)
-                drawFilamentFace(
-                    { inset ->
-                        splitSegmentPath(size, rect, outer, inside, vertical, atStart, inset)
-                    },
-                    if (isActive) active else inactive,
-                    isActive,
+                    (if (enabled) filament.panel else colors.disabledInactiveTrackColor).toArgb(),
+                    colors.activeTickColor.toArgb(),
+                    enabled,
                 )
             }
-            segment(0f, (split - cut).coerceIn(0f, length), !reversed, atStart = true)
-            segment((split + cut).coerceIn(0f, length), length, reversed, atStart = false)
         }
     }
     style.terrace?.let { terrace ->
         return drawBehind {
-            val radius = corner.toPx()
-            val fraction = state.coercedValueAsFraction
-            val wellFill =
-                if (enabled) {
-                    terrace.well
-                } else {
-                    colors.disabledInactiveTrackColor
-                }
-            val wellRim =
-                Color(
-                    ColorUtils.blendARGB(
-                        terrace.well.toArgb(),
-                        terrace.edge.toArgb(),
-                        if (enabled) 0.55f else 0.28f,
-                    )
+            drawIntoCanvas {
+                terrace.own.drawOwnTrack(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    vertical,
+                    layoutDirection == LayoutDirection.Rtl,
+                    state.coercedValueAsFraction,
+                    0f,
+                    0f,
+                    corner.toPx(),
+                    0f,
+                    0f,
+                    (if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor)
+                        .toArgb(),
+                    (if (enabled) terrace.panel else colors.disabledInactiveTrackColor).toArgb(),
+                    colors.activeTickColor.toArgb(),
+                    enabled,
                 )
-            drawRoundRect(wellFill, cornerRadius = CornerRadius(radius))
-            val stroke = 1.5.dp.toPx()
-            drawRoundRect(
-                wellRim,
-                topLeft = Offset(stroke / 2f, stroke / 2f),
-                size =
-                    Size(
-                        (size.width - stroke).coerceAtLeast(0f),
-                        (size.height - stroke).coerceAtLeast(0f),
-                    ),
-                cornerRadius = CornerRadius((radius - stroke / 2f).coerceAtLeast(0f)),
-                style = Stroke(stroke),
-            )
-            val conduitInset = 4.dp.toPx()
-            val innerWidth = (size.width - 2f * conduitInset).coerceAtLeast(0f)
-            val innerHeight = (size.height - 2f * conduitInset).coerceAtLeast(0f)
-            val innerRadius = CornerRadius((radius - conduitInset).coerceAtLeast(3.dp.toPx()))
-            val activeRect =
-                when {
-                    vertical -> {
-                        val fillH = innerHeight * fraction
-                        Rect(
-                            conduitInset,
-                            size.height - conduitInset - fillH,
-                            size.width - conduitInset,
-                            size.height - conduitInset,
-                        )
-                    }
-                    layoutDirection == LayoutDirection.Rtl -> {
-                        val fillW = innerWidth * fraction
-                        Rect(
-                            size.width - conduitInset - fillW,
-                            conduitInset,
-                            size.width - conduitInset,
-                            size.height - conduitInset,
-                        )
-                    }
-                    else -> {
-                        val fillW = innerWidth * fraction
-                        Rect(
-                            conduitInset,
-                            conduitInset,
-                            conduitInset + fillW,
-                            size.height - conduitInset,
-                        )
-                    }
-                }
-            val innerPath =
-                Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            Rect(
-                                conduitInset,
-                                conduitInset,
-                                size.width - conduitInset,
-                                size.height - conduitInset,
-                            ),
-                            innerRadius,
-                        )
-                    )
-                }
-            clipPath(innerPath) {
-                clipRect(activeRect.left, activeRect.top, activeRect.right, activeRect.bottom) {
-                    if (enabled) {
-                        val activeFace = colors.activeTrackColor.toArgb()
-                        val activeStops = satin(activeFace, terrace.onControl.toArgb(), 0.18f)
-                        drawRoundRect(
-                            Brush.verticalGradient(
-                                listOf(
-                                    activeStops?.first ?: colors.activeTrackColor,
-                                    activeStops?.second ?: colors.activeTrackColor,
-                                )
-                            ),
-                            topLeft = Offset(conduitInset, conduitInset),
-                            size = Size(innerWidth, innerHeight),
-                            cornerRadius = innerRadius,
-                        )
-                        val innerRim = 1.dp.toPx()
-                        drawRoundRect(
-                            Brush.verticalGradient(
-                                listOf(Color(0x66FFFFFF), Color(0x26000000)),
-                                startY = conduitInset,
-                                endY = size.height - conduitInset,
-                            ),
-                            topLeft =
-                                Offset(conduitInset + innerRim / 2f, conduitInset + innerRim / 2f),
-                            size =
-                                Size(
-                                    (innerWidth - innerRim).coerceAtLeast(0f),
-                                    (innerHeight - innerRim).coerceAtLeast(0f),
-                                ),
-                            cornerRadius =
-                                CornerRadius((innerRadius.x - innerRim / 2f).coerceAtLeast(0f)),
-                            style = Stroke(innerRim),
-                        )
-                    } else {
-                        drawRoundRect(
-                            colors.disabledActiveTrackColor,
-                            topLeft = Offset(conduitInset, conduitInset),
-                            size = Size(innerWidth, innerHeight),
-                            cornerRadius = innerRadius,
-                        )
-                    }
-                }
             }
         }
     }
     style.glass?.let { glass ->
         return drawBehind {
-            val outer = corner.toPx()
-            val inside = SplitSegmentInsideCorner.toPx()
             val fraction = state.coercedValueAsFraction
             val reversed = vertical || layoutDirection == LayoutDirection.Rtl
             val length = if (vertical) size.height else size.width
             val inset = handleInset.toPx().coerceAtMost(length / 2)
             val split =
                 (length * if (reversed) 1 - fraction else fraction).coerceIn(inset, length - inset)
-            val gap = ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx()
-            fun segment(start: Float, end: Float, active: Boolean, atStart: Boolean) {
-                if (end - start < MinSplitSegment.toPx()) return
-                val rect =
-                    if (vertical) Rect(0f, start, size.width, end)
-                    else Rect(start, 0f, end, size.height)
-                val segPath = splitSegmentPath(size, rect, outer, inside, vertical, atStart)
-                drawGlassFace(
-                    segPath,
-                    glass,
-                    if (active) {
-                        if (enabled) colors.activeTrackColor
-                        else colors.disabledActiveTrackColor
-                    } else {
-                        if (enabled) glass.panel else colors.disabledInactiveTrackColor
-                    },
-                    if (active) colors.activeTickColor else glass.text,
-                    active,
+            drawIntoCanvas {
+                glass.own().drawOwnTrack(
+                    it.nativeCanvas,
+                    size.width,
+                    size.height,
+                    vertical,
+                    layoutDirection == LayoutDirection.Rtl,
+                    fraction,
+                    split,
+                    ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx(),
+                    corner.toPx(),
+                    SplitSegmentInsideCorner.toPx(),
+                    MinSplitSegment.toPx(),
+                    (if (enabled) colors.activeTrackColor else colors.disabledActiveTrackColor)
+                        .toArgb(),
+                    // Enabled, the unlit part is the glass's own panel coat.
+                    colors.disabledInactiveTrackColor.toArgb(),
+                    colors.activeTickColor.toArgb(),
                     enabled,
-                    well = false,
                 )
             }
-            segment(0f, (split - gap).coerceIn(0f, length), !reversed, atStart = true)
-            segment((split + gap).coerceIn(0f, length), length, reversed, atStart = false)
         }
     }
     val bevel = style.bevel ?: return this
     return drawBehind {
-        val radius = corner.toPx()
-        val fraction = state.coercedValueAsFraction
-        val active =
-            when {
-                vertical -> Rect(0f, size.height * (1 - fraction), size.width, size.height)
-                layoutDirection == LayoutDirection.Rtl ->
-                    Rect(size.width * (1 - fraction), 0f, size.width, size.height)
-                else -> Rect(0f, 0f, size.width * fraction, size.height)
-            }
-        if (enabled) {
-            drawFace(
-                bevel.well,
-                bevel.inactiveLight.reversed(),
-                bevel.wellSatin,
-                bevel.inactiveOutline,
-                radius,
-            )
-            clipRect(active.left, active.top, active.right, active.bottom) {
-                val face = colors.activeTrackColor
-                drawFace(face, bevel.activeLight, null, bevel.activeOutline, radius)
-            }
-        } else {
-            drawFace(bevel.disabledWell, null, null, bevel.inactiveOutline, radius)
-            clipRect(active.left, active.top, active.right, active.bottom) {
-                drawFace(bevel.disabledFace, null, null, bevel.inactiveOutline, radius)
-            }
-        }
-    }
-}
-
-/**
- * One face: [fill], the rim's [light] from top to bottom, [fill] or its [satin] inside the rim, and
- * the [outline]. A face without light is flat, as a disabled one is.
- */
-private fun DrawScope.drawFace(
-    fill: Color,
-    light: List<Color>?,
-    satin: Pair<Color, Color>?,
-    outline: Color,
-    radius: Float,
-) {
-    val rim = Rim.toPx()
-    drawRoundRect(fill, cornerRadius = CornerRadius(radius))
-    if (light != null) {
-        drawRoundRect(
-            Brush.verticalGradient(light, 0f, size.height),
-            cornerRadius = CornerRadius(radius),
-        )
-        val inner =
-            Size(
-                (size.width - rim * 2).coerceAtLeast(0f),
-                (size.height - rim * 2).coerceAtLeast(0f),
-            )
-        val innerRadius = CornerRadius((radius - rim).coerceAtLeast(0f))
-        if (satin != null) {
-            drawRoundRect(
-                Brush.linearGradient(
-                    listOf(satin.first, satin.second),
-                    start = Offset(size.width - rim, rim),
-                    end = Offset(rim, size.height - rim),
-                ),
-                topLeft = Offset(rim, rim),
-                size = inner,
-                cornerRadius = innerRadius,
-            )
-        } else {
-            drawRoundRect(
-                fill,
-                topLeft = Offset(rim, rim),
-                size = inner,
-                cornerRadius = innerRadius,
+        drawIntoCanvas {
+            bevel.own.drawOwnTrack(
+                it.nativeCanvas,
+                size.width,
+                size.height,
+                vertical,
+                layoutDirection == LayoutDirection.Rtl,
+                state.coercedValueAsFraction,
+                0f,
+                0f,
+                corner.toPx(),
+                0f,
+                0f,
+                colors.activeTrackColor.toArgb(),
+                0,
+                colors.activeTickColor.toArgb(),
+                enabled,
             )
         }
     }
-    val half = rim / 2
-    drawRoundRect(
-        outline,
-        topLeft = Offset(half, half),
-        size = Size(size.width - rim, size.height - rim),
-        cornerRadius = CornerRadius((radius - half).coerceAtLeast(0f)),
-        style = Stroke(rim),
-    )
 }
-
-/**
- * ContrastSafeSatinDrawable's two ends: [face] washed toward white and toward black by up to
- * [strength], each stopping where [ink] would fall out of its contrast tier.
- */
-internal fun satin(face: Int, ink: Int, strength: Float): Pair<Color, Color>? {
-    if (strength <= 0f) return null
-    return Color(endpoint(face, ink, AndroidColor.WHITE, strength)) to
-        Color(endpoint(face, ink, AndroidColor.BLACK, strength))
-}
-
-private fun endpoint(face: Int, ink: Int, light: Int, strength: Float): Int {
-    val fillLabel = AlphaPalette.isLabelInk(ink)
-    val contrast = { background: Int ->
-        if (fillLabel) {
-            labelContrast(ink, background)
-        } else {
-            ColorUtils.calculateContrast(ink, background)
-        }
-    }
-    val floor = if (fillLabel) labelFloor(contrast(face)) else contrastFloor(contrast(face))
-    val red = light == AndroidColor.WHITE && AlphaPalette.isRed(face)
-    for (alpha in Math.round(255 * strength.coerceIn(0f, 1f)) downTo 1) {
-        val candidate = ColorUtils.blendARGB(face, light, alpha / 255f)
-        if (red && !AlphaPalette.isRed(candidate)) continue
-        if (contrast(candidate) >= floor) return candidate
-    }
-    return face
-}
-
-/** APCA lightness contrast, as the framework's satin drawable measures a white or black label. */
-private fun labelContrast(ink: Int, face: Int): Double {
-    val foreground = screenLuminance(ink)
-    val background = screenLuminance(face)
-    if (abs(background - foreground) < 0.0005) return 0.0
-    val sapc =
-        if (background > foreground) {
-            (background.pow(0.56) - foreground.pow(0.57)) * 1.14
-        } else {
-            (foreground.pow(0.62) - background.pow(0.65)) * 1.14
-        }
-    return if (sapc < 0.1) 0.0 else (sapc - 0.027) * 100
-}
-
-private fun screenLuminance(color: Int): Double {
-    val y =
-        0.2126729 * (AndroidColor.red(color) / 255.0).pow(2.4) +
-            0.7151522 * (AndroidColor.green(color) / 255.0).pow(2.4) +
-            0.0721750 * (AndroidColor.blue(color) / 255.0).pow(2.4)
-    return if (y > 0.022) y else y + (0.022 - y).pow(1.414)
-}
-
-private fun labelFloor(actual: Double): Double =
-    doubleArrayOf(75.0, 67.5, 54.0).firstOrNull { actual >= it } ?: actual
-
-private fun contrastFloor(actual: Double): Double =
-    doubleArrayOf(7.0, 5.5, 4.5, 3.5, 3.0)
-        .firstOrNull { actual >= it - 0.1 }
-        ?.let { minOf(actual, it) } ?: actual

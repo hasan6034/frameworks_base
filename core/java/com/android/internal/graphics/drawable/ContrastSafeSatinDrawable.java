@@ -50,7 +50,7 @@ public class ContrastSafeSatinDrawable extends GradientDrawable {
                 endpoint(face, foreground, Color.BLACK, strength)});
     }
 
-    private static int endpoint(int face, int foreground, int light, float strength) {
+    static int endpoint(int face, int foreground, int light, float strength) {
         final boolean fillLabel = AlphaPalette.isLabelInk(foreground);
         final double floor = fillLabel
                 ? labelFloor(AlphaPalette.fillLabelContrast(foreground, face))

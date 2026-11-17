@@ -13,6 +13,7 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import android.view.WindowManager
+import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.systemui.res.R
 
@@ -29,6 +30,30 @@ internal fun Drawable.setQsFill(color: Int) {
 }
 
 /** QS colours for the compact View dialog, including the consumer's live glass fallback. */
+/**
+ * The applied style's own look, which the framework paints. Alloy's material is this app's
+ * overlay's.
+ */
+internal fun Context.createAlphaOwnLook(): AlphaQsFaces? =
+    AlphaQsFaces.createOwn(
+            resources,
+            theme,
+            resources.getInteger(InternalR.integer.alpha_style_variation) / 10,
+        )
+        ?.apply {
+            if (resources.getBoolean(R.bool.alpha_slider_bevel)) {
+                setAlloyMaterial(
+                    getColor(R.color.alpha_alloy_active_highlight),
+                    getColor(R.color.alpha_alloy_active_shadow),
+                    getColor(R.color.alpha_alloy_inactive_highlight),
+                    getColor(R.color.alpha_alloy_inactive_shadow),
+                    getColor(R.color.alpha_alloy_outline_active),
+                    getColor(R.color.alpha_alloy_outline_inactive),
+                    resources.getFloat(R.dimen.alpha_alloy_satin_strength),
+                )
+            }
+        }
+
 internal fun Context.alphaQsFaces(): AlphaQsFaces? =
     AlphaQsFaces.create(resources, theme)?.also { faces ->
         if (faces.isGlass) {

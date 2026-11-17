@@ -5,8 +5,10 @@ package com.android.internal.graphics.drawable;
 import android.content.res.Resources;
 import android.content.res.Resources.Theme;
 import android.graphics.Canvas;
+import android.graphics.Color;
 
 import com.android.internal.R;
+import com.android.internal.graphics.ColorUtils;
 
 /**
  * A QS package: the faces of the tiles, buttons, media card and sound control that go with a QS
@@ -30,6 +32,8 @@ public final class AlphaQsFaces {
     private final AlphaQsDesigns mFaces = new AlphaQsDesigns();
     private final int mDesign;
     private final float mDensity;
+    private AlphaOwnLooks mOwn;
+    private final float[] mRadii = new float[4];
 
     private AlphaQsFaces(Resources r, Theme theme, int design) {
         mDesign = design;
@@ -57,11 +61,51 @@ public final class AlphaQsFaces {
         f.glassMark = r.getColor(R.color.alpha_role_glass_mark, theme);
         f.onGlassMark = r.getColor(R.color.alpha_role_on_glass_mark, theme);
         f.onMark = r.getColor(R.color.alpha_role_on_mark, theme);
+        f.accent = r.getColor(R.color.alpha_role_accent, theme);
+        f.line = r.getColor(R.color.alpha_role_line, theme);
+        f.chip = r.getColor(R.color.alpha_role_chip, theme);
+        f.edge = r.getColor(R.color.alpha_role_edge, theme);
     }
 
     /** The faces of QS design {@code design}, or null where the style's own are kept. */
     public static AlphaQsFaces create(Resources r, Theme theme, int design) {
         return AlphaQsDesigns.has(design) ? new AlphaQsFaces(r, theme, design) : null;
+    }
+
+    /**
+     * The own look of style {@code family} (Terrace 1 … Dashboard glass 7), which draws a surface
+     * in its caller's colors where no QS package does, or null under Stock.
+     */
+    public static AlphaQsFaces createOwn(Resources r, Theme theme, int family) {
+        if (!AlphaOwnLooks.has(family)) return null;
+        AlphaQsFaces faces = new AlphaQsFaces(r, theme, family * 10);
+        faces.mOwn = new AlphaOwnLooks(faces.mFaces,
+                r.getDimension(R.dimen.alpha_shape_control) / faces.mDensity);
+        return faces;
+    }
+
+    /**
+     * The edge of a white thumb on a slider: {@code boundary} darkened until it reads 3:1 against
+     * the white.
+     */
+    public static int thumbEdge(int boundary) {
+        boundary = ColorUtils.setAlphaComponent(boundary, 255);
+        if (darkOnWhite(boundary)) return boundary;
+        int low = 0;
+        int high = 255;
+        while (low < high) {
+            int step = (low + high) / 2;
+            if (darkOnWhite(ColorUtils.blendARGB(boundary, Color.BLACK, step / 255f))) {
+                high = step;
+            } else {
+                low = step + 1;
+            }
+        }
+        return ColorUtils.blendARGB(boundary, Color.BLACK, high / 255f);
+    }
+
+    private static boolean darkOnWhite(int color) {
+        return ColorUtils.calculateContrast(color, Color.WHITE) >= 3.0;
     }
 
     /** The selected QS package, also available to surfaces outside the Compose QS root. */
@@ -88,6 +132,16 @@ public final class AlphaQsFaces {
         mFaces.solid = solid;
         mFaces.reflection = reflection;
         mFaces.glint = glint;
+    }
+
+    /**
+     * As {@link #setGlass(float, boolean, float, float)}, for Dashboard glass's own look, whose
+     * wells keep only {@code wellShare} of the coat's transparency.
+     */
+    public void setGlass(float coat, boolean solid, float reflection, float glint,
+            float wellShare) {
+        setGlass(coat, solid, reflection, glint);
+        mOwn.setWellShare(wellShare);
     }
 
     /** These packages replace the old style's decoration on the volume panel's buttons. */
@@ -135,6 +189,81 @@ public final class AlphaQsFaces {
                 on,
                 enabled,
                 splitAt / mDensity);
+        c.restoreToCount(save);
+    }
+
+    /**
+     * Alloy's material, which its consumer's overlay holds: the light and shade of an active and
+     * an inactive face, their outlines, and how far its satin may wash a face.
+     */
+    public void setAlloyMaterial(int activeLight, int activeShade, int inactiveLight,
+            int inactiveShade, int activeOutline, int inactiveOutline, float satin) {
+        mOwn.setAlloyMaterial(activeLight, activeShade, inactiveLight, inactiveShade,
+                activeOutline, inactiveOutline, satin);
+    }
+
+    /**
+     * Draws a View panel's edge over its native fill of {@code base}, at the drawable's
+     * {@code alpha}; {@code radii} in pixels, from the top left, clockwise.
+     */
+    public void drawOwnPanel(Canvas c, float width, float height, float[] radii, int base,
+            int alpha) {
+        float w = width / mDensity;
+        float h = height / mDensity;
+        for (int i = 0; i < 4; i++) mRadii[i] = Math.min(radii[i] / mDensity, Math.min(w, h) / 2f);
+        int save = c.save();
+        c.scale(mDensity, mDensity);
+        mOwn.drawPanel(c, mDesign, w, h, mRadii, base, alpha);
+        c.restoreToCount(save);
+    }
+
+    /**
+     * Draws the own look's {@code part} in {@code face} and {@code ink}. {@code radii} are the
+     * outline's corners in pixels, from the top left, clockwise. {@code innerTarget} is a tile
+     * whose icon has a target of its own; {@code iconTile} a tile without labels; {@code rtl}
+     * puts a leading part on the right.
+     */
+    public void drawOwn(Canvas c, int part, float width, float height, float[] radii, int face,
+            int ink, boolean on, boolean enabled, boolean innerTarget, boolean iconTile,
+            boolean rtl) {
+        float w = width / mDensity;
+        float h = height / mDensity;
+        for (int i = 0; i < 4; i++) mRadii[i] = Math.min(radii[i] / mDensity, Math.min(w, h) / 2f);
+        int save = c.save();
+        c.scale(mDensity, mDensity);
+        mOwn.draw(c, mDesign, part, w, h, mRadii, face, ink, on, enabled, innerTarget, iconTile,
+                rtl);
+        c.restoreToCount(save);
+    }
+
+    /**
+     * Draws the own look's QS slider track at {@code fraction}, sizes in pixels, with
+     * {@code outer} corners. A split track is cut at {@code split} along it into two segments that
+     * keep {@code cut} from it, with {@code inside} corners at the cut; a segment shorter than
+     * {@code minSegment} isn't drawn. {@code activeInk} is what reads on the value's part.
+     */
+    public void drawOwnTrack(Canvas c, float width, float height, boolean vertical, boolean rtl,
+            float fraction, float split, float cut, float outer, float inside, float minSegment,
+            int activeFace, int inactiveFace, int activeInk, boolean enabled) {
+        int save = c.save();
+        c.scale(mDensity, mDensity);
+        mOwn.drawTrack(c, mDesign, width / mDensity, height / mDensity, vertical, rtl, fraction,
+                split / mDensity, cut / mDensity, outer / mDensity, inside / mDensity,
+                minSegment / mDensity, activeFace, inactiveFace, activeInk, enabled);
+        c.restoreToCount(save);
+    }
+
+    /**
+     * Draws the own look's QS slider thumb, sizes in pixels. Alloy's knob takes {@code edge} as its
+     * outline and turns its light over while {@code held}; Dashboard glass's key takes it as its
+     * edge while enabled.
+     */
+    public void drawOwnThumb(Canvas c, float width, float height, float radius, int disabledFace,
+            int edge, boolean enabled, boolean held) {
+        int save = c.save();
+        c.scale(mDensity, mDensity);
+        mOwn.drawThumb(c, mDesign, width / mDensity, height / mDensity, radius / mDensity,
+                disabledFace, edge, enabled, held);
         c.restoreToCount(save);
     }
 
