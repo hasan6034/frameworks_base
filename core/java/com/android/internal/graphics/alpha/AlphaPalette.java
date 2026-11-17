@@ -8,6 +8,7 @@ package com.android.internal.graphics.alpha;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.text.TextUtils;
 
 import com.android.internal.graphics.ColorUtils;
@@ -15,6 +16,9 @@ import com.android.internal.graphics.cam.Cam;
 import com.android.internal.graphics.cam.CamUtils;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Alpha color tokens. Dahlia, Ember, Storm, Silhouette, Evergreen, Snowflake, Dandelion,
@@ -23,8 +27,9 @@ import java.util.Arrays;
  *
  * <p>Each palette is curated: a page for each appearance, three container neutrals (a lighter
  * and a darker gray, then a tint) and three accents, each with the companion chosen for it. The
- * user picks a palette, one of its accents and one of its neutrals; the companion follows the
- * accent. The page and the neutral are drawn and hold at every contrast level. Completion pairs
+ * user picks a palette, one of its accents and one of its {@link #BACKGROUNDS}: a page and the
+ * surfaces on it, paired so that no page meets surfaces of its own shade. The companion follows
+ * the accent. The page and the surfaces hold at every contrast level. Completion pairs
  * neutral foregrounds with those surfaces and fits the accents to them at the system contrast
  * level. One accent serves filled controls and marks on the selected material. Its minimum
  * visibility has a fixed minimum; higher contrast darkens white-foreground fills where possible
@@ -130,6 +135,33 @@ public final class AlphaPalette {
     public static final int DEFAULT_PRIMARY = 0xFF17477F;
     /** Container neutrals per palette: a lighter gray, a darker gray, a tint. */
     public static final int NEUTRALS = 3;
+
+    /**
+     * The backgrounds, one choice: a page and the surfaces on it (cards, rows, dialogs). Black
+     * is {@code #000000} at night and the palette's own page by day. The pairs, in order: black
+     * with soft gray or tinted surfaces, dark gray with soft gray or tinted, soft gray with dark
+     * gray, tinted with tinted.
+     */
+    public static final int BACKGROUNDS = 6;
+    public static final int BACKGROUND_BLACK_SOFT = 0;
+    public static final int BACKGROUND_BLACK_TINTED = 1;
+    public static final int BACKGROUND_DARK_SOFT = 2;
+    public static final int BACKGROUND_DARK_TINTED = 3;
+    public static final int BACKGROUND_SOFT_DARK = 4;
+    public static final int BACKGROUND_TINTED = 5;
+
+    private static final int PAGE_BLACK = 0;
+    private static final int PAGE_DEEP = 1;
+    private static final int PAGE_SOFT = 2;
+    private static final int PAGE_TINTED = 3;
+    /** Each background's page and container neutral (0 soft gray, 1 deep gray, 2 tinted). */
+    private static final int[][] BACKGROUND_PAIRS = {
+            {PAGE_BLACK, 0}, {PAGE_BLACK, 2}, {PAGE_DEEP, 0}, {PAGE_DEEP, 2}, {PAGE_SOFT, 1},
+            {PAGE_TINTED, 2}};
+    /** How much of its tinted neutral washes the palette's page into the tinted page. */
+    private static final float[] TINTED_PAGE = {.38f, .32f};
+    /** A page's least L* step to its surfaces: today's thinnest, Dashboard's white day cards. */
+    private static final double SURFACE_STEP = 2.8;
 
     private static final String THEME_ROLE_PREFIX = "alpha_";
 
@@ -252,12 +284,24 @@ public final class AlphaPalette {
      * Decorative, so it has no label or control floor.
      */
     private static final double EDGE_CONTRAST = 1.8;
-    /** A field's step into its neutral: darker by day, lighter at night. The Dashboard study's. */
+    /** A field's step into its neutral, away from the page. The Dashboard study's. */
     private static final float INSET_STEP = 5f;
     /** Below this chroma a neutral has no hue for its field to keep; the page's is used. */
     private static final float NEUTRAL_CHROMA = 1.5f;
     /** How much of the accent tints a selected row before it is fitted against the panel. */
     private static final float SELECTED_TINT = 0.15f;
+    /** Atmos's tonal button: the authored accent over the backdrop, at its overlay's coat. */
+    private static final double ATMOS_TONAL = 0.14;
+    /** The label floor of the highest contrast level that draws a glass glow. */
+    private static final double GLOW_LABEL = LABEL_CONTRAST[LABEL_CONTRAST.length - 2];
+    /** Glass pages already fitted, by palette, accent, background, appearance and glass. */
+    private static final Map<String, Integer> GLASS_PAGES = Collections.synchronizedMap(
+            new LinkedHashMap<String, Integer>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Integer> eldest) {
+                    return size() > 64;
+                }
+            });
 
     /** Success, the Dashboard study's green, in every palette: day, then night. */
     private static final int[] SUCCESS = {0xFF176947, 0xFF75DDB9};
@@ -602,7 +646,7 @@ public final class AlphaPalette {
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         final UiModeManager uiModeManager = context.getSystemService(UiModeManager.class);
         final float contrast = uiModeManager != null ? uiModeManager.getContrast() : 0f;
-        return resolve(selection.palette, selection.primary, selection.neutral, night,
+        return resolve(selection.palette, selection.primary, selection.background, night,
                 contrast, selection.styleOverlay);
     }
 
@@ -659,18 +703,23 @@ public final class AlphaPalette {
         return tones;
     }
 
+    /** {@code background}, or the first background when it is not one. */
+    public static int knownBackground(int background) {
+        return background >= 0 && background < BACKGROUNDS ? background : BACKGROUND_BLACK_SOFT;
+    }
+
     /**
-     * Completes the palette at the requested contrast for one accent and one container neutral.
-     * A key the palette does not offer selects its default accent, and a neutral outside
-     * 0 to {@link #NEUTRALS} - 1 its first neutral. Neither choice moves the page.
+     * Completes the palette at the requested contrast for one accent and one of the
+     * {@link #BACKGROUNDS}. A key the palette does not offer selects its default accent, and an
+     * unknown background the first.
      */
-    public static Tokens resolve(String style, int primary, int neutral, boolean night,
+    public static Tokens resolve(String style, int primary, int background, boolean night,
             float contrast) {
-        return resolve(style, primary, neutral, night, contrast, null);
+        return resolve(style, primary, background, night, contrast, null);
     }
 
     /** Resolves one shared accent against the selected material, including its solid fallback. */
-    public static Tokens resolve(String style, int primary, int neutral, boolean night,
+    public static Tokens resolve(String style, int primary, int background, boolean night,
             float contrast, String material) {
         final boolean glass = AlphaThemeSettings.STYLE_ATMOS.equals(material)
                 || AlphaThemeSettings.STYLE_ATMOS_SOLID.equals(material)
@@ -679,24 +728,22 @@ public final class AlphaPalette {
         final Palette palette = palette(canonical);
         final int mode = night ? 1 : 0;
         final int[] accent = accent(palette, primary);
-        final int[] container = palette.neutrals[neutral >= 0 && neutral < NEUTRALS ? neutral : 0];
-        // The study's inks were drawn for its own cards; Dashboard's other neutrals complete theirs.
-        final boolean pinned = container == DASHBOARD.neutrals[0];
+        final int[] pair = BACKGROUND_PAIRS[knownBackground(background)];
+        final int[] neutral = palette.neutrals[pair[1]];
+        final boolean dashboardGlass = AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(material);
         final int level = contrastLevel(contrast);
-        final int page = palette.page[mode];
-        final int panel = container[mode];
-        final int[] authored = new int[ON_DISABLED_TRACK + 1];
-        authored[PAGE] = page;
-        authored[PANEL] = panel;
-        authored[INSET] = container.length > 2 ? container[2 + mode] : inset(panel, page, night);
-        authored[ACTIVE] = ColorUtils.blendARGB(panel, accent[mode], SELECTED_TINT);
-        authored[CONTROL] = accent[mode];
-        authored[CONTROL_ON_PAGE] = accent[mode];
-        authored[COMPANION] = accent[2 + mode];
-        authored[STATUS] = SUCCESS[mode];
-        final int[] sheet = complete(authored, night, level, pinned, glass,
-                AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(material),
+        int page = page(palette, pair[0], mode);
+        if (glass) {
+            page = glassPage(canonical + '/' + accent[0] + '/' + knownBackground(background) + '/'
+                    + night + '/' + dashboardGlass, palette, neutral, accent, page, night,
+                    dashboardGlass);
+        }
+        final boolean pinned = pinned(palette, neutral, page, mode);
+        final int[] container = pinned ? neutral : surfaces(neutral, mode, page);
+        final int[] authored = authored(container, page, accent, mode, pinned);
+        final int[] sheet = complete(authored, night, level, pinned, glass, dashboardGlass,
                 AlphaThemeSettings.STYLE_ALLOY.equals(material));
+        final int panel = container[mode];
         final int onControl = sheet[ON_CONTROL];
         final int error = error(sheet[CONTROL], page, panel, sheet[INSET], night, level);
         final int mark = sheet[CONTROL];
@@ -842,14 +889,58 @@ public final class AlphaPalette {
     }
 
     /**
-     * A field or well: a step into its neutral, darker by day and lighter at night, in the
-     * neutral's hue, or the page's where the neutral is gray.
+     * A field or well: a step into its neutral away from the page, lighter on surfaces lighter
+     * than the page and darker on darker ones, in the neutral's hue, or the page's where the
+     * neutral is gray. Toward the page, a field on the page would vanish into it. A surface at
+     * white or black has no room beyond it, so its field steps back, between it and the page.
      */
-    private static int inset(int panel, int page, boolean night) {
+    private static int inset(int panel, int page, boolean lighter) {
         final Cam own = Cam.fromInt(panel);
         final Cam hue = own.getChroma() >= NEUTRAL_CHROMA ? own : Cam.fromInt(page);
-        return Cam.getInt(hue.getHue(), hue.getChroma(),
-                CamUtils.lstarFromInt(panel) + (night ? INSET_STEP : -INSET_STEP));
+        final float lstar = CamUtils.lstarFromInt(panel);
+        final boolean away = (lighter ? 100f - lstar : lstar) >= SURFACE_STEP;
+        final float field = lstar + (lighter == away ? INSET_STEP : -INSET_STEP);
+        return Cam.getInt(hue.getHue(), hue.getChroma(), Math.max(0f, Math.min(100f, field)));
+    }
+
+    /** A background's page: black at night, a container neutral, or the tinted page. */
+    private static int page(Palette palette, int kind, int mode) {
+        switch (kind) {
+            case PAGE_BLACK:
+                return mode == 1 ? Color.BLACK : palette.page[mode];
+            case PAGE_DEEP:
+                return palette.neutrals[1][mode];
+            case PAGE_SOFT:
+                return palette.neutrals[0][mode];
+            default:
+                return ColorUtils.blendARGB(palette.page[mode], palette.neutrals[2][mode],
+                        TINTED_PAGE[mode]);
+        }
+    }
+
+    /**
+     * {@code neutral}, or a copy whose surface in {@code mode} steps away from {@code page} in
+     * L*, keeping its a* and b*, until it sits {@link #SURFACE_STEP} from it.
+     */
+    private static int[] surfaces(int[] neutral, int mode, int page) {
+        final double lp = CamUtils.lstarFromInt(page);
+        final int surface = neutral[mode];
+        final double gap = CamUtils.lstarFromInt(surface) - lp;
+        if (Math.abs(gap) >= SURFACE_STEP) {
+            return neutral;
+        }
+        final double[] lab = new double[3];
+        ColorUtils.colorToLAB(surface, lab);
+        final double step = gap >= 0 ? 0.05 : -0.05;
+        int moved = surface;
+        for (double l = lp + Math.signum(step) * SURFACE_STEP;
+                Math.abs(CamUtils.lstarFromInt(moved) - lp) < SURFACE_STEP && l >= 0 && l <= 100;
+                l += step) {
+            moved = ColorUtils.LABToColor(l, lab[1], lab[2]);
+        }
+        final int[] fitted = {neutral[0], neutral[1]};
+        fitted[mode] = moved;
+        return fitted;
     }
 
     /**
@@ -918,6 +1009,116 @@ public final class AlphaPalette {
             c[ON_STATUS] = ink(c[STATUS]);
         }
         return c;
+    }
+
+    /**
+     * Whether text and secondary text clear {@code label} on the glass faces over the backdrop's
+     * glow, and under Atmos, text on the glow itself, bare or under the tonal button's wash of
+     * the authored accent.
+     */
+    private static boolean inksClearGlass(int[] c, int authoredControl, double label,
+            boolean night, boolean dashboardGlass) {
+        final int[] faces = glassBeds(c[PAGE], c[PANEL], c[INSET], c[TRACK], c[CONTROL],
+                c[COMPANION], c[STATUS], authoredControl, night, dashboardGlass);
+        for (int ink : new int[] {c[TEXT], c[SUB]}) {
+            for (int face : new int[] {faces[5], faces[6]}) {
+                if (ColorUtils.calculateContrast(ink, face) < label) return false;
+            }
+        }
+        if (dashboardGlass) return true;
+        for (int a = 0; a <= 10; a++) {
+            for (int k = 0; k <= 10; k++) {
+                if (a != 0 && k != 0 && a + k > 8) continue;
+                final int glow = over(c[COMPANION], k * 0.025,
+                        over(c[CONTROL], a * 0.027, c[PAGE]));
+                for (int face : new int[] {glow, over(authoredControl, ATMOS_TONAL, glow)}) {
+                    if (ColorUtils.calculateContrast(c[TEXT], face) < label) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The study's inks were drawn for its own cards on its own page; elsewhere they complete. */
+    private static boolean pinned(Palette palette, int[] neutral, int page, int mode) {
+        return neutral == DASHBOARD.neutrals[0] && page == palette.page[mode];
+    }
+
+    /**
+     * Glass text sits on panes over the backdrop's glow. On a light page a light accent's glow
+     * leaves the label no room, so the page steps away from the text, in its own hue, by the
+     * least that lets text and secondary text clear the floor of the highest contrast level
+     * that draws a glow (the highest is solid). It is found at that level, so the page holds at
+     * every level, as any page does, and is kept under {@code key}.
+     */
+    private static int glassPage(String key, Palette palette, int[] neutral, int[] accent,
+            int page, boolean night, boolean dashboardGlass) {
+        final Integer known = GLASS_PAGES.get(key);
+        if (known != null) {
+            return known;
+        }
+        int fitted = page;
+        final int[] sheet = glassSheet(palette, neutral, accent, page, night, dashboardGlass);
+        if (!inksClearGlass(sheet, accent[night ? 1 : 0], GLOW_LABEL, night, dashboardGlass)) {
+            final boolean darker = ColorUtils.calculateLuminance(sheet[TEXT])
+                    > ColorUtils.calculateLuminance(page);
+            final float lstar = CamUtils.lstarFromInt(page);
+            float low = 0f;
+            float high = darker ? lstar : 100f - lstar;
+            fitted = lighten(page, darker ? -high : high);
+            while (high - low > 0.5f) {
+                final float mid = (low + high) / 2f;
+                final int candidate = lighten(page, darker ? -mid : mid);
+                if (inksClearGlass(glassSheet(palette, neutral, accent, candidate, night,
+                        dashboardGlass), accent[night ? 1 : 0], GLOW_LABEL, night, dashboardGlass)) {
+                    high = mid;
+                    fitted = candidate;
+                } else {
+                    low = mid;
+                }
+            }
+        }
+        GLASS_PAGES.put(key, fitted);
+        return fitted;
+    }
+
+    /**
+     * The roles over {@code page} at the highest level that draws a glow. Text is completed
+     * before any glass step, and the accents' fit to the glow barely moves the glow, so the
+     * plain completion stands in for glass's, at a fraction of its cost.
+     */
+    private static int[] glassSheet(Palette palette, int[] neutral, int[] accent, int page,
+            boolean night, boolean dashboardGlass) {
+        final int mode = night ? 1 : 0;
+        final boolean pinned = pinned(palette, neutral, page, mode);
+        final int[] container = pinned ? neutral : surfaces(neutral, mode, page);
+        return complete(authored(container, page, accent, mode, pinned), night,
+                LABEL_CONTRAST.length - 2, pinned, false, false, false);
+    }
+
+    /** The authored roles for one page and its surfaces, before completion. */
+    private static int[] authored(int[] container, int page, int[] accent, int mode,
+            boolean pinned) {
+        final int panel = container[mode];
+        final int[] authored = new int[ON_DISABLED_TRACK + 1];
+        authored[PAGE] = page;
+        authored[PANEL] = panel;
+        // A drawn field belongs to the study's own page; on another it steps away from that page.
+        authored[INSET] = pinned && container.length > 2 ? container[2 + mode]
+                : inset(panel, page, CamUtils.lstarFromInt(panel) > CamUtils.lstarFromInt(page));
+        authored[ACTIVE] = ColorUtils.blendARGB(panel, accent[mode], SELECTED_TINT);
+        authored[CONTROL] = accent[mode];
+        authored[CONTROL_ON_PAGE] = accent[mode];
+        authored[COMPANION] = accent[2 + mode];
+        authored[STATUS] = SUCCESS[mode];
+        return authored;
+    }
+
+    /** {@code color} moved {@code lstar} in L*, in its own hue and chroma. */
+    private static int lighten(int color, float lstar) {
+        final Cam cam = Cam.fromInt(color);
+        return Cam.getInt(cam.getHue(), cam.getChroma(),
+                Math.max(0f, Math.min(100f, CamUtils.lstarFromInt(color) + lstar)));
     }
 
     /** The shared accent also colors the backdrop's glows, so fit their final composite. */

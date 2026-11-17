@@ -39,8 +39,11 @@
     <string name="alpha_styles_palette">Palette</string>
     <string name="alpha_styles_accent">Accent</string>
     <string name="alpha_styles_background">Background</string>
-    <string name="alpha_styles_background_soft">Soft gray</string>
-    <string name="alpha_styles_background_deep">Deep gray</string>
+    <string name="alpha_styles_background_black_soft">Black · soft gray</string>
+    <string name="alpha_styles_background_black_tinted">Black · tinted</string>
+    <string name="alpha_styles_background_dark_soft">Dark gray · soft gray</string>
+    <string name="alpha_styles_background_dark_tinted">Dark gray · tinted</string>
+    <string name="alpha_styles_background_soft_dark">Soft gray · dark gray</string>
     <string name="alpha_styles_background_tinted">Tinted</string>
     <string name="alpha_styles_shape">Shape</string>
     <string name="alpha_styles_accent_number">Accent %1$d</string>

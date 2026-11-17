@@ -19,6 +19,7 @@ import android.provider.Settings
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.ImageView
@@ -247,16 +248,18 @@ constructor(
         val density = context.resources.displayMetrics.density
         val size = (SWATCH_DP * density).toInt()
         val gap = (SWATCH_GAP_DP * density).toInt()
-        val width = AlphaPalette.NEUTRALS * size + (AlphaPalette.NEUTRALS - 1) * gap
-        // Every palette has as many accents as backgrounds. Under Monet the notes take the rows'
-        // space, wrapping within it, so neither the dialog nor the shared row changes.
+        // The accents fill one row of three; the backgrounds two, so both groups are as wide.
+        // Under Monet the notes take the rows' space, wrapping within it, so neither the dialog
+        // nor the shared row changes.
+        val width = COLUMNS * size + (COLUMNS - 1) * gap
+        val rows = (AlphaPalette.BACKGROUNDS + COLUMNS - 1) / COLUMNS
         val notes =
             listOf(R.id.alpha_styles_accent_wallpaper, R.id.alpha_styles_background_wallpaper)
                 .map { view.requireViewById<TextView>(it) }
         for ((row, note) in listOf(accents, backgrounds).zip(notes)) {
             row.removeAllViews()
             row.minimumWidth = width
-            row.minimumHeight = size
+            row.minimumHeight = if (row === backgrounds) rows * size + (rows - 1) * gap else size
             row.isInvisible = !alpha
             note.maxWidth = width
             note.isInvisible = alpha
@@ -266,11 +269,11 @@ constructor(
         val night = context.resources.configuration.isNightModeActive
         val contrast = context.getSystemService(UiModeManager::class.java).contrast
         val chosen = selectedAccent(selection)
-        fun tokens(accent: Int, neutral: Int) =
+        fun tokens(accent: Int, background: Int) =
             AlphaPalette.resolve(
                 selection.palette,
                 accent,
-                neutral,
+                background,
                 night,
                 contrast,
                 selection.styleOverlay,
@@ -284,7 +287,7 @@ constructor(
         }
 
         AlphaPalette.accentTones(selection.palette).forEachIndexed { index, accent ->
-            val colors = tokens(accent, selection.neutral)
+            val colors = tokens(accent, selection.background)
             addSwatch(
                 accents,
                 colors.primary,
@@ -296,19 +299,31 @@ constructor(
                 if (current()) choose { AlphaThemeSettings.setAccent(resolver!!, userId, accent) }
             }
         }
-        // The chosen background is the dialog's own panel, so every swatch keeps an edge.
+        // The chosen background is the dialog's own panel, so every swatch keeps an edge. Each
+        // is its page with a surface on it.
         val edge = context.getColor(InternalR.color.alpha_role_line)
-        BACKGROUND_NAMES.forEachIndexed { neutral, name ->
-            val colors = tokens(chosen, neutral)
+        BACKGROUND_NAMES.forEachIndexed { background, name ->
+            if (background % COLUMNS == 0) {
+                backgrounds.addView(
+                    LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL },
+                    LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                        if (background > 0) topMargin = gap
+                    },
+                )
+            }
+            val colors = tokens(chosen, background)
             addSwatch(
-                backgrounds,
-                colors.panel,
+                backgrounds.getChildAt(backgrounds.childCount - 1) as LinearLayout,
+                colors.page,
                 colors.text,
                 edge,
-                selected = neutral == selection.neutral,
+                selected = background == selection.background,
                 label = context.getString(name),
+                surface = colors.panel,
             ) {
-                if (current()) choose { AlphaThemeSettings.setNeutral(resolver!!, userId, neutral) }
+                if (current()) {
+                    choose { AlphaThemeSettings.setBackground(resolver!!, userId, background) }
+                }
             }
         }
     }
@@ -320,6 +335,7 @@ constructor(
         edge: Int?,
         selected: Boolean,
         label: String,
+        surface: Int? = null,
         onChoose: () -> Unit,
     ) {
         val context = row.context
@@ -329,7 +345,8 @@ constructor(
         val corner = res.getDimension(InternalR.dimen.alpha_shape_control)
         val swatch =
             ImageView(context).apply {
-                background = swatch(fill, edge, corner, if (selected) ring else null, density)
+                background =
+                    swatch(fill, edge, corner, if (selected) ring else null, density, surface)
                 if (selected) {
                     setImageResource(R.drawable.ic_check)
                     imageTintList = ColorStateList.valueOf(ink)
@@ -363,8 +380,9 @@ constructor(
         else AlphaPalette.defaultPrimaryTone(selection.palette)
 
     /**
-     * A colour at the shape's control corner, inset inside the touch area. The chosen one is
-     * ringed in the text colour, its curve concentric with the swatch's.
+     * A colour at the shape's control corner, inset inside the touch area, with a [surface] on
+     * it where it is a background's page. The chosen one is ringed in the text colour, its curve
+     * concentric with the swatch's.
      */
     private fun swatch(
         color: Int,
@@ -372,6 +390,7 @@ constructor(
         corner: Float,
         ring: Int?,
         density: Float,
+        surface: Int?,
     ): LayerDrawable {
         val face = GradientDrawable().apply {
             setColor(color)
@@ -383,23 +402,41 @@ constructor(
             setStroke((RING_DP * density).toInt(), ring ?: Color.TRANSPARENT)
             cornerRadius = corner + (FACE_INSET_DP - RING_INSET_DP - RING_DP / 2) * density
         }
-        return LayerDrawable(arrayOf(outline, face)).apply {
+        val layers = mutableListOf<GradientDrawable>(outline, face)
+        if (surface != null) {
+            layers += GradientDrawable().apply {
+                setColor(surface)
+                cornerRadius = (corner - SURFACE_INSET_DP * density).coerceAtLeast(2 * density)
+            }
+        }
+        return LayerDrawable(layers.toTypedArray()).apply {
             val ringInset = (RING_INSET_DP * density).toInt()
             val faceInset = (FACE_INSET_DP * density).toInt()
+            val surfaceInset = ((FACE_INSET_DP + SURFACE_INSET_DP) * density).toInt()
             setLayerInset(0, ringInset, ringInset, ringInset, ringInset)
             setLayerInset(1, faceInset, faceInset, faceInset, faceInset)
+            if (surface != null) {
+                setLayerInset(2, surfaceInset, surfaceInset, surfaceInset, surfaceInset)
+            }
         }
     }
 
     private companion object {
         val BACKGROUND_NAMES =
             intArrayOf(
-                R.string.alpha_styles_background_soft,
-                R.string.alpha_styles_background_deep,
+                R.string.alpha_styles_background_black_soft,
+                R.string.alpha_styles_background_black_tinted,
+                R.string.alpha_styles_background_dark_soft,
+                R.string.alpha_styles_background_dark_tinted,
+                R.string.alpha_styles_background_soft_dark,
                 R.string.alpha_styles_background_tinted,
             )
         const val INTERACTION_JANK_TAG = "alpha_styles"
         const val SWATCH_DP = 52f
+        /** Swatches in a row: the three accents, and each row of backgrounds. */
+        const val COLUMNS = 3
+        /** How far a background's surface sits inside its page. */
+        const val SURFACE_INSET_DP = 8f
         const val SWATCH_GAP_DP = 8f
         const val FACE_INSET_DP = 6f
         const val RING_INSET_DP = 1f

@@ -76,7 +76,7 @@
                     android:id="@+id/alpha_styles_backgrounds"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
+                    android:orientation="vertical" />
 
                 <TextView
                     android:id="@+id/alpha_styles_background_wallpaper"

@@ -99,10 +99,7 @@ object ShadeColors {
     @JvmStatic
     private fun shadePanelFallback(context: Context): Int {
         return ShadeSurfaceColors.quickSettings(
-            context.getColor(com.android.internal.R.color.alpha_role_page),
-            context.getColor(com.android.internal.R.color.alpha_role_panel),
-            context.getColor(com.android.internal.R.color.alpha_role_inset),
-            isNight(context),
+            context.getColor(com.android.internal.R.color.alpha_role_page)
         )
     }
 
@@ -119,7 +116,6 @@ object ShadeColors {
         return ShadeSurfaceColors.notifications(
             context.getColor(com.android.internal.R.color.alpha_role_page),
             context.getColor(com.android.internal.R.color.alpha_role_panel),
-            context.getColor(com.android.internal.R.color.alpha_role_inset),
             isNight(context),
         )
     }

@@ -23,7 +23,7 @@ import java.util.Locale;
  *
  * <p>The style is an overlay package in the {@link #KEY_STYLE} theme category, or
  * {@link #STYLE_STOCK} for none. Shape defaults to native per-style geometry. The palette is
- * Monet, or one of the Alpha palettes with one of its accents and one of its container neutrals.
+ * Monet, or one of the Alpha palettes with one of its accents and one of its backgrounds.
  * The last Alpha palette and its choices are kept while Monet is chosen.
  *
  * <p>A work profile follows its parent user, because the theme overlays are applied to the
@@ -42,8 +42,17 @@ public final class AlphaThemeSettings {
     public static final String KEY_PALETTE = "android.theme.customization.alpha_palette";
     public static final String KEY_COLOR_PRIMARY =
             "android.theme.customization.alpha_color_primary";
-    /** The container neutral, an index into the palette's {@link AlphaPalette#NEUTRALS}. */
-    public static final String KEY_NEUTRAL = "android.theme.customization.alpha_neutral";
+    /** The background, one of {@link AlphaPalette#BACKGROUNDS}: a page and its surfaces. */
+    public static final String KEY_BACKGROUND = "android.theme.customization.alpha_background";
+    /**
+     * The container neutral before backgrounds were pairs, read once a record has no
+     * {@link #KEY_BACKGROUND}: soft gray, deep gray, tinted.
+     */
+    private static final String KEY_NEUTRAL = "android.theme.customization.alpha_neutral";
+    /** The background nearest each old neutral's look. */
+    private static final int[] BACKGROUND_FOR_NEUTRAL = {
+            AlphaPalette.BACKGROUND_BLACK_SOFT, AlphaPalette.BACKGROUND_DARK_SOFT,
+            AlphaPalette.BACKGROUND_BLACK_TINTED};
     /**
      * The unified variation per style (0..2), synchronizing its paired switch, slider and QS
      * package under this prefix and the style's name.
@@ -118,8 +127,8 @@ public final class AlphaThemeSettings {
         public final String palette;
         /** The accent's key; its companion follows it. */
         public final int primary;
-        /** The container neutral, 0 to {@link AlphaPalette#NEUTRALS} - 1. */
-        public final int neutral;
+        /** The background, 0 to {@link AlphaPalette#BACKGROUNDS} - 1. */
+        public final int background;
         /** Which of the style's switches is drawn. 0 is the style's own. */
         public final int switchChoice;
         /** Which of the style's sliders the system draws. 0 is the style's own. */
@@ -130,14 +139,14 @@ public final class AlphaThemeSettings {
         public final int variation;
 
         Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette,
-                int primary, int neutral, int switchChoice, int sliderChoice, int qsChoice,
+                int primary, int background, int switchChoice, int sliderChoice, int qsChoice,
                 int variation) {
             this.styleOverlay = styleOverlay;
             this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
             this.palette = palette;
             this.primary = primary;
-            this.neutral = neutral;
+            this.background = background;
             this.switchChoice = switchChoice;
             this.sliderChoice = sliderChoice;
             this.qsChoice = qsChoice;
@@ -290,9 +299,12 @@ public final class AlphaThemeSettings {
         return update(resolver, userId, json -> json.put(KEY_COLOR_PRIMARY, toHex(color)));
     }
 
-    /** Chooses the container neutral, 0 to {@link AlphaPalette#NEUTRALS} - 1. */
-    public static boolean setNeutral(ContentResolver resolver, int userId, int neutral) {
-        return update(resolver, userId, json -> json.put(KEY_NEUTRAL, knownNeutral(neutral)));
+    /** Chooses the background, 0 to {@link AlphaPalette#BACKGROUNDS} - 1. */
+    public static boolean setBackground(ContentResolver resolver, int userId, int background) {
+        return update(resolver, userId, json -> {
+            json.put(KEY_BACKGROUND, AlphaPalette.knownBackground(background));
+            json.remove(KEY_NEUTRAL);
+        });
     }
 
     private interface Edit {
@@ -399,8 +411,7 @@ public final class AlphaThemeSettings {
                 alphaPalette, palette,
                 AlphaPalette.accentTone(palette, parseColor(json.optString(KEY_COLOR_PRIMARY),
                         AlphaPalette.DEFAULT_PRIMARY)),
-                knownNeutral(json.optInt(KEY_NEUTRAL, 0)),
-                switchChoice, sliderChoice, qsChoice, variation);
+                background(json), switchChoice, sliderChoice, qsChoice, variation);
     }
 
     /**
@@ -486,9 +497,14 @@ public final class AlphaThemeSettings {
         return DEFAULT_PALETTE;
     }
 
-    /** A neutral outside the palette's choices reads as its first. */
-    private static int knownNeutral(int neutral) {
-        return neutral >= 0 && neutral < AlphaPalette.NEUTRALS ? neutral : 0;
+    /** The stored background, or the one nearest an older record's neutral. */
+    private static int background(JSONObject json) {
+        if (json.has(KEY_BACKGROUND)) {
+            return AlphaPalette.knownBackground(json.optInt(KEY_BACKGROUND, 0));
+        }
+        final int neutral = json.optInt(KEY_NEUTRAL, 0);
+        return BACKGROUND_FOR_NEUTRAL[neutral >= 0 && neutral < BACKGROUND_FOR_NEUTRAL.length
+                ? neutral : 0];
     }
 
     private static JSONObject readJson(ContentResolver resolver, int userId) {
