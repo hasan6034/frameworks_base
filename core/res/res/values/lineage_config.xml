@@ -134,9 +134,10 @@
             8 - Last app
             9 - Toggle split screen
            10 - Kill foreground app
-           11 - Play/pause music
+           11 - Play/pause music playback
            12 - Screenshot
            13 - Partial screenshot
+           14 - Cycle ringer mode
          This needs to match the enums in
          org.lineageos.internal.util.DeviceKeysConstants.
     -->
@@ -153,6 +154,12 @@
 
     <!-- Control the behavior when the user long presses the app switch button. -->
     <integer name="config_longPressOnAppSwitchBehavior">0</integer>
+
+    <!-- Control the behavior when the user presses the assistant (search) button. -->
+    <integer name="config_pressOnAssistBehavior">3</integer>
+
+    <!-- Control the behavior when the user long presses the assistant (search) button. -->
+    <integer name="config_longPressOnAssistBehavior">4</integer>
 
     <!-- Indicates that the device has Single-stage Camera key
          (without "Focus" state) instead of Dual-stage. -->

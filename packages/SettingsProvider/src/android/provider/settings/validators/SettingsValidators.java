@@ -261,7 +261,7 @@ public class SettingsValidators {
             new InclusiveIntegerRangeValidator(0, 100);
 
     static final Validator ACTION_INTEGER_VALIDATOR =
-            new InclusiveIntegerRangeValidator(0, 13);
+            new InclusiveIntegerRangeValidator(0, 14);
 
     static final Validator BRIGHTNESS_INTEGER_VALIDATOR =
             new InclusiveIntegerRangeValidator(1, 255);

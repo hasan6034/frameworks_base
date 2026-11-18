@@ -3364,9 +3364,9 @@ public class PhoneWindowManager implements WindowManagerPolicy {
             mMenuLongPressAction = Action.SEARCH;
         }
         mAssistPressAction = Action.fromIntSafe(res.getInteger(
-                org.lineageos.platform.internal.R.integer.config_pressOnAssistBehavior));
+                com.android.internal.R.integer.config_pressOnAssistBehavior));
         mAssistLongPressAction = Action.fromIntSafe(res.getInteger(
-                org.lineageos.platform.internal.R.integer.config_longPressOnAssistBehavior));
+                com.android.internal.R.integer.config_longPressOnAssistBehavior));
         mAppSwitchPressAction = Action.APP_SWITCH;
         mAppSwitchLongPressAction = Action.fromIntSafe(res.getInteger(
                 com.android.internal.R.integer.config_longPressOnAppSwitchBehavior));
