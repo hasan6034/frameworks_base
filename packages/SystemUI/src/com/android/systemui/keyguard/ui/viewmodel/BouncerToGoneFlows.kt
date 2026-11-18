@@ -35,8 +35,8 @@ import com.android.systemui.keyguard.ui.KeyguardTransitionAnimationFlow
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
-import com.android.systemui.shade.ui.ShadeColors.notificationScrim
-import com.android.systemui.shade.ui.ShadeColors.shadePanel
+import com.android.systemui.shade.ui.ShadeColors.scrimBehind
+import com.android.systemui.shade.ui.ShadeColors.scrimNotifications
 import com.android.systemui.statusbar.SysuiStatusBarStateController
 import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
@@ -203,15 +203,10 @@ constructor(
                 shadeBehindAlpha = 1.0f,
                 bouncerBehindAlpha = 1.0f,
             )
-        val shadeNotifAlpha = colorAlpha(notificationScrim(context, isBlurCurrentlySupported))
-        val shadeBehindAlpha =
-            colorAlpha(
-                shadePanel(
-                    context = context,
-                    blurSupported = isBlurCurrentlySupported,
-                    withScrim = true,
-                )
-            )
+        val shadeBlurs = windowRootViewBlurInteractor.isShadeBlurSupported.value
+        val shadeNotifAlpha =
+            colorAlpha(scrimNotifications(context, isBlurCurrentlySupported, shadeBlurs))
+        val shadeBehindAlpha = colorAlpha(scrimBehind(context, isBlurCurrentlySupported, shadeBlurs))
         val bouncerBehindAlpha = colorAlpha(context.surfaceColor(isBlurCurrentlySupported))
         return when {
             Flags.bouncerUiRevamp() && Flags.notificationShadeBlur() -> {

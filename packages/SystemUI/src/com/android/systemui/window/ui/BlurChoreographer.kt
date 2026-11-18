@@ -91,6 +91,7 @@ class DefaultBlurChoreographer(
                 lastScheduledBlurEffect.radius.toInt(),
                 false,
                 lastScheduledBlurEffect.scale,
+                shade = true,
             )
             TrackTracer.instantForGroup(
                 traceTag,
@@ -123,12 +124,16 @@ class DefaultBlurChoreographer(
         TrackTracer.instantForGroup(traceTag, "preparedBlurRadius", newBlurRadius)
         lastScheduledBlurEffect = blurEffect
         wasUpdateScheduledForThisFrame = true
-        blurUtils.prepareBlur(newBlurRadius)
+        blurUtils.prepareBlur(newBlurRadius, shade = true)
         choreographer.postFrameCallback(newFrameCallback)
     }
 
     override fun setPersistentEarlyWakeup(persistentEarlyWakeup: Boolean) {
-        blurUtils.setPersistentEarlyWakeup(persistentEarlyWakeup, rootView.viewRootImpl)
+        blurUtils.setPersistentEarlyWakeup(
+            persistentEarlyWakeup,
+            rootView.viewRootImpl,
+            shade = true,
+        )
     }
 
     override fun registerOnBlurAppliedListener(listener: BlurAppliedListener) {

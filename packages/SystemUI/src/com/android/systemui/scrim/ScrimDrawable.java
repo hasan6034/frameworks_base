@@ -56,6 +56,10 @@ public class ScrimDrawable extends Drawable {
     private int mBottomEdgePosition;
     private float mBottomEdgeRadius = -1;
     private boolean mCornerRadiusEnabled;
+    private final RectF mCutoutBounds = new RectF();
+    private final RectF mHoleBoundsRectF = new RectF();
+    private boolean mHasCutout;
+    private final Path mHolePath = new Path();
 
     public ScrimDrawable() {
         mPaint = new Paint();
@@ -209,6 +213,27 @@ public class ScrimDrawable extends Drawable {
         }
     }
 
+    /**
+     * Subtract the given rounded rectangle (using {@link #mCornerRadius} and
+     * {@link #mBottomEdgeRadius}) when drawing this scrim, so an adjacent lower scrim does not
+     * stack its alpha on top of this one.
+     */
+    public void setCutoutBounds(float left, float top, float right, float bottom) {
+        boolean hasCutout = right > left && bottom > top;
+        if (mHasCutout == hasCutout && (!hasCutout
+                || (mCutoutBounds.left == left && mCutoutBounds.top == top
+                && mCutoutBounds.right == right && mCutoutBounds.bottom == bottom))) {
+            return;
+        }
+        mHasCutout = hasCutout;
+        if (hasCutout) {
+            mCutoutBounds.set(left, top, right, bottom);
+        } else {
+            mCutoutBounds.setEmpty();
+        }
+        invalidateSelf();
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         mPaint.setColor(mMainColor);
@@ -237,29 +262,65 @@ public class ScrimDrawable extends Drawable {
             // TODO(b/271030611) perhaps this could be accomplished via Path.addRoundRect instead?
             if (mBoundsRectF.bottom - mBoundsRectF.top > bottomEdgeRadius) {
                 mPath.reset();
-                mPath.moveTo(mBoundsRectF.right, mBoundsRectF.top + topEdgeRadius);
-                mPath.cubicTo(mBoundsRectF.right, mBoundsRectF.top + topEdgeRadius,
-                        mBoundsRectF.right, mBoundsRectF.top,
-                        mBoundsRectF.right - topEdgeRadius, mBoundsRectF.top);
-                mPath.lineTo(mBoundsRectF.left + topEdgeRadius, mBoundsRectF.top);
-                mPath.cubicTo(mBoundsRectF.left + topEdgeRadius, mBoundsRectF.top,
-                        mBoundsRectF.left, mBoundsRectF.top,
-                        mBoundsRectF.left, mBoundsRectF.top + topEdgeRadius);
-                mPath.lineTo(mBoundsRectF.left, mBoundsRectF.bottom - bottomEdgeRadius);
-                mPath.cubicTo(mBoundsRectF.left, mBoundsRectF.bottom - bottomEdgeRadius,
-                        mBoundsRectF.left, mBoundsRectF.bottom,
-                        mBoundsRectF.left + bottomEdgeRadius, mBoundsRectF.bottom);
-                mPath.lineTo(mBoundsRectF.right - bottomEdgeRadius, mBoundsRectF.bottom);
-                mPath.cubicTo(mBoundsRectF.right - bottomEdgeRadius, mBoundsRectF.bottom,
-                        mBoundsRectF.right, mBoundsRectF.bottom,
-                        mBoundsRectF.right, mBoundsRectF.bottom - bottomEdgeRadius);
-                mPath.close();
+                addRoundedRectPath(mPath, mBoundsRectF, topEdgeRadius, bottomEdgeRadius);
                 canvas.drawPath(mPath, mPaint);
+            }
+        } else if (mHasCutout) {
+            Rect bounds = getBounds();
+            if (mCutoutBounds.top < bounds.bottom && mCutoutBounds.bottom > bounds.top
+                    && mCutoutBounds.right > bounds.left && mCutoutBounds.left < bounds.right) {
+                float topEdgeRadius = mCornerRadius;
+                float bottomEdgeRadius =
+                        mBottomEdgeRadius == -1.0 ? mCornerRadius : mBottomEdgeRadius;
+                mHoleBoundsRectF.set(mCutoutBounds);
+                if (!mShouldUseLargeScreenSize && mBottomEdgeRadius != -1) {
+                    mHoleBoundsRectF.bottom -= bottomEdgeRadius;
+                }
+                if (mHoleBoundsRectF.bottom - mHoleBoundsRectF.top > bottomEdgeRadius) {
+                    mHolePath.reset();
+                    addRoundedRectPath(mHolePath, mHoleBoundsRectF, topEdgeRadius,
+                            bottomEdgeRadius);
+                    // Filled as one path with a hole, the screen's side columns are only partly
+                    // covered; a rect drawn inside a clip covers them, as drawConcave does.
+                    canvas.save();
+                    canvas.clipOutPath(mHolePath);
+                    canvas.drawRect(bounds, mPaint);
+                    canvas.restore();
+                } else {
+                    canvas.drawRect(bounds, mPaint);
+                }
+            } else {
+                canvas.drawRect(bounds, mPaint);
             }
         } else {
             canvas.drawRect(getBounds().left, getBounds().top, getBounds().right,
                     getBounds().bottom, mPaint);
         }
+    }
+
+    private static void addRoundedRectPath(
+            Path path, RectF rect, float topEdgeRadius, float bottomEdgeRadius) {
+        if (topEdgeRadius <= 0f && bottomEdgeRadius <= 0f) {
+            path.addRect(rect, Path.Direction.CW);
+            return;
+        }
+        path.moveTo(rect.right, rect.top + topEdgeRadius);
+        path.cubicTo(rect.right, rect.top + topEdgeRadius,
+                rect.right, rect.top,
+                rect.right - topEdgeRadius, rect.top);
+        path.lineTo(rect.left + topEdgeRadius, rect.top);
+        path.cubicTo(rect.left + topEdgeRadius, rect.top,
+                rect.left, rect.top,
+                rect.left, rect.top + topEdgeRadius);
+        path.lineTo(rect.left, rect.bottom - bottomEdgeRadius);
+        path.cubicTo(rect.left, rect.bottom - bottomEdgeRadius,
+                rect.left, rect.bottom,
+                rect.left + bottomEdgeRadius, rect.bottom);
+        path.lineTo(rect.right - bottomEdgeRadius, rect.bottom);
+        path.cubicTo(rect.right - bottomEdgeRadius, rect.bottom,
+                rect.right, rect.bottom,
+                rect.right, rect.bottom - bottomEdgeRadius);
+        path.close();
     }
 
     @Override

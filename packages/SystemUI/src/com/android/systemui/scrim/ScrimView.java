@@ -224,7 +224,11 @@ public class ScrimView extends View {
      * determined by the alpha of the tint. Set to false to avoid this blend.
      */
     public void setBlendWithMainColor(boolean blend) {
+        if (mBlendWithMainColor == blend) {
+            return;
+        }
         mBlendWithMainColor = blend;
+        executeOnExecutor(() -> updateColorWithTint(false));
     }
 
     /** @return true if blending tint color with main color */
@@ -368,6 +372,16 @@ public class ScrimView extends View {
         }
         mDrawableBounds.set((int) left, (int) top, (int) right, (int) bottom);
         mDrawable.setBounds(mDrawableBounds);
+    }
+
+    /**
+     * Subtract a rounded rectangle from this scrim's drawable so the notifications scrim does not
+     * double-stack its alpha over the behind scrim.
+     */
+    public void setCutoutBounds(float left, float top, float right, float bottom) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setCutoutBounds(left, top, right, bottom);
+        }
     }
 
     /**

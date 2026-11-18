@@ -17,6 +17,8 @@ final class AlphaSliderDesigns {
     int disabledTrack, disabledControl;
     float coat = 1f;
     boolean thumbIcon;
+    /** The track stands upright: drawn rotated, so its top edge faces the side. */
+    boolean vertical;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -169,7 +171,8 @@ final class AlphaSliderDesigns {
                         edge,
                         0,
                         1f);
-                if (qs && enabled && lit > 8f) {
+                // The sheen lights the top edge; upright it would line the side.
+                if (qs && enabled && !vertical && lit > 8f) {
                     int save = c.save();
                     clip(c, 0f, 0f, w, h, r);
                     c.clipRect(0f, 0f, lit, h);
@@ -271,7 +274,7 @@ final class AlphaSliderDesigns {
                         edge,
                         ink,
                         1.2f);
-                if (enabled && lit > 6f) {
+                if (enabled && !vertical && lit > 6f) {
                     int clip = c.save();
                     clip(c, 0f, 0f, w, h, r);
                     c.clipRect(0f, 0f, lit, h);

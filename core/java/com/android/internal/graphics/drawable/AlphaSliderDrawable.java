@@ -236,6 +236,7 @@ public final class AlphaSliderDrawable extends Drawable {
                             + inset * Math.max(0f, (fraction - (1f - LIT_RAMP)) / LIT_RAMP);
             float handle =
                     mHandleWidth > 0f ? mHandleWidth : AlphaSliderDesigns.thumbWidth(mDesign, mQs);
+            mFace.vertical = mVertical;
             mFace.track(
                     canvas,
                     mDesign,

@@ -51,6 +51,7 @@ import com.android.systemui.shade.ShadeExpansionChangeEvent
 import com.android.systemui.shade.ShadeExpansionListener
 import com.android.systemui.shade.data.repository.ShadeDisplaysRepository
 import com.android.systemui.shade.domain.interactor.ShadeModeInteractor
+import com.android.systemui.shade.ui.ShadeSurfaceColors
 import com.android.systemui.statusbar.phone.BiometricUnlockController
 import com.android.systemui.statusbar.phone.BiometricUnlockController.MODE_WAKE_AND_DISMISS
 import com.android.systemui.statusbar.phone.DozeParameters
@@ -285,6 +286,17 @@ constructor(
         shadeRadius *= (1 - brightnessMirrorSpring.ratio)
 
         var blur = shadeRadius.toInt()
+        // The user's shade opacity sets the blur with it: none when solid, more as it goes down.
+        windowRootViewBlurInteractor.shadeLevel.value?.let { level ->
+            blur = (shadeRadius * ShadeSurfaceColors.blur(level)).toInt()
+        }
+        // Under a style that doesn't blur, the user's opacity blurs only the shade itself.
+        if (
+            !windowRootViewBlurInteractor.isBlurCurrentlySupported.value &&
+                shadeRadius == wakeAndUnlockBlurRadius
+        ) {
+            blur = 0
+        }
 
         // If the blur comes from waking up, we don't want to zoom out the background
         val zoomOut =
@@ -296,14 +308,13 @@ constructor(
                     blurRadiusToZoomOut(blurRadius = shadeRadius)
                 else -> 0f
             }
-        // Make blur be 0 if it is necessary to stop blur effect.
+        // Make blur be 0 if it is necessary to stop blur effect. An opaque shade hides it under
+        // notification shade blur as well: the user's shade opacity can reach 100%.
         if (scrimsVisible) {
-            if (!Flags.notificationShadeBlur()) {
-                blur = 0
-            }
+            blur = 0
         }
 
-        if (!blurUtils.supportsBlursOnWindows()) {
+        if (!windowRootViewBlurInteractor.isShadeBlurSupported.value) {
             blur = 0
         }
 
@@ -356,7 +367,7 @@ constructor(
             val opaque = shouldBlurBeOpaque
             val blurScale = zoomOutAsScale(zoomOutFromShadeRadius)
             TrackTracer.instantForGroup("shade", "shade_blur_radius", blur)
-            blurUtils.applyBlur(root.viewRootImpl, blur, opaque, blurScale)
+            blurUtils.applyBlur(root.viewRootImpl, blur, opaque, blurScale, shade = true)
             onBlurApplied(blur, zoomOutFromShadeRadius)
         }
 
@@ -523,7 +534,7 @@ constructor(
         }
 
         applicationScope.launch {
-            windowRootViewBlurInteractor.isBlurCurrentlySupported.collect { supported ->
+            windowRootViewBlurInteractor.isShadeBlurSupported.collect { supported ->
                 if (supported) {
                     // when battery saver changes, try scheduling an update.
                     scheduleUpdate()
@@ -685,7 +696,7 @@ constructor(
         }
 
         if (Flags.bouncerUiRevamp() || Flags.glanceableHubBlurredBackground()) {
-            if (windowRootViewBlurInteractor.isBlurCurrentlySupported.value) {
+            if (windowRootViewBlurInteractor.isShadeBlurSupported.value) {
                 updateScheduled =
                     windowRootViewBlurInteractor.requestBlurForShade(
                         blur,
@@ -705,7 +716,7 @@ constructor(
             return
         }
         updateScheduled = true
-        blurUtils.prepareBlur(blur)
+        blurUtils.prepareBlur(blur, shade = true)
         choreographer.postFrameCallback(updateBlurCallback)
     }
 

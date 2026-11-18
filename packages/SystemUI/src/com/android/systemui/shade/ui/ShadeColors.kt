@@ -18,7 +18,10 @@ package com.android.systemui.shade.ui
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
+import android.os.UserHandle
 import com.android.internal.graphics.ColorUtils
+import com.android.internal.graphics.alpha.AlphaThemeSettings
 import com.android.systemui.res.R
 
 object ShadeColors {
@@ -53,6 +56,57 @@ object ShadeColors {
         } else {
             notificationScrimFallback(context)
         }
+    }
+
+    /**
+     * The scrim behind Quick Settings, cut around the notifications' (ScrimController), in the
+     * page's colour under every style, at the user's opacity for the style when one is chosen
+     * ([ShadeSurfaceColors.scrims]) and the style's own otherwise ([ShadeSurfaceColors.own]).
+     *
+     * @param shadeBlurs Whether the shade blurs what lies behind it: the user's opacity can go
+     *   lower when it does ([ShadeSurfaceColors.level]).
+     */
+    @JvmStatic
+    fun scrimBehind(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): Int =
+        scrims(context, blurSupported, shadeBlurs)[0]
+
+    /** The scrim behind the notifications, the page's tone, beside [scrimBehind]. */
+    @JvmStatic
+    fun scrimNotifications(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): Int =
+        scrims(context, blurSupported, shadeBlurs)[1]
+
+    /** Whether the shade takes the user's opacity for the current style rather than its own. */
+    @JvmStatic
+    fun followsUserOpacity(context: Context): Boolean = shadeLevel(context) != null
+
+    /** The user's shade opacity for the current style, 0.5 to 1, or null for the style's own. */
+    @JvmStatic
+    fun shadeLevel(context: Context): Float? {
+        val shade =
+            AlphaThemeSettings.read(context.contentResolver, UserHandle.USER_CURRENT).shade
+        return if (shade == AlphaThemeSettings.SHADE_OWN) null else shade / 100f
+    }
+
+    private fun scrims(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): IntArray {
+        // A style that blurs keeps its own scrims' opacity, not their colours.
+        val behind =
+            ColorUtils.setAlphaComponent(
+                shadePanelFallback(context),
+                Color.alpha(shadePanel(context, blurSupported, withScrim = true)),
+            )
+        val notifications =
+            ColorUtils.setAlphaComponent(
+                notificationScrimFallback(context),
+                Color.alpha(notificationScrim(context, blurSupported)),
+            )
+        val level = shadeLevel(context) ?: return ShadeSurfaceColors.own(behind, notifications)
+        return ShadeSurfaceColors.scrims(
+            behind,
+            notifications,
+            ShadeSurfaceColors.level(level, shadeBlurs, isNight(context)),
+            context.getColor(com.android.internal.R.color.alpha_role_text),
+            context.getColor(com.android.internal.R.color.alpha_role_sub),
+        )
     }
 
     @JvmStatic

@@ -70,6 +70,16 @@ public final class AlphaThemeSettings {
      * dialog's side panel draw. A style without one follows its system slider.
      */
     public static final String KEY_QS_STYLE = "android.theme.customization.alpha_qs";
+    /**
+     * The shade's opacity per style, in percent from {@link #SHADE_MIN} to 100, under this prefix
+     * and the style's name. Without one the style keeps its own shade: solid, or Android's
+     * blurred one under Dashboard glass.
+     */
+    public static final String KEY_SHADE = "android.theme.customization.alpha_shade";
+    /** The least shade opacity a user can choose, in percent. */
+    public static final int SHADE_MIN = 50;
+    /** {@link Selection#shade} when the style keeps its own shade. */
+    public static final int SHADE_OWN = -1;
     private static final String KEY_VERSION = "android.theme.customization.alpha_theme_version";
 
     /** No style overlay: AOSP's objects. */
@@ -137,10 +147,14 @@ public final class AlphaThemeSettings {
         public final int qsChoice;
         /** Which of the style's three complete variations is selected (0..2). */
         public final int variation;
+        /**
+         * The style's shade opacity in percent, {@link #SHADE_MIN} to 100, or {@link #SHADE_OWN}.
+         */
+        public final int shade;
 
         Selection(String styleOverlay, String shapePolicy, boolean alphaPalette, String palette,
                 int primary, int background, int switchChoice, int sliderChoice, int qsChoice,
-                int variation) {
+                int variation, int shade) {
             this.styleOverlay = styleOverlay;
             this.shapePolicy = shapePolicy;
             this.alphaPalette = alphaPalette;
@@ -151,6 +165,7 @@ public final class AlphaThemeSettings {
             this.sliderChoice = sliderChoice;
             this.qsChoice = qsChoice;
             this.variation = variation;
+            this.shade = shade;
         }
 
         /** The palette id, or {@link AlphaPalette#STYLE_MONET} while Monet is chosen. */
@@ -307,6 +322,21 @@ public final class AlphaThemeSettings {
         });
     }
 
+    /**
+     * Chooses the current style's shade opacity in percent, kept between {@link #SHADE_MIN} and
+     * 100, or {@link #SHADE_OWN} for the style's own shade.
+     */
+    public static boolean setShade(ContentResolver resolver, int userId, int percent) {
+        return update(resolver, userId, json -> {
+            final String key = shadeKey(knownStyle(json.optString(KEY_STYLE, DEFAULT_STYLE)));
+            if (percent == SHADE_OWN) {
+                json.remove(key);
+            } else {
+                json.put(key, knownShade(percent));
+            }
+        });
+    }
+
     private interface Edit {
         void apply(JSONObject json) throws JSONException;
     }
@@ -406,12 +436,24 @@ public final class AlphaThemeSettings {
             sliderChoice = variation;
             switchChoice = variationSwitchChoice(style, variation);
         }
+        final String shadeKey = shadeKey(style);
         return new Selection(styleOverlay,
                 AlphaShapePolicy.knownName(json.optString(KEY_SHAPE, AlphaShapePolicy.NATIVE)),
                 alphaPalette, palette,
                 AlphaPalette.accentTone(palette, parseColor(json.optString(KEY_COLOR_PRIMARY),
                         AlphaPalette.DEFAULT_PRIMARY)),
-                background(json), switchChoice, sliderChoice, qsChoice, variation);
+                background(json), switchChoice, sliderChoice, qsChoice, variation,
+                json.has(shadeKey) ? knownShade(json.optInt(shadeKey, 100)) : SHADE_OWN);
+    }
+
+    /** Stock has no component keys, but it has a shade. */
+    private static String shadeKey(String style) {
+        return KEY_SHADE + (STYLE_STOCK.equals(style)
+                ? "." + STYLE_STOCK : style.substring(style.lastIndexOf('.')));
+    }
+
+    private static int knownShade(int percent) {
+        return Math.max(SHADE_MIN, Math.min(100, percent));
     }
 
     /**

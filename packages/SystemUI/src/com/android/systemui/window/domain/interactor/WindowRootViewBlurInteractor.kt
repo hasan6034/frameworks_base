@@ -102,6 +102,15 @@ constructor(
      */
     val isBlurCurrentlySupported: StateFlow<Boolean> = repository.isBlurSupported
 
+    /**
+     * Whether the shade blurs what lies behind it, also under a style that doesn't blur when the
+     * user's shade opacity lets the screen show through. Only the shade's own blur follows this.
+     */
+    val isShadeBlurSupported: StateFlow<Boolean> = repository.isShadeBlurSupported
+
+    /** The user's shade opacity for the selected style, or null for the style's own. */
+    val shadeLevel: StateFlow<Float?> = repository.shadeLevel
+
     /** Whether the blurred wallpaper is supported. This feature is disabled on desktop. */
     val isBlurredWallpaperOnShadeSupported: Boolean =
         resources.getBoolean(R.bool.config_supportBlurredWallpaper)

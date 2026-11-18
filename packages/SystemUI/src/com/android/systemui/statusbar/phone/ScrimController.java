@@ -32,8 +32,11 @@ import android.animation.ValueAnimator;
 import android.annotation.IntDef;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.graphics.Color;
 import android.os.Handler;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.Log;
 import android.util.MathUtils;
 import android.util.Pair;
@@ -232,6 +235,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private ScrimView mScrimInFront;
     private ScrimView mNotificationsScrim;
     private ScrimView mScrimBehind;
+    /**
+     * Whether the shade takes the user's opacity: its scrims' colours carry it as their alpha,
+     * which then is their transparency, also where blur is off.
+     */
+    private boolean mFollowsUserOpacity;
 
     private final KeyguardStateController mKeyguardStateController;
     private final KeyguardUpdateMonitor mKeyguardUpdateMonitor;
@@ -275,6 +283,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private int mInFrontTint;
     private int mBehindTint;
     private int mNotificationsTint;
+    private float mNotificationsLeft;
+    private float mNotificationsTop;
+    private float mNotificationsRight;
+    private float mNotificationsBottom;
+    private int mNotificationsOverScrollAmount;
 
     private int mScrimsVisibility;
     private final TriConsumer<ScrimState, Float, GradientColors> mScrimStateListener;
@@ -315,6 +328,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
 
                 mBehindAlpha = alphas.getBehindAlpha();
                 mScrimBehind.setViewAlpha(mBehindAlpha);
+                updateBehindScrimCutout();
             };
 
     /**
@@ -371,6 +385,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             (ScrimAlpha alphas) -> {
                 mBehindAlpha = alphas.getBehindAlpha();
                 mScrimBehind.setViewAlpha(mBehindAlpha);
+                updateBehindScrimCutout();
             };
 
     @VisibleForTesting
@@ -440,6 +455,15 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                 ScrimController.this.onThemeChanged();
             }
         });
+        // The shade's opacity lives in the theme record and changes no overlay.
+        context.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES),
+                false, new ContentObserver(handler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        onThemeChanged();
+                    }
+                }, UserHandle.USER_ALL);
         mColors = new GradientColors();
         mPrimaryBouncerToDreamingTransitionViewModel = primaryBouncerToDreamingTransitionViewModel;
         mPrimaryBouncerToGoneTransitionViewModel = primaryBouncerToGoneTransitionViewModel;
@@ -560,11 +584,21 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                     mWindowRootViewBlurInteractor.get().isBlurCurrentlySupported(),
                     this::handleBlurSupportedChanged);
         }
+        // Without blur the user's shade opacity stops higher.
+        collectFlow(behindScrim,
+                mWindowRootViewBlurInteractor.get().isShadeBlurSupported(),
+                shadeBlurs -> onThemeChanged());
     }
 
     private boolean isBlurCurrentlySupported() {
         return mWindowRootViewBlurInteractor.get()
                 .isBlurCurrentlySupported()
+                .getValue();
+    }
+
+    private boolean isShadeBlurSupported() {
+        return mWindowRootViewBlurInteractor.get()
+                .isShadeBlurSupported()
                 .getValue();
     }
 
@@ -598,6 +632,9 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             return;
         }
         mNotificationsScrim.setBottomEdgeRadius(radius);
+        if (mScrimBehind != null) {
+            mScrimBehind.setBottomEdgeRadius(radius);
+        }
     }
 
     /** Sets corner radius of scrims. */
@@ -896,6 +933,10 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
      * Set bounds for notifications background, all coordinates are absolute
      */
     public void setNotificationsBounds(float left, float top, float right, float bottom) {
+        mNotificationsLeft = (int) left;
+        mNotificationsTop = (int) top;
+        mNotificationsRight = (int) right;
+        mNotificationsBottom = (int) bottom;
         if (mClipsQsScrim) {
             // notification scrim's rounded corners are anti-aliased, but clipping of the QS/behind
             // scrim can't be and it's causing jagged corners. That's why notification scrim needs
@@ -913,13 +954,16 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         } else {
             mKeyguardInteractor.setTopClippingBounds(null);
         }
+        updateBehindScrimCutout();
     }
 
     /**
      * Sets the amount of vertical over scroll that should be performed on the notifications scrim.
      */
     public void setNotificationsOverScrollAmount(int overScrollAmount) {
+        mNotificationsOverScrollAmount = overScrollAmount;
         if (mNotificationsScrim != null) mNotificationsScrim.setTranslationY(overScrollAmount);
+        updateBehindScrimCutout();
     }
 
     /**
@@ -1037,6 +1081,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         mInFrontTint = mState.getFrontTint();
         mBehindTint = mState.getBehindTint();
         mNotificationsTint = mState.getNotifTint();
+        // A scrim mixes its tint into the main colour by the tint's alpha. The shade's own
+        // colours, the page and its tone, are drawn as they are; their alpha is the opacity.
+        mScrimBehind.setBlendWithMainColor(mBehindTint != mState.mShadePanelColor);
+        mNotificationsScrim.setBlendWithMainColor(
+                mNotificationsTint != mState.mNotificationScrimColor);
 
         mInFrontAlpha = mState.getFrontAlpha();
         mBehindAlpha = mState.getBehindAlpha();
@@ -1071,7 +1120,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                     mBehindAlpha = 1;
                     mNotificationsAlpha = behindFraction * getDefaultScrimAlpha();
                 } else {
-                    if (Flags.notificationShadeBlur() && isBlurCurrentlySupported()) {
+                    if (Flags.notificationShadeBlur() && isShadeBlurSupported()) {
                         // TODO (b/390730594): match any spec for controlling alpha based on shade
                         //  expansion fraction.
                         mBehindAlpha = mState.getBehindAlpha() * mPanelExpansionFraction;
@@ -1084,6 +1133,10 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                         mNotificationsAlpha =
                                 mLargeScreenShadeInterpolator.getNotificationScrimAlpha(
                                         mPanelExpansionFraction);
+                        if (mFollowsUserOpacity) {
+                            mBehindAlpha *= mState.getBehindAlpha();
+                            mNotificationsAlpha *= mState.getNotifAlpha();
+                        }
                     }
                 }
                 mBehindTint = mState.getBehindTint();
@@ -1229,6 +1282,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
 
     private void applyAndDispatchState() {
         applyState();
+        updateBehindScrimCutout();
         if (mUpdatePending) {
             debugLog("Skipping update because update is already pending");
             return;
@@ -1344,10 +1398,30 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         setScrimAlpha(mScrimInFront, mInFrontAlpha);
         setScrimAlpha(mScrimBehind, mBehindAlpha);
         setScrimAlpha(mNotificationsScrim, mNotificationsAlpha);
+        updateBehindScrimCutout();
 
         // The animation could have all already finished, let's call onFinished just in case
         onFinished(mState);
         dispatchScrimsVisible();
+    }
+
+    private void updateBehindScrimCutout() {
+        if (mScrimBehind == null) {
+            return;
+        }
+        boolean cutout = !mClipsQsScrim && mNotificationsAlpha > 0f
+                && (mState == ScrimState.UNLOCKED
+                || mState == ScrimState.SHADE_LOCKED
+                || mNotificationsAlpha >= mBehindAlpha);
+        if (cutout) {
+            mScrimBehind.setCutoutBounds(
+                    mNotificationsLeft,
+                    mNotificationsTop + mNotificationsOverScrollAmount,
+                    mNotificationsRight,
+                    mNotificationsBottom + mNotificationsOverScrollAmount);
+        } else {
+            mScrimBehind.setCutoutBounds(0f, 0f, 0f, 0f);
+        }
     }
 
     private void dispatchBackScrimState(float alpha) {
@@ -1685,16 +1759,19 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             state.setShadePanelColor(getShadePanelColor());
             state.setNotificationScrimColor(getNotificationsScrimColor());
         }
+        mFollowsUserOpacity = ShadeColors.followsUserOpacity(mContext);
 
         mNeedsDrawableColorUpdate = true;
     }
 
     private int getNotificationsScrimColor() {
-        return ShadeColors.notificationScrim(mContext, isBlurCurrentlySupported());
+        return ShadeColors.scrimNotifications(mContext, isBlurCurrentlySupported(),
+                isShadeBlurSupported());
     }
 
     private int getShadePanelColor() {
-        return ShadeColors.shadePanel(mContext, isBlurCurrentlySupported(), true);
+        return ShadeColors.scrimBehind(mContext, isBlurCurrentlySupported(),
+                isShadeBlurSupported());
     }
 
     private void onThemeChanged() {

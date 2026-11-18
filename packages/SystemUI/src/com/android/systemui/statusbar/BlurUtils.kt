@@ -122,8 +122,9 @@ constructor(
      * This method should be called before [applyBlur] so that, if needed, we can set the
      * early-wakeup flag in SurfaceFlinger.
      */
-    fun prepareBlur(radius: Int) {
-        if (!shouldBlur(radius) || earlyWakeupEnabled) return
+    @JvmOverloads
+    fun prepareBlur(radius: Int, shade: Boolean = false) {
+        if (!shouldBlur(radius, shade) || earlyWakeupEnabled) return
 
         if (lastAppliedBlur == 0 && radius != 0) {
             immediateEarlyWakeupStart(PREPARE_BLUR_TRACE_NAME)
@@ -137,15 +138,23 @@ constructor(
      * @param radius blur radius in pixels.
      * @param opaque if surface is opaque, regardless or having blurs or no.
      * @param scale blur scale effect relative to 1.0
+     * @param shade whether this is the shade's window, which can blur under any style
      */
-    fun applyBlur(viewRootImpl: ViewRootImpl?, radius: Int, opaque: Boolean, scale: Float = 1.0f) {
+    @JvmOverloads
+    fun applyBlur(
+        viewRootImpl: ViewRootImpl?,
+        radius: Int,
+        opaque: Boolean,
+        scale: Float = 1.0f,
+        shade: Boolean = false,
+    ) {
         if (viewRootImpl == null || !viewRootImpl.surfaceControl.isValid) {
             return
         }
         updateTransactionApplier(viewRootImpl)
         val builder =
             SyncRtSurfaceTransactionApplier.SurfaceParams.Builder(viewRootImpl.surfaceControl)
-        if (shouldBlur(radius)) {
+        if (shouldBlur(radius, shade)) {
             builder.withBackgroundBlurRadius(radius)
             builder.withBackgroundBlurScale(scale)
             if (lastAppliedBlur == 0 && radius != 0) {
@@ -227,8 +236,8 @@ constructor(
         earlyWakeupEnabled = false
     }
 
-    private fun shouldBlur(radius: Int): Boolean {
-        return supportsBlursOnWindows() ||
+    private fun shouldBlur(radius: Int, shade: Boolean): Boolean {
+        return (if (shade) supportsShadeBlurs() else supportsBlursOnWindows()) ||
             ((Flags.notificationShadeBlur() || Flags.bouncerUiRevamp()) &&
                 supportsBlursOnWindowsBase() &&
                 lastAppliedBlur > 0 &&
@@ -246,6 +255,17 @@ constructor(
             crossWindowBlurListeners != null &&
             crossWindowBlurListeners.isCrossWindowBlurEnabled &&
             resources.getBoolean(InternalR.bool.alpha_style_blur)
+    }
+
+    /**
+     * If this device can render blurs in the shade's window. Whether the shade blurs under the
+     * selected style is decided where its blur comes from
+     * ([com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor.isShadeBlurSupported]).
+     */
+    fun supportsShadeBlurs(): Boolean {
+        return supportsBlursOnWindowsBase() &&
+            crossWindowBlurListeners != null &&
+            crossWindowBlurListeners.isCrossWindowBlurEnabled
     }
 
     private fun supportsBlursOnWindowsBase(): Boolean {
@@ -270,9 +290,16 @@ constructor(
      * Enables/disables the early wakeup flag on surface flinger. Keeps the early wakeup flag on
      * until it reset by passing false to this method.
      */
-    fun setPersistentEarlyWakeup(persistentWakeup: Boolean, viewRootImpl: ViewRootImpl?) {
+    @JvmOverloads
+    fun setPersistentEarlyWakeup(
+        persistentWakeup: Boolean,
+        viewRootImpl: ViewRootImpl?,
+        shade: Boolean = false,
+    ) {
         persistentEarlyWakeupRequired = persistentWakeup
-        if (viewRootImpl == null || !supportsBlursOnWindows()) return
+        if (viewRootImpl == null || !(if (shade) supportsShadeBlurs() else supportsBlursOnWindows())) {
+            return
+        }
 
         if (persistentEarlyWakeupRequired) {
             if (earlyWakeupEnabled) return

@@ -116,28 +116,46 @@ constructor(
             }
         }
 
+    // Under a style that doesn't blur, the user's shade opacity can still blur the shade alone.
+    private val blurSources: Flow<BlurSources> =
+        combine(blurInteractor.isBlurCurrentlySupported, blurInteractor.isShadeBlurSupported) {
+                all,
+                shade ->
+                when {
+                    all -> BlurSources.ALL
+                    shade -> BlurSources.SHADE
+                    else -> BlurSources.NONE
+                }
+            }
+            .distinctUntilChanged()
+
     val blurRadius: Flow<Float> =
-        blurInteractor.isBlurCurrentlySupported.flatMapLatest { blurSupported ->
-            if (blurSupported) {
-                combine(reEmitBlurRadius, _blurRadius) { _, _blurRadius -> _blurRadius }
-            } else {
-                flowOf(0f)
+        blurSources.flatMapLatest { sources ->
+            when (sources) {
+                BlurSources.ALL ->
+                    combine(reEmitBlurRadius, _blurRadius) { _, _blurRadius -> _blurRadius }
+                BlurSources.SHADE ->
+                    combine(reEmitBlurRadius, blurInteractor.blurRadiusRequestedByShade) { _, radius
+                        ->
+                        radius
+                    }
+                BlurSources.NONE -> flowOf(0f)
             }
         }
 
     val blurScale: Flow<Float> =
-        blurInteractor.isBlurCurrentlySupported.flatMapLatest { blurSupported ->
-            if (blurSupported) {
-                _blurScale
-            } else {
-                flowOf(1f)
+        blurSources.flatMapLatest { sources ->
+            when (sources) {
+                BlurSources.ALL -> _blurScale
+                BlurSources.SHADE -> blurInteractor.blurScaleRequestedByShade
+                BlurSources.NONE -> flowOf(1f)
             }
         }
 
     val isPersistentEarlyWakeupRequired =
-        blurInteractor.isBlurCurrentlySupported
-            .flatMapLatest { blurSupported ->
-                if (blurSupported) {
+        blurSources
+            .flatMapLatest { sources ->
+                if (sources != BlurSources.NONE) {
                     combine(
                         keyguardInteractor.isKeyguardShowing,
                         blurInteractor.isTrackingShadeMotion,
@@ -177,6 +195,12 @@ constructor(
     @AssistedFactory
     interface Factory {
         fun create(): WindowRootViewModel
+    }
+
+    private enum class BlurSources {
+        ALL,
+        SHADE,
+        NONE,
     }
 
     private companion object {
