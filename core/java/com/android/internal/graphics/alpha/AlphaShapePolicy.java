@@ -93,6 +93,24 @@ public final class AlphaShapePolicy {
         return DASHBOARD_NATIVE_DP[index];
     }
 
+    /**
+     * The shade divider, the notifications' top edge under Quick Settings: it runs edge to edge,
+     * rising by this lip at the start edge and falling by it at the end edge. Tight keeps a
+     * straight edge. The same for every style (elpaablo, 19 November).
+     */
+    public static int dividerLipDp(String policy) {
+        return TIGHT.equals(knownName(policy)) ? 0 : 48;
+    }
+
+    /** The share of the shade's width each of the divider's two bends takes, in percent. */
+    public static int dividerReachPercent(String policy) {
+        return switch (knownName(policy)) {
+            case TIGHT, ROUNDED_SQUARE -> 12;
+            case SOFT -> 25;
+            default -> 30;
+        };
+    }
+
     public static int radiusDp(String policy, int index) {
         final String known = knownName(policy);
         // Both current styles have a 1dp group border and a 4dp inset switch handle.

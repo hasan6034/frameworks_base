@@ -396,6 +396,21 @@ public class ScrimView extends View {
     }
 
     /**
+     * The shade divider in place of the top corners. See {@link ShadeDivider}.
+     */
+    public void setCutoutScale(float scale, float pivotX, float pivotY) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setCutoutScale(scale, pivotX, pivotY);
+        }
+    }
+
+    public void setDivider(boolean enabled, float lip, float reach, boolean rtl) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setDivider(enabled, lip, reach, rtl);
+        }
+    }
+
+    /**
      * Blur the view with the specific blur radius or clear any blurs if the radius is 0
      */
     public void setBlurRadius(float blurRadius) {

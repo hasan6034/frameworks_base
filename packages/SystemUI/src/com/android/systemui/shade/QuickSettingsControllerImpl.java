@@ -49,6 +49,7 @@ import android.util.MathUtils;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -83,6 +84,7 @@ import com.android.systemui.media.controls.domain.pipeline.MediaDataManager;
 import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager;
 import com.android.systemui.plugins.FalsingManager;
 import com.android.systemui.plugins.qs.QS;
+import com.android.systemui.qs.composefragment.QSFragmentCompose;
 import com.android.systemui.qs.layout.QsLayoutMode;
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
@@ -191,6 +193,13 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private int mStatusBarMinHeight;
     private boolean mScrimEnabled = true;
     private int mScrimCornerRadius;
+    /**
+     * The shade divider from the shape overlay; see
+     * {@link com.android.systemui.scrim.ShadeDivider}.
+     */
+    private float mDividerLip;
+    private float mDividerReach;
+    private boolean mDividerAllowed;
     private int mScreenCornerRadius;
     private boolean mUseLargeScreenShadeHeader;
     private int mLargeScreenShadeHeaderHeight;
@@ -501,7 +510,23 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         mQuickQsHeaderHeight = mLargeScreenShadeHeaderHeight;
 
         mEnableClipping = mResources.getBoolean(R.bool.qs_enable_clipping);
+        final float dividerLip = mResources.getDimension(
+                com.android.internal.R.dimen.alpha_shade_divider_lip);
+        final float dividerReach = mResources.getInteger(
+                com.android.internal.R.integer.alpha_shade_divider_reach) / 100f;
+        // Stock with Native keeps AOSP's rounded divider.
+        final boolean dividerAllowed =
+                !mResources.getBoolean(com.android.internal.R.bool.alpha_theme_aosp);
+        final boolean dividerChanged = dividerLip != mDividerLip || dividerReach != mDividerReach
+                || dividerAllowed != mDividerAllowed;
+        mDividerLip = dividerLip;
+        mDividerReach = dividerReach;
+        mDividerAllowed = dividerAllowed;
         updateGestureInsetsCache();
+        // A new shape or style changes the divider while the shade may be open and still.
+        if (dividerChanged && isQsFragmentCreated()) {
+            setClippingBounds();
+        }
     }
 
     // TODO (b/265054088): move this and others to a CoreStartable
@@ -1345,6 +1370,14 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             }
             mScrimController.setNotificationBottomRadius(bottomRadius);
         }
+        // Not on the lock screen or the shade pulled over it, nor beside Quick Settings in split
+        // shade.
+        final boolean divider = mDividerAllowed && mIsFullWidth && !mSplitShadeEnabled
+                && mBarState == SHADE;
+        final boolean rtl = mPanelView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        // The lip rises only as far as the notifications show, so with Quick Settings filling the
+        // shade and the notifications below its bottom, none of it peeks above that edge.
+        final float lip = Math.min(mDividerLip, Math.max(0, bottom - top));
         if (isQsFragmentCreated()) {
             float qsTranslation = 0;
             boolean pulseExpanding = mPulseExpansionHandler.isExpanding();
@@ -1367,6 +1400,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             mVisible = qsVisible;
             mQs.setQsVisible(qsVisible);
             if (mEnableClipping) {
+                if (mQs instanceof QSFragmentCompose qs) {
+                    qs.setShadeDivider(divider, lip, mDividerReach, rtl);
+                }
                 mQs.setFancyClipping(
                         mDisplayLeftInset,
                         clipTop,
@@ -1391,6 +1427,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         }
 
         mScrimController.setScrimCornerRadius(radius);
+        mScrimController.setShadeDivider(divider, lip, mDividerReach, rtl);
 
         if (!SceneContainerFlag.isEnabled()) {
             // Convert global clipping coordinates to local ones,
@@ -1403,6 +1440,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             // TODO (b/265193930): remove dependency on NPVC
             int topRadius = mSplitShadeEnabled
                     && mPanelViewControllerLazy.get().isExpandingFromHeadsUp() ? 0 : radius;
+            mNotificationStackScrollLayoutController.setShadeDivider(divider, lip, mDividerLip,
+                    mDividerReach, rtl);
             mNotificationStackScrollLayoutController.setRoundedClippingBounds(
                     nsslLeft, nsslTop, nsslRight, nsslBottom, topRadius, bottomRadius);
         }

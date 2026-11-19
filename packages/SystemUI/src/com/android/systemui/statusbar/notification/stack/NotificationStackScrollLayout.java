@@ -99,6 +99,7 @@ import com.android.systemui.ExpandHelper;
 import com.android.systemui.notifications.ui.YSpace;
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
+import com.android.systemui.scrim.ShadeDivider;
 import com.android.systemui.shade.QSHeaderBoundsProvider;
 import com.android.systemui.shade.TouchLogger;
 import com.android.systemui.statusbar.NotificationShelf;
@@ -565,6 +566,13 @@ public class NotificationStackScrollLayout
     /** Should we set an out path for the drawing canvas */
     private boolean mShouldUseNegativeRoundedRectClipping = false;
 
+    /** The shade divider shapes the top of the rounded clip; see {@link ShadeDivider}. */
+    private boolean mDividerEnabled;
+    private float mDividerLip;
+    private float mDividerFullLip;
+    private float mDividerReach;
+    private boolean mDividerRtl;
+
     private int mRoundedRectClippingLeft;
     private int mRoundedRectClippingTop;
     private int mRoundedRectClippingBottom;
@@ -993,6 +1001,9 @@ public class NotificationStackScrollLayout
         mQsScrollBoundaryPosition = SystemBarUtils.getQuickQsOffsetHeight(mContext);
         mFullWidthNotificationsInLandscape = res.getBoolean(
                 R.bool.config_fullWidthNotificationsInLandscape);
+        // The corner and paddings just reloaded set the first notification's room under the
+        // divider; updateCornerRadius() will find nothing new to recompute it for.
+        updateDividerScrimPadding();
     }
 
     void updateSidePadding(int viewWidth) {
@@ -1055,7 +1066,70 @@ public class NotificationStackScrollLayout
         int newRadius = getResources().getDimensionPixelSize(R.dimen.notification_corner_radius);
         if (mCornerRadius != newRadius) {
             mCornerRadius = newRadius;
+            updateDividerScrimPadding();
             invalidate();
+        }
+    }
+
+    /**
+     * Shapes the top of the rounded clip as the shade divider, and keeps the first notification's
+     * corners clear of it. See {@link ShadeDivider}.
+     */
+    public void setShadeDivider(boolean enabled, float lip, float fullLip, float reach,
+            boolean rtl) {
+        SceneContainerFlag.assertInLegacyMode();
+        if (mDividerEnabled == enabled && (!enabled || (mDividerLip == lip
+                && mDividerFullLip == fullLip && mDividerReach == reach
+                && mDividerRtl == rtl))) {
+            return;
+        }
+        final boolean paddingChanged = mDividerEnabled != enabled || mDividerFullLip != fullLip
+                || mDividerReach != reach || mDividerRtl != rtl;
+        mDividerEnabled = enabled;
+        mDividerLip = lip;
+        mDividerFullLip = fullLip;
+        mDividerReach = reach;
+        mDividerRtl = rtl;
+        updateRoundedClipPath();
+        if (paddingChanged) {
+            updateDividerScrimPadding();
+        }
+    }
+
+    // Where the divider falls below its plateau, the first notification moves down until it keeps
+    // from the curve the gap it keeps from the plateau, measured square to the curve: a vertical
+    // gap alone lets its top corner crowd a steep bend. It follows the shape's full lip, not the
+    // one eased near the shade's bottom, so the notifications hold still while the shade moves.
+    private void updateDividerScrimPadding() {
+        float extra = 0f;
+        final int width = getWidth();
+        if (mDividerEnabled && mDividerFullLip > 0f && width > 0) {
+            final float left = mSidePaddings;
+            final float right = width - mSidePaddings;
+            final float radius = Math.max(0f, Math.min(mCornerRadius, (right - left) / 2f));
+            final float gap = mMinimumPaddings;
+            final float step = getResources().getDisplayMetrics().density;
+            float needed = 0f;
+            for (float cx = 0f; cx <= width; cx += step) {
+                final float cy = ShadeDivider.offsetAt(cx, 0, width, mDividerFullLip,
+                        mDividerReach, mDividerRtl);
+                final float to = Math.min(right, cx + gap);
+                for (float x = Math.max(left, cx - gap); x <= to; x += step) {
+                    final float dx = x < left + radius ? left + radius - x
+                            : x > right - radius ? x - (right - radius) : 0f;
+                    final float cornerDrop =
+                            radius - (float) Math.sqrt(Math.max(0f, radius * radius - dx * dx));
+                    final float rise =
+                            (float) Math.sqrt(Math.max(0f, gap * gap - (x - cx) * (x - cx)));
+                    needed = Math.max(needed, cy + rise - cornerDrop);
+                }
+            }
+            extra = Math.max(0f, needed - mMinimumPaddings);
+        }
+        if (mAmbientState.getDividerScrimPadding() != extra) {
+            mAmbientState.setDividerScrimPadding(extra);
+            updateContentHeight();
+            requestChildrenUpdate();
         }
     }
 
@@ -1228,6 +1302,9 @@ public class NotificationStackScrollLayout
         }
         if (!SceneContainerFlag.isEnabled()) {
             setMaxLayoutHeight(getHeight());
+            if (changed) {
+                updateDividerScrimPadding();
+            }
             updateContentHeight();
         }
         clampScrollPosition();
@@ -3448,7 +3525,8 @@ public class NotificationStackScrollLayout
             // the scrim padding is set on the notification placeholder
             return 0;
         }
-        return mAmbientState.isOnKeyguard() ? 0 : mMinimumPaddings;
+        return mAmbientState.isOnKeyguard() ? 0
+                : mMinimumPaddings + (int) mAmbientState.getDividerScrimPadding();
     }
 
     @Override
@@ -6731,12 +6809,20 @@ public class NotificationStackScrollLayout
     private void updateRoundedClipPath() {
         SceneContainerFlag.assertInLegacyMode();
         mRoundedClipPath.reset();
-        mRoundedClipPath.addRoundRect(
-                mRoundedRectClippingLeft,
-                mRoundedRectClippingTop + mRoundedRectClippingYTranslation,
-                mRoundedRectClippingRight,
-                mRoundedRectClippingBottom + mRoundedRectClippingYTranslation,
-                mRoundedClipCornerRadii, Path.Direction.CW);
+        if (mDividerEnabled) {
+            ShadeDivider.addRegion(mRoundedClipPath, mRoundedRectClippingLeft,
+                    mRoundedRectClippingTop + mRoundedRectClippingYTranslation,
+                    mRoundedRectClippingRight,
+                    mRoundedRectClippingBottom + mRoundedRectClippingYTranslation,
+                    mDividerLip, mDividerReach, mDividerRtl, mRoundedClipCornerRadii[4]);
+        } else {
+            mRoundedClipPath.addRoundRect(
+                    mRoundedRectClippingLeft,
+                    mRoundedRectClippingTop + mRoundedRectClippingYTranslation,
+                    mRoundedRectClippingRight,
+                    mRoundedRectClippingBottom + mRoundedRectClippingYTranslation,
+                    mRoundedClipCornerRadii, Path.Direction.CW);
+        }
         if (mShouldUseRoundedRectClipping) {
             invalidate();
         }

@@ -246,6 +246,11 @@
     <!-- QS tiles and the sound controls, rounder than a button. Native holds AOSP's active tile
          corner; a tile draws AOSP's own corners under Native and does not read it. -->
     <dimen name="alpha_shape_tile">24dp</dimen>
+    <!-- The shade divider (AlphaShapePolicy.dividerLipDp/dividerReachPercent): the notifications'
+         top edge rises by the lip at the start edge and falls by it at the end edge, each bend
+         over the reach's share of the width. A lip of 0 is a straight edge. -->
+    <dimen name="alpha_shade_divider_lip">48dp</dimen>
+    <integer name="alpha_shade_divider_reach">30</integer>
     <!-- Not a shape knob: larger than half of any face's short side, so a face drawn with it
          is a circle or a pill under every shape, as AOSP draws the power menu's actions. -->
     <dimen name="alpha_full_radius">1000dp</dimen>

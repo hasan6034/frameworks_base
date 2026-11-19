@@ -36,4 +36,9 @@
     <dimen name="right_tri_state_up_bottom_right_radius">0.0dip</dimen>
     <dimen name="right_tri_state_up_top_left_radius">24.0dip</dimen>
     <dimen name="right_tri_state_up_top_right_radius">24.0dip</dimen>
+
+    <!-- Top margin below the quick QS header so tiles keep clear of the header and the shade
+         divider's curve when notifications scroll up. -->
+    <dimen name="qqs_panel_padding_top">20dp</dimen>
+
 </resources>

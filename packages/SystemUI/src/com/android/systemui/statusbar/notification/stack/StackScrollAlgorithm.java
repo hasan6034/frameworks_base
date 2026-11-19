@@ -628,7 +628,8 @@ public class StackScrollAlgorithm {
         boolean shouldUsePadding =
                 !ambientState.isOnKeyguard()
                         || (ambientState.isBypassEnabled() && ambientState.isPulseExpanding());
-        return shouldUsePadding ? mNotificationScrimPadding : 0f;
+        return shouldUsePadding
+                ? mNotificationScrimPadding + ambientState.getDividerScrimPadding() : 0f;
     }
 
     private boolean hasNonClearableNotifs(StackScrollAlgorithmState algorithmState) {

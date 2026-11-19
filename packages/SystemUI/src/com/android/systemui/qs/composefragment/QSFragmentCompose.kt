@@ -169,6 +169,7 @@ import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.res.R
+import com.android.systemui.scrim.ShadeDivider
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.ConfigurationController.ConfigurationListener
@@ -623,6 +624,11 @@ constructor(
                 )
     }
 
+    /** Cuts the notifications out along the shade divider instead of rounded corners. */
+    fun setShadeDivider(enabled: Boolean, lip: Float, reach: Float, rtl: Boolean) {
+        containerView?.divider = if (enabled) ShadeDividerParams(lip, reach, rtl) else null
+    }
+
     override fun isFullyCollapsed(): Boolean {
         return viewModel.isQsFullyCollapsed
     }
@@ -735,7 +741,7 @@ constructor(
 
     @Composable
     private fun ContentScope.QuickQuickSettingsElement(modifier: Modifier = Modifier) {
-        val qqsPadding = viewModel.qqsHeaderHeight
+        val qqsPadding = viewModel.qqsTopPadding
         val bottomPadding = viewModel.qqsBottomPadding
         DisposableEffect(Unit) {
             qqsVisible.value = true
@@ -1418,11 +1424,39 @@ private class FrameLayoutTouchPassthrough(
 
     private var dirtyClipData = false
 
+    var divider: ShadeDividerParams? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                dirtyClipData = true
+                invalidate()
+            }
+        }
+
     private val clipEnabled
         get() = clipData.first
 
     private val clipParams
         get() = clipData.second
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // The divider's bends are a share of the width.
+        dirtyClipData = true
+    }
+
+    /** Where the divider lies below the clip's top at [x], so touches follow the drawn edge. */
+    private fun dividerOffsetAt(x: Float): Float {
+        val divider = divider ?: return 0f
+        return ShadeDivider.offsetAt(
+            x,
+            -clipParams.leftInset.toFloat(),
+            (width + clipParams.rightInset).toFloat(),
+            divider.lip,
+            divider.reach,
+            divider.rtl,
+        )
+    }
 
     private fun updateClippingPath() {
         currentClippingPath.rewind()
@@ -1432,15 +1466,30 @@ private class FrameLayoutTouchPassthrough(
             val left = -clipParams.leftInset
             val top = clipParams.top
             val bottom = clipParams.bottom
-            currentClippingPath.addRoundRect(
-                left.toFloat(),
-                top.toFloat(),
-                right.toFloat(),
-                bottom.toFloat(),
-                clipParams.radius.toFloat(),
-                clipParams.radius.toFloat(),
-                Path.Direction.CW,
-            )
+            val divider = divider
+            if (divider != null) {
+                ShadeDivider.addRegion(
+                    currentClippingPath,
+                    left.toFloat(),
+                    top.toFloat(),
+                    right.toFloat(),
+                    bottom.toFloat(),
+                    divider.lip,
+                    divider.reach,
+                    divider.rtl,
+                    clipParams.radius.toFloat(),
+                )
+            } else {
+                currentClippingPath.addRoundRect(
+                    left.toFloat(),
+                    top.toFloat(),
+                    right.toFloat(),
+                    bottom.toFloat(),
+                    clipParams.radius.toFloat(),
+                    clipParams.radius.toFloat(),
+                    Path.Direction.CW,
+                )
+            }
         }
     }
 
@@ -1469,7 +1518,7 @@ private class FrameLayoutTouchPassthrough(
         child: View?,
         outLocalPoint: PointF?,
     ): Boolean {
-        return if (clipEnabled && y + translationY > clipParams.top) {
+        return if (clipEnabled && y + translationY > clipParams.top + dividerOffsetAt(x)) {
             false
         } else if (isInBottomReservedArea(x, y)) { // no translation as it's relative to root
             false
@@ -1823,3 +1872,6 @@ internal data class QsBrightnessSettings(
     val showSlider: Int,
     val showAutoBrightness: Boolean,
 )
+
+/** The shade divider's shape, in pixels and a share of the width. See [ShadeDivider]. */
+internal data class ShadeDividerParams(val lip: Float, val reach: Float, val rtl: Boolean)

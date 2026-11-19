@@ -151,6 +151,7 @@ public class AmbientState implements Dumpable {
     private float mOverExpansion;
     private int mStackTopMargin;
     private boolean mUseSplitShade;
+    private float mDividerScrimPadding;
 
     /** Distance of top of notifications panel from top of screen. */
     private float mStackY = 0;
@@ -560,6 +561,18 @@ public class AmbientState implements Dumpable {
     public void setTopPadding(int topPadding) {
         SceneContainerFlag.assertInLegacyMode();
         mTopPadding = topPadding;
+    }
+
+    /**
+     * What the first notification keeps below the scrim's top beyond the usual padding, so its
+     * corners clear the shade divider where it falls below its plateau.
+     */
+    public float getDividerScrimPadding() {
+        return mDividerScrimPadding;
+    }
+
+    public void setDividerScrimPadding(float padding) {
+        mDividerScrimPadding = padding;
     }
 
     public int getInnerHeight() {

@@ -646,6 +646,18 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         mNotificationsScrim.setCornerRadius(radius);
     }
 
+    /**
+     * Shapes the notifications scrim's top edge, and the behind scrim's edge that meets it, as the
+     * shade divider. See {@link com.android.systemui.scrim.ShadeDivider}.
+     */
+    public void setShadeDivider(boolean enabled, float lip, float reach, boolean rtl) {
+        if (mScrimBehind == null || mNotificationsScrim == null) {
+            return;
+        }
+        mScrimBehind.setDivider(enabled, lip, reach, rtl);
+        mNotificationsScrim.setDivider(enabled, lip, reach, rtl);
+    }
+
     void setScrimVisibleListener(Consumer<Integer> listener) {
         mScrimVisibleListener = listener;
     }
@@ -810,6 +822,15 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     public void applyBackScaling(float scale) {
         mNotificationsScrim.setScaleX(scale);
         mNotificationsScrim.setScaleY(scale);
+        if (mScrimBehind != null) {
+            // The hole the behind scrim leaves for the notifications shrinks with them, or an
+            // unshaded ring opens around the shrinking sheet.
+            mScrimBehind.setCutoutScale(scale,
+                    mNotificationsScrim.getLeft() + mNotificationsScrim.getPivotX()
+                            - mScrimBehind.getLeft(),
+                    mNotificationsScrim.getTop() + mNotificationsScrim.getPivotY()
+                            - mScrimBehind.getTop());
+        }
     }
 
     public float getBackScaling() {

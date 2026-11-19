@@ -23,6 +23,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -60,6 +61,14 @@ public class ScrimDrawable extends Drawable {
     private final RectF mHoleBoundsRectF = new RectF();
     private boolean mHasCutout;
     private final Path mHolePath = new Path();
+    private final Matrix mHoleMatrix = new Matrix();
+    private float mCutoutScale = 1f;
+    private float mCutoutPivotX;
+    private float mCutoutPivotY;
+    private boolean mDivider;
+    private float mDividerLip;
+    private float mDividerReach;
+    private boolean mDividerRtl;
 
     public ScrimDrawable() {
         mPaint = new Paint();
@@ -206,6 +215,23 @@ public class ScrimDrawable extends Drawable {
         invalidateSelf();
     }
 
+    /**
+     * Draws the notifications' top edge, or the cut-out or concave edge that meets it, as the
+     * shade divider instead of rounded corners. See {@link ShadeDivider}.
+     */
+    public void setDivider(boolean enabled, float lip, float reach, boolean rtl) {
+        if (mDivider == enabled && (!enabled || (mDividerLip == lip && mDividerReach == reach
+                && mDividerRtl == rtl))) {
+            return;
+        }
+        mDivider = enabled;
+        mDividerLip = lip;
+        mDividerReach = reach;
+        mDividerRtl = rtl;
+        updatePath();
+        invalidateSelf();
+    }
+
     public void setBottomEdgeRadius(float radius) {
         if (mBottomEdgeRadius != radius) {
             mBottomEdgeRadius = radius;
@@ -234,13 +260,29 @@ public class ScrimDrawable extends Drawable {
         invalidateSelf();
     }
 
+    /**
+     * Scales the cutout about a pivot, as the predictive back gesture scales the scrim it is cut
+     * for, so the two keep meeting at their edges.
+     */
+    public void setCutoutScale(float scale, float pivotX, float pivotY) {
+        if (mCutoutScale == scale && mCutoutPivotX == pivotX && mCutoutPivotY == pivotY) {
+            return;
+        }
+        mCutoutScale = scale;
+        mCutoutPivotX = pivotX;
+        mCutoutPivotY = pivotY;
+        if (mHasCutout) {
+            invalidateSelf();
+        }
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         mPaint.setColor(mMainColor);
         mPaint.setAlpha(mAlpha);
         if (mConcaveInfo != null) {
             drawConcave(canvas);
-        } else if (mCornerRadiusEnabled && mCornerRadius > 0) {
+        } else if (mCornerRadiusEnabled && (mCornerRadius > 0 || mDivider)) {
             float topEdgeRadius = mCornerRadius;
             float bottomEdgeRadius = mBottomEdgeRadius == -1.0 ? mCornerRadius : mBottomEdgeRadius;
 
@@ -262,12 +304,20 @@ public class ScrimDrawable extends Drawable {
             // TODO(b/271030611) perhaps this could be accomplished via Path.addRoundRect instead?
             if (mBoundsRectF.bottom - mBoundsRectF.top > bottomEdgeRadius) {
                 mPath.reset();
-                addRoundedRectPath(mPath, mBoundsRectF, topEdgeRadius, bottomEdgeRadius);
+                if (mDivider) {
+                    ShadeDivider.addRegion(mPath, mBoundsRectF.left, mBoundsRectF.top,
+                            mBoundsRectF.right, mBoundsRectF.bottom, mDividerLip, mDividerReach,
+                            mDividerRtl, bottomEdgeRadius);
+                } else {
+                    addRoundedRectPath(mPath, mBoundsRectF, topEdgeRadius, bottomEdgeRadius);
+                }
                 canvas.drawPath(mPath, mPaint);
             }
         } else if (mHasCutout) {
             Rect bounds = getBounds();
-            if (mCutoutBounds.top < bounds.bottom && mCutoutBounds.bottom > bounds.top
+            // The divider's lip rises above the cutout's top.
+            final float holeTop = mCutoutBounds.top - (mDivider ? Math.max(0f, mDividerLip) : 0f);
+            if (holeTop < bounds.bottom && mCutoutBounds.bottom > bounds.top
                     && mCutoutBounds.right > bounds.left && mCutoutBounds.left < bounds.right) {
                 float topEdgeRadius = mCornerRadius;
                 float bottomEdgeRadius =
@@ -278,8 +328,20 @@ public class ScrimDrawable extends Drawable {
                 }
                 if (mHoleBoundsRectF.bottom - mHoleBoundsRectF.top > bottomEdgeRadius) {
                     mHolePath.reset();
-                    addRoundedRectPath(mHolePath, mHoleBoundsRectF, topEdgeRadius,
-                            bottomEdgeRadius);
+                    if (mDivider) {
+                        ShadeDivider.addRegion(mHolePath, mHoleBoundsRectF.left,
+                                mHoleBoundsRectF.top, mHoleBoundsRectF.right,
+                                mHoleBoundsRectF.bottom, mDividerLip, mDividerReach, mDividerRtl,
+                                bottomEdgeRadius);
+                    } else {
+                        addRoundedRectPath(mHolePath, mHoleBoundsRectF, topEdgeRadius,
+                                bottomEdgeRadius);
+                    }
+                    if (mCutoutScale != 1f) {
+                        mHoleMatrix.setScale(mCutoutScale, mCutoutScale, mCutoutPivotX,
+                                mCutoutPivotY);
+                        mHolePath.transform(mHoleMatrix);
+                    }
                     // Filled as one path with a hole, the screen's side columns are only partly
                     // covered; a rect drawn inside a clip covers them, as drawConcave does.
                     canvas.save();
@@ -331,7 +393,13 @@ public class ScrimDrawable extends Drawable {
     private void drawConcave(Canvas canvas) {
         canvas.clipOutPath(mConcaveInfo.mPath);
         canvas.drawRect(getBounds().left, getBounds().top, getBounds().right,
-                mBottomEdgePosition + mConcaveInfo.mPathOverlap, mPaint);
+                mBottomEdgePosition + concaveDepth(), mPaint);
+    }
+
+    // How far below the bottom edge this scrim reaches to meet the notifications' top edge.
+    private float concaveDepth() {
+        return mDivider ? Math.max(mConcaveInfo.mPathOverlap, mDividerLip) + 1f
+                : mConcaveInfo.mPathOverlap;
     }
 
     private void updatePath() {
@@ -340,9 +408,14 @@ public class ScrimDrawable extends Drawable {
         }
         mConcaveInfo.mPath.reset();
         float top = mBottomEdgePosition;
-        float bottom = mBottomEdgePosition + mConcaveInfo.mPathOverlap;
-        mConcaveInfo.mPath.addRoundRect(getBounds().left, top, getBounds().right, bottom,
-                mConcaveInfo.mCornerRadii, Path.Direction.CW);
+        float bottom = mBottomEdgePosition + concaveDepth();
+        if (mDivider) {
+            ShadeDivider.addRegion(mConcaveInfo.mPath, getBounds().left, top, getBounds().right,
+                    bottom + 1f, mDividerLip, mDividerReach, mDividerRtl, 0f);
+        } else {
+            mConcaveInfo.mPath.addRoundRect(getBounds().left, top, getBounds().right, bottom,
+                    mConcaveInfo.mCornerRadii, Path.Direction.CW);
+        }
     }
 
     @VisibleForTesting

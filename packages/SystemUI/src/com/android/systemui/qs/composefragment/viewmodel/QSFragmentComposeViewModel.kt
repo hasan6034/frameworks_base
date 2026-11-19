@@ -224,6 +224,32 @@ constructor(
                 },
         )
 
+    /**
+     * Top padding for the collapsed QQS grid: at least the notification scroll boundary plus a top
+     * breathing margin so tiles stay below both the status bar header and the shade S-divider when
+     * notifications scroll up.
+     */
+    val qqsTopPadding by
+        hydrator.hydratedStateOf(
+            traceName = "qqsTopPadding",
+            initialValue = 0,
+            source =
+                configurationInteractor.onAnyConfigurationChange.map {
+                    if (LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources)) {
+                        0
+                    } else {
+                        val header =
+                            maxOf(
+                                largeScreenHeaderHelper.getLargeScreenHeaderHeight(),
+                                resources.getDimensionPixelSize(
+                                    com.android.internal.R.dimen.quick_qs_offset_height
+                                ),
+                            )
+                        header + resources.getDimensionPixelSize(R.dimen.qqs_panel_padding_top)
+                    }
+                },
+        )
+
     val qqsBottomPadding by
         hydrator.hydratedStateOf(
             traceName = "qqsBottomPadding",
