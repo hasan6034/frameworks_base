@@ -17,4 +17,6 @@
 
 <resources>
     <dimen name="settingslib_preference_corner_radius">@*android:dimen/alpha_style_group_radius</dimen>
+    <!-- Shared minimum height for expressive preference rows, including two-target switch rows. -->
+    <dimen name="settingslib_expressive_preference_min_height">72dp</dimen>
 </resources>

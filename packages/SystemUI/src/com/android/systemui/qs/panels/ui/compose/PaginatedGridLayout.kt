@@ -179,8 +179,8 @@ private fun FooterBar(
             editButtonViewModelFactory.create()
         }
 
-    // A style gives the edit button a face: keep the grid's row spacing above it.
-    val gap = if (hasAlphaSurface()) dimensionResource(R.dimen.qs_tile_margin_vertical) else 0.dp
+    // Keep clear breathing room above the page dots and footer edit button.
+    val gap = if (hasAlphaSurface()) dimensionResource(R.dimen.qs_pager_dots_margin_top) else 0.dp
 
     // Use requiredHeight so it won't be squished if the view doesn't quite fit. As this is
     // expected to be inside a scrollable container, this should not be an issue.

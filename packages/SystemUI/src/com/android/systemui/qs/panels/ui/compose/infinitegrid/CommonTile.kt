@@ -411,7 +411,7 @@ private fun TileLabel(
     )
 }
 
-private val IconKeyMargin = 8.dp
+internal val IconKeyMargin = 8.dp
 
 /** A QS package's key, [side] wide around the icon and as round as its tile. */
 @Composable
@@ -611,11 +611,17 @@ object CommonTileDefaults {
         @ReadOnlyComposable
         get() = if (isSplit) SplitIconMargin else StartPadding
 
-    /** What a split package adds before a large tile's labels, to clear its icon's block. */
+    /** Extra start padding before a large tile's labels to clear a split block or icon well. */
     val LargeTileLabelPadding: Dp
         @Composable
         @ReadOnlyComposable
-        get() = if (isSplit) SplitIconMargin + SplitLabelInset - TileArrangementPadding else 0.dp
+        get() =
+            when {
+                isSplit -> SplitIconMargin + SplitLabelInset - TileArrangementPadding
+                LocalAlphaQsPackage.current?.hasIconKey == true ->
+                    dimensionResource(R.dimen.qs_tile_icon_key_label_padding)
+                else -> 0.dp
+            }
 
     /** Where a split package cuts a large tile: the end of its icon's block. */
     @Composable

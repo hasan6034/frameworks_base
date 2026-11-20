@@ -21,4 +21,6 @@
     <dimen name="expanded_title_margin_start">24dp</dimen>
     <dimen name="expanded_title_margin_end">24dp</dimen>
     <dimen name="expanded_title_margin_bottom">32dp</dimen>
+    <!-- Breathing room between the app bar and the page content below it. -->
+    <dimen name="settingslib_toolbar_content_padding_top">8dp</dimen>
 </resources>

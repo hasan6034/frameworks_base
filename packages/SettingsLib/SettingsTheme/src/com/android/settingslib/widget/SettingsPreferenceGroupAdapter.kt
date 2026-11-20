@@ -304,7 +304,11 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
     private fun categoryTabMode() = mPreferenceGroup.context.resources.getInteger(
         R.integer.settingslib_preference_category_tab)
 
-    /** Only join a normal, titled category to its own first visible, card-backed child. */
+    /**
+     * Only join a normal, titled category to the card-backed group it heads: its own first
+     * visible child or, when it shows none, the sibling rows that follow it. AOSP's Apps page
+     * heads "Default apps" and the rows after it with an empty "General" category.
+     */
     internal fun joinsCategory(position: Int): Boolean {
         if (categoryTabMode() == 0 || position < 0 || position + 1 >= itemCount) return false
         val category = getItem(position) as? PreferenceCategory ?: return false
@@ -312,8 +316,9 @@ open class SettingsPreferenceGroupAdapter @JvmOverloads constructor(
                 category.layoutResource != R.layout.settingslib_expressive_preference_category) {
             return false
         }
+        val next = getItem(position + 1) ?: return false
         val first = mItemPositionStates.getOrNull(position + 1)
-        return getItem(position + 1)?.parent === category &&
+        return (next.parent === category || next.parent === category.parent) &&
             (first == android.R.attr.state_first || first == android.R.attr.state_single)
     }
 

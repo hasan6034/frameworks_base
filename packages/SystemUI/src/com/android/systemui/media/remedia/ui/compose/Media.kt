@@ -128,6 +128,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -428,7 +429,8 @@ fun ContentScope.ControlCentreMedia(
             }
         } else {
             Column(
-                Modifier.fillMaxSize().padding(12.dp),
+                Modifier.fillMaxSize()
+                    .padding(dimensionResource(R.dimen.qs_media_card_content_padding)),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 if (showHeader)

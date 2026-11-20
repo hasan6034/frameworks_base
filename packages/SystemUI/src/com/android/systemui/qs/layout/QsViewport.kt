@@ -37,6 +37,7 @@ internal fun qsViewportPages(
     dotsPx: Int,
     availableHeightPx: Int,
     sharedRowLimit: Int? = null,
+    dotsGapPx: Int = gapPx,
 ): QsViewportPages {
     val minimumControlRows = controls.maxOfOrNull { it.span.rows } ?: 0
     var fallback: QsViewportPages? = null
@@ -54,8 +55,8 @@ internal fun qsViewportPages(
             val height =
                 qsGridHeight(controlRows, controlRowPx, gapPx) +
                     qsGridHeight(tileRows, tileRowPx, gapPx) +
-                    (if (controlPages.size > 1) gapPx + dotsPx else 0) +
-                    (if (tilePages.size > 1) gapPx + dotsPx else 0) +
+                    (if (controlPages.size > 1) dotsGapPx + dotsPx else 0) +
+                    (if (tilePages.size > 1) dotsGapPx + dotsPx else 0) +
                     (if (controls.isNotEmpty() && tiles.isNotEmpty()) gapPx else 0)
             val candidate = QsViewportPages(controlPages, controlLimit, tilePages, tileRows, height)
             if (height <= availableHeightPx) return candidate

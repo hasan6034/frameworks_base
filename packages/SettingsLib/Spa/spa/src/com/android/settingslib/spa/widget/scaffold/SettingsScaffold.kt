@@ -35,6 +35,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.settingslib.spa.framework.compose.getActivity
 import com.android.settingslib.spa.framework.compose.horizontalValues
 import com.android.settingslib.spa.framework.compose.verticalValues
+import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.settingsPageColor
 import com.android.settingslib.spa.widget.preference.Preference
@@ -61,7 +62,7 @@ fun SettingsScaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { paddingValues ->
         Box(Modifier.padding(paddingValues.horizontalValues())) {
-            content(paddingValues.verticalValues())
+            content(paddingValues.verticalValues(extraTop = SettingsDimension.topBarContentPaddingTop))
         }
     }
 }

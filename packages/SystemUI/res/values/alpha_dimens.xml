@@ -41,4 +41,10 @@
          divider's curve when notifications scroll up. -->
     <dimen name="qqs_panel_padding_top">20dp</dimen>
 
+    <!-- Breathing room above QS page dots, round tile labels, icon-key labels, and media card text. -->
+    <dimen name="qs_pager_dots_margin_top">24dp</dimen>
+    <dimen name="qs_tile_label_margin_top">4dp</dimen>
+    <dimen name="qs_tile_icon_key_label_gap">10dp</dimen>
+    <dimen name="qs_tile_icon_key_label_padding">4dp</dimen>
+    <dimen name="qs_media_card_content_padding">16dp</dimen>
 </resources>

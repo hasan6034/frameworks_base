@@ -85,4 +85,7 @@ object SettingsDimension {
     val illustrationCornerRadius = 28.dp
 
     val preferenceMinHeight = 72.dp
+
+    /** Breathing room between the top app bar and the page content below it. */
+    val topBarContentPaddingTop = SettingsSpace.extraSmall4
 }

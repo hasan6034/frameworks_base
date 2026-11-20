@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -34,14 +35,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.compose.modifiers.thenIf
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
 import com.android.systemui.common.ui.compose.isAlphaChannel
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.IconKeyMargin
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LargeTileLabels
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallTileContent
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.TileColors
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.bounceScale
 import com.android.systemui.qs.panels.ui.viewmodel.AccessibilityUiState
 import com.android.systemui.qs.ui.compose.borderOnFocus
+import com.android.systemui.res.R
 
 /** A16's tile scale: tiles and the gaps between them only shrink, on screens under 411dp. */
 @Composable
@@ -104,10 +108,26 @@ fun ControlCentreWideTileContent(
 ) {
     val scale = controlCentreTileScale()
     val channel = isAlphaChannel()
+    val hasIconKey = colors.key != null && LocalAlphaQsPackage.current?.hasIconKey == true
+    val iconKeyLabelGap = dimensionResource(R.dimen.qs_tile_icon_key_label_gap)
     val longPressLabel = CommonTileDefaults.longPressLabelSettings().takeIf { onLongClick != null }
     val focusColor = MaterialTheme.colorScheme.secondary
     BoxWithConstraints(modifier) {
         val spacing = scale * controlCentreWideSpacing(maxWidth, scale)
+        val iconStart =
+            ((if (channel) 18.dp else 24.dp) * spacing).let {
+                if (hasIconKey) maxOf(it, IconKeyMargin + 8.dp) else it
+            }
+        val iconEnd =
+            when {
+                channel -> 18.dp * spacing
+                toggleClick != null -> 12.dp * spacing
+                else -> 0.dp
+            }
+        val baseLabelGap = (if (channel) 14.dp else 16.dp) * spacing
+        val labelGap =
+            if (hasIconKey) maxOf(baseLabelGap, IconKeyMargin + iconKeyLabelGap - iconEnd)
+            else baseLabelGap
         Row(
             Modifier.fillMaxSize().padding(end = 16.dp * spacing),
             verticalAlignment = Alignment.CenterVertically,
@@ -135,15 +155,7 @@ fun ControlCentreWideTileContent(
                                 }
                             }
                     }
-                    .padding(
-                        start = (if (channel) 18.dp else 24.dp) * spacing,
-                        end =
-                            when {
-                                channel -> 18.dp * spacing
-                                toggleClick != null -> 12.dp * spacing
-                                else -> 0.dp
-                            },
-                    ),
+                    .padding(start = iconStart, end = iconEnd),
                 contentAlignment = Alignment.Center,
             ) {
                 SmallTileContent(
@@ -171,7 +183,7 @@ fun ControlCentreWideTileContent(
                         )
                 )
             }
-            Spacer(Modifier.width((if (channel) 14.dp else 16.dp) * spacing))
+            Spacer(Modifier.width(labelGap))
             LargeTileLabels(
                 label = label,
                 secondaryLabel = secondaryLabel,

@@ -61,6 +61,8 @@
         android:id="@+id/content_frame"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:paddingTop="@dimen/settingslib_toolbar_content_padding_top"
+        android:clipToPadding="false"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"/>
 
     <include layout="@layout/settingslib_expressive_floating_toolbar_layout"/>

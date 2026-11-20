@@ -23,7 +23,8 @@ import androidx.compose.ui.unit.dp
 
 internal fun PaddingValues.horizontalValues(): PaddingValues = HorizontalPaddingValues(this)
 
-internal fun PaddingValues.verticalValues(): PaddingValues = VerticalPaddingValues(this)
+internal fun PaddingValues.verticalValues(extraTop: Dp = 0.dp): PaddingValues =
+    VerticalPaddingValues(this, extraTop)
 
 private class HorizontalPaddingValues(private val paddingValues: PaddingValues) : PaddingValues {
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) =
@@ -37,10 +38,13 @@ private class HorizontalPaddingValues(private val paddingValues: PaddingValues) 
     override fun calculateBottomPadding() = 0.dp
 }
 
-private class VerticalPaddingValues(private val paddingValues: PaddingValues) : PaddingValues {
+private class VerticalPaddingValues(
+    private val paddingValues: PaddingValues,
+    private val extraTop: Dp = 0.dp,
+) : PaddingValues {
     override fun calculateLeftPadding(layoutDirection: LayoutDirection) = 0.dp
 
-    override fun calculateTopPadding(): Dp = paddingValues.calculateTopPadding()
+    override fun calculateTopPadding(): Dp = paddingValues.calculateTopPadding() + extraTop
 
     override fun calculateRightPadding(layoutDirection: LayoutDirection) = 0.dp
 

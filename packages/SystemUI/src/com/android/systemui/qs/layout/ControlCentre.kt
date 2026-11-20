@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -183,8 +184,10 @@ private fun ContentScope.ControlCentreContent(
     val tileById = tiles.associateBy { it.spec.spec }
     val spacing = ControlCentreSpacing
     val splitShade = viewModel.isInSplitShade
-    // A16 halves the gap above the dots in the split shade.
-    val dotsGap = if (splitShade) spacing / 2 else spacing
+    // Dedicated gap above the page dots, halved in the split shade.
+    val dotsGap =
+        dimensionResource(R.dimen.qs_pager_dots_margin_top).let { if (splitShade) it / 2 else it }
+    val labelTopGap = dimensionResource(R.dimen.qs_tile_label_margin_top)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (preview == null && !qqs && availableHeight != Dp.Infinity) {
             val height = with(LocalDensity.current) { availableHeight.roundToPx() }
@@ -207,7 +210,7 @@ private fun ContentScope.ControlCentreContent(
         val controlHeight = controlCentreCellHeight(controlCell, squareCells)
         val tileHeight = controlCentreCellHeight(tileCell, squareCells)
         val labels = QsLayoutPolicy.showLabels(presentation, tileGrid)
-        val labelHeight = if (labels) with(density) { 24.sp.toDp() } else 0.dp
+        val labelHeight = if (labels) labelTopGap + with(density) { 24.sp.toDp() } else 0.dp
         val expandedPlayerPx =
             with(density) {
                 val playerHeight =
@@ -251,6 +254,7 @@ private fun ContentScope.ControlCentreContent(
                         expandedMedia -> 3
                         else -> 6
                     },
+                dotsGapPx = with(density) { dotsGap.roundToPx() },
             )
         Column(
             verticalArrangement = Arrangement.spacedBy(spacing),
@@ -462,8 +466,9 @@ private fun ControlPages(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cellWidth = (maxWidth - spacing * (columns - 1)) / columns
         val cellHeight = controlCentreCellHeight(cellWidth, squareCells)
+        val labelTopGap = dimensionResource(R.dimen.qs_tile_label_margin_top)
         val labelHeight =
-            if (labels) with(androidx.compose.ui.platform.LocalDensity.current) { 24.sp.toDp() }
+            if (labels) labelTopGap + with(androidx.compose.ui.platform.LocalDensity.current) { 24.sp.toDp() }
             else 0.dp
         val rows = pages.maxOf { qsGridRowCount(it, columns, maxRows) }
         // A16's pager reaches one gap past the grid, so a page slides out past its edge.
@@ -514,7 +519,9 @@ private fun ControlPages(
                                         else -> ""
                                     }
                             Box(
-                                Modifier.fillMaxWidth().height(labelHeight),
+                                Modifier.fillMaxWidth()
+                                    .height(labelHeight)
+                                    .padding(top = labelTopGap),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
