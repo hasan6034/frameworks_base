@@ -4,6 +4,12 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
+    <!-- Oblique volume panel's mixer -->
+    <string name="alpha_volume_mixer_title">Sound</string>
+    <string name="alpha_volume_mixer_keys">Volume keys: %1$s</string>
+    <string name="alpha_volume_expand">All volume controls</string>
+    <string name="alpha_volume_collapse">Fewer volume controls</string>
+
     <!-- Alert slider extras -->
     <string name="volume_ringer_priority_only">Priority</string>
     <string name="volume_ringer_alarms_only">Alarms</string>

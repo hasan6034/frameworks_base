@@ -19,6 +19,7 @@ package com.android.systemui.volume.dialog.sliders.dagger
 import com.android.systemui.volume.dialog.sliders.domain.model.VolumeDialogSliderType
 import com.android.systemui.volume.dialog.sliders.ui.VolumeDialogOverscrollViewBinder
 import com.android.systemui.volume.dialog.sliders.ui.VolumeDialogSliderViewBinder
+import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
 import dagger.BindsInstance
 import dagger.Subcomponent
@@ -36,6 +37,8 @@ interface VolumeDialogSliderComponent {
     fun overscrollViewBinder(): VolumeDialogOverscrollViewBinder
 
     fun sliderViewModel(): VolumeDialogSliderViewModel
+
+    fun overscrollViewModel(): VolumeDialogOverscrollViewModel
 
     @Subcomponent.Factory
     interface Factory {

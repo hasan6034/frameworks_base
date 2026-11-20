@@ -32,15 +32,24 @@ fun updateOpenState(ringerDrawer: MotionLayout, orientation: Int, ringerBackgrou
     ringerDrawer.updateState(R.id.volume_dialog_ringer_drawer_open, openSet)
 }
 
+/**
+ * @param backgroundShownClosed whether the drawer's backing stays behind the closed button. The
+ *   transition fades it with the drawer when it doesn't.
+ */
 fun updateCloseState(
     ringerDrawer: MotionLayout,
     selectedIndex: Int,
     orientation: Int,
     ringerBackground: View,
+    backgroundShownClosed: Boolean = true,
 ) {
     val closeSet = ringerDrawer.cloneConstraintSet(R.id.volume_dialog_ringer_drawer_close)
     closeSet.setVisibility(ringerBackground.id, View.VISIBLE)
     closeSet.adjustClosedConstraintsForDrawer(ringerDrawer, selectedIndex, orientation)
+    if (!backgroundShownClosed) {
+        // After the adjustment, which clears the backing's constraint and its alpha with it.
+        closeSet.setAlpha(ringerBackground.id, 0f)
+    }
     ringerDrawer.updateState(R.id.volume_dialog_ringer_drawer_close, closeSet)
 }
 

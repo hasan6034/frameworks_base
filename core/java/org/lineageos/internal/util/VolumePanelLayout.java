@@ -1,0 +1,25 @@
+/*
+ * SPDX-FileCopyrightText: 2026 AlphaDroid
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package org.lineageos.internal.util;
+
+/**
+ * Shared contract for the volume panel layout preference,
+ * {@code Settings.Secure.ALPHA_VOLUME_PANEL_LAYOUT}.
+ * @hide
+ */
+public final class VolumePanelLayout {
+    /** AOSP's side panel. */
+    public static final int STANDARD = 0;
+    /** The side panel with its slider leaning in, beside a block naming the stream. */
+    public static final int OBLIQUE = 1;
+    public static final int DEFAULT = STANDARD;
+
+    private VolumePanelLayout() { }
+
+    public static int normalize(int value) {
+        return value >= STANDARD && value <= OBLIQUE ? value : DEFAULT;
+    }
+}

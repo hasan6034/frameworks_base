@@ -352,6 +352,7 @@ public class SecureSettings {
         Settings.Secure.POWER_MENU_ACTIONS,
         Settings.Secure.ADVANCED_REBOOT,
         Settings.Secure.ALPHA_POWER_MENU_LAYOUT,
+        Settings.Secure.ALPHA_VOLUME_PANEL_LAYOUT,
         Settings.Secure.NETWORK_TRAFFIC_MODE,
         Settings.Secure.NETWORK_TRAFFIC_POSITION,
         Settings.Secure.NETWORK_TRAFFIC_AUTOHIDE,

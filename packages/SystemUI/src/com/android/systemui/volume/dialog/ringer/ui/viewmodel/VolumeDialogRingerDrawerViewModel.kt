@@ -145,12 +145,7 @@ constructor(
         if (currentTime - lastClickTime < DRAWER_STATE_ANIMATION_DURATION) return
         lastClickTime = currentTime
         if (drawerState.value is RingerDrawerState.Open && !isSelectedButton) {
-            Events.writeEvent(Events.EVENT_RINGER_TOGGLE, ringerMode.value)
-            volumeDialogLogger.onRingerModeChanged(ringerMode)
-            provideTouchFeedback(ringerMode)
-            maybeShowToast(ringerMode)
-            ringerInteractor.setRingerMode(ringerMode)
-            ringerMode.toVolumeDialogUiEvent()?.let(uiEventLogger::log)
+            applyRingerMode(ringerMode)
         }
         visibilityInteractor.resetDismissTimeout()
         drawerState.value =
@@ -168,6 +163,21 @@ constructor(
                     RingerDrawerState.Open(ringerMode)
                 }
             }
+    }
+
+    /** Sets [ringerMode] from a layout that shows every mode at once, with no drawer to open. */
+    fun selectRingerMode(ringerMode: RingerMode) {
+        applyRingerMode(ringerMode)
+        visibilityInteractor.resetDismissTimeout()
+    }
+
+    private fun applyRingerMode(ringerMode: RingerMode) {
+        Events.writeEvent(Events.EVENT_RINGER_TOGGLE, ringerMode.value)
+        volumeDialogLogger.onRingerModeChanged(ringerMode)
+        provideTouchFeedback(ringerMode)
+        maybeShowToast(ringerMode)
+        ringerInteractor.setRingerMode(ringerMode)
+        ringerMode.toVolumeDialogUiEvent()?.let(uiEventLogger::log)
     }
 
     private fun provideTouchFeedback(ringerMode: RingerMode) {

@@ -41,6 +41,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.awaitCancellation
+import org.lineageos.internal.util.VolumePanelLayout
 
 class VolumeDialog
 @AssistedInject
@@ -57,6 +58,21 @@ constructor(
     }
 
     private var volumePanelOnLeft: Boolean = false
+
+    // Read once per dialog: a new dialog is created each time the panel shows.
+    private val panelLayout: Int =
+        if (isVolumeDialogVertical) {
+            VolumePanelLayout.normalize(
+                Settings.Secure.getIntForUser(
+                    context.contentResolver,
+                    Settings.Secure.ALPHA_VOLUME_PANEL_LAYOUT,
+                    VolumePanelLayout.DEFAULT,
+                    UserHandle.USER_CURRENT,
+                )
+            )
+        } else {
+            VolumePanelLayout.STANDARD
+        }
 
     private val volumePanelOnLeftObserver =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -93,6 +109,12 @@ constructor(
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
             win.setGravity(side)
+            if (panelLayout == VolumePanelLayout.OBLIQUE) {
+                // The slider's top leans toward the screen edge the panel is on.
+                val tilt = context.resources.getInteger(R.integer.alpha_volume_oblique_tilt)
+                findViewById<View>(R.id.volume_dialog_main_slider_container)?.rotation =
+                    if (volumePanelOnLeft) -tilt.toFloat() else tilt.toFloat()
+            }
         } else {
             win.setLayout(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -126,7 +148,10 @@ constructor(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (isVolumeDialogVertical) {
-            setContentView(R.layout.volume_dialog)
+            setContentView(
+                if (panelLayout == VolumePanelLayout.OBLIQUE) R.layout.volume_dialog_oblique
+                else R.layout.volume_dialog
+            )
         } else {
             setContentView(R.layout.volume_dialog_horizontal)
         }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- Oblique volume panel (VolumePanelLayout.OBLIQUE): a block naming the stream on the
+         panel's inner side, and beside it the slider leaning out by the tilt. The panel is wide
+         enough for the leaning slider and its 52dp thumb: 228dp at 13° spans 102dp. The
+         sound-mode button sits over the slider's top end and the bottom buttons under its foot. -->
+    <dimen name="alpha_volume_oblique_width">168dp</dimen>
+    <dimen name="alpha_volume_oblique_edge_margin">8dp</dimen>
+    <dimen name="alpha_volume_oblique_block_width">48dp</dimen>
+    <dimen name="alpha_volume_oblique_block_inset">4dp</dimen>
+    <dimen name="alpha_volume_oblique_slider_height">228dp</dimen>
+    <dimen name="alpha_volume_oblique_spacing">10dp</dimen>
+    <!-- From the slider's top: the spacing, the 48dp sound-mode button and a 6dp margin. -->
+    <dimen name="alpha_volume_oblique_top_margin">-64dp</dimen>
+    <dimen name="alpha_volume_oblique_bottom_inset">10dp</dimen>
+    <integer name="alpha_volume_oblique_tilt">13</integer>
+
+    <!-- Oblique's mixer: every stream on a slider leaning like the panel's, side by side. Each
+         column holds a 196dp slider; at the tilt one spans 95dp, so neighbours keep 20dp between
+         their thumbs and the end ones reach 10.5dp past their columns, inside the padding. -->
+    <dimen name="alpha_volume_mixer_slider_height">196dp</dimen>
+    <dimen name="alpha_volume_mixer_column_width">74dp</dimen>
+    <dimen name="alpha_volume_mixer_padding">20dp</dimen>
+</resources>

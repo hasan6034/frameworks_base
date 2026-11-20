@@ -15168,6 +15168,13 @@ public final class Settings {
         public static final String ALPHA_POWER_MENU_LAYOUT = "alpha_power_menu_layout";
 
         /**
+         * Arrangement of the volume panel, one of
+         * {@code org.lineageos.internal.util.VolumePanelLayout}'s layouts.
+         * @hide
+         */
+        public static final String ALPHA_VOLUME_PANEL_LAYOUT = "alpha_volume_panel_layout";
+
+        /**
          * Network traffic indicator mode
          * 0 = Don't show network traffic indicator
          * 1 = Display up-stream traffic only

@@ -27,6 +27,7 @@ import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
 import com.android.systemui.common.ui.drawable.setQsFill
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
+import com.android.systemui.volume.dialog.mixer.ObliqueMixerState
 import com.android.systemui.volume.dialog.settings.ui.viewmodel.VolumeDialogSettingsButtonViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
@@ -40,6 +41,7 @@ class VolumeDialogSettingsButtonViewBinder
 constructor(
     private val viewModel: VolumeDialogSettingsButtonViewModel,
     private val dialogViewModel: VolumeDialogViewModel,
+    private val mixerState: ObliqueMixerState,
 ) : ViewBinder {
 
     override fun CoroutineScope.bind(view: View) {
@@ -54,6 +56,13 @@ constructor(
             .onEach { isVisible -> button.visibility = if (isVisible) View.VISIBLE else View.GONE }
             .launchInTraced("VDSBVB#isVisible", this)
 
+        if (view.findViewById<View>(R.id.alpha_volume_mixer) != null) {
+            // The Oblique panel expands into its mixer, which has its own way to the full sheet.
+            button.setImageResource(R.drawable.ic_open_in_full)
+            button.contentDescription = button.context.getString(R.string.alpha_volume_expand)
+            button.setOnClickListener { mixerState.setExpanded(true) }
+            return
+        }
         viewModel.icon.onEach { button.setImageDrawable(it) }.launchInTraced("VDSBVB#icon", this)
 
         button.setOnClickListener { viewModel.onButtonClicked() }

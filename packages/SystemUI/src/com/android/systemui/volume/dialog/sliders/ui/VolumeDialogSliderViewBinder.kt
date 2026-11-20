@@ -58,6 +58,7 @@ import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.domain.interactor.ExpandedAudioTileDetailsFeatureInteractor
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderScope
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
+import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeDialogStreamBlock
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
@@ -79,7 +80,8 @@ constructor(
     private val hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     private val expandedAudioTileDetailsFeatureInteractor: ExpandedAudioTileDetailsFeatureInteractor,
 ) {
-    fun bind(view: View) {
+    /** [streamBlock], when the layout has one, names the slider's stream beside it. */
+    fun bind(view: View, streamBlock: ComposeView? = null) {
         // Use horizontal volume dialog if the audio tile details view is enabled
         val isVolumeDialogVertical = !expandedAudioTileDetailsFeatureInteractor.isEnabled()
         val sliderComposeViewId =
@@ -96,19 +98,23 @@ constructor(
                     overscrollViewModel = overscrollViewModel,
                     hapticsViewModelFactory = hapticsViewModelFactory,
                     isVolumeDialogVertical = isVolumeDialogVertical,
+                    // The block shows the stream's icon upright; on a leaning slider it would tilt.
+                    showIcons = streamBlock == null,
                 )
             }
         }
+        streamBlock?.setContent { PlatformTheme { VolumeDialogStreamBlock(viewModel) } }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun VolumeDialogSlider(
+internal fun VolumeDialogSlider(
     viewModel: VolumeDialogSliderViewModel,
     overscrollViewModel: VolumeDialogOverscrollViewModel,
     hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     isVolumeDialogVertical: Boolean,
+    showIcons: Boolean,
     modifier: Modifier = Modifier,
     dimensions: VolumeSliderDimensions =
         if (isVolumeDialogVertical) {
@@ -137,7 +143,7 @@ private fun VolumeDialogSlider(
                 )
             }
         )
-    val customIcons = style.catalog.hasControlIcons()
+    val customIcons = showIcons && style.catalog.hasControlIcons()
     if (customIcons) style.catalog?.useControlIcons()
     val thumbSlot = DpSize(dimensions.thumbWidth, dimensions.thumbHeight)
     val thumbSize = style.handleSize(thumbSlot, dimensions.trackSize, isVolumeDialogVertical)
@@ -207,7 +213,7 @@ private fun VolumeDialogSlider(
                         if (contained) (thumbSize.height - thumbSlot.height) / 2 else 0.dp,
                     style = style,
                     activeTrackEndIcon =
-                        if (customIcons) null
+                        if (customIcons || !showIcons) null
                         else
                             { iconsState ->
                                 SliderIcon(
@@ -222,7 +228,7 @@ private fun VolumeDialogSlider(
                                 )
                             },
                     inactiveTrackEndIcon =
-                        if (customIcons) null
+                        if (customIcons || !showIcons) null
                         else
                             { iconsState ->
                                 SliderIcon(
@@ -239,7 +245,7 @@ private fun VolumeDialogSlider(
                     trackSize = dimensions.trackSize,
                     trackCornerSize = style.trackCorner(dimensions.trackSize),
                 )
-                if (style.catalog.hasBarIcon())
+                if (showIcons && style.catalog.hasBarIcon())
                     ControlBarIcon(
                         { sliderState.coercedValueAsFraction },
                         isVolumeDialogVertical,
@@ -262,7 +268,7 @@ private fun VolumeDialogSlider(
                     trackLength = { trackLength },
                     position = { trackLength * (1 - sliderState.coercedValueAsFraction) },
                 ) {
-                    if (style.catalog.hasThumbIcon())
+                    if (showIcons && style.catalog.hasThumbIcon())
                         ControlThumbIcon(
                             style.catalog!!.design,
                             dimensions.trackSize,

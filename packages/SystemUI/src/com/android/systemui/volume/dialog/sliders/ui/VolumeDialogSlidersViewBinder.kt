@@ -23,6 +23,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.LayoutRes
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.util.fastForEachIndexed
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
@@ -61,9 +62,20 @@ constructor(
         val background: View = view.requireViewById(R.id.volume_dialog_background)
         val bottomSection: View = view.requireViewById(R.id.volume_dialog_bottom_section_container)
         val topSection: View = view.requireViewById(R.id.volume_dialog_top_section_container)
+        val streamBlock: ComposeView? = view.findViewById(R.id.volume_dialog_stream_block)
 
         launchTraced("VDSVB#addTouchableBounds") {
-            dialogViewModel.addTouchableBounds(mainSliderContainer, floatingSlidersContainer)
+            if (streamBlock != null) {
+                // The Oblique panel takes touches in full: its stream block and the room the
+                // leaning slider needs are part of it, not outside the dialog.
+                dialogViewModel.addTouchableBounds(
+                    mainSliderContainer,
+                    floatingSlidersContainer,
+                    background,
+                )
+            } else {
+                dialogViewModel.addTouchableBounds(mainSliderContainer, floatingSlidersContainer)
+            }
         }
 
         viewModel.sliders
@@ -71,7 +83,15 @@ constructor(
                 bindSlider(
                     uiModel.sliderComponent,
                     mainSliderContainer,
-                    arrayOf(mainSliderContainer, background, bottomSection, topSection),
+                    listOfNotNull(
+                            mainSliderContainer,
+                            background,
+                            bottomSection,
+                            topSection,
+                            streamBlock,
+                        )
+                        .toTypedArray(),
+                    streamBlock,
                 )
 
                 val floatingSliderViewBinders = uiModel.floatingSliderComponent
@@ -155,8 +175,9 @@ constructor(
         component: VolumeDialogSliderComponent,
         sliderContainer: View,
         viewsToAnimate: Array<View>,
+        streamBlock: ComposeView? = null,
     ) {
-        with(component.sliderViewBinder()) { bind(sliderContainer) }
+        with(component.sliderViewBinder()) { bind(sliderContainer, streamBlock) }
         with(component.overscrollViewBinder()) { bind(sliderContainer, viewsToAnimate) }
     }
 }
