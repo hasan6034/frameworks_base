@@ -112,12 +112,14 @@ constructor(
     }
 
     /**
-     * Gives the volume keys this slider's stream. Not from the mixer: the panel keeps every stream
-     * that turns active as a slider of its own until it closes, so the stream moved there would
-     * stay beside the compact panel after the mixer collapses.
+     * Gives the volume keys this slider's stream. Not from the mixer (or Spine & annex's stream
+     * switcher): the panel keeps every stream that turns active as a slider of its own until it
+     * closes, so the stream moved there would otherwise spawn beside the compact panel.
      */
     private fun VolumeDialogController.makeActive() {
-        if (!mixerState.expanded.value) setActiveStream(sliderType.audioStream, true)
+        if (!mixerState.expanded.value && !mixerState.hasAnnex) {
+            setActiveStream(sliderType.audioStream, true)
+        }
     }
 }
 

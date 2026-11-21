@@ -39,9 +39,13 @@ import com.android.systemui.volume.dialog.ringer.ui.viewmodel.VolumeDialogRinger
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
 import com.android.systemui.volume.dialog.sliders.domain.interactor.VolumeDialogSlidersInteractor
 import com.android.systemui.volume.dialog.sliders.domain.model.VolumeDialogSliderType
+import com.android.systemui.volume.dialog.sliders.ui.compose.AnnexMixerColumn
+import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeAnnexBar
+import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeAnnexVerticalSlider
 import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeWheel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSlidersViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
+import com.android.systemui.volume.dialog.ui.utils.applyAnnexBacking
 import com.android.systemui.volume.dialog.ui.utils.applyWheelBacking
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
@@ -97,11 +101,13 @@ constructor(
         val card: View = mixer.requireViewById(R.id.alpha_volume_mixer_card)
         val content: ComposeView = mixer.requireViewById(R.id.alpha_volume_mixer_content)
         val wheel: ComposeView? = mixer.findViewById(R.id.alpha_volume_mixer_wheel)
+        val annexBar: ComposeView? = view.findViewById(R.id.alpha_volume_annex_bar)
         val compact =
             listOf(
                     R.id.volume_dialog_background,
                     R.id.volume_dialog_stream_block,
                     R.id.alpha_volume_wheel_readout,
+                    R.id.alpha_volume_annex_bar,
                     R.id.volume_dialog_top_section_container,
                     R.id.volume_dialog_main_slider_container,
                     R.id.volume_dialog_bottom_section_container,
@@ -144,7 +150,10 @@ constructor(
         val faders =
             MIXER_STREAMS.map { sliderComponentFactory.create(VolumeDialogSliderType.Stream(it)) }
         val keysStream = slidersInteractor.sliders.map { it.slider.audioStream }
-        if (wheel != null) {
+        if (annexBar != null) {
+            state.hasAnnex = true
+            bindAnnexMixer(view, annexBar, content, faders, keysStream, ink)
+        } else if (wheel != null) {
             bindWheelMixer(wheel, content, faders, keysStream, ink)
         } else {
             bindObliqueMixer(content, faders, keysStream, ink)
@@ -224,6 +233,74 @@ constructor(
                     captionsVisible = captionsVisible,
                     captionsOn = captionsOn,
                     ink = ink,
+                    onPick = { pickedStream ->
+                        state.setWheelStream(pickedStream)
+                        dialogViewModel.resetDialogTimeout()
+                    },
+                    onRingerMode = ringerViewModel::selectRingerMode,
+                    onCaptions = captionsViewModel::onButtonClicked,
+                    onSoundSettings = ::openSoundSettings,
+                    onCollapse = { state.setExpanded(false) },
+                )
+            }
+        }
+    }
+
+    private fun CoroutineScope.bindAnnexMixer(
+        view: View,
+        annexBar: ComposeView,
+        content: ComposeView,
+        faders: List<VolumeDialogSliderComponent>,
+        keysStream: Flow<Int>,
+        ink: Color?,
+    ) {
+        applyAnnexBacking(annexBar, slidersViewModel.showBlur, windowRootViewBlurInteractor)
+        val picked = combine(state.wheelStream, keysStream) { picked, keys -> picked ?: keys }
+        val mainSlider: ComposeView = view.requireViewById(R.id.volume_dialog_slider)
+        annexBar.setContent {
+            PlatformTheme {
+                val stream by picked.collectAsStateWithLifecycle(null)
+                VolumeAnnexBar(
+                    faders = faders,
+                    streams = MIXER_STREAMS,
+                    picked = stream,
+                    ink = ink,
+                    onPick = { pickedStream ->
+                        state.setWheelStream(pickedStream)
+                        dialogViewModel.resetDialogTimeout()
+                    },
+                )
+            }
+        }
+        mainSlider.setContent {
+            PlatformTheme {
+                val stream by picked.collectAsStateWithLifecycle(null)
+                val index = MIXER_STREAMS.indexOf(stream).let { if (it >= 0) it else 0 }
+                key(index) {
+                    VolumeAnnexVerticalSlider(
+                        viewModel = faders[index].sliderViewModel(),
+                        overscrollViewModel = faders[index].overscrollViewModel(),
+                        hapticsViewModelFactory = hapticsViewModelFactory,
+                        ink = ink,
+                    )
+                }
+            }
+        }
+        content.setContent {
+            PlatformTheme {
+                val stream by picked.collectAsStateWithLifecycle(null)
+                val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
+                val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
+                AnnexMixerColumn(
+                    faders = faders,
+                    streams = MIXER_STREAMS,
+                    picked = stream,
+                    ringer = ringer,
+                    captionsVisible = captionsVisible,
+                    captionsOn = captionsOn,
+                    ink = ink,
+                    hapticsViewModelFactory = hapticsViewModelFactory,
                     onPick = { pickedStream ->
                         state.setWheelStream(pickedStream)
                         dialogViewModel.resetDialogTimeout()

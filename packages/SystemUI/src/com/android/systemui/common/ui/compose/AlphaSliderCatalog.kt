@@ -76,11 +76,15 @@ class AlphaSliderCatalog(
         enabled: Boolean,
         vertical: Boolean,
         inset: Dp,
+        thumbless: Boolean = false,
+        corner: Dp? = null,
     ): Modifier =
         modifier.drawBehind {
             track.setVertical(vertical)
             track.setHandleInset(inset.toPx())
             track.setHandleWidth(width.toPx())
+            track.setThumbless(thumbless)
+            track.setTrackRadius(corner?.toPx() ?: -1f)
             track.level = (state.coercedValueAsFraction * 10000f).roundToInt()
             track.layoutDirection = if (layoutDirection == LayoutDirection.Rtl) 1 else 0
             // An empty set is a new drawable's own state, so it would never reach the drawable.

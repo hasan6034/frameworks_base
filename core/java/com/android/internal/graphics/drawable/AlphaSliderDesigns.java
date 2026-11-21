@@ -17,8 +17,8 @@ final class AlphaSliderDesigns {
     int disabledTrack, disabledControl;
     float coat = 1f;
     boolean thumbIcon;
-    /** The track stands upright: drawn rotated, so its top edge faces the side. */
-    boolean vertical;
+    /** No thumb covers the lit part's end, so a lit outline closes it. */
+    boolean thumbless;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -171,14 +171,6 @@ final class AlphaSliderDesigns {
                         edge,
                         0,
                         1f);
-                // The sheen lights the top edge; upright it would line the side.
-                if (qs && enabled && !vertical && lit > 8f) {
-                    int save = c.save();
-                    clip(c, 0f, 0f, w, h, r);
-                    c.clipRect(0f, 0f, lit, h);
-                    fill(c, 4f, 2.2f, lit - 4f, 3.7f, .75f, 0x59FFFFFF);
-                    c.restoreToCount(save);
-                }
                 break;
             case 42:
                 if (qs) {
@@ -274,13 +266,6 @@ final class AlphaSliderDesigns {
                         edge,
                         ink,
                         1.2f);
-                if (enabled && !vertical && lit > 6f) {
-                    int clip = c.save();
-                    clip(c, 0f, 0f, w, h, r);
-                    c.clipRect(0f, 0f, lit, h);
-                    fill(c, 3f, 2f, lit - 3f, 5f, 1.5f, 0x38FFFFFF);
-                    c.restoreToCount(clip);
-                }
                 break;
             default:
                 throw new IllegalArgumentException("Unknown slider design " + d);
@@ -480,7 +465,15 @@ final class AlphaSliderDesigns {
         int half = c.save();
         c.clipPath(lit);
         fill(c, 0f, 0f, w, h, r, active);
-        if (rim != 0) stroke(c, 0f, 0f, w, h, r, rim, stroke);
+        if (rim != 0 && thumbless) {
+            // Inside the lit part's own outline, its end and 2dp corners too.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(stroke * 2f);
+            paint.setColor(rim);
+            c.drawPath(lit, paint);
+        } else if (rim != 0) {
+            stroke(c, 0f, 0f, w, h, r, rim, stroke);
+        }
         c.restoreToCount(half);
         half = c.save();
         c.clipOutPath(lit);

@@ -64,6 +64,10 @@ fun SliderTrack(
     isVertical: Boolean = false,
     /** How far a handle that stays inside the slider at both limits keeps from the track's ends. */
     handleInset: Dp = 0.dp,
+    /** Whether the slider draws no thumb, so the style's track makes no room for one. */
+    thumbless: Boolean = false,
+    /** The corner a catalog track takes instead of the shape's button corner. */
+    catalogCorner: Dp? = null,
     style: AlphaSliderStyle = alphaSliderStyle(),
     activeTrackStartIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
     activeTrackEndIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
@@ -110,6 +114,8 @@ fun SliderTrack(
                             trackCornerSize,
                             isVertical,
                             handleInset,
+                            thumbless,
+                            catalogCorner,
                         )
                         .layoutId(Contents.Track),
             )

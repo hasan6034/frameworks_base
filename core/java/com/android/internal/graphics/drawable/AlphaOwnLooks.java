@@ -288,7 +288,7 @@ final class AlphaOwnLooks {
      * and the raised active face over it up to the value, cut square there.
      */
     private void bevelTrack(Canvas c, float w, float h, boolean vertical, boolean rtl,
-            float fraction, float radius, int activeFace, boolean enabled) {
+            float fraction, float radius, int activeFace, boolean enabled, boolean thumbless) {
         float l = 0f;
         float t = 0f;
         float r = w;
@@ -320,6 +320,24 @@ final class AlphaOwnLooks {
             int save = c.save();
             c.clipRect(l, t, r, b);
             bevelFace(c, w, h, mRoles.disabledControl, 0, 0, 0, 0, mInactiveOutline, radius);
+            c.restoreToCount(save);
+        }
+        if (thumbless && fraction > 0f && fraction < 1f) {
+            // The lit face's outline across its end, which the knob would cover.
+            float rim = 1f;
+            float half = rim / 2f;
+            int save = c.save();
+            mRect.set(0f, 0f, w, h);
+            mInner.reset();
+            mInner.addRoundRect(mRect, radius, radius, Path.Direction.CW);
+            c.clipPath(mInner);
+            mPaint.setShader(null);
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(rim);
+            mPaint.setColor(enabled ? mActiveOutline : mInactiveOutline);
+            if (vertical) c.drawLine(0f, t + half, w, t + half, mPaint);
+            else if (rtl) c.drawLine(l + half, 0f, l + half, h, mPaint);
+            else c.drawLine(r - half, 0f, r - half, h, mPaint);
             c.restoreToCount(save);
         }
     }
@@ -868,7 +886,7 @@ final class AlphaOwnLooks {
      */
     void drawTrack(Canvas c, int d, float w, float h, boolean vertical, boolean rtl,
             float fraction, float split, float cut, float outer, float inside, float minSegment,
-            int activeFace, int inactiveFace, int activeInk, boolean enabled) {
+            int activeFace, int inactiveFace, int activeInk, boolean enabled, boolean thumbless) {
         if (d == 70) {
             boolean reversed = vertical || rtl;
             float length = vertical ? h : w;
@@ -885,9 +903,10 @@ final class AlphaOwnLooks {
             segment(c, w, h, vertical, clamp(split + cut, 0f, length), length, reversed, false,
                     outer, inside, minSegment, activeFace, inactiveFace, enabled);
         } else if (d == 10 || d == 30 || d == 40 || d == 60) {
-            conduit(c, w, h, vertical, rtl, fraction, outer, activeFace, inactiveFace, enabled);
+            conduit(c, w, h, vertical, rtl, fraction, outer, activeFace, inactiveFace, enabled,
+                    thumbless);
         } else if (d == 20) {
-            bevelTrack(c, w, h, vertical, rtl, fraction, outer, activeFace, enabled);
+            bevelTrack(c, w, h, vertical, rtl, fraction, outer, activeFace, enabled, thumbless);
         } else {
             throw new IllegalArgumentException("No own slider for design " + d);
         }
@@ -898,7 +917,8 @@ final class AlphaOwnLooks {
      * value as a satin conduit inside it, with its own lit rim.
      */
     private void conduit(Canvas c, float w, float h, boolean vertical, boolean rtl,
-            float fraction, float radius, int activeFace, int inactiveFace, boolean enabled) {
+            float fraction, float radius, int activeFace, int inactiveFace, boolean enabled,
+            boolean thumbless) {
         mPaint.setShader(null);
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(inactiveFace);
@@ -950,6 +970,18 @@ final class AlphaOwnLooks {
                     Shader.TileMode.CLAMP));
             float lineCorner = Math.max(innerRadius - line / 2f, 0f);
             c.drawRoundRect(mRect, lineCorner, lineCorner, mPaint);
+            if (thumbless && fraction > 0f && fraction < 1f) {
+                // The conduit's own line across its end, which a thumb would cover.
+                float half = line / 2f;
+                if (vertical) {
+                    float y = h - inset - innerH * fraction + half;
+                    c.drawLine(inset, y, w - inset, y, mPaint);
+                } else {
+                    float x = rtl ? w - inset - innerW * fraction + half
+                            : inset + innerW * fraction - half;
+                    c.drawLine(x, inset, x, h - inset, mPaint);
+                }
+            }
             mPaint.setShader(null);
         } else {
             mPaint.setStyle(Paint.Style.FILL);

@@ -245,11 +245,22 @@ public final class AlphaQsFaces {
     public void drawOwnTrack(Canvas c, float width, float height, boolean vertical, boolean rtl,
             float fraction, float split, float cut, float outer, float inside, float minSegment,
             int activeFace, int inactiveFace, int activeInk, boolean enabled) {
+        drawOwnTrack(c, width, height, vertical, rtl, fraction, split, cut, outer, inside,
+                minSegment, activeFace, inactiveFace, activeInk, enabled, false);
+    }
+
+    /**
+     * As above, for a slider with no thumb when {@code thumbless}: the lit part's outline then
+     * closes its end, which a thumb would cover.
+     */
+    public void drawOwnTrack(Canvas c, float width, float height, boolean vertical, boolean rtl,
+            float fraction, float split, float cut, float outer, float inside, float minSegment,
+            int activeFace, int inactiveFace, int activeInk, boolean enabled, boolean thumbless) {
         int save = c.save();
         c.scale(mDensity, mDensity);
         mOwn.drawTrack(c, mDesign, width / mDensity, height / mDensity, vertical, rtl, fraction,
                 split / mDensity, cut / mDensity, outer / mDensity, inside / mDensity,
-                minSegment / mDensity, activeFace, inactiveFace, activeInk, enabled);
+                minSegment / mDensity, activeFace, inactiveFace, activeInk, enabled, thumbless);
         c.restoreToCount(save);
     }
 

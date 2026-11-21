@@ -16,6 +16,7 @@
 
 package com.android.systemui.volume.dialog.captions.ui.binder
 
+import android.graphics.Color
 import android.graphics.drawable.TransitionDrawable
 import android.os.Handler
 import android.view.View
@@ -55,8 +56,15 @@ constructor(
         }
 
         val captionsButton = view.requireViewById<CaptionsToggleImageButton>(R.id.odi_captions_icon)
+        val isAnnex = view.findViewById<View>(R.id.alpha_volume_annex_bar) != null
         val qs = captionsButton.context.alphaQsFaces()
-        if (qs != null) {
+        if (isAnnex) {
+            val transition = captionsButton.background as TransitionDrawable
+            transition.getDrawable(0).mutate().setQsFill(Color.TRANSPARENT)
+            qs?.let {
+                transition.getDrawable(1).mutate().setQsFill(it.face(AlphaQsFaces.BUTTON, true, true))
+            }
+        } else if (qs != null) {
             captionsButton.applyAlphaStyleBackground(AlphaQsView.Button)
             val transition = captionsButton.background as TransitionDrawable
             transition.getDrawable(0).setQsFill(qs.face(AlphaQsFaces.BUTTON, false, true))
@@ -91,14 +99,21 @@ constructor(
                     )
 
                     setColorFilter(
-                        qs?.ink(AlphaQsFaces.BUTTON, isEnabled, true)
-                            ?: captionsButton.context.getColor(
-                                if (isEnabled) {
-                                    com.android.internal.R.color.materialColorOnPrimary
-                                } else {
+                        if (isAnnex && !isEnabled) {
+                            qs?.ink(AlphaQsFaces.TILE, false, true)
+                                ?: captionsButton.context.getColor(
                                     com.android.internal.R.color.materialColorOnSurface
-                                }
-                            )
+                                )
+                        } else {
+                            qs?.ink(AlphaQsFaces.BUTTON, isEnabled, true)
+                                ?: captionsButton.context.getColor(
+                                    if (isEnabled) {
+                                        com.android.internal.R.color.materialColorOnPrimary
+                                    } else {
+                                        com.android.internal.R.color.materialColorOnSurface
+                                    }
+                                )
+                        }
                     )
 
                     val transition = background as TransitionDrawable

@@ -30,6 +30,8 @@ public final class AlphaSliderDrawable extends Drawable {
     private int mDesign;
     private boolean mThumb, mQs, mVertical, mEnabled = true;
     private float mDensity = 1f, mTrackRadius, mThumbRadius, mHandleInset, mHandleWidth;
+    private float mOwnTrackRadius = -1f;
+    private boolean mThumbless;
     private int mAlpha = 255;
 
     public AlphaSliderDrawable() {}
@@ -146,6 +148,16 @@ public final class AlphaSliderDrawable extends Drawable {
         mHandleWidth = pixels / mDensity;
     }
 
+    /** A track for a slider with no thumb: no room is made for one, and its lit part is closed. */
+    public void setThumbless(boolean thumbless) {
+        mThumbless = thumbless;
+    }
+
+    /** The track's corner in pixels, or a negative value for the shape's button corner. */
+    public void setTrackRadius(float pixels) {
+        mOwnTrackRadius = pixels < 0f ? -1f : pixels / mDensity;
+    }
+
     @Override
     public int getIntrinsicWidth() {
         return Math.round((mThumb ? AlphaSliderDesigns.thumbWidth(mDesign, mQs) : 132f) * mDensity);
@@ -234,9 +246,10 @@ public final class AlphaSliderDrawable extends Drawable {
                     center
                             - inset * Math.max(0f, 1f - fraction / LIT_RAMP)
                             + inset * Math.max(0f, (fraction - (1f - LIT_RAMP)) / LIT_RAMP);
-            float handle =
-                    mHandleWidth > 0f ? mHandleWidth : AlphaSliderDesigns.thumbWidth(mDesign, mQs);
-            mFace.vertical = mVertical;
+            float handle = mThumbless ? 0f
+                    : mHandleWidth > 0f ? mHandleWidth
+                    : AlphaSliderDesigns.thumbWidth(mDesign, mQs);
+            mFace.thumbless = mThumbless;
             mFace.track(
                     canvas,
                     mDesign,
@@ -247,7 +260,7 @@ public final class AlphaSliderDrawable extends Drawable {
                     lit,
                     fraction,
                     handle,
-                    mTrackRadius,
+                    mOwnTrackRadius >= 0f ? mOwnTrackRadius : mTrackRadius,
                     mEnabled);
         }
         canvas.restoreToCount(save);

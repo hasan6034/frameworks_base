@@ -65,19 +65,23 @@ constructor(
         val topSection: View = view.requireViewById(R.id.volume_dialog_top_section_container)
         val streamBlock: ComposeView? = view.findViewById(R.id.volume_dialog_stream_block)
         val wheelReadout: ComposeView? = view.findViewById(R.id.alpha_volume_wheel_readout)
+        val annexBar: ComposeView? = view.findViewById(R.id.alpha_volume_annex_bar)
         if (wheelReadout != null) {
             applyWheelBacking(mainSliderContainer, viewModel.showBlur, windowRootViewBlurInteractor)
         }
 
         launchTraced("VDSVB#addTouchableBounds") {
-            if (streamBlock != null || wheelReadout != null) {
-                // The Oblique and Spine & wheel panels take touches in full: their stream
-                // block, the room the leaning slider needs and the spine around the readout
-                // are part of them, not outside the dialog.
+            if (streamBlock != null || wheelReadout != null || annexBar != null) {
+                // The Oblique, Spine & wheel and Spine & annex panels take touches in full: their
+                // companion views are part of them, not outside the dialog.
                 dialogViewModel.addTouchableBounds(
-                    mainSliderContainer,
-                    floatingSlidersContainer,
-                    background,
+                    *listOfNotNull(
+                            mainSliderContainer,
+                            floatingSlidersContainer,
+                            background,
+                            annexBar,
+                        )
+                        .toTypedArray()
                 )
             } else {
                 dialogViewModel.addTouchableBounds(mainSliderContainer, floatingSlidersContainer)
@@ -86,9 +90,7 @@ constructor(
 
         viewModel.sliders
             .onEach { uiModel ->
-                bindSlider(
-                    uiModel.sliderComponent,
-                    mainSliderContainer,
+                val viewsToAnimate =
                     listOfNotNull(
                             mainSliderContainer,
                             background,
@@ -96,11 +98,24 @@ constructor(
                             topSection,
                             streamBlock,
                             wheelReadout,
+                            annexBar,
                         )
-                        .toTypedArray(),
-                    streamBlock,
-                    wheelReadout,
-                )
+                        .toTypedArray()
+                if (annexBar != null) {
+                    // Spine & annex binds its main vertical slider via VolumePanelMixerViewBinder
+                    // so it follows the stream picked on the left annex.
+                    with(uiModel.sliderComponent.overscrollViewBinder()) {
+                        bind(mainSliderContainer, viewsToAnimate)
+                    }
+                } else {
+                    bindSlider(
+                        uiModel.sliderComponent,
+                        mainSliderContainer,
+                        viewsToAnimate,
+                        streamBlock,
+                        wheelReadout,
+                    )
+                }
 
                 val floatingSliderViewBinders = uiModel.floatingSliderComponent
                 val floatingSliderViewLayoutId =

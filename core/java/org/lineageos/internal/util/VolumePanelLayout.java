@@ -17,11 +17,13 @@ public final class VolumePanelLayout {
     public static final int OBLIQUE = 1;
     /** A spine at the edge, with a wheel turning out from behind it as the slider. */
     public static final int WHEEL = 2;
+    /** A 60dp spine with a vertical translucent slider beside a thinner 1x1 stream annex. */
+    public static final int ANNEX = 3;
     public static final int DEFAULT = STANDARD;
 
     private VolumePanelLayout() { }
 
     public static int normalize(int value) {
-        return value >= STANDARD && value <= WHEEL ? value : DEFAULT;
+        return value >= STANDARD && value <= ANNEX ? value : DEFAULT;
     }
 }

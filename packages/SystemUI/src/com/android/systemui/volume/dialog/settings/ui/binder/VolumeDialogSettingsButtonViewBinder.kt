@@ -46,10 +46,19 @@ constructor(
 
     override fun CoroutineScope.bind(view: View) {
         val button = view.requireViewById<ImageButton>(R.id.volume_dialog_settings)
-        button.applyAlphaStyleBackground(AlphaQsView.Button)
-        button.context.alphaQsFaces()?.let { faces ->
-            button.background?.setQsFill(faces.face(AlphaQsFaces.BUTTON, false, true))
-            button.setColorFilter(faces.ink(AlphaQsFaces.BUTTON, false, true))
+        val isAnnex = view.findViewById<View>(R.id.alpha_volume_annex_bar) != null
+        val faces = button.context.alphaQsFaces()
+        if (isAnnex) {
+            button.setColorFilter(
+                faces?.ink(AlphaQsFaces.TILE, false, true)
+                    ?: button.context.getColor(com.android.internal.R.color.materialColorOnSurface)
+            )
+        } else {
+            button.applyAlphaStyleBackground(AlphaQsView.Button)
+            faces?.let {
+                button.background?.setQsFill(it.face(AlphaQsFaces.BUTTON, false, true))
+                button.setColorFilter(it.ink(AlphaQsFaces.BUTTON, false, true))
+            }
         }
         launchTraced("VDSBVB#addTouchableBounds") { dialogViewModel.addTouchableBounds(button) }
         viewModel.isVisible
@@ -57,7 +66,7 @@ constructor(
             .launchInTraced("VDSBVB#isVisible", this)
 
         if (view.findViewById<View>(R.id.alpha_volume_mixer) != null) {
-            // Oblique and Spine & wheel expand into their mixer instead of the full sheet.
+            // Oblique, Spine & wheel and Spine & annex expand into their mixer instead of the sheet.
             button.setImageResource(R.drawable.ic_open_in_full)
             button.contentDescription = button.context.getString(R.string.alpha_volume_expand)
             button.setOnClickListener { mixerState.setExpanded(true) }

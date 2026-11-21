@@ -402,8 +402,17 @@ fun Modifier.alphaSliderTrack(
     vertical: Boolean = false,
     /** How far a handle wider than M3's thumb slot keeps from the track's ends. */
     handleInset: Dp = 0.dp,
+    /**
+     * A track with no thumb: a split track keeps its gap but makes no room for a thumb, and a lit
+     * part with an outline closes it at its end.
+     */
+    thumbless: Boolean = false,
+    /** A catalog track's corner, when the slider sets its own rather than the shape's button. */
+    catalogCorner: Dp? = null,
 ): Modifier {
-    style.catalog?.let { return it.track(this, state, enabled, vertical, handleInset) }
+    style.catalog?.let {
+        return it.track(this, state, enabled, vertical, handleInset, thumbless, catalogCorner)
+    }
     style.filament?.let { filament ->
         return drawBehind {
             val fraction = state.coercedValueAsFraction
@@ -420,7 +429,9 @@ fun Modifier.alphaSliderTrack(
                     layoutDirection == LayoutDirection.Rtl,
                     fraction,
                     split,
-                    ((style.thumbAlong() ?: 0.dp) / 2 + style.gap(0.dp)).toPx(),
+                    ((if (thumbless) 0.dp else (style.thumbAlong() ?: 0.dp) / 2) +
+                            style.gap(0.dp))
+                        .toPx(),
                     corner.toPx(),
                     SplitSegmentInsideCorner.toPx(),
                     MinSplitSegment.toPx(),
@@ -429,6 +440,7 @@ fun Modifier.alphaSliderTrack(
                     (if (enabled) filament.panel else colors.disabledInactiveTrackColor).toArgb(),
                     colors.activeTickColor.toArgb(),
                     enabled,
+                    thumbless,
                 )
             }
         }
@@ -453,6 +465,7 @@ fun Modifier.alphaSliderTrack(
                     (if (enabled) terrace.panel else colors.disabledInactiveTrackColor).toArgb(),
                     colors.activeTickColor.toArgb(),
                     enabled,
+                    thumbless,
                 )
             }
         }
@@ -474,7 +487,9 @@ fun Modifier.alphaSliderTrack(
                     layoutDirection == LayoutDirection.Rtl,
                     fraction,
                     split,
-                    ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx(),
+                    ((if (thumbless) 0.dp else (style.thumbWidth ?: 0.dp) / 2) +
+                            (style.thumbGap ?: 0.dp))
+                        .toPx(),
                     corner.toPx(),
                     SplitSegmentInsideCorner.toPx(),
                     MinSplitSegment.toPx(),
@@ -484,6 +499,7 @@ fun Modifier.alphaSliderTrack(
                     colors.disabledInactiveTrackColor.toArgb(),
                     colors.activeTickColor.toArgb(),
                     enabled,
+                    thumbless,
                 )
             }
         }
@@ -507,6 +523,7 @@ fun Modifier.alphaSliderTrack(
                 0,
                 colors.activeTickColor.toArgb(),
                 enabled,
+                thumbless,
             )
         }
     }

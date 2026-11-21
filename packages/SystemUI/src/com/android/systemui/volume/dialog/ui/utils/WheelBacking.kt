@@ -5,11 +5,14 @@
 
 package com.android.systemui.volume.dialog.ui.utils
 
+import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import com.android.app.tracing.coroutines.launchTraced
+import com.android.internal.graphics.ColorUtils
 import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.common.ui.drawable.alphaQsFaces
@@ -28,6 +31,53 @@ internal fun CoroutineScope.applyWheelBacking(
     blurInteractor: WindowRootViewBlurInteractor,
 ) {
     val radius = view.resources.getDimensionPixelSize(R.dimen.alpha_volume_wheel_radius).toFloat()
+    applyDockedSideBacking(view, radius, showBlur, blurInteractor, "WheelBacking") { faces, blurred ->
+        faces?.face(AlphaQsFaces.TILE, false, true)
+            ?: view.context.getColor(
+                if (blurred) R.color.volume_dialog_view_background_blur
+                else R.color.volume_dialog_view_background_blur_fallback
+            )
+    }
+}
+
+/**
+ * Gives a Spine & annex [view] a darker neutral backing with rounded outer corners and square inner
+ * corners where it docks flush against the main spine.
+ */
+internal fun CoroutineScope.applyAnnexBacking(
+    view: View,
+    showBlur: Boolean,
+    blurInteractor: WindowRootViewBlurInteractor,
+) {
+    val radius =
+        minOf(
+                view.resources.getDimensionPixelSize(R.dimen.volume_dialog_background_corner_radius),
+                view.resources.getDimensionPixelSize(R.dimen.alpha_volume_annex_corner),
+            )
+            .toFloat()
+    val isNight =
+        (view.context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+    val darkenRatio = if (isNight) 0.32f else 0.14f
+    applyDockedSideBacking(view, radius, showBlur, blurInteractor, "AnnexBacking") { faces, blurred ->
+        val base =
+            faces?.face(AlphaQsFaces.TILE, false, true)
+                ?: view.context.getColor(
+                    if (blurred) R.color.volume_dialog_view_background_blur
+                    else R.color.volume_dialog_view_background_blur_fallback
+                )
+        ColorUtils.blendARGB(base, Color.BLACK, darkenRatio)
+    }
+}
+
+private fun CoroutineScope.applyDockedSideBacking(
+    view: View,
+    radius: Float,
+    showBlur: Boolean,
+    blurInteractor: WindowRootViewBlurInteractor,
+    tag: String,
+    resolveColor: (AlphaQsFaces?, Boolean) -> Int,
+) {
     val faces = view.context.alphaQsFaces()
     val surface = GradientDrawable()
     var blur: BackgroundBlurDrawable? = null
@@ -39,14 +89,7 @@ internal fun CoroutineScope.applyWheelBacking(
         if (toLeft) blur?.setCornerRadius(radius, 0f, radius, 0f)
         else blur?.setCornerRadius(0f, radius, 0f, radius)
     }
-    fun fill(blurred: Boolean) =
-        surface.setColor(
-            faces?.face(AlphaQsFaces.TILE, false, true)
-                ?: view.context.getColor(
-                    if (blurred) R.color.volume_dialog_view_background_blur
-                    else R.color.volume_dialog_view_background_blur_fallback
-                )
-        )
+    fun fill(blurred: Boolean) = surface.setColor(resolveColor(faces, blurred))
     view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applySide() }
     if (!showBlur) {
         applySide()
@@ -58,7 +101,7 @@ internal fun CoroutineScope.applyWheelBacking(
     blur = blurDrawable
     applySide()
     view.background = LayerDrawable(arrayOf<Drawable>(blurDrawable, surface))
-    launchTraced("WheelBacking#isBlurCurrentlySupported") {
+    launchTraced("$tag#isBlurCurrentlySupported") {
         blurInteractor.isBlurCurrentlySupported.collect { supported ->
             blurDrawable.setBlurRadius(
                 if (supported) {

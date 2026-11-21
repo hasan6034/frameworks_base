@@ -43,6 +43,21 @@
     <!-- The mixer's stream column, the spine widened. -->
     <dimen name="alpha_volume_wheel_column_width">168dp</dimen>
 
+    <!-- Spine & annex (VolumePanelLayout.ANNEX): the 60dp spine holds a centred 40x200dp vertical
+         translucent-fill slider with the percentage level above it and the selected stream's icon
+         below it (268dp centre stack, 380dp spine). Docked flush to the spine's inner edge is a
+         thinner, shorter darker-neutral annex bar (46x252dp) holding five 1x1 stream buttons. -->
+    <dimen name="alpha_volume_annex_width">46dp</dimen>
+    <dimen name="alpha_volume_annex_height">252dp</dimen>
+    <dimen name="alpha_volume_annex_corner">18dp</dimen>
+    <dimen name="alpha_volume_annex_center_height">268dp</dimen>
+    <dimen name="alpha_volume_annex_slider_width">40dp</dimen>
+    <dimen name="alpha_volume_annex_slider_height">200dp</dimen>
+    <dimen name="alpha_volume_annex_band_height">34dp</dimen>
+    <dimen name="alpha_volume_annex_inset">8dp</dimen>
+    <dimen name="alpha_volume_annex_top_margin">-56dp</dimen>
+    <dimen name="alpha_volume_annex_bottom_margin">-8dp</dimen>
+
     <!-- The standard panel's top above its slider while it holds the sound-mode button: the
          button, the spacing under it and the panel's margin, so the button needs no backing of
          its own. AOSP's volume_dialog_background_top_margin covers half the button. -->

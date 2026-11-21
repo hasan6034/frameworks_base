@@ -21,10 +21,13 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -135,6 +138,13 @@ internal fun VolumeDialogSlider(
         } else {
             VolumeSliderDimensions.Horizontal
         },
+    /** Draws no thumb: the style's track alone shows the level. */
+    thumbless: Boolean = false,
+    /** The track's corner for an object that is more than a slider track; null for the style's. */
+    trackCorner: Dp? = null,
+    /** Drawn over the track, with the level as a fraction and the colours that ink the track. */
+    trackOverlay: (@Composable BoxScope.(fraction: () -> Float, colors: SliderColors) -> Unit)? =
+        null,
 ) {
     val style = alphaSliderStyle()
     val colors =
@@ -158,11 +168,14 @@ internal fun VolumeDialogSlider(
         )
     val customIcons = showIcons && style.catalog.hasControlIcons()
     if (customIcons) style.catalog?.useControlIcons()
-    val thumbSlot = DpSize(dimensions.thumbWidth, dimensions.thumbHeight)
-    val thumbSize = style.handleSize(thumbSlot, dimensions.trackSize, isVolumeDialogVertical)
+    val thumbSlot =
+        if (thumbless) DpSize.Zero else DpSize(dimensions.thumbWidth, dimensions.thumbHeight)
+    val thumbSize =
+        if (thumbless) DpSize.Zero
+        else style.handleSize(thumbSlot, dimensions.trackSize, isVolumeDialogVertical)
     // A lens or a dial stays inside the track: M3 lays out AOSP's slot, and the handle shifts.
     // The horizontal dialog runs its values in reverse, and keeps M3's own layout.
-    val contained = style.catalog?.contained == true && isVolumeDialogVertical
+    val contained = !thumbless && style.catalog?.contained == true && isVolumeDialogVertical
     var trackLength by remember { mutableIntStateOf(0) }
     val collectedSliderStateModel by viewModel.state.collectAsStateWithLifecycle(null)
     val sliderStateModel = collectedSliderStateModel ?: return
@@ -224,6 +237,8 @@ internal fun VolumeDialogSlider(
                         },
                     handleInset =
                         if (contained) (thumbSize.height - thumbSlot.height) / 2 else 0.dp,
+                    thumbless = thumbless,
+                    catalogCorner = trackCorner,
                     style = style,
                     activeTrackEndIcon =
                         if (customIcons || !showIcons) null
@@ -256,7 +271,7 @@ internal fun VolumeDialogSlider(
                                 )
                             },
                     trackSize = dimensions.trackSize,
-                    trackCornerSize = style.trackCorner(dimensions.trackSize),
+                    trackCornerSize = trackCorner ?: style.trackCorner(dimensions.trackSize),
                 )
                 if (showIcons && style.catalog.hasBarIcon())
                     ControlBarIcon(
@@ -266,10 +281,12 @@ internal fun VolumeDialogSlider(
                         Modifier.matchParentSize(),
                         controlIcon,
                     )
+                trackOverlay?.invoke(this, { sliderState.coercedValueAsFraction }, colors)
             }
         },
         thumb = { sliderState, interactions ->
-            if (contained)
+            if (thumbless) Spacer(Modifier.size(0.dp))
+            else if (contained)
                 AlphaContainedThumb(
                     style,
                     thumbSlot,
