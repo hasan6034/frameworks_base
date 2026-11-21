@@ -7501,6 +7501,9 @@ public final class Settings {
          * 17 - Clear All Notifications
          * 18 - Notifications
          * 19 - Toggle Qs Panel
+         * 20 - Power menu
+         * 21 - Contextual search (Circle to Search)
+         * 22 - Silence incoming call
          * @hide
          */
         public static final String KEY_HOME_LONG_PRESS_ACTION = "key_home_long_press_action";
