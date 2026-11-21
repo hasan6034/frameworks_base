@@ -7504,6 +7504,7 @@ public final class Settings {
          * 20 - Power menu
          * 21 - Contextual search (Circle to Search)
          * 22 - Silence incoming call
+         * 23 - Open app or app shortcut (see KEY_ACTION_LAUNCH_APP_SUFFIX)
          * @hide
          */
         public static final String KEY_HOME_LONG_PRESS_ACTION = "key_home_long_press_action";
@@ -7691,6 +7692,40 @@ public final class Settings {
          * @hide
          */
         public static final String KEY_THREE_FINGERS_SWIPE_ACTION = "key_three_fingers_swipe_action";
+
+        /**
+         * Suffix appended to a key action setting (one of KEY_ACTION_SETTINGS) to get the
+         * setting holding the app opened when that action is "Open app".
+         * The value is a flattened ComponentName of a launcher activity.
+         * @hide
+         */
+        public static final String KEY_ACTION_LAUNCH_APP_SUFFIX = "_launch_app";
+
+        /**
+         * Suffix appended to a key action setting (one of KEY_ACTION_SETTINGS) to get the
+         * setting holding the id of the app shortcut opened when that action is "Open app".
+         * Empty or unset opens the app itself.
+         * @hide
+         */
+        public static final String KEY_ACTION_LAUNCH_SHORTCUT_SUFFIX = "_launch_shortcut";
+
+        /**
+         * All key and gesture action settings that take the values of KEY_HOME_LONG_PRESS_ACTION.
+         * @hide
+         */
+        public static final String[] KEY_ACTION_SETTINGS = new String[] {
+            KEY_HOME_LONG_PRESS_ACTION,
+            KEY_HOME_DOUBLE_TAP_ACTION,
+            KEY_BACK_LONG_PRESS_ACTION,
+            KEY_MENU_ACTION,
+            KEY_MENU_LONG_PRESS_ACTION,
+            KEY_ASSIST_ACTION,
+            KEY_ASSIST_LONG_PRESS_ACTION,
+            KEY_APP_SWITCH_ACTION,
+            KEY_APP_SWITCH_LONG_PRESS_ACTION,
+            KEY_EDGE_LONG_SWIPE_ACTION,
+            KEY_THREE_FINGERS_SWIPE_ACTION,
+        };
 
         /**
          * Activate torchlight when power button is

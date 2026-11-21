@@ -316,6 +316,13 @@ public class SystemSettingsValidators {
         VALIDATORS.put(System.VOLBTN_MUSIC_CONTROLS, BOOLEAN_VALIDATOR);
         VALIDATORS.put(System.KEY_EDGE_LONG_SWIPE_ACTION, ACTION_INTEGER_VALIDATOR);
         VALIDATORS.put(System.KEY_THREE_FINGERS_SWIPE_ACTION, ACTION_INTEGER_VALIDATOR);
+        for (String setting : System.KEY_ACTION_SETTINGS) {
+            VALIDATORS.put(setting + System.KEY_ACTION_LAUNCH_APP_SUFFIX,
+                    value -> TextUtils.isEmpty(value)
+                            || ComponentName.unflattenFromString(value) != null);
+            VALIDATORS.put(setting + System.KEY_ACTION_LAUNCH_SHORTCUT_SUFFIX,
+                    ANY_STRING_VALIDATOR);
+        }
         VALIDATORS.put(System.TORCH_LONG_PRESS_POWER_GESTURE, BOOLEAN_VALIDATOR);
         VALIDATORS.put(System.TORCH_LONG_PRESS_POWER_TIMEOUT,
                 new InclusiveIntegerRangeValidator(0, 3600));
