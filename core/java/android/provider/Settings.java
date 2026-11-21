@@ -7694,6 +7694,14 @@ public final class Settings {
         public static final String KEY_THREE_FINGERS_SWIPE_ACTION = "key_three_fingers_swipe_action";
 
         /**
+         * Action to perform when the Quick Tap gesture (double tap on the back of the device)
+         * is detected. (Default is 12)
+         * (See KEY_HOME_LONG_PRESS_ACTION for valid values)
+         * @hide
+         */
+        public static final String KEY_QUICK_TAP_ACTION = "key_quick_tap_action";
+
+        /**
          * Suffix appended to a key action setting (one of KEY_ACTION_SETTINGS) to get the
          * setting holding the app opened when that action is "Open app".
          * The value is a flattened ComponentName of a launcher activity.
@@ -7725,6 +7733,7 @@ public final class Settings {
             KEY_APP_SWITCH_LONG_PRESS_ACTION,
             KEY_EDGE_LONG_SWIPE_ACTION,
             KEY_THREE_FINGERS_SWIPE_ACTION,
+            KEY_QUICK_TAP_ACTION,
         };
 
         /**

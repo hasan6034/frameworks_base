@@ -316,6 +316,7 @@ public class SystemSettingsValidators {
         VALIDATORS.put(System.VOLBTN_MUSIC_CONTROLS, BOOLEAN_VALIDATOR);
         VALIDATORS.put(System.KEY_EDGE_LONG_SWIPE_ACTION, ACTION_INTEGER_VALIDATOR);
         VALIDATORS.put(System.KEY_THREE_FINGERS_SWIPE_ACTION, ACTION_INTEGER_VALIDATOR);
+        VALIDATORS.put(System.KEY_QUICK_TAP_ACTION, ACTION_INTEGER_VALIDATOR);
         for (String setting : System.KEY_ACTION_SETTINGS) {
             VALIDATORS.put(setting + System.KEY_ACTION_LAUNCH_APP_SUFFIX,
                     value -> TextUtils.isEmpty(value)
