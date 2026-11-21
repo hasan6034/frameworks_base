@@ -59,6 +59,8 @@ import com.android.systemui.volume.dialog.domain.interactor.ExpandedAudioTileDet
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderScope
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
 import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeDialogStreamBlock
+import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeWheel
+import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeWheelReadout
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
@@ -80,8 +82,12 @@ constructor(
     private val hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     private val expandedAudioTileDetailsFeatureInteractor: ExpandedAudioTileDetailsFeatureInteractor,
 ) {
-    /** [streamBlock], when the layout has one, names the slider's stream beside it. */
-    fun bind(view: View, streamBlock: ComposeView? = null) {
+    /**
+     * [streamBlock], when the layout has one, names the slider's stream beside it. With
+     * [wheelReadout] the slider is the Spine & wheel layout's wheel, and the readout shows its
+     * level on the spine.
+     */
+    fun bind(view: View, streamBlock: ComposeView? = null, wheelReadout: ComposeView? = null) {
         // Use horizontal volume dialog if the audio tile details view is enabled
         val isVolumeDialogVertical = !expandedAudioTileDetailsFeatureInteractor.isEnabled()
         val sliderComposeViewId =
@@ -91,6 +97,13 @@ constructor(
                 R.id.volume_dialog_slider_horizontal
             }
         val sliderComposeView: ComposeView = view.requireViewById(sliderComposeViewId)
+        if (wheelReadout != null) {
+            sliderComposeView.setContent {
+                PlatformTheme { VolumeWheel(viewModel, hapticsViewModelFactory) }
+            }
+            wheelReadout.setContent { PlatformTheme { VolumeWheelReadout(viewModel) } }
+            return
+        }
         sliderComposeView.setContent {
             PlatformTheme {
                 VolumeDialogSlider(

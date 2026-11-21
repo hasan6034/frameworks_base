@@ -23,4 +23,28 @@
     <dimen name="alpha_volume_mixer_slider_height">196dp</dimen>
     <dimen name="alpha_volume_mixer_column_width">74dp</dimen>
     <dimen name="alpha_volume_mixer_padding">20dp</dimen>
+
+    <!-- Spine & wheel (VolumePanelLayout.WHEEL): the standard panel's 60dp spine, and beside it
+         a wheel whose centre lies on the spine's inner edge, so half of it turns out from behind.
+         The band turns through the span; along its middle that is 250dp, more than the standard
+         slider's 235dp. The spine reaches past the wheel by its overhang above and below. -->
+    <dimen name="alpha_volume_wheel_radius">140dp</dimen>
+    <dimen name="alpha_volume_wheel_diameter">280dp</dimen>
+    <dimen name="alpha_volume_wheel_band_inner">94dp</dimen>
+    <dimen name="alpha_volume_wheel_band_outer">130dp</dimen>
+    <integer name="alpha_volume_wheel_span">128</integer>
+    <dimen name="alpha_volume_wheel_hub">44dp</dimen>
+    <dimen name="alpha_volume_wheel_overhang">-50dp</dimen>
+    <!-- The sound-mode button's foot under the wheel's top, which puts its top the inset under
+         the spine's. Measured from the wheel: the spine grows over the drawer when it opens. -->
+    <dimen name="alpha_volume_wheel_button_reach">-6dp</dimen>
+    <dimen name="alpha_volume_wheel_inset">8dp</dimen>
+    <dimen name="alpha_volume_wheel_outline">1dp</dimen>
+    <!-- The mixer's stream column, the spine widened. -->
+    <dimen name="alpha_volume_wheel_column_width">168dp</dimen>
+
+    <!-- The standard panel's top above its slider while it holds the sound-mode button: the
+         button, the spacing under it and the panel's margin, so the button needs no backing of
+         its own. AOSP's volume_dialog_background_top_margin covers half the button. -->
+    <dimen name="alpha_volume_dialog_background_top_margin">-58dp</dimen>
 </resources>

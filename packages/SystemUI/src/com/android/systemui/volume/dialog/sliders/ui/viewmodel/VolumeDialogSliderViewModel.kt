@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /*
  This prevents volume slider updates while user interacts with it. This is needed due to the
@@ -155,6 +156,12 @@ constructor(
             userVolumeUpdates.value =
                 VolumeUpdate(volume = volume, timestampMillis = getTimestampMillis())
         }
+    }
+
+    fun toggleMuted() {
+        visibilityInteractor.resetDismissTimeout()
+        userVolumeUpdates.value = null
+        coroutineScope.launch { interactor.toggleStreamMute() }
     }
 
     fun onSliderDragStarted() {

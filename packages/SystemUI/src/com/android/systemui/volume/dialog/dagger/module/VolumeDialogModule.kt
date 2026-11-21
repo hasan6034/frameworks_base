@@ -18,7 +18,7 @@ package com.android.systemui.volume.dialog.dagger.module
 
 import com.android.systemui.volume.dialog.captions.ui.binder.VolumeDialogCaptionsButtonViewBinder
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialog
-import com.android.systemui.volume.dialog.mixer.ui.ObliqueMixerViewBinder
+import com.android.systemui.volume.dialog.mixer.ui.VolumePanelMixerViewBinder
 import com.android.systemui.volume.dialog.ringer.data.repository.VolumeDialogRingerFeedbackRepository
 import com.android.systemui.volume.dialog.ringer.data.repository.VolumeDialogRingerFeedbackRepositoryImpl
 import com.android.systemui.volume.dialog.ringer.ui.binder.VolumeDialogRingerViewBinder
@@ -48,14 +48,14 @@ interface VolumeDialogModule {
             ringerViewBinder: VolumeDialogRingerViewBinder,
             settingsButtonViewBinder: VolumeDialogSettingsButtonViewBinder,
             captionsButtonViewBinder: VolumeDialogCaptionsButtonViewBinder,
-            obliqueMixerViewBinder: ObliqueMixerViewBinder,
+            mixerViewBinder: VolumePanelMixerViewBinder,
         ): List<ViewBinder> =
             listOf(
                 slidersViewBinder,
                 ringerViewBinder,
                 settingsButtonViewBinder,
                 captionsButtonViewBinder,
-                obliqueMixerViewBinder,
+                mixerViewBinder,
             )
     }
 }

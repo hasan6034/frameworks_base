@@ -27,6 +27,7 @@ import android.os.Binder
 import android.view.LayoutInflater
 import android.view.SurfaceControl
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import androidx.annotation.LayoutRes
 import androidx.compose.ui.util.fastForEachIndexed
@@ -118,10 +119,37 @@ constructor(
         val volumeDialogBackgroundView = view.requireViewById<View>(R.id.volume_dialog_background)
         val ringerBackgroundView = view.requireViewById<View>(R.id.ringer_buttons_background)
         val drawerContainer = view.requireViewById<MotionLayout>(R.id.volume_ringer_drawer)
-        // The Oblique panel holds the sound-mode button. Its drawer opens to the side across the
-        // panel's top, and its backing shows only while the drawer is open.
-        val oblique = view.findViewById<View>(R.id.volume_dialog_stream_block) != null
-        if (oblique) ringerBackgroundView.alpha = 0f
+        // The vertical panels hold their sound-mode button, and grow to hold the drawer opening
+        // upward from it, border and all; its backing shows only for a drawer opening to the side.
+        // The horizontal dialog keeps AOSP's backing.
+        val hasMixer = view.findViewById<View>(R.id.alpha_volume_mixer) != null
+        val holdsButton = hasMixer || viewModel.isVolumeDialogVertical
+        if (holdsButton) ringerBackgroundView.alpha = 0f
+        val layoutTop =
+            (volumeDialogBackgroundView.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        val holdingTop =
+            if (hasMixer) layoutTop
+            else
+                view.resources.getDimensionPixelSize(
+                    R.dimen.alpha_volume_dialog_background_top_margin
+                )
+        var panelHolds = false
+        var panelGrows = false
+        var panelGrowth = 0
+        fun updatePanelTop() {
+            volumeDialogBackgroundView.setTopMargin(
+                (if (panelHolds) holdingTop else layoutTop) - panelGrowth
+            )
+        }
+        // The backing still follows the drawer while hidden: its top is where the panel's goes.
+        val closedBacking = view.resources.getDimensionPixelSize(R.dimen.volume_dialog_width)
+        ringerBackgroundView.addOnLayoutChangeListener { backing, _, _, _, _, _, _, _, _ ->
+            val growth = if (panelGrows) (backing.height - closedBacking).coerceAtLeast(0) else 0
+            if (growth != panelGrowth) {
+                panelGrowth = growth
+                if (backing.isInLayout) backing.post { updatePanelTop() } else updatePanelTop()
+            }
+        }
 
         val unselectedButtonUiModel = RingerButtonUiModel.getUnselectedButton(view.context)
         val selectedButtonUiModel = RingerButtonUiModel.getSelectedButton(view.context)
@@ -189,9 +217,7 @@ constructor(
                     is RingerViewModelState.Available -> {
                         val uiModel = ringerState.uiModel
                         val orientation =
-                            if (oblique) {
-                                Configuration.ORIENTATION_LANDSCAPE
-                            } else if (
+                            if (
                                 view.context.resources.getBoolean(
                                     R.bool.volume_dialog_ringer_drawer_should_open_to_the_side
                                 )
@@ -203,9 +229,20 @@ constructor(
 
                         // Set up view background and visibility
                         drawerContainer.visibility = View.VISIBLE
-                        // The panel's top meets the drawer's backing, except in Oblique, whose
-                        // panel holds the button and keeps all its corners.
-                        if (!oblique) {
+                        // The panel's top meets the drawer's backing as AOSP's does in the
+                        // horizontal dialog, and in the standard panel while a drawer opens to the
+                        // side; otherwise the panel keeps all its corners.
+                        panelGrows =
+                            holdsButton && orientation == Configuration.ORIENTATION_PORTRAIT
+                        val meetsBacking =
+                            !holdsButton ||
+                                !hasMixer &&
+                                    !panelGrows &&
+                                    uiModel.drawerState is RingerDrawerState.Open
+                        panelHolds = holdsButton && !meetsBacking
+                        if (!panelGrows) panelGrowth = 0
+                        updatePanelTop()
+                        if (meetsBacking) {
                             if (viewModel.showBlur) {
                                 val layers =
                                     (volumeDialogBackgroundView.background as LayerDrawable)
@@ -222,6 +259,18 @@ constructor(
                                 (volumeDialogBackgroundView.background as GradientDrawable)
                                     .cornerRadii = bottomCornerRadii
                             }
+                        } else if (!hasMixer) {
+                            if (viewModel.showBlur) {
+                                val layers =
+                                    (volumeDialogBackgroundView.background as LayerDrawable)
+                                val blurDrawable = layers.getDrawable(0) as BackgroundBlurDrawable
+                                blurDrawable.setCornerRadius(bottomDefaultRadius)
+                                (layers.getDrawable(1) as GradientDrawable).cornerRadius =
+                                    bottomDefaultRadius
+                            } else {
+                                (volumeDialogBackgroundView.background as GradientDrawable)
+                                    .cornerRadius = bottomDefaultRadius
+                            }
                         }
                         when (uiModel.drawerState) {
                             is RingerDrawerState.Initial -> {
@@ -236,7 +285,7 @@ constructor(
                                     ringerBackgroundView,
                                     uiModel.currentButtonIndex,
                                     orientation,
-                                    backgroundShownClosed = !oblique,
+                                    backgroundShownClosed = !holdsButton,
                                 )
                             }
                             is RingerDrawerState.Closed -> {
@@ -279,7 +328,7 @@ constructor(
                                             ringerBackgroundView,
                                             uiModel.currentButtonIndex,
                                             orientation,
-                                            backgroundShownClosed = !oblique,
+                                            backgroundShownClosed = !holdsButton,
                                         )
                                     }
                                 }
@@ -299,7 +348,12 @@ constructor(
                                 } else {
                                     ringerDrawerTransitionListener.setProgressChangeEnabled(true)
                                 }
-                                updateOpenState(drawerContainer, orientation, ringerBackgroundView)
+                                updateOpenState(
+                                    drawerContainer,
+                                    orientation,
+                                    ringerBackgroundView,
+                                    backgroundShown = !panelGrows,
+                                )
                                 drawerContainer
                                     .getTransition(R.id.close_to_open_transition)
                                     .setInterpolatorInfo(
@@ -317,6 +371,10 @@ constructor(
                     }
                     is RingerViewModelState.Unavailable -> {
                         drawerContainer.visibility = View.GONE
+                        panelHolds = false
+                        panelGrows = false
+                        panelGrowth = 0
+                        updatePanelTop()
                         if (viewModel.showBlur) {
                             val layers = (volumeDialogBackgroundView.background as LayerDrawable)
                             val blurDrawable = layers.getDrawable(0) as BackgroundBlurDrawable
@@ -538,6 +596,13 @@ constructor(
                 }
             }
         }
+    }
+
+    private fun View.setTopMargin(margin: Int) {
+        val params = layoutParams as ViewGroup.MarginLayoutParams
+        if (params.topMargin == margin) return
+        params.topMargin = margin
+        layoutParams = params
     }
 
     private fun MotionLayout.closeDrawer(

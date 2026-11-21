@@ -25,10 +25,23 @@ import androidx.constraintlayout.widget.ConstraintSet
 import com.android.systemui.res.R
 import com.android.systemui.util.children
 
-fun updateOpenState(ringerDrawer: MotionLayout, orientation: Int, ringerBackground: View) {
+/**
+ * @param backgroundShown whether the open drawer shows its backing. Hidden, it still takes the
+ *   open drawer's place.
+ */
+fun updateOpenState(
+    ringerDrawer: MotionLayout,
+    orientation: Int,
+    ringerBackground: View,
+    backgroundShown: Boolean = true,
+) {
     val openSet = ringerDrawer.cloneConstraintSet(R.id.volume_dialog_ringer_drawer_open)
     openSet.setVisibility(ringerBackground.id, View.VISIBLE)
     openSet.adjustOpenConstraintsForDrawer(ringerDrawer, orientation)
+    if (!backgroundShown) {
+        // After the adjustment, which clears the backing's constraint and its alpha with it.
+        openSet.setAlpha(ringerBackground.id, 0f)
+    }
     ringerDrawer.updateState(R.id.volume_dialog_ringer_drawer_open, openSet)
 }
 

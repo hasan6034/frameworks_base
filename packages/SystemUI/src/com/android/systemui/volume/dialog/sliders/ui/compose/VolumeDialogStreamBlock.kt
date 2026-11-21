@@ -6,6 +6,7 @@
 package com.android.systemui.volume.dialog.sliders.ui.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,7 +65,19 @@ fun VolumeDialogStreamBlock(viewModel: VolumeDialogSliderViewModel) {
                 .padding(vertical = 14.dp)
                 .clearAndSetSemantics {},
     ) {
-        Icon(icon = model.icon, tint = ink, modifier = Modifier.size(22.dp))
+        Icon(
+            icon = model.icon,
+            tint = ink,
+            modifier =
+                Modifier.size(22.dp)
+                    .then(
+                        if (!model.isDisabled) {
+                            Modifier.clickable { viewModel.toggleMuted() }
+                        } else {
+                            Modifier
+                        }
+                    ),
+        )
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),

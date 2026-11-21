@@ -16,12 +16,14 @@
 
 package com.android.systemui.volume.dialog.sliders.domain.interactor
 
+import android.media.AudioManager
 import com.android.settingslib.volume.shared.model.AudioStream
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.plugins.VolumeDialogController
 import com.android.systemui.statusbar.policy.domain.interactor.ZenModeInteractor
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialog
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogStateInteractor
+import com.android.systemui.volume.dialog.mixer.VolumePanelMixerState
 import com.android.systemui.volume.dialog.shared.model.VolumeDialogStreamModel
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderScope
 import com.android.systemui.volume.dialog.sliders.domain.model.VolumeDialogSliderType
@@ -31,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
@@ -48,6 +51,7 @@ constructor(
     volumeDialogStateInteractor: VolumeDialogStateInteractor,
     private val volumeDialogController: VolumeDialogController,
     zenModeInteractor: ZenModeInteractor,
+    private val mixerState: VolumePanelMixerState,
 ) {
 
     val isDisabledByZenMode: Flow<Boolean> =
@@ -76,9 +80,44 @@ constructor(
         withContext(backgroundContext) {
             with(volumeDialogController) {
                 setStreamVolume(sliderType.audioStream, userLevel, true)
-                setActiveStream(sliderType.audioStream, true)
+                makeActive()
             }
         }
+    }
+
+    suspend fun toggleStreamMute() {
+        val current = slider.first()
+        if (!current.muteSupported) return
+        val mute = !current.muted && current.level > current.levelMin
+        withContext(backgroundContext) {
+            with(volumeDialogController) {
+                if (sliderType.audioStream == AudioManager.STREAM_RING) {
+                    setRingerMode(
+                        if (mute) AudioManager.RINGER_MODE_VIBRATE
+                        else AudioManager.RINGER_MODE_NORMAL,
+                        false,
+                    )
+                }
+                audioManager?.adjustStreamVolume(
+                    sliderType.audioStream,
+                    if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+                    0,
+                )
+                if (!mute && current.level <= current.levelMin) {
+                    setStreamVolume(sliderType.audioStream, current.levelMin + 1, true)
+                }
+                makeActive()
+            }
+        }
+    }
+
+    /**
+     * Gives the volume keys this slider's stream. Not from the mixer: the panel keeps every stream
+     * that turns active as a slider of its own until it closes, so the stream moved there would
+     * stay beside the compact panel after the mixer collapses.
+     */
+    private fun VolumeDialogController.makeActive() {
+        if (!mixerState.expanded.value) setActiveStream(sliderType.audioStream, true)
     }
 }
 

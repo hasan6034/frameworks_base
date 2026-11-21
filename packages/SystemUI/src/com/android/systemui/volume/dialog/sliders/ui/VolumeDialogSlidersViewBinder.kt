@@ -38,6 +38,7 @@ import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSlidersViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
+import com.android.systemui.volume.dialog.ui.utils.applyWheelBacking
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -63,11 +64,16 @@ constructor(
         val bottomSection: View = view.requireViewById(R.id.volume_dialog_bottom_section_container)
         val topSection: View = view.requireViewById(R.id.volume_dialog_top_section_container)
         val streamBlock: ComposeView? = view.findViewById(R.id.volume_dialog_stream_block)
+        val wheelReadout: ComposeView? = view.findViewById(R.id.alpha_volume_wheel_readout)
+        if (wheelReadout != null) {
+            applyWheelBacking(mainSliderContainer, viewModel.showBlur, windowRootViewBlurInteractor)
+        }
 
         launchTraced("VDSVB#addTouchableBounds") {
-            if (streamBlock != null) {
-                // The Oblique panel takes touches in full: its stream block and the room the
-                // leaning slider needs are part of it, not outside the dialog.
+            if (streamBlock != null || wheelReadout != null) {
+                // The Oblique and Spine & wheel panels take touches in full: their stream
+                // block, the room the leaning slider needs and the spine around the readout
+                // are part of them, not outside the dialog.
                 dialogViewModel.addTouchableBounds(
                     mainSliderContainer,
                     floatingSlidersContainer,
@@ -89,9 +95,11 @@ constructor(
                             bottomSection,
                             topSection,
                             streamBlock,
+                            wheelReadout,
                         )
                         .toTypedArray(),
                     streamBlock,
+                    wheelReadout,
                 )
 
                 val floatingSliderViewBinders = uiModel.floatingSliderComponent
@@ -176,8 +184,9 @@ constructor(
         sliderContainer: View,
         viewsToAnimate: Array<View>,
         streamBlock: ComposeView? = null,
+        wheelReadout: ComposeView? = null,
     ) {
-        with(component.sliderViewBinder()) { bind(sliderContainer, streamBlock) }
+        with(component.sliderViewBinder()) { bind(sliderContainer, streamBlock, wheelReadout) }
         with(component.overscrollViewBinder()) { bind(sliderContainer, viewsToAnimate) }
     }
 }

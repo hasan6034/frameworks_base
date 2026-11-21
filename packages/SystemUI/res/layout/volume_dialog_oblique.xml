@@ -104,15 +104,21 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginEnd="@dimen/alpha_volume_oblique_edge_margin"
-        android:background="@drawable/volume_dialog_background"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <androidx.compose.ui.platform.ComposeView
-            android:id="@+id/alpha_volume_mixer_content"
+        <FrameLayout
+            android:id="@+id/alpha_volume_mixer_card"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
+            android:layout_height="wrap_content"
+            android:background="@drawable/volume_dialog_background">
+
+            <androidx.compose.ui.platform.ComposeView
+                android:id="@+id/alpha_volume_mixer_content"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </FrameLayout>
     </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

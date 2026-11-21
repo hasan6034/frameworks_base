@@ -79,7 +79,7 @@ fun ObliqueMixer(
     hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     onRingerMode: (RingerMode) -> Unit,
     onCaptions: () -> Unit,
-    onFullSheet: () -> Unit,
+    onSoundSettings: () -> Unit,
     onCollapse: () -> Unit,
 ) {
     val text = ink ?: MaterialTheme.colorScheme.onSurface
@@ -137,9 +137,9 @@ fun ObliqueMixer(
                         }
                     }
                 }
-                IconButton(onClick = onFullSheet) {
+                IconButton(onClick = onSoundSettings) {
                     androidx.compose.material3.Icon(
-                        painterResource(R.drawable.ic_tuner),
+                        painterResource(R.drawable.ic_settings),
                         contentDescription = stringResource(R.string.accessibility_volume_settings),
                         tint = accent,
                     )
@@ -187,7 +187,17 @@ fun ObliqueMixer(
                                 Icon(
                                     icon = model.icon,
                                     tint = if (keys) accent else quiet,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier =
+                                        Modifier.size(20.dp)
+                                            .then(
+                                                if (!model.isDisabled) {
+                                                    Modifier.clickable {
+                                                        component.sliderViewModel().toggleMuted()
+                                                    }
+                                                } else {
+                                                    Modifier
+                                                }
+                                            ),
                                 )
                                 Text(
                                     "${model.value.roundToInt()} / " +
@@ -317,7 +327,8 @@ private fun RowScope.Segment(
 /** The mixer's height besides its sliders: header, spacing, labels and the modes row. */
 private val FIXED_HEIGHT = 196.dp
 
-private fun modeLabel(mode: RingerMode): Int =
+/** A sound mode's name, as the drawer's buttons are named. */
+internal fun modeLabel(mode: RingerMode): Int =
     when (mode.value) {
         AudioManager.RINGER_MODE_VIBRATE -> R.string.volume_ringer_status_vibrate
         AudioManager.RINGER_MODE_SILENT -> R.string.volume_ringer_status_silent

@@ -7,4 +7,4 @@ package com.android.systemui.volume.dialog.mixer
 
 import com.android.systemui.kosmos.Kosmos
 
-val Kosmos.obliqueMixerState by Kosmos.Fixture { ObliqueMixerState() }
+val Kosmos.volumePanelMixerState by Kosmos.Fixture { VolumePanelMixerState() }

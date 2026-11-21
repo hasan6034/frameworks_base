@@ -112,8 +112,10 @@ constructor(
             if (panelLayout == VolumePanelLayout.OBLIQUE) {
                 // The slider's top leans toward the screen edge the panel is on.
                 val tilt = context.resources.getInteger(R.integer.alpha_volume_oblique_tilt)
-                findViewById<View>(R.id.volume_dialog_main_slider_container)?.rotation =
-                    if (volumePanelOnLeft) -tilt.toFloat() else tilt.toFloat()
+                val rotation = if (volumePanelOnLeft) -tilt.toFloat() else tilt.toFloat()
+                findViewById<View>(R.id.volume_dialog_main_slider_container)?.rotation = rotation
+                findViewById<View>(R.id.volume_dialog_floating_sliders_container)?.rotation =
+                    rotation
             }
         } else {
             win.setLayout(
@@ -149,8 +151,11 @@ constructor(
         super.onCreate(savedInstanceState)
         if (isVolumeDialogVertical) {
             setContentView(
-                if (panelLayout == VolumePanelLayout.OBLIQUE) R.layout.volume_dialog_oblique
-                else R.layout.volume_dialog
+                when (panelLayout) {
+                    VolumePanelLayout.OBLIQUE -> R.layout.volume_dialog_oblique
+                    VolumePanelLayout.WHEEL -> R.layout.volume_dialog_wheel
+                    else -> R.layout.volume_dialog
+                }
             )
         } else {
             setContentView(R.layout.volume_dialog_horizontal)

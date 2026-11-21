@@ -17,7 +17,7 @@
 package com.android.systemui.volume.dialog.settings.ui.binder
 
 import com.android.systemui.kosmos.Kosmos
-import com.android.systemui.volume.dialog.mixer.obliqueMixerState
+import com.android.systemui.volume.dialog.mixer.volumePanelMixerState
 import com.android.systemui.volume.dialog.settings.ui.viewmodel.volumeDialogSettingsButtonViewModel
 import com.android.systemui.volume.dialog.ui.viewmodel.volumeDialogViewModel
 
@@ -26,6 +26,6 @@ val Kosmos.volumeDialogSettingsButtonViewBinder by
         VolumeDialogSettingsButtonViewBinder(
             volumeDialogSettingsButtonViewModel,
             volumeDialogViewModel,
-            obliqueMixerState,
+            volumePanelMixerState,
         )
     }

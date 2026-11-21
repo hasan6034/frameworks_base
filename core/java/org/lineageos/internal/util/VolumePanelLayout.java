@@ -15,11 +15,13 @@ public final class VolumePanelLayout {
     public static final int STANDARD = 0;
     /** The side panel with its slider leaning in, beside a block naming the stream. */
     public static final int OBLIQUE = 1;
+    /** A spine at the edge, with a wheel turning out from behind it as the slider. */
+    public static final int WHEEL = 2;
     public static final int DEFAULT = STANDARD;
 
     private VolumePanelLayout() { }
 
     public static int normalize(int value) {
-        return value >= STANDARD && value <= OBLIQUE ? value : DEFAULT;
+        return value >= STANDARD && value <= WHEEL ? value : DEFAULT;
     }
 }
