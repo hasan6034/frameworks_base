@@ -165,21 +165,71 @@ internal fun DrawScope.drawBevelFace(
     }
 }
 
-/** Atmos's button coat: the overlay's fill and edge, and a clear disabled face. */
-internal fun Modifier.atmosCoat(fill: Color, edge: Color, radius: Dp, enabled: Boolean): Modifier =
-    drawBehind { drawAtmosCoat(fill, edge, radius.toPx(), enabled) }
+/** Atmos's button coat: the overlay's fill and unified gradient border, and a clear disabled face. */
+internal fun Modifier.atmosCoat(
+    fill: Color,
+    edge: Color,
+    radius: Dp,
+    enabled: Boolean,
+    topLight: Color = Color.Unspecified,
+): Modifier =
+    drawBehind { drawAtmosCoat(fill, edge, radius.toPx(), enabled, topLight) }
 
-private fun DrawScope.drawAtmosCoat(fill: Color, edge: Color, radiusPx: Float, enabled: Boolean) {
+private fun DrawScope.drawAtmosCoat(
+    fill: Color,
+    edge: Color,
+    radiusPx: Float,
+    enabled: Boolean,
+    topLight: Color = Color.Unspecified,
+) {
     val corner = CornerRadius(radiusPx, radiusPx)
     if (enabled && fill.isSpecified) drawRoundRect(fill, cornerRadius = corner)
-    if (edge.isSpecified) {
-        val width = AlloyBevel.Rim.toPx()
-        val half = width / 2f
+    drawGradientRim(
+        radius = radiusPx,
+        edge = edge,
+        topLight = if (enabled) topLight else Color.Unspecified,
+        width = AlloyBevel.Rim.toPx(),
+    )
+}
+
+/**
+ * One unified perimeter gradient border inset cleanly inside the bounds, carrying [topLight]
+ * composited over [edge] along the top and top corners and fading smoothly into [edge] by [reach].
+ */
+internal fun DrawScope.drawGradientRim(
+    radius: Float,
+    edge: Color,
+    topLight: Color = Color.Unspecified,
+    width: Float = 1.dp.toPx(),
+    reach: Float = AtmosGlintReach,
+) {
+    if (!edge.isSpecified && !topLight.isSpecified) return
+    val half = width / 2f
+    val w = (size.width - width).coerceAtLeast(0f)
+    val h = (size.height - width).coerceAtLeast(0f)
+    if (w <= 0f || h <= 0f) return
+    val clamped = radius.coerceAtMost(size.minDimension / 2f)
+    val corner = CornerRadius((clamped - half).coerceAtLeast(0f))
+    val base = if (edge.isSpecified) edge else Color.Transparent
+    val top = if (topLight.isSpecified) topLight.compositeOver(base) else base
+    if (top != base) {
         drawRoundRect(
-            edge,
+            brush = Brush.verticalGradient(
+                0f to top,
+                reach to base,
+                1f to base,
+            ),
             topLeft = Offset(half, half),
-            size = Size(size.width - width, size.height - width),
-            cornerRadius = CornerRadius((radiusPx - half).coerceAtLeast(0f)),
+            size = Size(w, h),
+            cornerRadius = corner,
+            style = Stroke(width),
+        )
+    } else if (edge.isSpecified) {
+        drawRoundRect(
+            color = edge,
+            topLeft = Offset(half, half),
+            size = Size(w, h),
+            cornerRadius = corner,
             style = Stroke(width),
         )
     }
@@ -212,11 +262,16 @@ fun Modifier.styleIconFace(
 ): Modifier =
     if (style.hasVariationSurfaces && !style.variationOverOwnBody) {
         variationSurface(VariationSurface.Outlined, enabled, radius)
+    } else if (style.variationOverOwnBody) {
+        // Under Dashboard glass variations, keep only Choice 0's translucent coat fill; the
+        // variation surface paints the unified perimeter rim so no second border stacks under it.
+        val coat =
+            if (style.glassPanes && enabled) {
+                dashboardGlassCoat(style, enabled = true, radius = radius, drawBorder = false)
+            } else Modifier
+        coat.variationSurface(VariationSurface.Outlined, enabled, radius)
     } else {
-        val own = ownIconFace(style, enabled, radius)
-        if (style.variationOverOwnBody) {
-            own.variationSurface(VariationSurface.Outlined, enabled, radius)
-        } else own
+        ownIconFace(style, enabled, radius)
     }
 
 private fun Modifier.ownIconFace(style: SettingsStyle, enabled: Boolean, radius: Dp): Modifier =
@@ -228,6 +283,7 @@ private fun Modifier.ownIconFace(style: SettingsStyle, enabled: Boolean, radius:
         if (enabled) style.atmosButtonEdge else style.disabledTrack,
         radius,
         enabled,
+        topLight = style.groupHighlight,
     )
     style.buttons != null -> outlinedFace(
         if (enabled) style.buttons.outline else style.disabledTrack,
@@ -268,13 +324,13 @@ private fun Modifier.ownFilledFace(style: SettingsStyle, enabled: Boolean): Modi
     }
 }
 
-/** How far down an Atmos accent face its glint fades, as its overlay's glint does. */
-private const val AtmosGlintReach = 0.15f
+/** How far down a lit border its top neutral light fades into the base edge. */
+private const val AtmosGlintReach = 0.5f
 
 /**
  * Atmos's accent action, as its overlay's satin drawable draws it: the accent on the page, lit
- * from its top right as far as its label keeps its tier, a glint under its top and a faint edge.
- * The glint is the face's outline, so it stays inside any corner. Disabled, only its edge.
+ * from its top right as far as its label keeps its tier, inside a unified perimeter gradient
+ * border whose top carries the neutral light into the edge. Disabled, only its edge.
  */
 private fun DrawScope.drawAtmosAccent(style: SettingsStyle, enabled: Boolean) {
     val radius = style.buttonRadius.toPx()
@@ -298,31 +354,16 @@ private fun DrawScope.drawAtmosAccent(style: SettingsStyle, enabled: Boolean) {
             cornerRadius = corner,
         )
     }
-    if (style.atmosAccentGlint.isSpecified) {
-        val inset = 4.dp.toPx()
-        drawRoundRect(
-            Brush.verticalGradient(
-                0f to style.atmosAccentGlint,
-                AtmosGlintReach to Color.Transparent,
-            ),
-            topLeft = Offset(inset, 0f),
-            size = Size(size.width - 2 * inset, size.height),
-            cornerRadius = corner,
-        )
-    }
-    if (style.atmosAccentEdge.isSpecified) {
-        val width = 1.dp.toPx()
-        drawRoundRect(
-            style.atmosAccentEdge,
-            topLeft = Offset(width / 2, width / 2),
-            size = Size(size.width - width, size.height - width),
-            cornerRadius = corner,
-            style = Stroke(width),
-        )
-    }
+    drawGradientRim(
+        radius = radius,
+        edge = style.atmosAccentEdge,
+        topLight = style.atmosAccentGlint,
+        width = 1.dp.toPx(),
+        reach = AtmosGlintReach,
+    )
 }
 
-/** Dashboard glass's accent action: the accent lit by its satin, its edge and its glint. */
+/** Dashboard glass's accent action: the accent lit by its satin inside a unified gradient border. */
 private fun DrawScope.drawGlassAccent(style: SettingsStyle, enabled: Boolean) {
     val accent = style.control
     if (!enabled || !accent.isSpecified) return
@@ -330,36 +371,46 @@ private fun DrawScope.drawGlassAccent(style: SettingsStyle, enabled: Boolean) {
     val corner = CornerRadius(radius, radius)
     val satin = endpoint(accent, style.onControl, Color.White, style.atmosAccentSatin.alpha)
     drawRoundRect(brush = Brush.verticalGradient(listOf(satin, accent)), cornerRadius = corner)
-    drawRoundRect(
-        style.atmosAccentEdge.compositeOver(accent),
-        cornerRadius = corner, style = Stroke(1.dp.toPx()),
+    drawGradientRim(
+        radius = radius,
+        edge = style.atmosAccentEdge.compositeOver(accent),
+        topLight = style.atmosAccentGlint,
+        width = 1.dp.toPx(),
+        reach = AtmosGlintReach,
     )
-    drawTopGlint(style.atmosAccentGlint, radius)
 }
 
-/** A 1dp highlight along the top of a face with [radius] corners, inside its outline. */
-private fun DrawScope.drawTopGlint(color: Color, radius: Float) {
-    if (!color.isSpecified) return
-    val outline = Path().apply {
-        addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius, radius)))
-    }
-    clipPath(outline) { drawRect(color, size = Size(size.width, 1.dp.toPx())) }
-}
-
-/** Dashboard glass's secondary action: the coat, its sheen, a top highlight and its edge. */
+/** Dashboard glass's secondary action: the coat, diagonal 315° sheen, and unified gradient rim. */
 internal fun Modifier.dashboardGlassCoat(
     style: SettingsStyle,
     enabled: Boolean,
     radius: Dp = style.buttonRadius,
+    drawBorder: Boolean = true,
 ): Modifier =
     drawBehind {
-        val corner = CornerRadius(radius.toPx(), radius.toPx())
+        val radiusPx = radius.toPx()
+        val corner = CornerRadius(radiusPx, radiusPx)
         if (enabled) {
             drawRoundRect(style.atmosButton, cornerRadius = corner)
-            drawRoundRect(style.atmosButtonSheen, cornerRadius = corner)
-            drawTopGlint(style.groupHighlight, radius.toPx())
+            if (style.atmosButtonSheen.isSpecified) {
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        listOf(style.atmosButtonSheen, Color.Transparent),
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                    cornerRadius = corner,
+                )
+            }
         }
-        drawRoundRect(style.atmosButtonEdge, cornerRadius = corner, style = Stroke(1.dp.toPx()))
+        if (drawBorder) {
+            drawGradientRim(
+                radius = radiusPx,
+                edge = style.atmosButtonEdge,
+                topLight = if (enabled) style.groupHighlight else Color.Unspecified,
+                width = 1.dp.toPx(),
+            )
+        }
     }
 
 /** Whether [styleIconFace] paints a face, rather than leaving AOSP's button. */

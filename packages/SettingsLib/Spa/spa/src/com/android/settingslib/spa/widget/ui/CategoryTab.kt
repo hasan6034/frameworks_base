@@ -26,9 +26,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -142,7 +144,7 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
             else -> android.R.attr.state_middle
         }
         val own = if (style.glass && style.variationOverOwnBody) {
-            Modifier.glassPane(style, cut = first, lit = first && !flowingJoin, topStart, topEnd)
+            Modifier.glassPane(style, cut = first, lit = false, topStart, topEnd)
         } else Modifier
         return Modifier.clip(shape).then(own).then(
             if (card != null) Modifier.drawBehind { drawSurface(card, true, null, place = place) }
@@ -192,18 +194,26 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
                 lineTo(b, if (first && !flowingJoin) tl.coerceAtLeast(b) else 0f)
             }
         }
-        drawPath(path, line, style = Stroke(border))
+        if (style.glass && first && !flowingJoin && style.groupHighlight.isSpecified) {
+            val top = style.groupHighlight.compositeOver(line)
+            drawPath(
+                path,
+                brush = Brush.verticalGradient(0f to top, 0.5f to line, 1f to line),
+                style = Stroke(border),
+            )
+        } else {
+            drawPath(path, line, style = Stroke(border))
+        }
     }.then(
         if (style.glass) {
-            Modifier.glassPane(style, cut = first, lit = first && !flowingJoin, topStart, topEnd)
+            Modifier.glassPane(style, cut = first, lit = false, topStart, topEnd)
         } else Modifier
     )
 }
 
 /**
  * Atmos's pane over rows that paint its coat. A translucent coat can't cover the divider
- * BaseLayout draws above the first row, so that divider is cut out and the coat repainted. A
- * closed top edge carries the highlight between its corner arcs, under the group's edge.
+ * BaseLayout draws above the first row, so that divider is cut out and the coat repainted.
  */
 internal fun Modifier.glassPane(
     style: SettingsStyle,
@@ -218,17 +228,5 @@ internal fun Modifier.glassPane(
         if (cut && divider > 0f) {
             drawRect(Color.Black, size = Size(size.width, divider), blendMode = BlendMode.Clear)
             drawRect(style.groupFill, size = Size(size.width, divider))
-        }
-        if (lit && style.groupHighlight.isSpecified) {
-            val width = 1.dp.toPx()
-            val rtl = layoutDirection == LayoutDirection.Rtl
-            val left = (if (rtl) topEnd else topStart).toPx().coerceAtMost(size.height / 2)
-            val right = (if (rtl) topStart else topEnd).toPx().coerceAtMost(size.height / 2)
-            drawLine(
-                style.groupHighlight,
-                Offset(left, width / 2),
-                Offset(size.width - right, width / 2),
-                strokeWidth = width,
-            )
         }
     }

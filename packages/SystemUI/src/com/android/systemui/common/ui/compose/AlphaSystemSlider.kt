@@ -19,9 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -31,38 +36,60 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.AlphaSliderDrawable
 import com.android.systemui.res.R
+import com.android.systemui.shade.ui.ShadeSurfaceColors
 import kotlin.math.roundToInt
 
 /**
  * The system slider at Settings size, for SystemUI's panels: the volume sheet, media output and the
  * recorder's scrubber. It draws what SettingsLib's slider draws: a catalog design from the
- * framework's drawables, or the style's own slider in the style's Settings slider sizes and the
- * palette's slider colours. The stream or device icon belongs beside it, as in Settings.
+ * framework's drawables, or the style's own slider in the style's Settings slider sizes, shape
+ * corners, and palette slider colours. The stream or device icon belongs beside it, as in Settings.
  */
 class AlphaSystemSlider(
     val trackHeight: Dp,
     val thumbSize: DpSize,
     private val gap: Dp,
+    private val trackCorner: Dp,
+    private val thumbCorner: Dp,
+    private val thumbEdge: Color,
+    private val ownStyle: AlphaSliderStyle?,
     val colors: SliderColors,
     private val track: AlphaSliderDrawable?,
     private val thumb: AlphaSliderDrawable?,
 ) {
+    private val usesOwnGlassTrack: Boolean
+        get() = track == null && ownStyle?.glass != null
+
     @Composable
     fun Track(state: SliderState, enabled: Boolean) {
+        val insideCorner = if (gap == 0.dp) 0.dp else SplitSegmentInsideCorner
         SliderDefaults.Track(
             sliderState = state,
             modifier =
                 Modifier.height(trackHeight)
                     .then(
-                        track?.let { Modifier.part(it, enabled) { state.coercedValueAsFraction } }
-                            ?: Modifier
+                        when {
+                            track != null ->
+                                Modifier.part(track, enabled) { state.coercedValueAsFraction }
+                            usesOwnGlassTrack ->
+                                Modifier.alphaSliderTrack(
+                                    ownStyle!!,
+                                    state,
+                                    colors,
+                                    enabled,
+                                    trackCorner,
+                                )
+                            else -> Modifier
+                        }
                     ),
             enabled = enabled,
             colors =
-                if (track == null) colors
+                if (track == null && !usesOwnGlassTrack) colors
                 else
                     colors.copy(
                         activeTrackColor = Color.Transparent,
@@ -70,6 +97,8 @@ class AlphaSystemSlider(
                         disabledActiveTrackColor = Color.Transparent,
                         disabledInactiveTrackColor = Color.Transparent,
                     ),
+            trackCornerSize = trackCorner,
+            trackInsideCornerSize = insideCorner,
             drawStopIndicator = null,
             thumbTrackGapSize = gap,
         )
@@ -77,14 +106,53 @@ class AlphaSystemSlider(
 
     @Composable
     fun Thumb(state: SliderState, interactionSource: MutableInteractionSource, enabled: Boolean) {
+        val customOwnThumb =
+            thumb == null &&
+                (ownStyle?.glass != null ||
+                    ownStyle?.bevel != null ||
+                    thumbEdge != Color.Unspecified ||
+                    thumbCorner < min(thumbSize.width, thumbSize.height) / 2)
         SliderDefaults.Thumb(
             interactionSource = interactionSource,
             sliderState = state,
             modifier =
-                thumb?.let { Modifier.requiredSize(thumbSize).part(it, enabled) { 0f } } ?: Modifier,
+                when {
+                    thumb != null -> Modifier.requiredSize(thumbSize).part(thumb, enabled) { 0f }
+                    ownStyle?.glass != null || ownStyle?.bevel != null ->
+                        Modifier.requiredSize(thumbSize)
+                            .alphaSliderThumb(
+                                ownStyle!!,
+                                thumbSize,
+                                colors,
+                                interactionSource,
+                                enabled,
+                            )
+                    customOwnThumb ->
+                        Modifier.requiredSize(thumbSize).drawBehind {
+                            val r = minOf(thumbCorner.toPx(), size.minDimension / 2f)
+                            drawRoundRect(
+                                if (enabled) colors.thumbColor else colors.disabledThumbColor,
+                                cornerRadius = CornerRadius(r),
+                            )
+                            if (enabled && thumbEdge != Color.Unspecified) {
+                                val rim = 1.dp.toPx()
+                                drawRoundRect(
+                                    thumbEdge,
+                                    topLeft = Offset(rim / 2f, rim / 2f),
+                                    size = Size(
+                                        (size.width - rim).coerceAtLeast(0f),
+                                        (size.height - rim).coerceAtLeast(0f),
+                                    ),
+                                    cornerRadius = CornerRadius((r - rim / 2f).coerceAtLeast(0f)),
+                                    style = Stroke(rim),
+                                )
+                            }
+                        }
+                    else -> Modifier
+                },
             enabled = enabled,
             colors =
-                if (thumb == null) colors
+                if (thumb == null && !customOwnThumb) colors
                 else
                     colors.copy(
                         thumbColor = Color.Transparent,
@@ -144,11 +212,22 @@ fun alphaSystemSlider(): AlphaSystemSlider? {
         )
     val gap = dimensionResource(InternalR.dimen.alpha_style_slider_thumb_gap)
     val trackHeight = dimensionResource(InternalR.dimen.alpha_style_slider_track_height)
+    val trackCorner = min(dimensionResource(InternalR.dimen.alpha_shape_progress), trackHeight / 2)
+    val thumbCorner = dimensionResource(InternalR.dimen.alpha_shape_control)
+    val thumbEdge =
+        if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
+        else
+            Color(
+                ShadeSurfaceColors.thumbEdge(
+                    colorResource(InternalR.color.alpha_role_boundary).toArgb()
+                )
+            )
     val thumbSize =
         DpSize(
             dimensionResource(InternalR.dimen.alpha_style_slider_thumb_width),
             dimensionResource(InternalR.dimen.alpha_style_slider_thumb_height),
         )
+    val ownStyle = if (design == 0) alphaSliderStyle(qs = false) else null
     val parts =
         remember(context, configuration, design, coat) {
             if (design == 0) return@remember null
@@ -158,12 +237,36 @@ fun alphaSystemSlider(): AlphaSystemSlider? {
             thumb.setCoat(coat)
             track to thumb
         }
-    if (parts == null) return AlphaSystemSlider(trackHeight, thumbSize, gap, colors, null, null)
+    if (parts == null) {
+        return AlphaSystemSlider(
+            trackHeight,
+            thumbSize,
+            gap,
+            trackCorner,
+            thumbCorner,
+            thumbEdge,
+            ownStyle,
+            colors,
+            null,
+            null,
+        )
+    }
     val (track, thumb) = parts
     val face = with(density) { DpSize(thumb.intrinsicWidth.toDp(), thumb.intrinsicHeight.toDp()) }
     // As Settings: SliderPreference gives the slider the style's track height and thumb size, and
     // Material scales a custom thumb until its larger side fills that thumb.
     val scale =
         maxOf(thumbSize.width, thumbSize.height) / maxOf(face.width, face.height)
-    return AlphaSystemSlider(trackHeight, face * scale, gap, colors, track, thumb)
+    return AlphaSystemSlider(
+        trackHeight,
+        face * scale,
+        gap,
+        trackCorner,
+        thumbCorner,
+        thumbEdge,
+        null,
+        colors,
+        track,
+        thumb,
+    )
 }

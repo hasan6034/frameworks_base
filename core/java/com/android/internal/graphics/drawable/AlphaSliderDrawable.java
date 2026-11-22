@@ -231,6 +231,7 @@ public final class AlphaSliderDrawable extends Drawable {
             height = swap;
         }
         if (mAlpha != 255) canvas.saveLayerAlpha(-32f, -32f, width + 32f, height + 32f, mAlpha);
+        mFace.vertical = mVertical;
         if (mThumb) mFace.thumb(canvas, mDesign, mQs, width, height, mThumbRadius, mEnabled);
         else {
             if (!mVertical && getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {

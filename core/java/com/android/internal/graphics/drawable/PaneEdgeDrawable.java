@@ -10,14 +10,18 @@ import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
+
+import com.android.internal.graphics.ColorUtils;
 
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
@@ -27,14 +31,18 @@ import java.io.IOException;
 /**
  * The stroked edge of one member of a joined pane. {@code android:gravity} names the edges it
  * strokes. A member leaves its joined edges open and runs its sides to its bounds there, so a
- * column of members reads as one pane instead of stacked tiles. A top edge alone runs between
- * the corner arcs, which keeps a highlight inside the rounded face. @hide
+ * column of members reads as one pane instead of stacked tiles. When {@code android:startColor} is
+ * supplied on a member that closes its top edge, the perimeter carries a unified vertical gradient
+ * border from that top light composited over {@code android:color}, fading smoothly into
+ * {@code android:color} by {@code android:centerY} of the height. @hide
  */
 public class PaneEdgeDrawable extends Drawable {
     // obtainAttributes requires ascending resource IDs.
     private static final int[] ATTRS = {android.R.attr.gravity, android.R.attr.width,
-            android.R.attr.color, android.R.attr.topLeftRadius, android.R.attr.topRightRadius,
+            android.R.attr.startColor, android.R.attr.centerY, android.R.attr.color,
+            android.R.attr.topLeftRadius, android.R.attr.topRightRadius,
             android.R.attr.bottomLeftRadius, android.R.attr.bottomRightRadius};
+    private static final ThreadLocal<Boolean> sSuppress = new ThreadLocal<>();
     private EdgeState mState = new EdgeState();
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path mPath = new Path();
@@ -51,6 +59,23 @@ public class PaneEdgeDrawable extends Drawable {
         updatePaint();
     }
 
+    /**
+     * Draws {@code drawable} while suppressing any {@link PaneEdgeDrawable} layers inside it, so
+     * a variation surface that keeps the style's translucent coat paints its own perimeter rim
+     * without stacking Choice 0's edge underneath.
+     */
+    static void drawWithoutEdges(Drawable drawable, Canvas canvas) {
+        if (drawable == null) return;
+        final Boolean previous = sSuppress.get();
+        sSuppress.set(Boolean.TRUE);
+        try {
+            drawable.draw(canvas);
+        } finally {
+            if (previous == null) sSuppress.remove();
+            else sSuppress.set(previous);
+        }
+    }
+
     @Override
     public void inflate(Resources res, XmlPullParser parser, AttributeSet attrs, Theme theme)
             throws XmlPullParserException, IOException {
@@ -59,11 +84,13 @@ public class PaneEdgeDrawable extends Drawable {
         mState = new EdgeState();
         mState.edges = a.getInt(0, Gravity.FILL);
         mState.width = a.getDimension(1, 0f);
-        mState.color = a.getColor(2, 0);
-        mState.topLeft = a.getDimension(3, 0f);
-        mState.topRight = a.getDimension(4, 0f);
-        mState.bottomLeft = a.getDimension(5, 0f);
-        mState.bottomRight = a.getDimension(6, 0f);
+        mState.startColor = a.getColor(2, 0);
+        mState.centerY = a.getFloat(3, 0.5f);
+        mState.color = a.getColor(4, 0);
+        mState.topLeft = a.getDimension(5, 0f);
+        mState.topRight = a.getDimension(6, 0f);
+        mState.bottomLeft = a.getDimension(7, 0f);
+        mState.bottomRight = a.getDimension(8, 0f);
         mState.configs = a.getChangingConfigurations();
         a.recycle();
         updatePaint();
@@ -71,8 +98,22 @@ public class PaneEdgeDrawable extends Drawable {
 
     private void updatePaint() {
         mPaint.setStrokeWidth(mState.width);
-        mPaint.setColor(mState.color);
-        mPaint.setAlpha(Color.alpha(mState.color) * mAlpha / 255);
+        final Rect bounds = getBounds();
+        if (mState.startColor != 0 && has(Gravity.TOP) && !bounds.isEmpty()) {
+            final int topColor = ColorUtils.compositeColors(mState.startColor, mState.color);
+            final float stop = Math.max(0.05f, Math.min(1f, mState.centerY));
+            mPaint.setColor(Color.BLACK);
+            mPaint.setAlpha(mAlpha);
+            mPaint.setShader(new LinearGradient(
+                    0f, bounds.top, 0f, Math.max(bounds.top + 1, bounds.bottom),
+                    new int[] {topColor, mState.color, mState.color},
+                    new float[] {0f, stop, 1f},
+                    Shader.TileMode.CLAMP));
+        } else {
+            mPaint.setShader(null);
+            mPaint.setColor(mState.color);
+            mPaint.setAlpha(Color.alpha(mState.color) * mAlpha / 255);
+        }
     }
 
     private boolean has(int edge) {
@@ -139,6 +180,7 @@ public class PaneEdgeDrawable extends Drawable {
                 mPath.close();
             }
         }
+        updatePaint();
     }
 
     private static float radius(float radius, float limit, float half) {
@@ -156,6 +198,7 @@ public class PaneEdgeDrawable extends Drawable {
 
     @Override
     public void draw(Canvas canvas) {
+        if (sSuppress.get() == Boolean.TRUE) return;
         canvas.drawPath(mPath, mPaint);
     }
 
@@ -194,6 +237,8 @@ public class PaneEdgeDrawable extends Drawable {
 
     private static final class EdgeState extends ConstantState {
         int edges = Gravity.FILL;
+        int startColor;
+        float centerY = 0.5f;
         int color;
         int configs;
         float width;

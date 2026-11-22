@@ -40,12 +40,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.theme.PlatformTheme
 import com.android.systemui.common.ui.compose.AlphaContainedThumb
+import com.android.systemui.common.ui.compose.AlphaQsScope
 import com.android.systemui.common.ui.compose.ControlBarIcon
 import com.android.systemui.common.ui.compose.ControlThumbIcon
 import com.android.systemui.common.ui.compose.Icon
@@ -102,24 +104,28 @@ constructor(
         val sliderComposeView: ComposeView = view.requireViewById(sliderComposeViewId)
         if (wheelReadout != null) {
             sliderComposeView.setContent {
-                PlatformTheme { VolumeWheel(viewModel, hapticsViewModelFactory) }
+                PlatformTheme { AlphaQsScope { VolumeWheel(viewModel, hapticsViewModelFactory) } }
             }
             wheelReadout.setContent { PlatformTheme { VolumeWheelReadout(viewModel) } }
             return
         }
         sliderComposeView.setContent {
             PlatformTheme {
-                VolumeDialogSlider(
-                    viewModel = viewModel,
-                    overscrollViewModel = overscrollViewModel,
-                    hapticsViewModelFactory = hapticsViewModelFactory,
-                    isVolumeDialogVertical = isVolumeDialogVertical,
-                    // The block shows the stream's icon upright; on a leaning slider it would tilt.
-                    showIcons = streamBlock == null,
-                )
+                AlphaQsScope {
+                    VolumeDialogSlider(
+                        viewModel = viewModel,
+                        overscrollViewModel = overscrollViewModel,
+                        hapticsViewModelFactory = hapticsViewModelFactory,
+                        isVolumeDialogVertical = isVolumeDialogVertical,
+                        // The block shows the stream's icon upright; on a leaning slider it would tilt.
+                        showIcons = streamBlock == null,
+                    )
+                }
             }
         }
-        streamBlock?.setContent { PlatformTheme { VolumeDialogStreamBlock(viewModel) } }
+        streamBlock?.setContent {
+            PlatformTheme { AlphaQsScope { VolumeDialogStreamBlock(viewModel) } }
+        }
     }
 }
 
@@ -149,7 +155,8 @@ internal fun VolumeDialogSlider(
     val style = alphaSliderStyle()
     val colors =
         style.foregroundColors(
-            if (isVolumeDialogVertical) {
+            // Stock keeps AOSP's upright inks; a style inks its lit part as the horizontal dialog.
+            if (isVolumeDialogVertical && !booleanResource(R.bool.alpha_style_applied)) {
                 SliderDefaults.colors(
                     activeTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,

@@ -31,11 +31,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import kotlin.math.roundToInt
 
@@ -93,7 +100,15 @@ fun SettingsSlider(
     val trackHeight =
         if (design != null || styled) style.sliderTrackHeight else SliderTrackHeight
     val thumbGap = if (styled) style.sliderThumbGap else SliderThumbTrackGap
-    val thumbColors = if (design == null) colors else colors.copy(thumbColor = Color.Transparent)
+    val trackCorner = min(style.progressRadius, trackHeight / 2)
+    val trackInsideCorner =
+        // The parts meet square without a gap; with one, Material's 2dp corner at the thumb.
+        if (thumbGap == 0.dp) 0.dp else 2.dp
+    val customOwnThumb =
+        design == null && (styled || style.faceRadius < min(thumbSize.width, thumbSize.height) / 2)
+    val thumbColors =
+        if (design == null && !customOwnThumb) colors
+        else colors.copy(thumbColor = Color.Transparent, disabledThumbColor = Color.Transparent)
     val trackColors =
         if (design == null) colors
         else
@@ -118,8 +133,26 @@ fun SettingsSlider(
                 interactionSource = interactionSource,
                 sliderState = state,
                 modifier =
-                    if (design == null) Modifier
-                    else Modifier.requiredSize(thumbSize).sliderPart(design.thumb),
+                    if (design != null) Modifier.requiredSize(thumbSize).sliderPart(design.thumb)
+                    else if (customOwnThumb) {
+                        Modifier.requiredSize(thumbSize).drawBehind {
+                            val r = minOf(style.faceRadius.toPx(), size.minDimension / 2f)
+                            drawRoundRect(colors.thumbColor, cornerRadius = CornerRadius(r))
+                            if (style.sliderThumb == Color.White && style.boundary.isSpecified) {
+                                val rim = 1.dp.toPx()
+                                drawRoundRect(
+                                    style.boundary,
+                                    topLeft = Offset(rim / 2f, rim / 2f),
+                                    size = Size(
+                                        (size.width - rim).coerceAtLeast(0f),
+                                        (size.height - rim).coerceAtLeast(0f),
+                                    ),
+                                    cornerRadius = CornerRadius((r - rim / 2f).coerceAtLeast(0f)),
+                                    style = Stroke(rim),
+                                )
+                            }
+                        }
+                    } else Modifier,
                 colors = thumbColors,
                 thumbSize = thumbSize,
             )
@@ -134,6 +167,8 @@ fun SettingsSlider(
                             else Modifier.sliderPart(design.track) { state.coercedValueAsFraction }
                         ),
                 colors = trackColors,
+                trackCornerSize = trackCorner,
+                trackInsideCornerSize = trackInsideCorner,
                 drawStopIndicator = null,
                 thumbTrackGapSize = thumbGap,
             )

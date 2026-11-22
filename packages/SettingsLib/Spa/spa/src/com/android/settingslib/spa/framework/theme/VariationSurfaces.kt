@@ -114,7 +114,7 @@ fun SettingsStyle.outlinedButtonColors(): ButtonColors =
 /** An outlined button's border: none where the variation's face draws its own edge. */
 @Composable
 fun SettingsStyle.outlinedButtonBorder(enabled: Boolean): BorderStroke? =
-    if (hasVariationSurfaces && !variationOverOwnBody) null
+    if (hasVariationSurfaces) null
     else buttons?.outlinedBorder(enabled) ?: ButtonDefaults.outlinedButtonBorder(enabled)
 
 @Composable

@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,6 +52,7 @@ import com.android.settingslib.spa.framework.compose.thenIf
 import com.android.settingslib.spa.framework.theme.AlloyBevel
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsDimension
+import com.android.settingslib.spa.framework.theme.drawGradientRim
 import com.android.settingslib.spa.framework.theme.groupLedge
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsTheme
@@ -157,14 +160,24 @@ fun Category(
                             .clip(groupShape)
                             .thenIf(alloyRows) { Modifier.background(style.alloyTray) }
                             .thenIf(style.groupBorder > 0.dp && !variation) {
-                                Modifier.border(
-                                    style.groupBorder,
+                                val edge =
                                     if (style.alloy) style.alloyTrayEdge
-                                    else style.groupEdge.takeOrElse { groupLine },
-                                    groupShape,
-                                )
+                                    else style.groupEdge.takeOrElse { groupLine }
+                                if (style.glass && style.groupHighlight.isSpecified) {
+                                    Modifier.drawWithContent {
+                                        drawContent()
+                                        drawGradientRim(
+                                            radius = style.groupRadius.toPx(),
+                                            edge = edge,
+                                            topLight = style.groupHighlight,
+                                            width = style.groupBorder.toPx(),
+                                        )
+                                    }
+                                } else {
+                                    Modifier.border(style.groupBorder, edge, groupShape)
+                                }
                             }.thenIf(style.glass) {
-                                Modifier.glassPane(style, cut = true, lit = true,
+                                Modifier.glassPane(style, cut = true, lit = false,
                                     style.groupRadius, style.groupRadius)
                             }.then(card)
                             .thenIf(alloyRows) {

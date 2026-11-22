@@ -67,7 +67,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.internal.R as InternalR
 import com.android.settingslib.volume.shared.model.RingerMode
 import com.android.systemui.common.shared.model.Icon as StreamIcon
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
+import com.android.systemui.common.ui.compose.alphaQsInk
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.mixer.ui.compose.modeLabel
@@ -203,17 +209,33 @@ private fun AnnexStreamButton(
         if (current != null) {
             val icon = remember(current.icon) { current.icon.ownCopy() }
             val pct = current.percent()
+            val enabled = !current.isDisabled
+            val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+            val onAccent = MaterialTheme.colorScheme.onPrimary
             val lit = if (current.isDisabled) disabledInk else accent
-            val ink = if (current.isDisabled) disabledInk else text
+            val ink =
+                if (on && styled) alphaQsInk(if (enabled) onAccent else disabledInk, true, enabled, AlphaQsPart.Knob)
+                else if (current.isDisabled) disabledInk
+                else text
             val faceModifier =
                 Modifier.size(38.dp, 40.dp)
                     .clip(faceShape)
                     .then(
-                        if (on) {
-                            Modifier.background(lit.copy(alpha = 0.38f))
-                                .border(1.4.dp, lit, faceShape)
-                        } else {
-                            Modifier
+                        when {
+                            on && styled ->
+                                Modifier.background(alphaSurfaceColor(lit))
+                                    .alphaStyleSurface(
+                                        faceShape,
+                                        lit,
+                                        ink,
+                                        active = true,
+                                        enabled = enabled,
+                                        part = AlphaQsPart.Knob,
+                                    )
+                            on ->
+                                Modifier.background(lit.copy(alpha = 0.38f))
+                                    .border(1.4.dp, lit, faceShape)
+                            else -> Modifier
                         }
                     )
             Column(
@@ -330,6 +352,12 @@ fun AnnexMixerColumn(
                     modes.availableButtons.forEachIndexed { index, button ->
                         val on = index == modes.currentButtonIndex
                         val label = stringResource(modeLabel(button.ringerMode))
+                        val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+                        val part = if (on) AlphaQsPart.Knob else AlphaQsPart.Button
+                        val buttonFace =
+                            if (on) accent else MaterialTheme.colorScheme.surfaceContainerHigh
+                        val buttonInk =
+                            alphaQsInk(if (on) onAccent else text, active = on, part = part)
                         Box(
                             Modifier.size(48.dp)
                                 .clickable { if (!on) onRingerMode(button.ringerMode) }
@@ -343,18 +371,31 @@ fun AnnexMixerColumn(
                             Box(
                                 Modifier.size(40.dp)
                                     .clip(face)
-                                    .background(if (on) accent else Color.Transparent)
-                                    .border(
-                                        1.dp,
-                                        if (on) accent else text.copy(alpha = 0.3f),
-                                        face,
+                                    .then(
+                                        if (styled) {
+                                            Modifier.background(alphaSurfaceColor(buttonFace))
+                                                .alphaStyleSurface(
+                                                    face,
+                                                    buttonFace,
+                                                    buttonInk,
+                                                    active = on,
+                                                    part = part,
+                                                )
+                                        } else {
+                                            Modifier.background(if (on) accent else Color.Transparent)
+                                                .border(
+                                                    1.dp,
+                                                    if (on) accent else text.copy(alpha = 0.3f),
+                                                    face,
+                                                )
+                                        }
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 androidx.compose.material3.Icon(
                                     painterResource(button.imageResId),
                                     contentDescription = null,
-                                    tint = if (on) onAccent else text,
+                                    tint = buttonInk,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }

@@ -21,6 +21,7 @@ import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.compose.theme.PlatformTheme
 import com.android.internal.graphics.drawable.AlphaQsFaces
+import com.android.systemui.common.ui.compose.AlphaQsScope
 import com.android.systemui.common.ui.drawable.AlphaQsView
 import com.android.systemui.common.ui.drawable.alphaQsFaces
 import com.android.systemui.common.ui.drawable.applyAlphaStyleBackground
@@ -176,24 +177,26 @@ constructor(
     ) {
         content.setContent {
             PlatformTheme {
-                val keys by keysStream.collectAsStateWithLifecycle(null)
-                val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
-                val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
-                val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
-                ObliqueMixer(
-                    faders = faders,
-                    streams = MIXER_STREAMS,
-                    keysStream = keys,
-                    ringer = ringer,
-                    captionsVisible = captionsVisible,
-                    captionsOn = captionsOn,
-                    ink = ink,
-                    hapticsViewModelFactory = hapticsViewModelFactory,
-                    onRingerMode = ringerViewModel::selectRingerMode,
-                    onCaptions = captionsViewModel::onButtonClicked,
-                    onSoundSettings = ::openSoundSettings,
-                    onCollapse = { state.setExpanded(false) },
-                )
+                AlphaQsScope {
+                    val keys by keysStream.collectAsStateWithLifecycle(null)
+                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                    val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
+                    val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
+                    ObliqueMixer(
+                        faders = faders,
+                        streams = MIXER_STREAMS,
+                        keysStream = keys,
+                        ringer = ringer,
+                        captionsVisible = captionsVisible,
+                        captionsOn = captionsOn,
+                        ink = ink,
+                        hapticsViewModelFactory = hapticsViewModelFactory,
+                        onRingerMode = ringerViewModel::selectRingerMode,
+                        onCaptions = captionsViewModel::onButtonClicked,
+                        onSoundSettings = ::openSoundSettings,
+                        onCollapse = { state.setExpanded(false) },
+                    )
+                }
             }
         }
     }
@@ -210,38 +213,42 @@ constructor(
         val picked = combine(state.wheelStream, keysStream) { picked, keys -> picked ?: keys }
         wheel.setContent {
             PlatformTheme {
-                val stream by picked.collectAsStateWithLifecycle(null)
-                val index = MIXER_STREAMS.indexOf(stream)
-                if (index >= 0) {
-                    key(index) {
-                        VolumeWheel(faders[index].sliderViewModel(), hapticsViewModelFactory)
+                AlphaQsScope {
+                    val stream by picked.collectAsStateWithLifecycle(null)
+                    val index = MIXER_STREAMS.indexOf(stream)
+                    if (index >= 0) {
+                        key(index) {
+                            VolumeWheel(faders[index].sliderViewModel(), hapticsViewModelFactory)
+                        }
                     }
                 }
             }
         }
         content.setContent {
             PlatformTheme {
-                val stream by picked.collectAsStateWithLifecycle(null)
-                val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
-                val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
-                val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
-                WheelMixerColumn(
-                    faders = faders,
-                    streams = MIXER_STREAMS,
-                    picked = stream,
-                    ringer = ringer,
-                    captionsVisible = captionsVisible,
-                    captionsOn = captionsOn,
-                    ink = ink,
-                    onPick = { pickedStream ->
-                        state.setWheelStream(pickedStream)
-                        dialogViewModel.resetDialogTimeout()
-                    },
-                    onRingerMode = ringerViewModel::selectRingerMode,
-                    onCaptions = captionsViewModel::onButtonClicked,
-                    onSoundSettings = ::openSoundSettings,
-                    onCollapse = { state.setExpanded(false) },
-                )
+                AlphaQsScope {
+                    val stream by picked.collectAsStateWithLifecycle(null)
+                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                    val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
+                    val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
+                    WheelMixerColumn(
+                        faders = faders,
+                        streams = MIXER_STREAMS,
+                        picked = stream,
+                        ringer = ringer,
+                        captionsVisible = captionsVisible,
+                        captionsOn = captionsOn,
+                        ink = ink,
+                        onPick = { pickedStream ->
+                            state.setWheelStream(pickedStream)
+                            dialogViewModel.resetDialogTimeout()
+                        },
+                        onRingerMode = ringerViewModel::selectRingerMode,
+                        onCaptions = captionsViewModel::onButtonClicked,
+                        onSoundSettings = ::openSoundSettings,
+                        onCollapse = { state.setExpanded(false) },
+                    )
+                }
             }
         }
     }
@@ -259,57 +266,63 @@ constructor(
         val mainSlider: ComposeView = view.requireViewById(R.id.volume_dialog_slider)
         annexBar.setContent {
             PlatformTheme {
-                val stream by picked.collectAsStateWithLifecycle(null)
-                VolumeAnnexBar(
-                    faders = faders,
-                    streams = MIXER_STREAMS,
-                    picked = stream,
-                    ink = ink,
-                    onPick = { pickedStream ->
-                        state.setWheelStream(pickedStream)
-                        dialogViewModel.resetDialogTimeout()
-                    },
-                )
+                AlphaQsScope {
+                    val stream by picked.collectAsStateWithLifecycle(null)
+                    VolumeAnnexBar(
+                        faders = faders,
+                        streams = MIXER_STREAMS,
+                        picked = stream,
+                        ink = ink,
+                        onPick = { pickedStream ->
+                            state.setWheelStream(pickedStream)
+                            dialogViewModel.resetDialogTimeout()
+                        },
+                    )
+                }
             }
         }
         mainSlider.setContent {
             PlatformTheme {
-                val stream by picked.collectAsStateWithLifecycle(null)
-                val index = MIXER_STREAMS.indexOf(stream).let { if (it >= 0) it else 0 }
-                key(index) {
-                    VolumeAnnexVerticalSlider(
-                        viewModel = faders[index].sliderViewModel(),
-                        overscrollViewModel = faders[index].overscrollViewModel(),
-                        hapticsViewModelFactory = hapticsViewModelFactory,
-                        ink = ink,
-                    )
+                AlphaQsScope {
+                    val stream by picked.collectAsStateWithLifecycle(null)
+                    val index = MIXER_STREAMS.indexOf(stream).let { if (it >= 0) it else 0 }
+                    key(index) {
+                        VolumeAnnexVerticalSlider(
+                            viewModel = faders[index].sliderViewModel(),
+                            overscrollViewModel = faders[index].overscrollViewModel(),
+                            hapticsViewModelFactory = hapticsViewModelFactory,
+                            ink = ink,
+                        )
+                    }
                 }
             }
         }
         content.setContent {
             PlatformTheme {
-                val stream by picked.collectAsStateWithLifecycle(null)
-                val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
-                val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
-                val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
-                AnnexMixerColumn(
-                    faders = faders,
-                    streams = MIXER_STREAMS,
-                    picked = stream,
-                    ringer = ringer,
-                    captionsVisible = captionsVisible,
-                    captionsOn = captionsOn,
-                    ink = ink,
-                    hapticsViewModelFactory = hapticsViewModelFactory,
-                    onPick = { pickedStream ->
-                        state.setWheelStream(pickedStream)
-                        dialogViewModel.resetDialogTimeout()
-                    },
-                    onRingerMode = ringerViewModel::selectRingerMode,
-                    onCaptions = captionsViewModel::onButtonClicked,
-                    onSoundSettings = ::openSoundSettings,
-                    onCollapse = { state.setExpanded(false) },
-                )
+                AlphaQsScope {
+                    val stream by picked.collectAsStateWithLifecycle(null)
+                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                    val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
+                    val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
+                    AnnexMixerColumn(
+                        faders = faders,
+                        streams = MIXER_STREAMS,
+                        picked = stream,
+                        ringer = ringer,
+                        captionsVisible = captionsVisible,
+                        captionsOn = captionsOn,
+                        ink = ink,
+                        hapticsViewModelFactory = hapticsViewModelFactory,
+                        onPick = { pickedStream ->
+                            state.setWheelStream(pickedStream)
+                            dialogViewModel.resetDialogTimeout()
+                        },
+                        onRingerMode = ringerViewModel::selectRingerMode,
+                        onCaptions = captionsViewModel::onButtonClicked,
+                        onSoundSettings = ::openSoundSettings,
+                        onCollapse = { state.setExpanded(false) },
+                    )
+                }
             }
         }
     }

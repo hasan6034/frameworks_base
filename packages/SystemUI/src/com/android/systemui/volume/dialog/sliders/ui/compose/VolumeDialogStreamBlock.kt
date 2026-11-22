@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.dimensionResource
@@ -31,7 +32,13 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
+import com.android.systemui.common.ui.compose.alphaQsInk
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
 import kotlin.math.roundToInt
@@ -54,14 +61,34 @@ fun VolumeDialogStreamBlock(viewModel: VolumeDialogSliderViewModel) {
     // "Volume panel on left" turns the dialog right-to-left; a level has no letters to set its
     // direction, so it would read "30 /" there.
     val level = TextDirection.ContentOrLtr
+    val enabled = !model.isDisabled
+    val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+    val blockShape = RoundedCornerShape(topStart = corner, bottomStart = corner)
     val fill = if (model.isDisabled) colors.surfaceContainerHighest else colors.primary
-    val ink = if (model.isDisabled) colors.onSurfaceVariant else colors.onPrimary
+    val baseInk = if (model.isDisabled) colors.onSurfaceVariant else colors.onPrimary
+    val ink =
+        if (styled) alphaQsInk(baseInk, active = enabled, enabled = enabled, part = AlphaQsPart.Tile)
+        else baseInk
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
             Modifier.fillMaxSize()
                 .padding(start = inset, top = inset, bottom = inset)
-                .background(fill, RoundedCornerShape(topStart = corner, bottomStart = corner))
+                .clip(blockShape)
+                .background(alphaSurfaceColor(fill))
+                .then(
+                    if (styled) {
+                        Modifier.alphaStyleSurface(
+                            blockShape,
+                            fill,
+                            ink,
+                            active = enabled,
+                            enabled = enabled,
+                            iconTile = true,
+                            part = AlphaQsPart.Tile,
+                        )
+                    } else Modifier
+                )
                 .padding(vertical = 14.dp)
                 .clearAndSetSemantics {},
     ) {

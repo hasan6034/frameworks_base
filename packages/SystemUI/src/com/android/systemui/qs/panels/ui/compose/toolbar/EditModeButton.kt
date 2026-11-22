@@ -16,6 +16,7 @@
 
 package com.android.systemui.qs.panels.ui.compose.toolbar
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -39,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -63,7 +65,9 @@ import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.alphaButtonShape
+import com.android.systemui.common.ui.compose.alphaQsInk
 import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.icons.Edit
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButtonDefaults.SpacingBetweenTooltipAndAnchor
@@ -163,13 +167,17 @@ fun EditModeButton(
                             cornerSize = CornerSize(24.dp),
                         ),
             ) {
+                val face = LocalAndroidColorScheme.current.surfaceEffect1
+                val ink = alphaQsInk(MaterialTheme.colorScheme.onSurface, active = false)
                 Box(
                     modifier =
                         Modifier.size(IconButtonDimensions.ColoredBackgroundSize)
+                            .clip(buttonShape)
+                            .background(alphaSurfaceColor(face))
                             .alphaStyleSurface(
                                 buttonShape,
-                                LocalAndroidColorScheme.current.surfaceEffect1,
-                                MaterialTheme.colorScheme.onSurface,
+                                face,
+                                ink,
                                 part = AlphaQsPart.Button,
                             ),
                     contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -178,6 +186,7 @@ fun EditModeButton(
                         imageVector = Edit,
                         contentDescription =
                             stringResource(id = R.string.accessibility_quick_settings_edit),
+                        tint = ink,
                     )
                 }
             }

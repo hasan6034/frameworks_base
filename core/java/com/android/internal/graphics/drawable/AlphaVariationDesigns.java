@@ -194,9 +194,8 @@ final class AlphaVariationDesigns {
                 } else {
                     fill(c, w, h, rad, n);
                 }
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, t.boundary);
-                if (top) band(c, w, 0f, 1f, alpha(WHITE, .26f));
-                if (bottom) band(c, w, h - 2f, h, alpha(BLACK, .38f));
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f,
+                        alpha(WHITE, .28f), t.boundary, alpha(BLACK, .38f));
                 break;
             case 22:
                 if (whole) {
@@ -205,20 +204,20 @@ final class AlphaVariationDesigns {
                 } else {
                     fill(c, w, h, rad, n);
                 }
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1f, t.boundary);
-                if (top) band(c, w, 0f, 1f, alpha(WHITE, .2f));
                 if (bottom) band(c, w, h - 3f, h, t.mark);
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1f, alpha(WHITE, .24f), t.boundary, 0);
                 break;
             case 31:
                 fill(c, w, h, rad, n);
                 if (top) glow(c, w, h, alpha(t.glassMark, .24f), .68f);
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, alpha(t.glassMark, .65f));
-                if (top) band(c, w, 0f, 1f, alpha(WHITE, .22f));
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f,
+                        alpha(WHITE, .26f), alpha(t.glassMark, .65f), 0);
                 break;
             case 32:
                 fill(c, w, h, rad, n);
                 if (top) sheen(c, w, h, alpha(WHITE, .12f), Color.TRANSPARENT, .45f);
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.2f, alpha(t.boundary, .65f));
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.2f,
+                        alpha(WHITE, .28f), alpha(t.boundary, .65f), 0);
                 break;
             case 41:
                 fill(c, w, h, rad, n);
@@ -258,13 +257,12 @@ final class AlphaVariationDesigns {
                 break;
             case 71:
                 if (top) sheen(c, w, h, alpha(WHITE, .14f), Color.TRANSPARENT, 1f);
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f, rim());
-                if (top) band(c, w, 0f, 1f, alpha(WHITE, .38f));
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f, alpha(WHITE, .42f), rim(), 0);
                 break;
             case 72:
                 if (top) sheen(c, w, h, alpha(WHITE, .08f), Color.TRANSPARENT, 1f);
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1f, alpha(t.mark, .55f));
-                if (top) band(c, w, 0f, 1f, alpha(WHITE, .3f));
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1f,
+                        alpha(WHITE, .36f), alpha(t.mark, .55f), 0);
                 break;
             default:
                 break;
@@ -299,8 +297,8 @@ final class AlphaVariationDesigns {
                 break;
             case 32:
                 fill(c, w, h, rad, wellFace());
-                band(c, w, 0f, 1f, alpha(WHITE, .25f));
-                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, t.glassMark);
+                gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f,
+                        alpha(WHITE, .32f), t.glassMark, 0);
                 break;
             case 41: {
                 // The icon block: its outer corners the group's, its inner ones tight.
@@ -331,11 +329,13 @@ final class AlphaVariationDesigns {
                 break;
             case 71:
                 fill(c, w, h, rad, t.mark);
-                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f, t.onMark);
+                gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f,
+                        alpha(WHITE, .42f), t.onMark, 0);
                 break;
             case 72:
                 fill(c, w, h, rad, wellFace());
-                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, alpha(t.mark, .75f));
+                gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f,
+                        alpha(WHITE, .36f), alpha(t.mark, .75f), 0);
                 break;
             default:
                 break;
@@ -365,38 +365,42 @@ final class AlphaVariationDesigns {
                 } else {
                     fill(c, w, h, rad, face);
                 }
-                ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.5f, filled ? t.mark : t.boundary);
-                band(c, w, 0f, 1f, alpha(WHITE, filled ? .28f : .22f));
-                band(c, w, h - 2f, h, alpha(BLACK, filled ? .38f : .35f));
+                gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.5f,
+                        alpha(WHITE, filled ? .34f : .24f), filled ? t.mark : t.boundary,
+                        alpha(BLACK, filled ? .38f : .35f));
                 break;
             case 22:
                 linear(c, w, h, rad, 145f, new int[] {
                         ColorUtils.blendARGB(face, WHITE, .14f), face}, null);
                 if (filled) {
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f, t.mark);
                     band(c, w, h - 3f, h, t.mark);
-                    band(c, w, 0f, 1f, alpha(WHITE, .25f));
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f,
+                            alpha(WHITE, .30f), t.mark, 0);
                 } else {
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, t.boundary);
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f,
+                            alpha(WHITE, .22f), t.boundary, 0);
                 }
                 break;
             case 31:
                 fill(c, w, h, rad, face);
                 if (filled) {
                     glow(c, w, h, alpha(t.glassMark, .42f), .72f);
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.5f, t.glassMark);
-                    band(c, w, 0f, 1f, alpha(WHITE, .28f));
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.5f,
+                            alpha(WHITE, .34f), t.glassMark, 0);
                 } else {
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f, alpha(t.boundary, .7f));
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f,
+                            alpha(WHITE, .24f), alpha(t.boundary, .7f), 0);
                 }
                 break;
             case 32:
                 fill(c, w, h, rad, face);
                 if (filled) {
                     sheen(c, w, h, alpha(WHITE, .16f), alpha(t.glassMark, .28f), 1f);
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.4f, t.glassMark);
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.4f,
+                            alpha(WHITE, .36f), t.glassMark, 0);
                 } else {
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, t.boundary);
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f,
+                            alpha(WHITE, .26f), t.boundary, 0);
                 }
                 break;
             case 41:
@@ -441,18 +445,21 @@ final class AlphaVariationDesigns {
                 if (filled) {
                     fill(c, w, h, rad, face);
                     sheen(c, w, h, alpha(WHITE, .18f), alpha(t.glassMark, .36f), 1f);
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.4f, t.glassMark);
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.4f,
+                            alpha(WHITE, .46f), t.glassMark, 0);
                 } else {
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f, rim());
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f,
+                            alpha(WHITE, .38f), rim(), 0);
                 }
                 break;
             case 72:
                 if (filled) {
                     fill(c, w, h, rad, alpha(frostedFace(), .82f));
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, alpha(t.mark, .85f));
-                    band(c, w, 0f, 1f, alpha(WHITE, .32f));
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f,
+                            alpha(WHITE, .42f), alpha(t.mark, .85f), 0);
                 } else {
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, rim());
+                    gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f,
+                            alpha(WHITE, .34f), rim(), 0);
                 }
                 break;
             default:
@@ -559,16 +566,58 @@ final class AlphaVariationDesigns {
      */
     private void ring(Canvas c, float l, float t, float r, float b, float[] rad, int edges,
             float from, float width, int color) {
+        gradientRing(c, l, t, r, b, rad, edges, from, width, 0, color, 0);
+    }
+
+    /**
+     * A unified perimeter ring following every closed edge and corner, transitioning smoothly
+     * from {@code topLight} (when the top edge is closed) into {@code color} and optionally
+     * {@code bottomShade} (when the bottom edge is closed).
+     */
+    private void gradientRing(Canvas c, float l, float t, float r, float b, float[] rad, int edges,
+            float from, float width, int topLight, int color, int bottomShade) {
         final float open = from + width + 1f;
-        final float top = (edges & EDGE_TOP) != 0 ? t : t - open;
-        final float bottom = (edges & EDGE_BOTTOM) != 0 ? b : b + open;
+        final boolean hasTop = (edges & EDGE_TOP) != 0;
+        final boolean hasBottom = (edges & EDGE_BOTTOM) != 0;
+        final float top = hasTop ? t : t - open;
+        final float bottom = hasBottom ? b : b + open;
         final Path ring = shape(l, top, r, bottom, rad, from);
         ring.addPath(shape(l, top, r, bottom, rad, from + width));
         ring.setFillType(Path.FillType.EVEN_ODD);
-        mPaint.setShader(null);
+        final int litTop = hasTop && topLight != 0
+                ? ColorUtils.compositeColors(topLight, color) : color;
+        final int litBottom = hasBottom && bottomShade != 0
+                ? ColorUtils.compositeColors(bottomShade, color) : color;
         mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(color);
+        if (litTop != color || litBottom != color) {
+            final float span = Math.max(1f, b - t);
+            final Shader shader;
+            if (litTop != color && litBottom != color) {
+                final float corner = Math.max(rad[0], rad[1]);
+                final float reach = Math.min(.42f, Math.max(8f, corner) / span);
+                shader = new LinearGradient(0f, t, 0f, b,
+                        new int[] {litTop, color, color, litBottom},
+                        new float[] {0f, reach, 1f - reach, 1f},
+                        Shader.TileMode.CLAMP);
+            } else if (litTop != color) {
+                shader = new LinearGradient(0f, t, 0f, b,
+                        new int[] {litTop, color, color},
+                        new float[] {0f, .5f, 1f},
+                        Shader.TileMode.CLAMP);
+            } else {
+                shader = new LinearGradient(0f, t, 0f, b,
+                        new int[] {color, color, litBottom},
+                        new float[] {0f, .5f, 1f},
+                        Shader.TileMode.CLAMP);
+            }
+            mPaint.setColor(WHITE);
+            mPaint.setShader(shader);
+        } else {
+            mPaint.setShader(null);
+            mPaint.setColor(color);
+        }
         c.drawPath(ring, mPaint);
+        mPaint.setShader(null);
     }
 
     /** A full-width band from {@code top} to {@code bottom}. */

@@ -56,7 +56,14 @@ fun AlphaStyledButton(
                 .minimumInteractiveComponentSize()
                 .clip(shape)
                 .background(fill)
-                .alphaStyleSurface(shape, face, ink, active = active, enabled = enabled)
+                .alphaStyleSurface(
+                    shape,
+                    face,
+                    ink,
+                    active = active,
+                    enabled = enabled,
+                    part = AlphaQsPart.Button,
+                )
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .defaultMinSize(ButtonDefaults.MinWidth, ButtonDefaults.MinHeight)
                 .padding(contentPadding),

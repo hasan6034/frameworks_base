@@ -193,7 +193,10 @@ public class AlphaSurfaceDrawable extends DrawableWrapper {
             super.draw(canvas);
             return;
         }
-        if (mSurfaces.keepsOwnBody(mSurface)) super.draw(canvas);
+        // The style's coat is the body in every state; the variation draws its edge.
+        if (mSurfaces.keepsOwnBody(mSurface)) {
+            PaneEdgeDrawable.drawWithoutEdges(getDrawable(), canvas);
+        }
         final Rect b = getBounds();
         final int height = b.height() - mInsetTop - mInsetBottom;
         if (b.isEmpty() || height <= 0) return;

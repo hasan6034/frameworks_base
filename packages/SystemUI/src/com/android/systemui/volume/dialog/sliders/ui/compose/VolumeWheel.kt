@@ -40,14 +40,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -70,12 +73,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.AlphaSliderLayout
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.AlphaSliderStyle
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
+import com.android.systemui.common.ui.compose.alphaGlassMaterial
 import com.android.systemui.common.ui.compose.alphaSliderStyle
 import com.android.systemui.common.ui.compose.alphaSliderThumb
 import com.android.systemui.common.ui.compose.handleSize
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.haptics.slider.SliderHapticFeedbackFilter
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
@@ -115,6 +123,12 @@ fun VolumeWheel(
     val outline = dimensionResource(R.dimen.alpha_volume_wheel_outline)
     val span = integerResource(R.integer.alpha_volume_wheel_span).toFloat()
     val style = alphaSliderStyle()
+    val qsPack = LocalAlphaQsPackage.current
+    val glass = alphaGlassMaterial()
+    val styled = hasAlphaSurface() || qsPack != null
+    val roleEdge = colorResource(InternalR.color.alpha_role_edge)
+    val roleBoundary = colorResource(InternalR.color.alpha_role_boundary)
+    val rolePanel = colorResource(InternalR.color.alpha_role_panel)
     val corner = style.trackCorner(outer - inner)
     val gap = style.gap(6.dp)
     val inside = style.insideCorner(2.dp)
@@ -124,7 +138,8 @@ fun VolumeWheel(
     val thumbColors =
         style.foregroundColors(
             SliderDefaults.colors(
-                activeTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                activeTickColor = MaterialTheme.colorScheme.onPrimary,
+                inactiveTickColor = MaterialTheme.colorScheme.onSurface,
                 inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -143,8 +158,19 @@ fun VolumeWheel(
     // The panel sits at the end; "Volume panel on left" turns the dialog right-to-left.
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     val colors = MaterialTheme.colorScheme
-    val lit = if (model.isDisabled) colors.onSurface.copy(alpha = 0.38f) else colors.primary
-    val unlit = colors.surfaceContainerHighest
+    val enabled = !model.isDisabled
+    val lit =
+        when {
+            !enabled -> colors.onSurface.copy(alpha = 0.38f)
+            qsPack != null -> qsPack.face(AlphaQsPart.Tile, on = true, enabled = true)
+            else -> colors.primary
+        }
+    val unlit =
+        when {
+            qsPack != null -> qsPack.face(AlphaQsPart.Tile, on = false, enabled = enabled)
+            glass != null && !glass.solid && enabled -> rolePanel.copy(alpha = glass.coat)
+            else -> colors.surfaceContainerHighest
+        }
     val ink = colors.onSurface
     val measurer = rememberTextMeasurer()
     val interactions = remember { MutableInteractionSource() }
@@ -227,12 +253,45 @@ fun VolumeWheel(
                 )
             val end = corner.toPx()
             val insidePx = inside.toPx()
+            val rimStrokeWidth = 1.dp.toPx()
+            fun drawStyledBand(sector: Path, fill: Color) {
+                drawPath(sector, fill)
+                if (!styled) return
+                val bounds = sector.getBounds()
+                if (bounds.height <= 0f) return
+                if (glass != null) {
+                    val base = roleEdge
+                    if (!glass.solid && enabled && glass.glint > 0f) {
+                        val top = Color.White.copy(alpha = glass.glint).compositeOver(base)
+                        drawPath(
+                            sector,
+                            brush =
+                                Brush.verticalGradient(
+                                    0f to top,
+                                    0.5f to base,
+                                    1f to base,
+                                    startY = bounds.top,
+                                    endY = bounds.bottom,
+                                ),
+                            style = Stroke(rimStrokeWidth),
+                        )
+                    } else {
+                        drawPath(sector, base, style = Stroke(rimStrokeWidth))
+                    }
+                } else {
+                    drawPath(sector, roleBoundary.copy(alpha = 0.55f), style = Stroke(rimStrokeWidth))
+                }
+            }
             if (contained) {
-                drawPath(g.sector(g.start, g.end, end, end), unlit)
+                val full = g.sector(g.start, g.end, end, end)
+                drawPath(full, unlit)
                 if (fraction >= 1f) {
-                    drawPath(g.sector(g.start, g.end, end, end), lit)
-                } else if (fraction > 0f) {
-                    drawPath(g.sector(g.start, g.thumbAngle(fraction), end, 2.dp.toPx()), lit)
+                    drawStyledBand(full, lit)
+                } else {
+                    if (fraction > 0f) {
+                        drawPath(g.sector(g.start, g.thumbAngle(fraction), end, 2.dp.toPx()), lit)
+                    }
+                    if (styled) drawStyledBand(full, Color.Transparent)
                 }
             } else {
                 val cutPx = if (gap > 0.dp) handle.height.toPx() / 2f + gap.toPx() else 0f
@@ -241,10 +300,10 @@ fun VolumeWheel(
                 val litEnd = at - g.sense * cut
                 val unlitStart = at + g.sense * cut
                 if (fraction < 1f && (g.end - unlitStart) * g.sense > 0.5f) {
-                    drawPath(g.sector(unlitStart, g.end, insidePx, end), unlit)
+                    drawStyledBand(g.sector(unlitStart, g.end, insidePx, end), unlit)
                 }
                 if (fraction > 0f && (litEnd - g.start) * g.sense > 0.5f) {
-                    drawPath(g.sector(g.start, litEnd, end, insidePx), lit)
+                    drawStyledBand(g.sector(g.start, litEnd, end, insidePx), lit)
                 }
             }
             // The scale: one tick per step, longer at the ends, the middle and every fifth step.

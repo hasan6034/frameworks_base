@@ -422,7 +422,8 @@ internal fun ControlCentreSlider(
             style.catalog == null &&
                 style.bevel == null &&
                 style.glass == null &&
-                style.terrace == null
+                style.terrace == null &&
+                style.filament == null
         Box(Modifier.fillMaxSize()) {
             Slider(
                 value = value,

@@ -39,11 +39,11 @@ import androidx.compose.ui.unit.dp
 import com.android.compose.animation.Expandable
 import com.android.systemui.animation.Expandable
 import com.android.systemui.common.shared.model.Icon
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.alphaButtonShape
 import com.android.systemui.common.ui.compose.alphaStyleSurface
 import com.android.systemui.common.ui.compose.alphaSurfaceColor
-import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileDetailsEntryWideCornerRadius
 import com.android.systemui.qs.ui.compose.borderOnFocus
 
 /** Button with a label below it */
@@ -80,7 +80,7 @@ fun VolumePanelButton(
             modifier =
                 Modifier.borderOnFocus(
                         MaterialTheme.colorScheme.secondary,
-                        CornerSize(TileDetailsEntryWideCornerRadius),
+                        (buttonShape as? RoundedCornerShape)?.topStart ?: CornerSize(28.dp),
                     )
                     .fillMaxWidth()
                     .height(56.dp)
@@ -111,6 +111,7 @@ fun VolumePanelButton(
                             ink,
                             active = isActive,
                             enabled = isEnabled,
+                            part = AlphaQsPart.Button,
                         ),
                 contentAlignment = Alignment.Center,
             ) {

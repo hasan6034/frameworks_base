@@ -75,7 +75,8 @@ fun SliderTrack(
     inactiveTrackEndIcon: (@Composable BoxScope.(iconsState: SliderIconsState) -> Unit)? = null,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val gapSize = style.gap(thumbTrackGapSize)
+    // Without a thumb the track runs whole, parted square at the level.
+    val gapSize = if (thumbless) 0.dp else style.gap(thumbTrackGapSize)
     val iconGap = style.iconGap(thumbTrackGapSize)
     val measurePolicy =
         remember(sliderState, isRtl, isVertical, iconGap) {
@@ -94,7 +95,8 @@ fun SliderTrack(
                 colors = style.trackColors(colors),
                 enabled = isEnabled,
                 trackCornerSize = trackCornerSize,
-                trackInsideCornerSize = style.insideCorner(trackInsideCornerSize),
+                trackInsideCornerSize =
+                    if (thumbless) 0.dp else style.insideCorner(trackInsideCornerSize),
                 drawStopIndicator = null,
                 thumbTrackGapSize = gapSize,
                 drawTick = { _, _ -> },

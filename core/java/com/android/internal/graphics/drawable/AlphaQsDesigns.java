@@ -296,16 +296,23 @@ final class AlphaQsDesigns {
     /** A View keeps its native animated fill and corners while the package supplies its material. */
     void drawSurface(Canvas c, int d, int part, float w, float h, float r, boolean on, int color) {
         r = Math.min(r, Math.min(w, h) / 2f);
-        if (d == 42) facet(c, part, w, h, r, on, true, color);
-        else if (d == 52) {
-            fill(c, 0f, 0f, w, h, r, color);
-            stroke(c, 0f, 0f, w, h, r, on ? mark : boundary, on ? 1.8f : 1.4f);
-        } else if (d == 61 || d == 62) edged(c, d, w, h, r, on, color);
+        if (d == 11) ledge(c, part, w, h, r, on, true, color);
+        else if (d == 12) chamber(c, part, w, h, r, on, true, color);
+        else if (d == 21) machined(c, part, w, h, r, on, true, color);
         else if (d == 22) plate(c, part, w, h, r, on, true, color);
         else if (d == 31) lumen(c, part, w, h, r, on, true, color);
         else if (d == 32) {
             // The selected sound mode is the lens.
             frost(c, color == face(32, KNOB, true, true) ? KNOB : part, w, h, r, on, true, color);
+        } else if (d == 42) facet(c, part, w, h, r, on, true, color);
+        else if (d == 51) litWell(c, part, w, h, r, on, true, color);
+        else if (d == 52) {
+            fill(c, 0f, 0f, w, h, r, color);
+            stroke(c, 0f, 0f, w, h, r, on ? mark : boundary, on ? 1.8f : 1.4f);
+        } else if (d == 61 || d == 62) edged(c, d, w, h, r, on, color);
+        else if (d == 71 || d == 72) {
+            int p = d == 71 && color == face(71, KNOB, true, true) ? KNOB : part;
+            glass(c, d, p, w, h, r, on, true, color);
         } else fill(c, 0f, 0f, w, h, r, color);
     }
 
@@ -327,9 +334,11 @@ final class AlphaQsDesigns {
         if (part == KEY && (d != 71 || !on || !enabled)) return;
         boolean lens = d == 71 && (part == KEY || part == KNOB);
         if (lens) {
-            if (part == KEY) r = Math.min(w, h) / 2f;
             fill(c, 0f, 0f, w, h, r, base);
-            stroke(c, 0f, 0f, w, h, r, enabled ? onGlassMark : disabledControl, 1.2f);
+            int rimEdge = enabled ? onGlassMark : disabledControl;
+            int topLight = !solid && enabled && glint > 0f
+                    ? ColorUtils.setAlphaComponent(Color.WHITE, Math.round(255f * glint)) : 0;
+            gradientRim(c, 0f, 0f, w, h, r, topLight, rimEdge, 0, 1.2f);
             return;
         }
         int save = c.save();
@@ -358,50 +367,41 @@ final class AlphaQsDesigns {
                 paint.setShader(null);
             }
         }
-        int edge = !enabled ? disabledControl : on ? glassMark : boundary;
-        stroke(c, 0f, 0f, w, h, r, edge, d == 71 ? 1.4f : 1f);
-        if (!solid && enabled) {
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(1f);
-            paint.setColor(Color.WHITE);
-            paint.setShader(new LinearGradient(0f, 0f, 0f, h / 2f,
-                    ColorUtils.setAlphaComponent(Color.WHITE, Math.round(255f * glint)),
-                    Color.TRANSPARENT, Shader.TileMode.CLAMP));
-            c.drawPath(outline, paint);
-            paint.setShader(null);
-        }
         c.restoreToCount(save);
+        int edge = !enabled ? disabledControl : on ? glassMark : boundary;
+        int topLight = !solid && enabled && glint > 0f
+                ? ColorUtils.setAlphaComponent(Color.WHITE, Math.round(255f * glint)) : 0;
+        gradientRim(c, 0f, 0f, w, h, r, topLight, edge, 0, d == 71 ? 1.4f : 1f);
     }
 
-    // Machined key: a satin face between a lit top edge and a deep lower bevel, and the icon in a
+    // Machined key: a satin face inside a unified bevelled perimeter rim, and the icon in a
     // recessed chamber. Lit, the face is the accent and the chamber the mark.
     private void machined(
             Canvas c, int part, float w, float h, float r, boolean on, boolean enabled) {
+        machined(c, part, w, h, r, on, enabled, face(21, part, on, enabled));
+    }
+
+    private void machined(Canvas c, int part, float w, float h, float r, boolean on,
+            boolean enabled, int base) {
         if (!enabled) {
             disabled(c, part, w, h, r);
             return;
         }
         if (part == KEY) {
-            fill(c, 0f, 0f, w, h, r, face(21, KEY, on, true));
-            // Recessed: shaded under its top edge, caught by the light along its lower one.
-            int save = c.save();
-            clip(c, 0f, 0f, w, h, r);
-            gradient(c, w, h, 0f, 0f, 0x38000000, Color.TRANSPARENT, 2f / h);
-            fill(c, 0f, h - 1f, w, h, 0f, 0x38FFFFFF);
-            c.restoreToCount(save);
+            fill(c, 0f, 0f, w, h, r, base);
+            // Recessed: shaded along its top rim, caught by the light along its lower rim.
+            gradientRim(c, 0f, 0f, w, h, r, 0x38000000, Color.TRANSPARENT, 0x38FFFFFF, 1.2f);
             return;
         }
         boolean lit = on || part == KNOB;
         boolean card = part == MEDIA || part == RIM;
         if (part != RIM) {
-            int face = face(21, part, on, true);
-            gradient(c, w, h, r, h * .36f, face, lit
-                    ? readableBlend(face, Color.BLACK, .22f, onControl, page)
-                    : readableBlend(face, Color.BLACK, .1f, text, page), 1f);
+            gradient(c, w, h, r, h * .36f, base, lit
+                    ? readableBlend(base, Color.BLACK, .22f, onControl, page)
+                    : readableBlend(base, Color.BLACK, .1f, text, page), 1f);
         }
-        bevels(c, w, h, r, 0x47FFFFFF, 1f, 0x61000000, 2f);
-        stroke(c, 0f, 0f, w, h, r, card ? ColorUtils.setAlphaComponent(boundary, 128)
-                : lit ? mark : boundary, card ? 1f : 1.5f);
+        int edge = card ? ColorUtils.setAlphaComponent(boundary, 128) : lit ? mark : boundary;
+        gradientRim(c, 0f, 0f, w, h, r, 0x47FFFFFF, edge, 0x61000000, card ? 1f : 1.5f);
     }
 
     // Signal plate: neutral metal in a satin light, its state on an accent edge. Lit, the plate
@@ -419,13 +419,16 @@ final class AlphaQsDesigns {
             gradient(c, w, h, r, h * .7f, readableBlend(base, Color.WHITE, .14f, text, page), base,
                     1f);
         }
+        int edge = card ? ColorUtils.setAlphaComponent(boundary, 128) : lit ? mark : boundary;
         if (lit && !card) {
-            bevels(c, w, h, r, 0x47FFFFFF, 1f, mark, 3f);
+            int save = c.save();
+            clip(c, 0f, 0f, w, h, r);
+            fill(c, 0f, h - 3f, w, h, 0f, mark);
+            c.restoreToCount(save);
+            gradientRim(c, 0f, 0f, w, h, r, 0x47FFFFFF, edge, 0, 1.5f);
         } else {
-            bevels(c, w, h, r, 0x2EFFFFFF, 1f, 0x4D000000, 1.5f);
+            gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF, edge, 0x4D000000, card ? 1f : 1.5f);
         }
-        stroke(c, 0f, 0f, w, h, r, card ? ColorUtils.setAlphaComponent(boundary, 128)
-                : lit ? mark : boundary, card ? 1f : 1.5f);
     }
 
     // Lumen: a smoked face with a fine rim. Lit, light gathers under the top of the face and the
@@ -445,8 +448,8 @@ final class AlphaQsDesigns {
         boolean card = part == MEDIA || part == RIM;
         if (!(on || part == KNOB) || card) {
             if (part != RIM) fill(c, 0f, 0f, w, h, r, base);
-            bevels(c, w, h, r, 0x2EFFFFFF, 1f, 0, 0f);
-            stroke(c, 0f, 0f, w, h, r, ColorUtils.setAlphaComponent(boundary, card ? 128 : 115),
+            gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF,
+                    ColorUtils.setAlphaComponent(boundary, card ? 128 : 115), 0,
                     card ? 1f : 1.5f);
             return;
         }
@@ -459,7 +462,7 @@ final class AlphaQsDesigns {
         paint.setShader(null);
         stroke(c, 1.5f, 1.5f, w - 1.5f, h - 1.5f, Math.max(0f, r - 1.5f),
                 ColorUtils.setAlphaComponent(glassMark, 36), 4f);
-        stroke(c, 0f, 0f, w, h, r, glassMark, 1.5f);
+        gradientRim(c, 0f, 0f, w, h, r, 0x45FFFFFF, glassMark, 0, 1.5f);
     }
 
     // Frost lens: a soft reflection over the face, and the icon in a floating lens. Lit, the
@@ -473,8 +476,8 @@ final class AlphaQsDesigns {
         boolean night = ColorUtils.calculateLuminance(page) < .5;
         if (part == KEY || part == KNOB) {
             fill(c, 0f, 0f, w, h, r, base);
-            bevels(c, w, h, r, 0x38FFFFFF, 1f, 0, 0f);
-            stroke(c, 0f, 0f, w, h, r, on || part == KNOB ? glassMark : boundary, 1f);
+            gradientRim(c, 0f, 0f, w, h, r, 0x38FFFFFF,
+                    on || part == KNOB ? glassMark : boundary, 0, 1f);
             return;
         }
         boolean card = part == MEDIA || part == RIM;
@@ -484,10 +487,10 @@ final class AlphaQsDesigns {
             gradient(c, w, h, r, 0f, lit ? readableBlend(neutral, glassMark, .36f, text, page)
                     : readableBlend(base, Color.WHITE, .14f, text, page), base, lit ? .54f : .46f);
         }
-        bevels(c, w, h, r, ColorUtils.setAlphaComponent(Color.WHITE, night ? 92 : 153), 1f, 0, 0f);
         int edge = lit ? glassMark : night && !card ? ColorUtils.setAlphaComponent(Color.WHITE, 71)
                 : ColorUtils.setAlphaComponent(boundary, 128);
-        stroke(c, 0f, 0f, w, h, r, edge, 1f);
+        gradientRim(c, 0f, 0f, w, h, r,
+                ColorUtils.setAlphaComponent(Color.WHITE, night ? 92 : 153), edge, 0, 1f);
     }
 
     private void disabled(Canvas c, int part, float w, float h, float r) {
@@ -507,20 +510,59 @@ final class AlphaQsDesigns {
         paint.setShader(null);
     }
 
-    /** A light along the face's top edge and a shade along its lower one, inside its outline. */
-    private void bevels(Canvas c, float w, float h, float r, int light, float lightDepth,
-            int shade, float shadeDepth) {
-        int save = c.save();
-        clip(c, 0f, 0f, w, h, r);
-        if (light != 0) fill(c, 0f, 0f, w, lightDepth, 0f, light);
-        if (shade != 0) fill(c, 0f, h - shadeDepth, w, h, 0f, shade);
-        c.restoreToCount(save);
+    /**
+     * A single unified perimeter stroke along the rounded outline, carrying top neutral light
+     * and/or bottom shade smoothly into {@code baseEdge} around every corner.
+     */
+    private void gradientRim(Canvas c, float l, float t, float r, float b, float radius,
+            int topLight, int baseEdge, int bottomShade, float width) {
+        if (topLight == 0 && bottomShade == 0) {
+            if (baseEdge != 0) stroke(c, l, t, r, b, radius, baseEdge, width);
+            return;
+        }
+        float half = width / 2f;
+        rect.set(l + half, t + half, r - half, b - half);
+        if (rect.isEmpty()) return;
+        float corner = Math.max(0f, Math.min(radius, Math.min(r - l, b - t) / 2f) - half);
+        int topColor = topLight != 0 ? ColorUtils.compositeColors(topLight, baseEdge) : baseEdge;
+        int botColor = bottomShade != 0
+                ? ColorUtils.compositeColors(bottomShade, baseEdge) : baseEdge;
+        float span = Math.max(1f, b - t);
+        Shader shader;
+        if (topLight != 0 && bottomShade != 0) {
+            float reach = Math.min(.45f, Math.max(8f, radius) / span);
+            shader = new LinearGradient(0f, t, 0f, b,
+                    new int[] {topColor, baseEdge, baseEdge, botColor},
+                    new float[] {0f, reach, 1f - reach, 1f},
+                    Shader.TileMode.CLAMP);
+        } else if (topLight != 0) {
+            shader = new LinearGradient(0f, t, 0f, b,
+                    new int[] {topColor, baseEdge, baseEdge},
+                    new float[] {0f, .5f, 1f},
+                    Shader.TileMode.CLAMP);
+        } else {
+            shader = new LinearGradient(0f, t, 0f, b,
+                    new int[] {baseEdge, baseEdge, botColor},
+                    new float[] {0f, .5f, 1f},
+                    Shader.TileMode.CLAMP);
+        }
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(Color.WHITE);
+        paint.setStrokeWidth(width);
+        paint.setShader(shader);
+        c.drawRoundRect(rect, corner, corner, paint);
+        paint.setShader(null);
     }
 
     // Ledge: a clean face over one lower edge, as its slider's track. Lit, the face is the accent
     // and the edge its shade.
     private void ledge(
             Canvas c, int part, float w, float h, float r, boolean on, boolean enabled) {
+        ledge(c, part, w, h, r, on, enabled, face(11, part, on, enabled));
+    }
+
+    private void ledge(Canvas c, int part, float w, float h, float r, boolean on,
+            boolean enabled, int base) {
         if (part == KEY) return;
         float face = h - LEDGE;
         int rim = ColorUtils.setAlphaComponent(boundary, 128);
@@ -541,14 +583,19 @@ final class AlphaQsDesigns {
         }
         boolean lit = on || part == KNOB;
         fill(c, 0f, LEDGE, w, h, r,
-                lit ? ColorUtils.blendARGB(control, Color.BLACK, .45f) : boundary);
-        fill(c, 0f, 0f, w, face, r, face(11, part, on, true));
+                lit ? ColorUtils.blendARGB(base, Color.BLACK, .45f) : boundary);
+        fill(c, 0f, 0f, w, face, r, base);
         stroke(c, 0f, 0f, w, face, r, part == MEDIA ? rim : lit ? mark : boundary, 1f);
     }
 
     // Inset chamber: a recessed tonal face. Lit, an accent frame holds it, shaded under its top.
     private void chamber(
             Canvas c, int part, float w, float h, float r, boolean on, boolean enabled) {
+        chamber(c, part, w, h, r, on, enabled, face(12, part, on, enabled));
+    }
+
+    private void chamber(Canvas c, int part, float w, float h, float r, boolean on,
+            boolean enabled, int base) {
         if (part == KEY) return;
         if (!enabled) {
             if (part != RIM) fill(c, 0f, 0f, w, h, r, disabledTrack);
@@ -556,12 +603,12 @@ final class AlphaQsDesigns {
             return;
         }
         if (part == MEDIA || part == RIM) {
-            if (part == MEDIA) fill(c, 0f, 0f, w, h, r, face(12, part, false, true));
+            if (part == MEDIA) fill(c, 0f, 0f, w, h, r, base);
             stroke(c, 0f, 0f, w, h, r, ColorUtils.setAlphaComponent(boundary, 128), 1f);
             return;
         }
         boolean lit = on || part == KNOB;
-        fill(c, 0f, 0f, w, h, r, face(12, part, on, true));
+        fill(c, 0f, 0f, w, h, r, base);
         if (lit) {
             int save = c.save();
             clip(c, 0f, 0f, w, h, r);
@@ -632,6 +679,11 @@ final class AlphaQsDesigns {
     // inside one accent contour, and an accent key holds its icon. A button lit is the key.
     private void litWell(
             Canvas c, int part, float w, float h, float r, boolean on, boolean enabled) {
+        litWell(c, part, w, h, r, on, enabled, face(51, part, on, enabled));
+    }
+
+    private void litWell(Canvas c, int part, float w, float h, float r, boolean on,
+            boolean enabled, int base) {
         int edge = enabled ? boundary : ColorUtils.setAlphaComponent(disabledControl, 153);
         switch (part) {
             case KEY:
@@ -640,7 +692,7 @@ final class AlphaQsDesigns {
                 if (!on) stroke(c, 0f, 0f, w, h, r, boundary, 1f);
                 return;
             case KNOB:
-                fill(c, 0f, 0f, w, h, r, enabled ? control : disabledTrack);
+                fill(c, 0f, 0f, w, h, r, enabled ? base : disabledTrack);
                 if (!enabled) stroke(c, 0f, 0f, w, h, r, edge, 1f);
                 return;
             case RIM:
@@ -655,7 +707,7 @@ final class AlphaQsDesigns {
         float inner = Math.max(2f, r - frame);
         fill(c, 0f, 0f, w, h, r, track);
         stroke(c, 0f, 0f, w, h, r, edge, 1f);
-        fill(c, frame, frame, w - frame, h - frame, inner, face(51, part, on, enabled));
+        fill(c, frame, frame, w - frame, h - frame, inner, base);
         if (on && !key && enabled) {
             stroke(c, frame, frame, w - frame, h - frame, inner, mark, 1.2f);
         }

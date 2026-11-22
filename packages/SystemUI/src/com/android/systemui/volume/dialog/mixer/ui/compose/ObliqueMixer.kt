@@ -51,7 +51,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.internal.R as InternalR
 import com.android.settingslib.volume.shared.model.RingerMode
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
+import com.android.systemui.common.ui.compose.alphaQsInk
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.RingerViewModelState
@@ -247,10 +253,24 @@ private fun ModesRow(
     val corner = dimensionResource(InternalR.dimen.alpha_shape_control)
     val outer = RoundedCornerShape(corner + 4.dp)
     val inner = RoundedCornerShape(corner)
+    val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+    val barFace =
+        if (styled) MaterialTheme.colorScheme.surfaceContainerHigh else text.copy(alpha = 0.08f)
     Row(
         Modifier.height(48.dp)
             .clip(outer)
-            .background(text.copy(alpha = 0.08f))
+            .background(alphaSurfaceColor(barFace))
+            .then(
+                if (styled) {
+                    Modifier.alphaStyleSurface(
+                        outer,
+                        barFace,
+                        text,
+                        active = false,
+                        part = AlphaQsPart.Bar,
+                    )
+                } else Modifier
+            )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -291,12 +311,30 @@ private fun RowScope.Segment(
     onClick: () -> Unit,
     labelVisible: Boolean = true,
 ) {
-    val ink = if (on) MaterialTheme.colorScheme.onPrimary else text
+    val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+    val face = MaterialTheme.colorScheme.primary
+    val ink =
+        if (on) alphaQsInk(MaterialTheme.colorScheme.onPrimary, active = true, part = AlphaQsPart.Knob)
+        else text
     Row(
         Modifier.weight(1f)
             .fillMaxHeight()
             .clip(shape)
-            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .then(
+                when {
+                    on && styled ->
+                        Modifier.background(alphaSurfaceColor(face))
+                            .alphaStyleSurface(
+                                shape,
+                                face,
+                                ink,
+                                active = true,
+                                part = AlphaQsPart.Knob,
+                            )
+                    on -> Modifier.background(face)
+                    else -> Modifier
+                }
+            )
             .clickable(onClick = onClick)
             .semantics {
                 role = Role.Tab

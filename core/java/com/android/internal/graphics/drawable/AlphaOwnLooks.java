@@ -614,11 +614,17 @@ final class AlphaOwnLooks {
     }
 
     /**
-     * Dashboard glass's own face: one coat with a reflective upper face, and edges in ink, not
-     * another surface. Lit, disabled or solid it is opaque; a well keeps only part of the coat's
-     * transparency. {@code path} is the face's outline, {@code h} the height its light spans.
+     * Dashboard glass's own face: one coat with a reflective upper face, and a unified perimeter
+     * gradient border that carries the top neutral light smoothly into the edge. Lit, disabled or
+     * solid it is opaque; a well keeps only part of the coat's transparency. {@code path} is the
+     * face's outline, {@code h} the height its light spans.
      */
     private void glass(Canvas c, Path path, float h, int face, int ink, boolean on,
+            boolean enabled, boolean well) {
+        glass(c, path, 0f, h, face, ink, on, enabled, well);
+    }
+
+    private void glass(Canvas c, Path path, float top, float bottom, int face, int ink, boolean on,
             boolean enabled, boolean well) {
         boolean solid = mRoles.solid;
         float opacity = on || solid || !enabled ? 1f
@@ -626,24 +632,49 @@ final class AlphaOwnLooks {
         int body = ColorUtils.setAlphaComponent(
                 on || !enabled ? face : well ? mRoles.inset : mRoles.panel,
                 Math.round(opacity * 255f));
+        float end = Math.max(top + 1f, bottom);
         int save = c.save();
         c.clipPath(path);
         if (solid || !enabled) {
             fill(c, path, body);
         } else {
-            int top = reflectiveFace(body, ink, mRoles.page, mRoles.reflection);
-            shaded(c, path, Paint.Style.FILL, 0f, new LinearGradient(0f, 0f, 0f, h,
-                    new int[] {top, body, body}, new float[] {0f, .34f, 1f},
+            int reflect = reflectiveFace(body, ink, mRoles.page, mRoles.reflection);
+            shaded(c, path, Paint.Style.FILL, 0f, new LinearGradient(0f, top, 0f, end,
+                    new int[] {reflect, body, body}, new float[] {0f, .34f, 1f},
                     Shader.TileMode.CLAMP));
         }
-        // The outer half of each stroke is clipped; its inner half is the edge.
-        stroke(c, path, mRoles.edge, 2f);
-        if (!solid && enabled) {
-            shaded(c, path, Paint.Style.STROKE, 2f, new LinearGradient(0f, 0f, 0f, h / 2f,
-                    ColorUtils.setAlphaComponent(Color.WHITE, Math.round(mRoles.glint * 255f)),
-                    Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        }
+        // The outer half of the stroke is clipped; its inner half is one unified gradient border.
+        glassBorder(c, path, top, end, !solid && enabled, 255);
         c.restoreToCount(save);
+    }
+
+    /**
+     * One unified perimeter border along {@code path} (already clipped): top neutral light
+     * composited over {@code mRoles.edge}, fading smoothly into {@code mRoles.edge} halfway down.
+     */
+    private void glassBorder(Canvas c, Path path, float top, float bottom, boolean lit, int alpha) {
+        if (lit && mRoles.glint > 0f) {
+            int glint = ColorUtils.setAlphaComponent(Color.WHITE, Math.round(mRoles.glint * 255f));
+            int topRim = ColorUtils.compositeColors(glint, mRoles.edge);
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(2f);
+            mPaint.setColor(Color.BLACK);
+            mPaint.setAlpha(alpha);
+            mPaint.setShader(new LinearGradient(0f, top, 0f, Math.max(top + 1f, bottom),
+                    new int[] {topRim, mRoles.edge, mRoles.edge}, new float[] {0f, .5f, 1f},
+                    Shader.TileMode.CLAMP));
+            c.drawPath(path, mPaint);
+            mPaint.setShader(null);
+            mPaint.setAlpha(255);
+        } else {
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(2f);
+            mPaint.setShader(null);
+            mPaint.setColor(mRoles.edge);
+            mPaint.setAlpha(((mRoles.edge >>> 24) * alpha + 127) / 255);
+            c.drawPath(path, mPaint);
+            mPaint.setAlpha(255);
+        }
     }
 
     /**
@@ -683,39 +714,22 @@ final class AlphaOwnLooks {
                 : ColorUtils.calculateContrast(foreground, background);
     }
 
-    /** Dashboard glass's media card edge over its artwork: the glint, then the edge. */
+    /** Dashboard glass's media card edge over its artwork: one unified gradient rim. */
     private void glassRim(Canvas c, float h) {
         int save = c.save();
         c.clipPath(mOuter);
-        if (!mRoles.solid) {
-            shaded(c, mOuter, Paint.Style.STROKE, 2f, new LinearGradient(0f, 0f, 0f, h / 2f,
-                    ColorUtils.setAlphaComponent(Color.WHITE, Math.round(mRoles.glint * 255f)),
-                    Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        }
-        stroke(c, mOuter, mRoles.edge, 2f);
+        glassBorder(c, mOuter, 0f, h, !mRoles.solid, 255);
         c.restoreToCount(save);
     }
 
     /**
-     * Dashboard glass's View panel, whose blur and veil the consumer owns: the edge and, while
-     * translucent, the glint at the drawable's alpha.
+     * Dashboard glass's View panel, whose blur and veil the consumer owns: one unified gradient
+     * border at the drawable's alpha.
      */
     private void glassPanel(Canvas c, float w, float h, float[] radii, int alpha) {
         int save = c.save();
         c.clipPath(outline(mOuter, w, h, radii, 0f));
-        mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(2f);
-        mPaint.setShader(null);
-        mPaint.setColor(mRoles.edge);
-        mPaint.setAlpha(((mRoles.edge >>> 24) * alpha + 127) / 255);
-        c.drawPath(mOuter, mPaint);
-        if (!mRoles.solid) {
-            mPaint.setShader(new LinearGradient(0f, 0f, 0f, h / 2f, Color.WHITE,
-                    Color.TRANSPARENT, Shader.TileMode.CLAMP));
-            mPaint.setAlpha((int) (alpha * mRoles.glint));
-            c.drawPath(mOuter, mPaint);
-            mPaint.setShader(null);
-        }
+        glassBorder(c, mOuter, 0f, h, !mRoles.solid, alpha);
         c.restoreToCount(save);
     }
 
@@ -830,64 +844,67 @@ final class AlphaOwnLooks {
             c.drawRoundRect(left + rim / 2f, top + rim / 2f, left + size - rim / 2f,
                     top + size - rim / 2f, inner, inner, mPaint);
         }
-        bevels(c, w, h, topBevel, Color.TRANSPARENT, Color.TRANSPARENT, bottomBevel, 255);
-        // The outer half of the stroke is clipped; its inner half is the rim.
-        stroke(c, mOuter, outerRim, 3f);
+        // The outer half of the stroke is clipped; its inner half is one unified bevelled rim.
+        perimeterBevels(c, mOuter, h, Math.max(radii[0], radii[1]), topBevel, bottomBevel,
+                outerRim, 255);
         c.restoreToCount(save);
     }
 
-    /** Dashboard's media card edge over its artwork: the light, the shade and the rim. */
+    /** Dashboard's media card edge over its artwork: one unified bevelled rim. */
     private void cockpitRim(Canvas c, float w, float h, float[] radii) {
         int save = c.save();
         c.clipPath(outline(mOuter, w, h, radii, 0f));
-        shaded(c, mOuter, Paint.Style.STROKE, 3f, new LinearGradient(0f, 0f, 0f, 3f, 0x38FFFFFF,
-                Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        shaded(c, mOuter, Paint.Style.STROKE, 3f, new LinearGradient(0f, h - 3f, 0f, h,
-                Color.TRANSPARENT, 0x52000000, Shader.TileMode.CLAMP));
-        stroke(c, mOuter, ColorUtils.setAlphaComponent(mRoles.boundary, 140), 3f);
+        perimeterBevels(c, mOuter, h, Math.max(radii[0], radii[1]), 0x38FFFFFF, 0x52000000,
+                ColorUtils.setAlphaComponent(mRoles.boundary, 140), 255);
         c.restoreToCount(save);
     }
 
-    /** Dashboard's View panel: the light, the shade and the rim over the native fill. */
+    /** Dashboard's View panel: one unified bevelled rim over the native fill. */
     private void cockpitPanel(Canvas c, float w, float h, float[] radii, int alpha) {
         int save = c.save();
         c.clipPath(outline(mOuter, w, h, radii, 0f));
-        bevels(c, w, h, 0x38FFFFFF, 0x00FFFFFF, Color.TRANSPARENT, 0x52000000, alpha);
-        int edge = ColorUtils.setAlphaComponent(mRoles.boundary, 140);
-        mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(3f);
-        mPaint.setColor(edge);
-        mPaint.setAlpha(((edge >>> 24) * alpha + 127) / 255);
-        c.drawPath(mOuter, mPaint);
+        perimeterBevels(c, mOuter, h, Math.max(radii[0], radii[1]), 0x38FFFFFF, 0x52000000,
+                ColorUtils.setAlphaComponent(mRoles.boundary, 140), alpha);
         c.restoreToCount(save);
     }
 
     /**
-     * A light fading down from the top edge and a shade rising to the bottom edge, each 3dp deep,
-     * at {@code alpha}.
+     * A unified 1.5dp inner perimeter gradient stroke following {@code outline}: top light
+     * composited over {@code rim}, fading smoothly into {@code rim} and then bottom shade.
      */
-    private void bevels(Canvas c, float w, float h, int light, int lightEnd, int shadeStart,
-            int shade, int alpha) {
-        mPaint.setStyle(Paint.Style.FILL);
+    private void perimeterBevels(Canvas c, Path outline, float h, float corner, int light,
+            int shade, int rim, int alpha) {
+        float span = Math.max(1f, h);
+        float reach = Math.min(span * .42f, Math.max(8f, corner)) / span;
+        int topColor = ColorUtils.compositeColors(light, rim);
+        int botColor = ColorUtils.compositeColors(shade, rim);
+        mPaint.setStyle(Paint.Style.STROKE);
+        mPaint.setStrokeWidth(3f);
         mPaint.setColor(Color.BLACK);
         mPaint.setAlpha(alpha);
-        mPaint.setShader(new LinearGradient(0f, 0f, 0f, 3f, light, lightEnd,
+        mPaint.setShader(new LinearGradient(0f, 0f, 0f, span,
+                new int[] {topColor, rim, rim, botColor},
+                new float[] {0f, reach, 1f - reach, 1f},
                 Shader.TileMode.CLAMP));
-        c.drawRect(0f, 0f, w, 3f, mPaint);
-        mPaint.setShader(new LinearGradient(0f, h - 3f, 0f, h, shadeStart, shade,
-                Shader.TileMode.CLAMP));
-        c.drawRect(0f, h - 3f, w, h, mPaint);
+        c.drawPath(outline, mPaint);
         mPaint.setShader(null);
+        mPaint.setAlpha(255);
     }
 
     /**
-     * A QS slider's track at {@code fraction}. Filament's is cut at {@code split} into two segments
-     * {@code cut} back from it on each side; the others fill a conduit inside a sunk well.
+     * A QS slider's track at {@code fraction}. Filament's and Dashboard glass's split around a
+     * thumb at {@code split}; when {@code thumbless}, they stay one continuous rounded track
+     * parted cleanly at {@code split}. The others fill a conduit inside a sunk well.
      */
     void drawTrack(Canvas c, int d, float w, float h, boolean vertical, boolean rtl,
             float fraction, float split, float cut, float outer, float inside, float minSegment,
             int activeFace, int inactiveFace, int activeInk, boolean enabled, boolean thumbless) {
         if (d == 70) {
+            if (thumbless) {
+                glassContinuous(c, w, h, vertical, rtl, fraction, outer, activeFace, inactiveFace,
+                        activeInk, enabled);
+                return;
+            }
             boolean reversed = vertical || rtl;
             float length = vertical ? h : w;
             glassSegment(c, w, h, vertical, 0f, clamp(split - cut, 0f, length), !reversed, true,
@@ -896,6 +913,11 @@ final class AlphaOwnLooks {
                     false, outer, inside, minSegment, activeFace, inactiveFace, activeInk,
                     enabled);
         } else if (d == 50) {
+            if (thumbless) {
+                filamentContinuous(c, w, h, vertical, rtl, fraction, outer, activeFace,
+                        inactiveFace, enabled);
+                return;
+            }
             boolean reversed = vertical || rtl;
             float length = vertical ? h : w;
             segment(c, w, h, vertical, 0f, clamp(split - cut, 0f, length), !reversed, true,
@@ -991,16 +1013,137 @@ final class AlphaOwnLooks {
         c.restoreToCount(save);
     }
 
-    /** Dashboard glass's segment: the glass face, its light spanning the whole track. */
+    /**
+     * Dashboard glass's segment: the glass face, its upper light and gradient border spanning this
+     * segment's own vertical bounds so both vertical segments receive top light.
+     */
     private void glassSegment(Canvas c, float w, float h, boolean vertical, float start,
             float end, boolean active, boolean atStart, float outer, float inside,
             float minSegment, int activeFace, int inactiveFace, int activeInk, boolean enabled) {
         if (end - start < minSegment) return;
-        Path path = SplitTrackPath.create(vertical ? 0f : start, vertical ? start : 0f,
-                vertical ? w : end, vertical ? end : h, Math.min(outer, Math.min(w, h) / 2f),
+        float segTop = vertical ? start : 0f;
+        float segBottom = vertical ? end : h;
+        Path path = SplitTrackPath.create(vertical ? 0f : start, segTop,
+                vertical ? w : end, segBottom, Math.min(outer, Math.min(w, h) / 2f),
                 inside, vertical, atStart, 0f);
-        glass(c, path, h, active ? activeFace : inactiveFace, active ? activeInk : mRoles.text,
-                active, enabled, false);
+        glass(c, path, segTop, segBottom, active ? activeFace : inactiveFace,
+                active ? activeInk : mRoles.text, active, enabled, false);
+    }
+
+    /** Dashboard glass's thumbless track: one rounded outline, parted cleanly without a gap. */
+    private void glassContinuous(Canvas c, float w, float h, boolean vertical, boolean rtl,
+            float fraction, float outer, int activeFace, int inactiveFace, int activeInk,
+            boolean enabled) {
+        float corner = Math.min(outer, Math.min(w, h) / 2f);
+        mOuter.reset();
+        mRect.set(0f, 0f, w, h);
+        mOuter.addRoundRect(mRect, corner, corner, Path.Direction.CW);
+        boolean solid = mRoles.solid;
+        float inactiveOpacity = solid || !enabled ? 1f : mRoles.coat;
+        int unlitBody = ColorUtils.setAlphaComponent(
+                enabled ? mRoles.panel : inactiveFace, Math.round(inactiveOpacity * 255f));
+        int litBody = ColorUtils.setAlphaComponent(activeFace, 255);
+        int save = c.save();
+        c.clipPath(mOuter);
+        // Paint inactive and active coats separately so the active fill never doubles a glass coat.
+        float split = vertical ? h * (1f - fraction) : rtl ? w * (1f - fraction) : w * fraction;
+        if (fraction < 1f) {
+            int half = c.save();
+            if (vertical) c.clipRect(0f, 0f, w, split);
+            else if (rtl) c.clipRect(0f, 0f, split, h);
+            else c.clipRect(split, 0f, w, h);
+            if (solid || !enabled) {
+                fill(c, mOuter, unlitBody);
+            } else {
+                int reflect = reflectiveFace(unlitBody, mRoles.text, mRoles.page, mRoles.reflection);
+                shaded(c, mOuter, Paint.Style.FILL, 0f, new LinearGradient(0f, 0f, 0f, h,
+                        new int[] {reflect, unlitBody, unlitBody}, new float[] {0f, .34f, 1f},
+                        Shader.TileMode.CLAMP));
+            }
+            c.restoreToCount(half);
+        }
+        if (fraction > 0f) {
+            int half = c.save();
+            if (vertical) c.clipRect(0f, split, w, h);
+            else if (rtl) c.clipRect(split, 0f, w, h);
+            else c.clipRect(0f, 0f, split, h);
+            if (solid || !enabled) {
+                fill(c, mOuter, litBody);
+            } else {
+                int reflect = reflectiveFace(litBody, activeInk, mRoles.page, mRoles.reflection);
+                shaded(c, mOuter, Paint.Style.FILL, 0f, new LinearGradient(0f, 0f, 0f, h,
+                        new int[] {reflect, litBody, litBody}, new float[] {0f, .34f, 1f},
+                        Shader.TileMode.CLAMP));
+            }
+            c.restoreToCount(half);
+        }
+        if (fraction > 0f && fraction < 1f) {
+            mPaint.setShader(null);
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(1f);
+            mPaint.setColor(mRoles.edge);
+            if (vertical) c.drawLine(0f, split, w, split, mPaint);
+            else c.drawLine(split, 0f, split, h, mPaint);
+        }
+        glassBorder(c, mOuter, 0f, h, !solid && enabled, 255);
+        c.restoreToCount(save);
+    }
+
+    /** Filament's thumbless track: one continuous twin-filament outline parted cleanly at split. */
+    private void filamentContinuous(Canvas c, float w, float h, boolean vertical, boolean rtl,
+            float fraction, float outer, int activeFace, int inactiveFace, boolean enabled) {
+        float corner = Math.min(outer, Math.min(w, h) / 2f);
+        mOuter.reset();
+        mRect.set(0f, 0f, w, h);
+        mOuter.addRoundRect(mRect, corner, corner, Path.Direction.CW);
+        float inset = 5.5f;
+        mInner.reset();
+        boolean hasInner = w > 2f * inset && h > 2f * inset;
+        if (hasInner) {
+            mRect.set(inset, inset, w - inset, h - inset);
+            float innerCorner = Math.max(0f, corner - inset);
+            mInner.addRoundRect(mRect, innerCorner, innerCorner, Path.Direction.CW);
+        }
+        int offBorder = !enabled ? ColorUtils.blendARGB(inactiveFace, mRoles.boundary, .30f)
+                : ColorUtils.blendARGB(mRoles.boundary, mRoles.accent, .28f);
+        int offFilament = !enabled ? ColorUtils.blendARGB(inactiveFace, mRoles.boundary, .18f)
+                : ColorUtils.blendARGB(mRoles.line, Color.TRANSPARENT, .35f);
+        int onBorder = !enabled ? ColorUtils.blendARGB(activeFace, mRoles.boundary, .30f)
+                : ColorUtils.blendARGB(mRoles.accent, Color.WHITE, .60f);
+        int onFilament = !enabled ? ColorUtils.blendARGB(activeFace, mRoles.boundary, .18f)
+                : 0x6BFFFFFF;
+        float split = vertical ? h * (1f - fraction) : rtl ? w * (1f - fraction) : w * fraction;
+        int save = c.save();
+        c.clipPath(mOuter);
+        if (fraction < 1f) {
+            int half = c.save();
+            if (vertical) c.clipRect(0f, 0f, w, split);
+            else if (rtl) c.clipRect(0f, 0f, split, h);
+            else c.clipRect(split, 0f, w, h);
+            fill(c, mOuter, inactiveFace);
+            stroke(c, mOuter, offBorder, 4f);
+            if (hasInner) stroke(c, mInner, offFilament, 1f);
+            c.restoreToCount(half);
+        }
+        if (fraction > 0f) {
+            int half = c.save();
+            if (vertical) c.clipRect(0f, split, w, h);
+            else if (rtl) c.clipRect(split, 0f, w, h);
+            else c.clipRect(0f, 0f, split, h);
+            fill(c, mOuter, activeFace);
+            stroke(c, mOuter, onBorder, 4f);
+            if (hasInner) stroke(c, mInner, onFilament, 1.5f);
+            c.restoreToCount(half);
+        }
+        if (fraction > 0f && fraction < 1f) {
+            mPaint.setShader(null);
+            mPaint.setStyle(Paint.Style.STROKE);
+            mPaint.setStrokeWidth(1.5f);
+            mPaint.setColor(onBorder);
+            if (vertical) c.drawLine(0f, split, w, split, mPaint);
+            else c.drawLine(split, 0f, split, h, mPaint);
+        }
+        c.restoreToCount(save);
     }
 
     /** Filament's segment: its face, a 2dp outer contour and a fine filament inside it. */

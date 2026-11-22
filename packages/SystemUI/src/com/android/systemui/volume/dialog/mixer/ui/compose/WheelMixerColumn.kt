@@ -53,7 +53,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.internal.R as InternalR
 import com.android.settingslib.volume.shared.model.RingerMode
 import com.android.systemui.common.shared.model.Icon as StreamIcon
+import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
+import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
+import com.android.systemui.common.ui.compose.alphaQsInk
+import com.android.systemui.common.ui.compose.alphaStyleSurface
+import com.android.systemui.common.ui.compose.alphaSurfaceColor
+import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.RingerViewModelState
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
@@ -106,6 +112,12 @@ fun WheelMixerColumn(
                     modes.availableButtons.forEachIndexed { index, button ->
                         val on = index == modes.currentButtonIndex
                         val label = stringResource(modeLabel(button.ringerMode))
+                        val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+                        val part = if (on) AlphaQsPart.Knob else AlphaQsPart.Button
+                        val buttonFace =
+                            if (on) accent else MaterialTheme.colorScheme.surfaceContainerHigh
+                        val buttonInk =
+                            alphaQsInk(if (on) onAccent else text, active = on, part = part)
                         Box(
                             Modifier.size(48.dp)
                                 .clickable { if (!on) onRingerMode(button.ringerMode) }
@@ -119,18 +131,31 @@ fun WheelMixerColumn(
                             Box(
                                 Modifier.size(40.dp)
                                     .clip(face)
-                                    .background(if (on) accent else Color.Transparent)
-                                    .border(
-                                        1.dp,
-                                        if (on) accent else text.copy(alpha = 0.3f),
-                                        face,
+                                    .then(
+                                        if (styled) {
+                                            Modifier.background(alphaSurfaceColor(buttonFace))
+                                                .alphaStyleSurface(
+                                                    face,
+                                                    buttonFace,
+                                                    buttonInk,
+                                                    active = on,
+                                                    part = part,
+                                                )
+                                        } else {
+                                            Modifier.background(if (on) accent else Color.Transparent)
+                                                .border(
+                                                    1.dp,
+                                                    if (on) accent else text.copy(alpha = 0.3f),
+                                                    face,
+                                                )
+                                        }
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 androidx.compose.material3.Icon(
                                     painterResource(button.imageResId),
                                     contentDescription = null,
-                                    tint = if (on) onAccent else text,
+                                    tint = buttonInk,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
@@ -202,12 +227,37 @@ private fun StreamTile(
     val viewModel = component.sliderViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle(null)
     val model = state
-    val ink = if (on) MaterialTheme.colorScheme.onPrimary else text
+    val enabled = model?.isDisabled != true
+    val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
+    val tileFace =
+        if (on) MaterialTheme.colorScheme.primary
+        else if (styled) MaterialTheme.colorScheme.surfaceContainerHigh
+        else text.copy(alpha = 0.08f)
+    val ink =
+        alphaQsInk(
+            if (on) MaterialTheme.colorScheme.onPrimary else text,
+            active = on,
+            enabled = enabled,
+            part = AlphaQsPart.Tile,
+        )
     Row(
         Modifier.fillMaxWidth()
             .height(height)
             .clip(shape)
-            .background(if (on) MaterialTheme.colorScheme.primary else text.copy(alpha = 0.08f))
+            .background(alphaSurfaceColor(tileFace))
+            .then(
+                if (styled) {
+                    Modifier.alphaStyleSurface(
+                        shape,
+                        tileFace,
+                        ink,
+                        active = on,
+                        enabled = enabled,
+                        iconTile = true,
+                        part = AlphaQsPart.Tile,
+                    )
+                } else Modifier
+            )
             .clickable(onClick = onClick)
             .semantics { selected = on }
             .padding(end = 12.dp),

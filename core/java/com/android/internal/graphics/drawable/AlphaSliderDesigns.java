@@ -5,9 +5,11 @@ package com.android.internal.graphics.drawable;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 
 import com.android.internal.graphics.ColorUtils;
 
@@ -19,6 +21,11 @@ final class AlphaSliderDesigns {
     boolean thumbIcon;
     /** No thumb covers the lit part's end, so a lit outline closes it. */
     boolean thumbless;
+    /**
+     * When true, the caller rotated the canvas -90°, so local +x points to screen-top and local
+     * x = 0 sits at screen-bottom. Directional light and ledges follow screen-vertical.
+     */
+    boolean vertical;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -105,12 +112,36 @@ final class AlphaSliderDesigns {
         int glass = d / 10 == 7 ? AlphaQsDesigns.glassNeutral(page, inset)
                 : mix(page, inset, .55f);
         if (gap(d) > 0f) {
-            float cut = thumb / 2f + gap(d);
             // Channel's split carries its leading band at Settings size only; in QS it is flat.
             boolean band = d == 41 && !qs;
             int activeFace = band ? wash : fill;
             int activeEdge = d == 21 && enabled ? 0x61FFFFFF : d == 12 || d == 41 ? 0 : edge;
-            segment(c, 0f, Math.max(0f, x - cut), h, r, true, activeFace, activeEdge);
+            int unlitFace = band ? neutral : bed;
+            int unlitEdge = d == 41 ? 0 : edge;
+            if (thumbless) {
+                continuous(
+                        c,
+                        w,
+                        h,
+                        lit,
+                        r,
+                        unlitFace,
+                        activeFace,
+                        unlitEdge,
+                        activeEdge,
+                        d == 41 ? 0f : 1f,
+                        d == 21 && enabled ? 0x52FFFFFF : 0);
+                if (band && enabled && lit > 0f) {
+                    int save = c.save();
+                    clip(c, 0f, 0f, w, h, r);
+                    fill(c, 0f, 0f, Math.min(6f, lit), h, 0f, ink);
+                    c.restoreToCount(save);
+                }
+                return;
+            }
+            float cut = thumb / 2f + gap(d);
+            int topLight = d == 21 && enabled ? 0x52FFFFFF : 0;
+            segment(c, 0f, Math.max(0f, x - cut), h, r, true, activeFace, activeEdge, topLight);
             segment(
                     c,
                     Math.min(w, x + cut),
@@ -118,8 +149,9 @@ final class AlphaSliderDesigns {
                     h,
                     r,
                     false,
-                    band ? neutral : bed,
-                    d == 41 ? 0 : edge);
+                    unlitFace,
+                    unlitEdge,
+                    topLight);
             if (band && enabled) {
                 Path outline = split(0f, Math.max(0f, x - cut), h, r, true);
                 int save = c.save();
@@ -131,8 +163,31 @@ final class AlphaSliderDesigns {
         }
         switch (d) {
             case 11:
-                if (qs && enabled) fill(c, 0f, 2f, w, h, r, 0x66000000);
-                continuous(c, w, qs ? h - 2f : h, lit, r, bed, wash, edge, ink, 1f);
+                if (qs && enabled) {
+                    if (vertical) {
+                        fill(c, 0f, 0f, w, h, r, 0x66000000);
+                        int save = c.save();
+                        c.translate(2f, 0f);
+                        continuous(
+                                c,
+                                Math.max(0f, w - 2f),
+                                h,
+                                Math.max(0f, lit - 2f),
+                                r,
+                                bed,
+                                wash,
+                                edge,
+                                ink,
+                                1f,
+                                0);
+                        c.restoreToCount(save);
+                    } else {
+                        fill(c, 0f, 2f, w, h, r, 0x66000000);
+                        continuous(c, w, h - 2f, lit, r, bed, wash, edge, ink, 1f, 0);
+                    }
+                } else {
+                    continuous(c, w, qs ? h - 2f : h, lit, r, bed, wash, edge, ink, 1f, 0);
+                }
                 break;
             case 22:
                 fill(c, 0f, 0f, w, h, r, bed);
@@ -150,7 +205,8 @@ final class AlphaSliderDesigns {
                         glass(mix(glass, mark, .35f), enabled),
                         edge,
                         ink,
-                        1.2f);
+                        1.2f,
+                        enabled ? 0x45FFFFFF : 0);
                 if (!qs) innerBar(c, w, h, r, lit, 2f, 4f, ink);
                 break;
             case 32:
@@ -170,7 +226,8 @@ final class AlphaSliderDesigns {
                         qs ? glass(mix(glass, control, .62f), enabled) : ink,
                         edge,
                         0,
-                        1f);
+                        1f,
+                        enabled ? 0x45FFFFFF : 0);
                 break;
             case 42:
                 if (qs) {
@@ -236,22 +293,35 @@ final class AlphaSliderDesigns {
                 break;
             case 71:
                 if (qs) {
-                    // Glass lens: tinted glass through the whole thickness, up to the lens.
+                    // Glass lens: tinted glass through the whole thickness, smooth upper
+                    // reflection and one unified screen-vertical gradient border.
                     int tint =
                             ColorUtils.setAlphaComponent(
                                     enabled ? mark : disabledTrack,
                                     enabled ? Math.round(255f * (1f - (1f - coat) * .45f)) : 255);
-                    continuous(c, w, h, lit, r, glass(glass, enabled), tint, edge, edge, 1f);
+                    continuous(c, w, h, lit, r, glass(glass, enabled), tint, 0, 0, 0f, 0);
                     if (enabled) {
                         int shine = c.save();
                         clip(c, 0f, 0f, w, h, r);
-                        fill(c, 0f, 0f, w, h * .46f, 0f, 0x24FFFFFF);
+                        paint.setStyle(Paint.Style.FILL);
+                        paint.setColor(Color.WHITE);
+                        paint.setShader(
+                                topDownShader(
+                                        0f,
+                                        0f,
+                                        w,
+                                        h,
+                                        new int[] {0x28FFFFFF, Color.TRANSPARENT, Color.TRANSPARENT},
+                                        new float[] {0f, .46f, 1f}));
+                        c.drawRect(0f, 0f, w, h, paint);
+                        paint.setShader(null);
                         c.restoreToCount(shine);
                     }
+                    gradientStroke(c, 0f, 0f, w, h, r, enabled ? 0x66FFFFFF : 0, edge, 1.2f);
                     break;
                 }
                 fill(c, 0f, 0f, w, h, r, glass(enabled ? glass : disabledTrack, enabled));
-                stroke(c, 0f, 0f, w, h, r, edge, 1f);
+                gradientStroke(c, 0f, 0f, w, h, r, enabled ? 0x59FFFFFF : 0, edge, 1f);
                 innerBar(c, w, h, r, lit, 2f, 6f, ink);
                 break;
             case 72:
@@ -265,7 +335,8 @@ final class AlphaSliderDesigns {
                         glass(mix(glass, mark, .38f), enabled),
                         edge,
                         ink,
-                        1.2f);
+                        1.2f,
+                        enabled ? 0x59FFFFFF : 0);
                 break;
             default:
                 throw new IllegalArgumentException("Unknown slider design " + d);
@@ -285,8 +356,13 @@ final class AlphaSliderDesigns {
         }
         switch (d) {
             case 11:
-                fill(c, 0f, 2f, w, h, r, mix(mark, Color.BLACK, .45f));
-                fill(c, 0f, 0f, w, h - 2f, r, mark);
+                if (vertical) {
+                    fill(c, 0f, 0f, w, h, r, mix(mark, Color.BLACK, .45f));
+                    fill(c, 2f, 0f, w, h, r, mark);
+                } else {
+                    fill(c, 0f, 2f, w, h, r, mix(mark, Color.BLACK, .45f));
+                    fill(c, 0f, 0f, w, h - 2f, r, mark);
+                }
                 break;
             case 12:
                 fill(c, 0f, 0f, w, h, r, mark);
@@ -318,16 +394,9 @@ final class AlphaSliderDesigns {
                         ColorUtils.setAlphaComponent(
                                 mix(panel, Color.WHITE, .22f),
                                 Math.round(255f * (1f - (1f - coat) * .2f))));
-                stroke(c, 0f, 0f, w, h, r, mark, 1.4f);
-                path.reset();
-                path.moveTo(4.5f, 5.5f);
-                path.quadTo(cx, 1.8f, w - 4.5f, 5.5f);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(1.2f);
-                paint.setColor(0xA6FFFFFF);
-                c.drawPath(path, paint);
+                gradientStroke(c, 0f, 0f, w, h, r, 0x99FFFFFF, mark, 1.4f);
                 float dot = Math.min(w, h) * .16f;
-                fill(c, cx - dot, cy + 1f - dot, cx + dot, cy + 1f + dot, dot, mark);
+                fill(c, cx - dot, cy - dot, cx + dot, cy + dot, dot, mark);
                 break;
             case 41:
                 fill(c, 0f, 0f, w, h, r, mark);
@@ -385,11 +454,11 @@ final class AlphaSliderDesigns {
                 break;
             case 71:
                 fill(c, 0f, 0f, w, h, r, mark);
-                stroke(c, 0f, 0f, w, h, r, 0xD9FFFFFF, 1.3f);
+                gradientStroke(c, 0f, 0f, w, h, r, 0xCCFFFFFF, 0x80FFFFFF, 1.3f);
                 break;
             case 72:
                 fill(c, 0f, 0f, w, h, r, mix(panel, Color.WHITE, .25f));
-                stroke(c, 0f, 0f, w, h, r, mark, 1.3f);
+                gradientStroke(c, 0f, 0f, w, h, r, 0x73FFFFFF, mark, 1.3f);
                 fill(c, cx - 1f, cy - 5f, cx + 1f, cy + 5f, 1f, mark);
                 break;
             default:
@@ -413,7 +482,15 @@ final class AlphaSliderDesigns {
     }
 
     private void segment(
-            Canvas c, float l, float r, float h, float radius, boolean start, int face, int edge) {
+            Canvas c,
+            float l,
+            float r,
+            float h,
+            float radius,
+            boolean start,
+            int face,
+            int edge,
+            int topLight) {
         if (r - l < 4f) return;
         Path p = split(l, r, h, radius, start);
         int save = c.save();
@@ -422,10 +499,14 @@ final class AlphaSliderDesigns {
         paint.setColor(face);
         c.drawPath(p, paint);
         if (edge != 0) {
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2f);
-            paint.setColor(edge);
-            c.drawPath(p, paint);
+            if (topLight != 0) {
+                gradientPathStroke(c, p, l, 0f, r, h, topLight, edge, 2f);
+            } else {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2f);
+                paint.setColor(edge);
+                c.drawPath(p, paint);
+            }
         }
         c.restoreToCount(save);
     }
@@ -457,6 +538,21 @@ final class AlphaSliderDesigns {
             int edge,
             int rim,
             float stroke) {
+        continuous(c, w, h, x, r, bed, active, edge, rim, stroke, 0);
+    }
+
+    private void continuous(
+            Canvas c,
+            float w,
+            float h,
+            float x,
+            float r,
+            int bed,
+            int active,
+            int edge,
+            int rim,
+            float stroke,
+            int topLight) {
         Path lit = litPath(0f, 0f, w, h, r, x);
         int save = c.save();
         clip(c, 0f, 0f, w, h, r);
@@ -467,18 +563,26 @@ final class AlphaSliderDesigns {
         fill(c, 0f, 0f, w, h, r, active);
         if (rim != 0 && thumbless) {
             // Inside the lit part's own outline, its end and 2dp corners too.
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(stroke * 2f);
-            paint.setColor(rim);
-            c.drawPath(lit, paint);
+            if (topLight != 0) {
+                gradientPathStroke(c, lit, 0f, 0f, w, h, topLight, rim, stroke * 2f);
+            } else {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(stroke * 2f);
+                paint.setColor(rim);
+                c.drawPath(lit, paint);
+            }
         } else if (rim != 0) {
-            stroke(c, 0f, 0f, w, h, r, rim, stroke);
+            if (topLight != 0) gradientStroke(c, 0f, 0f, w, h, r, topLight, rim, stroke);
+            else stroke(c, 0f, 0f, w, h, r, rim, stroke);
         }
         c.restoreToCount(half);
         half = c.save();
         c.clipOutPath(lit);
         fill(c, 0f, 0f, w, h, r, bed);
-        if (edge != 0) stroke(c, 0f, 0f, w, h, r, edge, stroke);
+        if (edge != 0) {
+            if (topLight != 0) gradientStroke(c, 0f, 0f, w, h, r, topLight, edge, stroke);
+            else stroke(c, 0f, 0f, w, h, r, edge, stroke);
+        }
         c.restoreToCount(half);
         c.restoreToCount(save);
     }
@@ -621,11 +725,83 @@ final class AlphaSliderDesigns {
         c.drawRoundRect(rect, corner, corner, paint);
     }
 
+    /** Screen-vertical gradient in local track/thumb coordinates. */
+    private Shader topDownShader(
+            float l, float t, float r, float b, int[] colors, float[] stops) {
+        if (vertical) {
+            return new LinearGradient(
+                    r, 0f, Math.min(r - 1f, l), 0f, colors, stops, Shader.TileMode.CLAMP);
+        }
+        return new LinearGradient(
+                0f, t, 0f, Math.max(t + 1f, b), colors, stops, Shader.TileMode.CLAMP);
+    }
+
+    private void gradientStroke(
+            Canvas c,
+            float l,
+            float t,
+            float r,
+            float b,
+            float radius,
+            int topLight,
+            int baseEdge,
+            float width) {
+        if (topLight == 0) {
+            if (baseEdge != 0) stroke(c, l, t, r, b, radius, baseEdge, width);
+            return;
+        }
+        float half = width / 2f;
+        rect.set(l + half, t + half, r - half, b - half);
+        if (rect.isEmpty()) return;
+        int topColor = ColorUtils.compositeColors(topLight, baseEdge);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(Color.WHITE);
+        paint.setStrokeWidth(width);
+        paint.setShader(
+                topDownShader(
+                        l,
+                        t,
+                        r,
+                        b,
+                        new int[] {topColor, baseEdge, baseEdge},
+                        new float[] {0f, .5f, 1f}));
+        float corner = Math.max(0f, Math.min(radius, Math.min(r - l, b - t) / 2f) - half);
+        c.drawRoundRect(rect, corner, corner, paint);
+        paint.setShader(null);
+    }
+
+    private void gradientPathStroke(
+            Canvas c,
+            Path p,
+            float l,
+            float t,
+            float r,
+            float b,
+            int topLight,
+            int baseEdge,
+            float width) {
+        int topColor = ColorUtils.compositeColors(topLight, baseEdge);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(Color.WHITE);
+        paint.setStrokeWidth(width);
+        paint.setShader(
+                topDownShader(
+                        l,
+                        t,
+                        r,
+                        b,
+                        new int[] {topColor, baseEdge, baseEdge},
+                        new float[] {0f, .5f, 1f}));
+        c.drawPath(p, paint);
+        paint.setShader(null);
+    }
+
     private void stroke(
             Canvas c, float l, float t, float r, float b, float radius, int color, float width) {
         float half = width / 2f;
         rect.set(l + half, t + half, r - half, b - half);
         if (rect.isEmpty()) return;
+        paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(color);
         paint.setStrokeWidth(width);

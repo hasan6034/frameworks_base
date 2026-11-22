@@ -4,9 +4,11 @@ package com.android.internal.graphics.drawable;
 
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 
 import com.android.internal.graphics.ColorUtils;
 
@@ -158,16 +160,16 @@ final class AlphaSwitchDesigns {
                         30f,
                         radius,
                         glass(enabled ? (on ? mix(glass, mark, .36f) : glass) : bed, enabled));
-                stroke(
+                gradientStroke(
                         c,
                         2.6f,
                         2.6f,
                         49.4f,
                         29.4f,
                         Math.max(0f, radius - .6f),
+                        enabled ? 0x66FFFFFF : 0,
                         !enabled ? edge : on ? mix(mark, Color.WHITE, .35f) : mix(text, page, .68f),
                         1.2f);
-                if (enabled) fill(c, 5f, 3.5f, 47f, 8.5f, 2.5f, 0x36FFFFFF);
                 break;
             case GLASS_SPLIT:
                 float thumbLeft = 2f + 24f * position;
@@ -271,8 +273,7 @@ final class AlphaSwitchDesigns {
                 break;
             case ATMOS_LENS:
                 fill(c, left, top, right, bottom, radius, on ? mark : mix(panel, boundary, .55f));
-                stroke(c, left, top, right, bottom, radius, 0x99FFFFFF, 1.2f);
-                fill(c, left + 3f, top + 2f, right - 3f, top + 6f, 2f, 0x52FFFFFF);
+                gradientStroke(c, left, top, right, bottom, radius, 0x99FFFFFF, 0x66FFFFFF, 1.2f);
                 break;
             case CHANNEL_BAND:
                 fill(c, left, top, right, bottom, radius, key);
@@ -380,9 +381,43 @@ final class AlphaSwitchDesigns {
         c.drawRoundRect(rect, corner, corner, paint);
     }
 
+    private void gradientStroke(
+            Canvas c,
+            float l,
+            float t,
+            float r,
+            float b,
+            float radius,
+            int topLight,
+            int baseEdge,
+            float width) {
+        if (topLight == 0) {
+            stroke(c, l, t, r, b, radius, baseEdge, width);
+            return;
+        }
+        rect.set(l, t, r, b);
+        int topColor = ColorUtils.compositeColors(topLight, baseEdge);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setColor(Color.WHITE);
+        paint.setStrokeWidth(width);
+        paint.setShader(
+                new LinearGradient(
+                        0f,
+                        t,
+                        0f,
+                        Math.max(t + 1f, b),
+                        new int[] {topColor, baseEdge, baseEdge},
+                        new float[] {0f, .5f, 1f},
+                        Shader.TileMode.CLAMP));
+        float corner = Math.min(radius, Math.min(r - l, b - t) / 2f);
+        c.drawRoundRect(rect, corner, corner, paint);
+        paint.setShader(null);
+    }
+
     private void stroke(
             Canvas c, float l, float t, float r, float b, float radius, int color, float width) {
         rect.set(l, t, r, b);
+        paint.setShader(null);
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(color);
         paint.setStrokeWidth(width);

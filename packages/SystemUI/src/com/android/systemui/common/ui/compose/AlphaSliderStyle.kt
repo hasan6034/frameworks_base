@@ -128,7 +128,7 @@ data class AlphaSliderStyle(
         } else
             colors.copy(
                 thumbColor = bevel.knob,
-                activeTickColor = bevel.knob,
+                activeTickColor = bevel.activeInk,
                 inactiveTickColor = bevel.wellInk,
             )
 
@@ -189,7 +189,7 @@ data class AlphaSliderGlass(val own: AlphaQsFaces, val material: AlphaGlassMater
 /** The split around Filament's thumb, past its edges. */
 private val FilamentSegmentGap = 3.dp
 /** The corners of split-gap track segments that face the thumb (2dp inner radius). */
-private val SplitSegmentInsideCorner = 2.dp
+internal val SplitSegmentInsideCorner = 2.dp
 /** A side of a split track shorter than its two inside corners would be a sliver: it isn't drawn. */
 internal val MinSplitSegment = SplitSegmentInsideCorner * 2
 /** Filament's SystemUI capsule thumb: the Settings thumb is a 12dp handle on a 4dp rail. */
@@ -198,13 +198,14 @@ private val FilamentThumbAlong = 16.dp
 /**
  * Alloy's slider material, the recipe of its Settings slider (settingslib_seekbar_track and
  * settingslib_seekbar_thumb in the Alloy overlay), painted by [own]: a sunk well, the raised value
- * over it and a bevelled [knob]. M3 colours its ticks with [knob] and the well's [wellInk]; a knob
- * without a themed edge takes [outline].
+ * over it and a bevelled [knob]. Active icons take [activeInk] (paired with the control fill) and
+ * inactive ones take [wellInk]; a knob without a themed edge takes [outline].
  */
 @Immutable
 data class AlphaSliderBevel(
     val own: AlphaQsFaces,
     val wellInk: Color,
+    val activeInk: Color,
     val knob: Color,
     val outline: Color,
 )
@@ -276,8 +277,9 @@ private fun terraceSlider(): AlphaSliderTerrace? {
 @Composable
 private fun alloyBevel(): AlphaSliderBevel? {
     val ink = colorResource(InternalR.color.alpha_role_text)
+    val activeInk = colorResource(InternalR.color.alpha_role_on_control)
     val outline = colorResource(R.color.alpha_alloy_outline_inactive)
-    return alphaOwnLook()?.let { AlphaSliderBevel(it, ink, Color.White, outline) }
+    return alphaOwnLook()?.let { AlphaSliderBevel(it, ink, activeInk, Color.White, outline) }
 }
 
 /**
@@ -429,9 +431,8 @@ fun Modifier.alphaSliderTrack(
                     layoutDirection == LayoutDirection.Rtl,
                     fraction,
                     split,
-                    ((if (thumbless) 0.dp else (style.thumbAlong() ?: 0.dp) / 2) +
-                            style.gap(0.dp))
-                        .toPx(),
+                    if (thumbless) 0f
+                    else ((style.thumbAlong() ?: 0.dp) / 2 + style.gap(0.dp)).toPx(),
                     corner.toPx(),
                     SplitSegmentInsideCorner.toPx(),
                     MinSplitSegment.toPx(),
@@ -487,9 +488,8 @@ fun Modifier.alphaSliderTrack(
                     layoutDirection == LayoutDirection.Rtl,
                     fraction,
                     split,
-                    ((if (thumbless) 0.dp else (style.thumbWidth ?: 0.dp) / 2) +
-                            (style.thumbGap ?: 0.dp))
-                        .toPx(),
+                    if (thumbless) 0f
+                    else ((style.thumbWidth ?: 0.dp) / 2 + (style.thumbGap ?: 0.dp)).toPx(),
                     corner.toPx(),
                     SplitSegmentInsideCorner.toPx(),
                     MinSplitSegment.toPx(),

@@ -263,14 +263,15 @@ private class Rim(private val context: Context, private val radius: Float) : Dra
                 shadow,
                 Shader.TileMode.CLAMP,
             )
+        val topGlassRim = ColorUtils.compositeColors(glint, edge)
         sheen =
             LinearGradient(
                 rect.left,
                 rect.top,
                 rect.left,
-                rect.centerY(),
-                glint,
-                Color.TRANSPARENT,
+                rect.bottom,
+                intArrayOf(topGlassRim, edge, edge),
+                floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP,
             )
         innerTerrace =
@@ -372,48 +373,53 @@ private class Rim(private val context: Context, private val radius: Float) : Dra
             return
         }
         if (dashboard) {
+            val rim = ColorUtils.setAlphaComponent(edge, 140)
+            val span = (bounds.height().toFloat()).coerceAtLeast(1f)
+            val reach = (radius.coerceAtLeast(8f * dp) / span).coerceAtMost(0.42f)
             paint.style = Paint.Style.STROKE
+            paint.color = Color.BLACK
+            paint.strokeWidth = 3 * dp
             paint.shader =
                 LinearGradient(
                     bounds.left.toFloat(),
                     bounds.top.toFloat(),
                     bounds.left.toFloat(),
-                    bounds.top + 3f * dp,
-                    0x38FFFFFF,
-                    Color.TRANSPARENT,
-                    Shader.TileMode.CLAMP,
-                )
-            paint.strokeWidth = 3 * dp
-            canvas.drawPath(path, paint)
-            paint.shader =
-                LinearGradient(
-                    bounds.left.toFloat(),
-                    bounds.bottom - 3f * dp,
-                    bounds.left.toFloat(),
                     bounds.bottom.toFloat(),
-                    Color.TRANSPARENT,
-                    0x52000000,
+                    intArrayOf(
+                        ColorUtils.compositeColors(0x38FFFFFF, rim),
+                        rim,
+                        rim,
+                        ColorUtils.compositeColors(0x52000000, rim),
+                    ),
+                    floatArrayOf(0f, reach, 1f - reach, 1f),
                     Shader.TileMode.CLAMP,
                 )
             canvas.drawPath(path, paint)
             paint.shader = null
-            paint.color = ColorUtils.setAlphaComponent(edge, 140)
-            paint.strokeWidth = 3 * dp
-            canvas.drawPath(path, paint)
             canvas.restoreToCount(saved)
             return
         }
-        val shader = if (alloy) bevel else if (context.alphaOutputTranslucent()) sheen else null
-        if (shader != null) {
+        if (alloy) {
             paint.color = Color.BLACK
-            paint.shader = shader
-            paint.strokeWidth = (if (alloy) 4 else 2) * dp
+            paint.shader = bevel
+            paint.strokeWidth = 4 * dp
             canvas.drawPath(path, paint)
             paint.shader = null
+            paint.color = edge
+            paint.strokeWidth = 2 * dp
+            canvas.drawPath(path, paint)
+        } else if (context.alphaOutputTranslucent() && sheen != null) {
+            paint.color = Color.BLACK
+            paint.shader = sheen
+            paint.strokeWidth = 2 * dp
+            canvas.drawPath(path, paint)
+            paint.shader = null
+        } else {
+            paint.shader = null
+            paint.color = edge
+            paint.strokeWidth = 2 * dp
+            canvas.drawPath(path, paint)
         }
-        paint.color = edge
-        paint.strokeWidth = 2 * dp
-        canvas.drawPath(path, paint)
         canvas.restoreToCount(saved)
     }
 

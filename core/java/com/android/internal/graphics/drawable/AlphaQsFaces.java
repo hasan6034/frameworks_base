@@ -144,10 +144,9 @@ public final class AlphaQsFaces {
         mOwn.setWellShare(wellShare);
     }
 
-    /** These packages replace the old style's decoration on the volume panel's buttons. */
+    /** Every QS package replaces the style's own decoration on the volume panel's View buttons. */
     public boolean hasViewMaterial() {
-        return mDesign == 22 || mDesign == 31 || mDesign == 32 || mDesign == 41 || mDesign == 42
-                || mDesign == 52 || mDesign == 61 || mDesign == 62;
+        return AlphaQsDesigns.has(mDesign);
     }
 
     /** A flat package: the volume panel's body takes no decoration either. */
