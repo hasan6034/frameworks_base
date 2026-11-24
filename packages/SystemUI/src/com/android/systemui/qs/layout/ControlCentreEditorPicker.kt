@@ -468,37 +468,41 @@ private fun SizeSetting(
         val system = alphaSystemSlider()
         val colors = system?.colors ?: SliderDefaults.colors()
         val interactionSource = remember { MutableInteractionSource() }
-        Slider(
-            value = value,
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            onValueChanged = { value = it },
-            onValueChangeFinished = {
-                val size = it.roundToInt().coerceIn(range)
-                value = size.toFloat()
-                onChange(size)
-            },
-            isEnabled = true,
-            accessibilityParams =
-                AccessibilityParams(
-                    contentDescription = title,
-                    stateDescription =
-                        value.roundToInt().coerceIn(range).let {
-                            pluralStringResource(valueLabel, it, it)
-                        },
-                ),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            stepDistance = 1f,
-            colors = colors,
-            interactionSource = interactionSource,
-            track = { state ->
-                if (system != null) system.Track(state, true)
-                else SliderDefaults.Track(state, colors = colors)
-            },
-            thumb = { state, interactions ->
-                if (system != null) system.Thumb(state, interactions, true)
-                else SliderDefaults.Thumb(interactionSource = interactions, colors = colors)
-            },
-        )
+        // Material's slider state keeps the range it was first composed with; the rows range
+        // changes with the tab and the control rows.
+        key(range) {
+            Slider(
+                value = value,
+                valueRange = range.first.toFloat()..range.last.toFloat(),
+                onValueChanged = { value = it },
+                onValueChangeFinished = {
+                    val size = it.roundToInt().coerceIn(range)
+                    value = size.toFloat()
+                    onChange(size)
+                },
+                isEnabled = true,
+                accessibilityParams =
+                    AccessibilityParams(
+                        contentDescription = title,
+                        stateDescription =
+                            value.roundToInt().coerceIn(range).let {
+                                pluralStringResource(valueLabel, it, it)
+                            },
+                    ),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                stepDistance = 1f,
+                colors = colors,
+                interactionSource = interactionSource,
+                track = { state ->
+                    if (system != null) system.Track(state, true)
+                    else SliderDefaults.Track(state, colors = colors)
+                },
+                thumb = { state, interactions ->
+                    if (system != null) system.Thumb(state, interactions, true)
+                    else SliderDefaults.Thumb(interactionSource = interactions, colors = colors)
+                },
+            )
+        }
     }
 }
 
