@@ -17,6 +17,7 @@
 package com.android.systemui.volume.ui.navigation
 
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.internal.logging.UiEventLogger
+import com.android.systemui.common.ui.drawable.alphaVolumeSheetBody
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -125,6 +127,7 @@ constructor(
             // TODO(b/337205027) change maxWidth
             maxWidth = 800.dp,
             containerColorProvider = { MaterialTheme.colorScheme.surface },
+            containerBody = Context::alphaVolumeSheetBody,
         )
     }
 }

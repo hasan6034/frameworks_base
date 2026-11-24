@@ -8,6 +8,7 @@ package com.android.systemui.shade.ui;
 import android.graphics.Color;
 
 import com.android.internal.graphics.ColorUtils;
+import com.android.internal.graphics.alpha.AlphaThemeSettings;
 import com.android.internal.graphics.drawable.AlphaQsFaces;
 
 /**
@@ -28,12 +29,9 @@ public final class ShadeSurfaceColors {
     private static final double SECONDARY = 3.0;
     /** Dashboard glass's own opacity, at which the shade blurs as much as the style's own. */
     public static final float OWN_BLUR_LEVEL = 0.72f;
-    /**
-     * The least opacity of a shade that can't blur, by day and at night: sharp content behind
-     * clashes with its text, the more so on a dark shade.
-     */
-    public static final float UNBLURRED_DAY = 0.80f;
-    public static final float UNBLURRED_NIGHT = 0.85f;
+    /** The least opacity of a shade that can't blur, by day and at night. */
+    public static final float UNBLURRED_DAY = AlphaThemeSettings.SHADE_UNBLURRED_DAY / 100f;
+    public static final float UNBLURRED_NIGHT = AlphaThemeSettings.SHADE_UNBLURRED_NIGHT / 100f;
 
     private ShadeSurfaceColors() {}
 

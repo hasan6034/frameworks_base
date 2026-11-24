@@ -1527,7 +1527,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
             @Override
             public void onPress() {
-                Intent intent = new Intent(Settings.ACTION_SETTINGS);
+                // The power menu's own settings: Alpha's Power menu page.
+                Intent intent = new Intent().setClassName(
+                        "com.android.settings", "com.android.settings.AlphaPowerMenuActivity");
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                 mContext.startActivity(intent);
             }
@@ -2040,6 +2042,16 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     ? toggle.getStateDescription(mContext) : null);
             textView.setTypeface(
                     Typeface.create(FontStyles.GSF_LABEL_LARGE_EMPHASIZED, Typeface.NORMAL));
+            // Each option keeps its icon, as in the main menu, in the label's color.
+            Drawable icon = action.getIcon(mContext);
+            if (icon != null) {
+                icon = icon.mutate();
+                int size = mContext.getResources().getDimensionPixelSize(
+                        com.android.systemui.res.R.dimen.alpha_power_popup_icon_size);
+                icon.setBounds(0, 0, size, size);
+                icon.setTintList(textView.getTextColors());
+            }
+            textView.setCompoundDrawablesRelative(icon, null, null, null);
 
             return textView;
         }

@@ -252,7 +252,7 @@ private fun ContentScope.ControlCentreContent(
                     when {
                         host == QsHost.QS -> null
                         expandedMedia -> 3
-                        else -> 6
+                        else -> QS_SHARED_MAX_ROWS
                     },
                 dotsGapPx = with(density) { dotsGap.roundToPx() },
             )

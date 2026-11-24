@@ -1034,6 +1034,36 @@ private fun viewportPaging() {
     )
     val shared = qsViewportPages(controls, 4, tiles, 4, 5, 3, 242, 309, 45, 17, Int.MAX_VALUE, 6)
     expect(shared.tileRows == 2, "QQS and split retain their shared six-row ceiling")
+    // The editor offers the rows the panel can show: as many as the live panel takes.
+    for (host in QsHost.entries) {
+        for (count in 0..crowded.size) {
+            val placed = crowded.take(count)
+            val limit = qsTileRowLimit(host, placed, 4)
+            expect(limit in 1..QS_TILE_MAX_ROWS, "a row is always offered")
+            if (host == QsHost.QS) {
+                expect(limit == QS_TILE_MAX_ROWS, "expanded portrait keeps its own budget")
+                continue
+            }
+            val live =
+                qsViewportPages(
+                    placed,
+                    4,
+                    tiles,
+                    4,
+                    qsControlRows(host, true),
+                    QS_TILE_MAX_ROWS,
+                    242,
+                    309,
+                    45,
+                    17,
+                    Int.MAX_VALUE,
+                    QS_SHARED_MAX_ROWS,
+                )
+            expect(limit == live.tileRows, "the editor's rows match the top panel's")
+        }
+    }
+    expect(qsTileRowLimit(QsHost.QQS, controls, 4) == 2, "four control rows leave two")
+    expect(qsTileRowLimit(QsHost.QQS, emptyList(), 4) == 3, "no controls leave three")
     // Ace 3 landscape: 5 columns, 192px cells, 259px labelled tile rows, 903px of height.
     val landscape =
         listOf(

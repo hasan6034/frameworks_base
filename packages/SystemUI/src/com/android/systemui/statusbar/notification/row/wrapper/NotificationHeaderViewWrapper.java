@@ -44,6 +44,7 @@ import com.android.internal.widget.NotificationExpandButton;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.TransformableView;
 import com.android.systemui.statusbar.ViewTransformationHelper;
+import com.android.systemui.statusbar.notification.AlphaNotificationCorners;
 import com.android.systemui.statusbar.notification.CustomInterpolatorTransformation;
 import com.android.systemui.statusbar.notification.ImageTransformState;
 import com.android.systemui.statusbar.notification.Roundable;
@@ -84,7 +85,7 @@ public class NotificationHeaderViewWrapper extends NotificationViewWrapper imple
         mRoundableState = new RoundableState(
                 mView,
                 this,
-                ctx.getResources().getDimension(R.dimen.notification_corner_radius)
+                AlphaNotificationCorners.radius(ctx.getResources())
         );
         mTransformationHelper = new ViewTransformationHelper();
 

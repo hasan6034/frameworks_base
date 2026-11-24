@@ -104,6 +104,7 @@ import com.android.systemui.shade.QSHeaderBoundsProvider;
 import com.android.systemui.shade.TouchLogger;
 import com.android.systemui.statusbar.NotificationShelf;
 import com.android.systemui.statusbar.StatusBarState;
+import com.android.systemui.statusbar.notification.AlphaNotificationCorners;
 import com.android.systemui.statusbar.notification.ColorUpdateLogger;
 import com.android.systemui.statusbar.notification.FakeShadowView;
 import com.android.systemui.statusbar.notification.LaunchAnimationParameters;
@@ -995,7 +996,7 @@ public class NotificationStackScrollLayout
         mSidePaddings = mMinimumPaddings;  // Updated in onMeasure by updateSidePadding()
         mMinInteractionHeight = res.getDimensionPixelSize(
                 R.dimen.notification_min_interaction_height);
-        mCornerRadius = res.getDimensionPixelSize(R.dimen.notification_corner_radius);
+        mCornerRadius = AlphaNotificationCorners.radiusPixelSize(res);
         mHeadsUpInset = mStatusBarHeight + res.getDimensionPixelSize(
                 R.dimen.heads_up_status_bar_padding);
         mQsScrollBoundaryPosition = SystemBarUtils.getQuickQsOffsetHeight(mContext);
@@ -1063,7 +1064,7 @@ public class NotificationStackScrollLayout
     }
 
     void updateCornerRadius() {
-        int newRadius = getResources().getDimensionPixelSize(R.dimen.notification_corner_radius);
+        int newRadius = AlphaNotificationCorners.radiusPixelSize(getResources());
         if (mCornerRadius != newRadius) {
             mCornerRadius = newRadius;
             updateDividerScrimPadding();

@@ -19,7 +19,9 @@ package com.android.systemui.statusbar.phone
 import android.app.Dialog
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.view.View
 import androidx.annotation.GravityInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
@@ -43,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -60,6 +67,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
@@ -70,6 +78,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -150,6 +159,12 @@ fun SystemUIDialogFactory.createBottomSheet(
     // TODO(b/337205027): remove maxWidth parameter when aligned to M3 spec
     maxWidth: Dp = Dp.Unspecified,
     containerColorProvider: @Composable () -> Color = { MaterialTheme.colorScheme.surfaceContainer },
+    /**
+     * A body drawn in place of the container's plain fill, given that fill and the sheet's corner
+     * in pixels, or null to keep the fill. It lies over the device's background blur, as the
+     * compact volume panel's body does.
+     */
+    containerBody: (Context.(fill: Int, corner: Float) -> Drawable?)? = null,
 ): ComponentSystemUIDialog {
     return create(
         context = context,
@@ -244,6 +259,31 @@ fun SystemUIDialogFactory.createBottomSheet(
                     } else {
                         null
                     }
+                val shape = RoundedCornerShape(topStart = radius, topEnd = radius)
+                val containerColor =
+                    if (isBlurEnabled) {
+                        if (isBlurSupported) {
+                            Color(
+                                ColorUtils.compositeColors(
+                                    LocalAndroidColorScheme.current.surfaceEffect0.toArgb(),
+                                    LocalAndroidColorScheme.current.surfaceEffect2.toArgb(),
+                                )
+                            )
+                        } else {
+                            colorResource(com.android.internal.R.color.alpha_role_panel)
+                        }
+                    } else {
+                        containerColorProvider()
+                    }
+                val sheetContext = LocalContext.current
+                val configuration = LocalConfiguration.current
+                val corner = with(LocalDensity.current) { radius.toPx() }
+                val body =
+                    if (containerBody == null) null
+                    else
+                        remember(sheetContext, configuration, containerColor, corner) {
+                            sheetContext.containerBody(containerColor.toArgb(), corner)
+                        }
                 Surface(
                     modifier =
                         Modifier.bottomSheetPaddings()
@@ -254,23 +294,11 @@ fun SystemUIDialogFactory.createBottomSheet(
                                     if (maxWidth.isSpecified) maxWidth
                                     else DraggableBottomSheet.MaxWidth
                             )
-                            .then(backgroundBlurModifier ?: Modifier),
-                    shape = RoundedCornerShape(topStart = radius, topEnd = radius),
-                    color =
-                        if (isBlurEnabled) {
-                            if (isBlurSupported) {
-                                Color(
-                                    ColorUtils.compositeColors(
-                                        LocalAndroidColorScheme.current.surfaceEffect0.toArgb(),
-                                        LocalAndroidColorScheme.current.surfaceEffect2.toArgb(),
-                                    )
-                                )
-                            } else {
-                                colorResource(com.android.internal.R.color.alpha_role_panel)
-                            }
-                        } else {
-                            containerColorProvider()
-                        },
+                            .then(backgroundBlurModifier ?: Modifier)
+                            .then(body?.let { Modifier.sheetBody(it, shape, corner) } ?: Modifier),
+                    shape = shape,
+                    color = if (body != null) Color.Transparent else containerColor,
+                    contentColor = contentColorFor(containerColor),
                 ) {
                     Box(
                         Modifier.padding(
@@ -296,6 +324,30 @@ fun SystemUIDialogFactory.createBottomSheet(
             }
         },
     )
+}
+
+/**
+ * [body] fills the sheet's [shape]. The sheet stands on the screen's bottom edge, so the body's
+ * lower corners and edge lie below it.
+ */
+private fun Modifier.sheetBody(body: Drawable, shape: Shape, corner: Float) = drawBehind {
+    val outline = Path()
+    outline.addOutline(shape.createOutline(size, layoutDirection, this))
+    clipPath(outline) {
+        drawIntoCanvas { canvas ->
+            body.setLayoutDirection(
+                if (layoutDirection == LayoutDirection.Rtl) View.LAYOUT_DIRECTION_RTL
+                else View.LAYOUT_DIRECTION_LTR
+            )
+            body.setBounds(
+                0,
+                0,
+                size.width.roundToInt(),
+                (size.height + corner + 16.dp.toPx()).roundToInt(),
+            )
+            body.draw(canvas.nativeCanvas)
+        }
+    }
 }
 
 private fun createBackgroundBlurDrawable(dialog: Dialog): BackgroundBlurDrawable {

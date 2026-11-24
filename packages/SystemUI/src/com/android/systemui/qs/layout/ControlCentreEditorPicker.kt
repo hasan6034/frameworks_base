@@ -25,6 +25,7 @@ import androidx.annotation.PluralsRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,8 +45,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -80,12 +83,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.android.internal.R as InternalR
 import com.android.settingslib.widget.theme.R as SettingsR
+import com.android.systemui.common.ui.compose.alphaSystemSlider
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.shared.model.TileCategory
 import com.android.systemui.qs.shared.model.groupAndSort
 import com.android.systemui.res.R
-import com.android.systemui.volume.ui.compose.slider.Haptics
+import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
+import com.android.systemui.volume.ui.compose.slider.Slider
 import kotlin.math.roundToInt
 
 /** Takes pointer input away from what is beneath, without consuming it from what holds it. */
@@ -347,7 +352,8 @@ private fun BoxScope.AddBadge() {
 
 /**
  * A16's settings card: how many columns each grid has, and the tiles' rows and labels. Without a
- * [controlGrid], the tiles' alone.
+ * [controlGrid], the tiles' alone. The rows offered are those [tileRowLimit] leaves beside the
+ * controls.
  */
 @Composable
 internal fun ControlCentreGridSettings(
@@ -357,6 +363,7 @@ internal fun ControlCentreGridSettings(
     defaultColumns: Int,
     screenWidthDp: Int,
     mode: QsLayoutMode,
+    tileRowLimit: Int,
     onWrite: (Map<QsGridLayout, QsSavedGrid>) -> Unit,
 ) {
     fun write(grid: QsGridLayout, change: QsSavedGrid.() -> QsSavedGrid) {
@@ -419,17 +426,20 @@ internal fun ControlCentreGridSettings(
                     write(grid) { copy(columns = it) }
                 }
             }
-        SizeSetting(
-            stringResource(R.string.alpha_qs_tile_grid_rows),
-            QsLayoutPolicy.tileRows(presentation, tileGrid),
-            1..QS_TILE_MAX_ROWS,
-            R.plurals.alpha_qs_row_count,
-        ) {
-            write(tileGrid) { copy(rows = it) }
+        if (tileRowLimit > 1) {
+            SizeSetting(
+                stringResource(R.string.alpha_qs_tile_grid_rows),
+                QsLayoutPolicy.tileRows(presentation, tileGrid).coerceAtMost(tileRowLimit),
+                1..tileRowLimit,
+                R.plurals.alpha_qs_row_count,
+            ) {
+                write(tileGrid) { copy(rows = it) }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SizeSetting(
     title: String,
@@ -453,22 +463,41 @@ private fun SizeSetting(
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        ControlCentreSlider(
+        if (range.last <= range.first) return@Column
+        // A settings slider: the system slider, as the volume sheet's; Material's under Stock.
+        val system = alphaSystemSlider()
+        val colors = system?.colors ?: SliderDefaults.colors()
+        val interactionSource = remember { MutableInteractionSource() }
+        Slider(
             value = value,
-            range = range.first.toFloat()..range.last.toFloat(),
-            enabled = true,
-            vertical = false,
-            icon = { _, _ -> },
-            label = title,
-            onChange = { value = it },
-            onFinished = {
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            onValueChanged = { value = it },
+            onValueChangeFinished = {
                 val size = it.roundToInt().coerceIn(range)
                 value = size.toFloat()
                 onChange(size)
             },
+            isEnabled = true,
+            accessibilityParams =
+                AccessibilityParams(
+                    contentDescription = title,
+                    stateDescription =
+                        value.roundToInt().coerceIn(range).let {
+                            pluralStringResource(valueLabel, it, it)
+                        },
+                ),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-            haptics = Haptics.Disabled,
-            step = 1f,
+            stepDistance = 1f,
+            colors = colors,
+            interactionSource = interactionSource,
+            track = { state ->
+                if (system != null) system.Track(state, true)
+                else SliderDefaults.Track(state, colors = colors)
+            },
+            thumb = { state, interactions ->
+                if (system != null) system.Thumb(state, interactions, true)
+                else SliderDefaults.Thumb(interactionSource = interactions, colors = colors)
+            },
         )
     }
 }

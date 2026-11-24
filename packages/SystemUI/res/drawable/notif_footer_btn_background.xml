@@ -22,7 +22,8 @@
             android:insetBottom="4dp"
             android:insetTop="4dp">
             <shape android:shape="rectangle">
-                <corners android:radius="20dp" />
+                <!-- The button corner: AOSP's pill under Stock with Native. -->
+                <corners android:radius="@*android:dimen/alpha_style_expressive_button_radius" />
                 <padding
                     android:left="20dp"
                     android:right="20dp" />

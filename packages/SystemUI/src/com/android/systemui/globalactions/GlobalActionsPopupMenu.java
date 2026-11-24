@@ -57,7 +57,7 @@ public class GlobalActionsPopupMenu extends ListPopupWindow {
 
         mGlobalActionsSidePadding = res.getDimensionPixelSize(R.dimen.global_actions_side_margin);
         if (!isDropDownMode) {
-            mMenuVerticalPadding = res.getDimensionPixelSize(R.dimen.control_menu_vertical_padding);
+            mMenuVerticalPadding = res.getDimensionPixelSize(R.dimen.alpha_power_popup_padding);
         }
     }
 

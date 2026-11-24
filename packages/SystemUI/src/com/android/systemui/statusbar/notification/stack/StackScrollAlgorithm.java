@@ -32,6 +32,7 @@ import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.shade.transition.LargeScreenShadeInterpolator;
 import com.android.systemui.statusbar.NotificationShelf;
+import com.android.systemui.statusbar.notification.AlphaNotificationCorners;
 import com.android.systemui.statusbar.notification.SourceType;
 import com.android.systemui.statusbar.notification.emptyshade.ui.view.EmptyShadeIconView;
 import com.android.systemui.statusbar.notification.emptyshade.ui.view.EmptyShadeView;
@@ -129,8 +130,8 @@ public class StackScrollAlgorithm {
                 res.getDimensionPixelSize(R.dimen.notification_side_paddings_single);
         mMarginBottom = res.getDimensionPixelSize(R.dimen.notification_panel_margin_bottom);
         mQuickQsOffsetHeight = SystemBarUtils.getQuickQsOffsetHeight(context);
-        mSmallCornerRadius = res.getDimension(R.dimen.notification_corner_radius_small);
-        mLargeCornerRadius = res.getDimension(R.dimen.notification_corner_radius);
+        mSmallCornerRadius = AlphaNotificationCorners.smallRadius(res);
+        mLargeCornerRadius = AlphaNotificationCorners.radius(res);
         mHeadsUpAnimator.updateResources(context);
     }
 

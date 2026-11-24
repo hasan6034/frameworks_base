@@ -78,6 +78,12 @@ public final class AlphaThemeSettings {
     public static final String KEY_SHADE = "android.theme.customization.alpha_shade";
     /** The least shade opacity a user can choose, in percent. */
     public static final int SHADE_MIN = 50;
+    /**
+     * The least opacity of a shade that can't blur, in percent, by day and at night, whatever the
+     * level chosen: sharp content behind clashes with its text, the more so on a dark shade.
+     */
+    public static final int SHADE_UNBLURRED_DAY = 80;
+    public static final int SHADE_UNBLURRED_NIGHT = 85;
     /** {@link Selection#shade} when the style keeps its own shade. */
     public static final int SHADE_OWN = -1;
     private static final String KEY_VERSION = "android.theme.customization.alpha_theme_version";

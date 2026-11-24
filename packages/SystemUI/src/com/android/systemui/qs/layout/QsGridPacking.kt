@@ -128,9 +128,20 @@ internal fun qsVisibleTileRows(itemCount: Int, columns: Int, maxRows: Int = QS_T
 internal fun qsControlRows(host: QsHost, hasTiles: Boolean): Int =
     if (host == QsHost.QS || !hasTiles) QS_CONTROL_MAX_ROWS else QS_SHARED_MAX_ROWS - 1
 
+/** The most tile rows [host] shows beside [controls], which a shared budget leaves the tiles. */
+internal fun qsTileRowLimit(host: QsHost, controls: List<QsLayoutItem>, controlColumns: Int): Int {
+    if (host == QsHost.QS) return QS_TILE_MAX_ROWS
+    val limit = qsControlRows(host, hasTiles = true)
+    val controlRows =
+        controlCentrePages(controls, controlColumns, limit).maxOfOrNull {
+            qsGridRowCount(it, controlColumns, limit)
+        } ?: 0
+    return (QS_SHARED_MAX_ROWS - controlRows).coerceIn(1, QS_TILE_MAX_ROWS)
+}
+
 internal const val QS_CONTROL_MAX_ROWS = 6
 internal const val QS_TILE_MAX_ROWS = 3
-private const val QS_SHARED_MAX_ROWS = 6
+internal const val QS_SHARED_MAX_ROWS = 6
 
 /** Keep overflow accessible when a stored layout is projected onto a narrower host. */
 internal fun controlCentrePages(

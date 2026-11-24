@@ -415,6 +415,7 @@ private fun ContentScope.EditorContent(
                         defaultColumns,
                         screenWidth,
                         mode,
+                        rules.tileRows(state.items),
                         write,
                     )
                 }

@@ -24,6 +24,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.util.Log
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.notification.AlphaNotificationCorners
 import com.android.systemui.statusbar.notification.row.ExpandableView
 
 /** Root view to insert Lock screen media controls into the notification stack. */
@@ -45,8 +46,7 @@ class MediaContainerView(context: Context, attrs: AttributeSet?) : ExpandableVie
     }
 
     private fun updateResources() {
-        cornerRadius =
-            context.resources.getDimensionPixelSize(R.dimen.notification_corner_radius).toFloat()
+        cornerRadius = AlphaNotificationCorners.radiusPixelSize(context.resources).toFloat()
     }
 
     public override fun updateClipping() {

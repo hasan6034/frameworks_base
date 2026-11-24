@@ -82,6 +82,7 @@ import com.android.internal.widget.NotificationProgressModel
 import com.android.systemui.FontStyles
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.res.R as systemuiR
+import com.android.systemui.statusbar.notification.AlphaNotificationCorners
 import com.android.systemui.statusbar.notification.promoted.AodPromotedNotificationColor.PrimaryText
 import com.android.systemui.statusbar.notification.promoted.AodPromotedNotificationColor.SecondaryText
 import com.android.systemui.statusbar.notification.promoted.shared.model.PromotedNotificationContentModel
@@ -147,7 +148,7 @@ fun AODPromotedNotificationView(
     val borderStroke =
         BorderStroke(BORDER_WIDTH_DP.dp, SecondaryText.brush.value.copy(alpha = BORDER_ALPHA))
 
-    val borderRadius = dimensionResource(systemuiR.dimen.notification_corner_radius)
+    val borderRadius = AlphaNotificationCorners.radius()
     val borderShape = RoundedCornerShape(borderRadius)
 
     val maxHeight =

@@ -39,6 +39,9 @@ internal class QsEditRules(
     fun controlRows(items: List<QsEditItem>): Int =
         qsControlRows(host, items.any { it.section == QsGridSection.TILES })
 
+    fun tileRows(items: List<QsEditItem>): Int =
+        qsTileRowLimit(host, items.section(QsGridSection.CONTROLS), controlColumns)
+
     /** The list as the panel shows it, of what can be shown now. */
     fun items(presentation: QsPresentation, tiles: List<String>): List<QsEditItem> {
         val controls =

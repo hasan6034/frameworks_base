@@ -292,4 +292,8 @@
     <color name="system_alpha_tonal_ink_light">@color/system_alpha_on_active_light</color>
     <color name="system_alpha_tonal_ink_dark">@color/system_alpha_on_active_dark</color>
     <color name="alpha_role_tonal_ink">@color/system_alpha_tonal_ink_light</color>
+
+    <!-- The power menu's selected sound mode: AOSP's Holo tab bar; a style's overlay draws it in
+         the palette. -->
+    <item type="drawable" name="alpha_sound_mode_selected">@drawable/tab_selected_holo</item>
 </resources>

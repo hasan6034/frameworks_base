@@ -13,6 +13,7 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.View
 import com.android.internal.graphics.drawable.AlphaQsFaces
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.res.R
 
 /**
@@ -40,7 +41,35 @@ fun View.applyAlphaStyleBackground(qs: AlphaQsView? = null) {
                 !resources.getBoolean(R.bool.alpha_dashboard_glass)
     )
         return
-    background = background?.mutate()?.withAlphaMaterial(context, qs)
+    // A drawable with a blur layer was built in code for this View alone, and the blur has no
+    // state to copy; only one inflated from resources shares its state.
+    background =
+        background
+            ?.let { if (it.hasBlurLayer()) it else it.mutate() }
+            ?.withAlphaMaterial(context, qs)
+}
+
+private fun Drawable.hasBlurLayer(): Boolean =
+    this is LayerDrawable &&
+        (0 until numberOfLayers).any { getDrawable(it) is BackgroundBlurDrawable }
+
+/**
+ * The compact volume panel's body, for the expanded volume sheet that opens from it: [surface] is
+ * the panel's native fill and [corner] the sheet's. Null keeps the sheet's own plain fill.
+ */
+fun Context.alphaVolumeSheetBody(surface: Int, corner: Float): Drawable? {
+    if (
+        !resources.getBoolean(R.bool.alpha_style_applied) ||
+            !resources.getBoolean(R.bool.alpha_style_filament)
+    )
+        return null
+    val body =
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = corner
+            setColor(alphaQsFaces()?.face(AlphaQsFaces.TILE, false, true) ?: surface)
+        }
+    return body.withAlphaMaterial(this, AlphaQsView.Body)
 }
 
 private fun Drawable.withAlphaMaterial(context: Context, qs: AlphaQsView?): Drawable =

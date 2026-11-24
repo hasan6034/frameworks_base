@@ -29,4 +29,10 @@
     <dimen name="alpha_power_menu_icon_size">28dp</dimen>
     <dimen name="alpha_power_menu_circle_size">52dp</dimen>
     <dimen name="alpha_power_menu_circle_padding">14dp</dimen>
+
+    <!-- The More popup: Material's menu rows, each with its action's icon at the start. -->
+    <dimen name="alpha_power_popup_item_height">48dp</dimen>
+    <dimen name="alpha_power_popup_padding">8dp</dimen>
+    <dimen name="alpha_power_popup_icon_size">24dp</dimen>
+    <dimen name="alpha_power_popup_icon_padding">12dp</dimen>
 </resources>
