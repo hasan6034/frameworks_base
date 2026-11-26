@@ -216,6 +216,7 @@ internal fun VolumeDialogSlider(
         isEnabled = !sliderStateModel.isDisabled,
         isReverseDirection = true,
         isVertical = isVolumeDialogVertical,
+        isRelativeDrag = thumbless,
         colors = colors,
         interactionSource = interactionSource,
         haptics =

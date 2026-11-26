@@ -24,6 +24,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.InteractionSource
@@ -43,15 +45,22 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,10 +69,12 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigs
+import kotlin.math.abs
 import kotlin.math.round
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -135,6 +146,11 @@ fun Slider(
     haptics: Haptics = Haptics.Disabled,
     isVertical: Boolean = false,
     isReverseDirection: Boolean = false,
+    /**
+     * For a slider without a thumb: a drag moves the level by the finger's travel from where it
+     * is, and a tap leaves it, instead of the level jumping to the finger.
+     */
+    isRelativeDrag: Boolean = false,
     track: (@Composable (SliderState) -> Unit) = { SliderDefaults.Track(it) },
     thumb: (@Composable (SliderState, MutableInteractionSource) -> Unit) = { _, _ ->
         SliderDefaults.Thumb(
@@ -160,9 +176,10 @@ fun Slider(
     // consecutive value updates
     val animatable = remember { Animatable(debouncedValue) }
     val coroutineScope = rememberCoroutineScope()
+    var isRelativeDragging by remember { mutableStateOf(false) }
 
     SideEffect {
-        if (sliderState.isDragging) return@SideEffect
+        if (sliderState.isDragging || isRelativeDragging) return@SideEffect
         if (animatable.targetValue != debouncedValue && sliderState.value != debouncedValue) {
             coroutineScope.launchTraced("Slider#animateValue") {
                 if (!animatable.isRunning) {
@@ -181,7 +198,7 @@ fun Slider(
     }
 
     val valueChange: (Float) -> Unit = { newValue ->
-        if (sliderState.isDragging) {
+        if (sliderState.isDragging || isRelativeDragging) {
             sliderState.value = newValue
             coroutineScope.launch { animatable.snapTo(newValue) }
         }
@@ -241,7 +258,78 @@ fun Slider(
     }
     sliderState.onValueChange = valueChange
 
-    val finalModifier = modifier.then(keyboardModifier).clearAndSetSemantics(semantics)
+    val currentValueChange by rememberUpdatedState(valueChange)
+    val currentValueRange by rememberUpdatedState(valueRange)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Ahead of the slider's own gestures, which it keeps from the first touch.
+    val relativeDragModifier =
+        if (!isRelativeDrag || !isEnabled) {
+            Modifier
+        } else {
+            Modifier.pointerInput(
+                sliderState,
+                interactionSource,
+                isVertical,
+                isReverseDirection,
+                isRtl,
+            ) {
+                awaitEachGesture {
+                    val down =
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    down.consume()
+                    var moved = Offset.Zero
+                    var start: DragInteraction.Start? = null
+                    var startValue = 0f
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                change.consume()
+                                break
+                            }
+                            moved += change.positionChange()
+                            val along =
+                                if (isVertical) {
+                                    if (isReverseDirection) -moved.y else moved.y
+                                } else {
+                                    if (isRtl) -moved.x else moved.x
+                                }
+                            if (start == null) {
+                                // The slider's own drag starts at this slop too, and sees the
+                                // change consumed.
+                                if (abs(along) <= viewConfiguration.touchSlop) continue
+                                start = DragInteraction.Start()
+                                interactionSource.tryEmit(start)
+                                isRelativeDragging = true
+                                startValue = sliderState.value
+                                moved = Offset.Zero
+                                change.consume()
+                                continue
+                            }
+                            change.consume()
+                            val length = (if (isVertical) size.height else size.width).toFloat()
+                            if (length <= 0f) continue
+                            val range = currentValueRange
+                            val span = range.endInclusive - range.start
+                            currentValueChange(
+                                (startValue + along / length * span)
+                                    .coerceIn(range.start, range.endInclusive)
+                            )
+                        }
+                    } finally {
+                        start?.let {
+                            isRelativeDragging = false
+                            interactionSource.tryEmit(DragInteraction.Stop(it))
+                            sliderState.onValueChangeFinished?.invoke()
+                        }
+                    }
+                }
+            }
+        }
+
+    val finalModifier =
+        modifier.then(relativeDragModifier).then(keyboardModifier).clearAndSetSemantics(semantics)
 
     if (isVertical) {
         VerticalSlider(

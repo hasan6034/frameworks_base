@@ -29,14 +29,15 @@ import androidx.compose.material3.SliderColors
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
@@ -52,6 +54,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -470,14 +473,37 @@ private fun AnnexStreamSliderTile(
     val state by viewModel.state.collectAsStateWithLifecycle(null)
     val model = state
     val select by rememberUpdatedState(onSelect)
+    val canMute by rememberUpdatedState(model?.isDisabled == false)
+    val mute by rememberUpdatedState(viewModel::toggleMuted)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // A row of the mixer, rounded as its buttons are, not as a slider's track.
     val corner = dimensionResource(InternalR.dimen.alpha_shape_control)
     Box(
-        Modifier.fillMaxWidth().height(height).pointerInput(Unit) {
+        Modifier.fillMaxWidth().height(height).pointerInput(rtl) {
             // Touching a row picks its stream for the compact panel; the slider still gets it.
+            // A tap on the stream's icon mutes it, and a drag from there sets the level as
+            // anywhere on the row: the icon has no touch target of its own over the slider.
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val down =
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 select()
+                val reach = ICON_REACH.toPx()
+                val x = down.position.x
+                if (!canMute || (if (rtl) x < size.width - reach else x > reach)) {
+                    return@awaitEachGesture
+                }
+                var moved = Offset.Zero
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        change.consume()
+                        mute()
+                        break
+                    }
+                    moved += change.positionChange()
+                    if (moved.getDistance() > viewConfiguration.touchSlop) break
+                }
             }
         }
     ) {
@@ -506,11 +532,16 @@ private fun AnnexStreamSliderTile(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (!model.isDisabled) {
-                // Over the slider, so a tap on the icon mutes instead of setting the level.
+                // The icon's mute for accessibility; touch reaches it through the row.
                 Box(
-                    Modifier.size(ICON_REACH, height)
-                        .clickable(role = Role.Button) { viewModel.toggleMuted() }
-                        .semantics { contentDescription = model.label }
+                    Modifier.size(ICON_REACH, height).semantics {
+                        role = Role.Button
+                        contentDescription = model.label
+                        onClick {
+                            viewModel.toggleMuted()
+                            true
+                        }
+                    }
                 )
             }
         }
