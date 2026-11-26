@@ -37,9 +37,17 @@
     <dimen name="right_tri_state_up_top_left_radius">24.0dip</dimen>
     <dimen name="right_tri_state_up_top_right_radius">24.0dip</dimen>
 
-    <!-- Top margin below the quick QS header so tiles keep clear of the header and the shade
-         divider's curve when notifications scroll up. -->
-    <dimen name="qqs_panel_padding_top">20dp</dimen>
+    <!-- The shade's Control Deck: room between its top edge and the tiles Quick Settings show
+         first. Expanded, the deck's top sits under the header and the footer this far above its
+         bottom. -->
+    <dimen name="alpha_qs_deck_gap_top">14dp</dimen>
+    <!-- How far above the screen's bottom the expanded deck ends. -->
+    <dimen name="alpha_qs_deck_margin_bottom">24dp</dimen>
+    <!-- The deck fades out as notifications scrolled over the compact tiles close it to this. -->
+    <dimen name="alpha_qs_deck_fade_height">48dp</dimen>
+    <!-- The cradle holding Quick Settings' page dots on the deck. In the compact shade it sits
+         across the deck's bottom edge, and the notifications stop half its height below. -->
+    <dimen name="alpha_qs_deck_dots_height">16dp</dimen>
 
     <!-- Breathing room above QS page dots, round tile labels, icon-key labels, and media card text. -->
     <dimen name="qs_pager_dots_margin_top">24dp</dimen>

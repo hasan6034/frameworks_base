@@ -35,8 +35,11 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Fragment;
+import android.content.Context;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.database.ContentObserver;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Region;
@@ -49,7 +52,6 @@ import android.util.MathUtils;
 import android.view.Display;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
-import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
@@ -63,6 +65,7 @@ import androidx.annotation.Nullable;
 import com.android.app.animation.Interpolators;
 import com.android.app.displaylib.PerDisplayRepository;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.graphics.ColorUtils;
 import com.android.internal.jank.Cuj;
 import com.android.internal.jank.InteractionJankMonitor;
 import com.android.internal.logging.MetricsLogger;
@@ -84,11 +87,11 @@ import com.android.systemui.media.controls.domain.pipeline.MediaDataManager;
 import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager;
 import com.android.systemui.plugins.FalsingManager;
 import com.android.systemui.plugins.qs.QS;
-import com.android.systemui.qs.composefragment.QSFragmentCompose;
 import com.android.systemui.qs.layout.QsLayoutMode;
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.screenrecord.ScreenRecordUxController;
+import com.android.systemui.scrim.ScrimDrawable;
 import com.android.systemui.shade.data.repository.ShadeRepository;
 import com.android.systemui.shade.domain.interactor.ShadeDisplaysInteractor;
 import com.android.systemui.shade.domain.interactor.ShadeInteractor;
@@ -193,13 +196,16 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private int mStatusBarMinHeight;
     private boolean mScrimEnabled = true;
     private int mScrimCornerRadius;
-    /**
-     * The shade divider from the shape overlay; see
-     * {@link com.android.systemui.scrim.ShadeDivider}.
-     */
-    private float mDividerLip;
-    private float mDividerReach;
-    private boolean mDividerAllowed;
+    /** The Control Deck around Quick Settings; see {@link ScrimController#setControlDeck}. */
+    private boolean mDeckAllowed;
+    private int mDeckInset;
+    private float mDeckRadius;
+    private int mDeckNotificationsGap;
+    private int mDeckExpandedDrop;
+    private int mDeckMarginBottom;
+    private int mDeckFadeHeight;
+    private int mDeckClosedTop;
+    private ScrimDrawable.DeckFinish mDeckFinish;
     private int mScreenCornerRadius;
     private boolean mUseLargeScreenShadeHeader;
     private int mLargeScreenShadeHeaderHeight;
@@ -491,6 +497,20 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
     void updateResources() {
         mSplitShadeEnabled = mSplitShadeStateController.shouldUseSplitNotificationShade(mResources);
+        // Stock with Native keeps AOSP's notification panel; every other look has the deck, on
+        // the notification cards' side margins, rounded as a dialog.
+        mDeckAllowed = !mResources.getBoolean(com.android.internal.R.bool.alpha_theme_aosp);
+        mDeckInset = mResources.getDimensionPixelSize(R.dimen.notification_side_paddings_single);
+        mDeckRadius = mResources.getDimension(com.android.internal.R.dimen.alpha_shape_dialog);
+        mDeckNotificationsGap =
+                mResources.getDimensionPixelSize(R.dimen.alpha_qs_deck_dots_height) / 2;
+        mDeckExpandedDrop = mResources.getDimensionPixelSize(R.dimen.qs_panel_padding_top);
+        mDeckMarginBottom = mResources.getDimensionPixelSize(R.dimen.alpha_qs_deck_margin_bottom);
+        mDeckFadeHeight = mResources.getDimensionPixelSize(R.dimen.alpha_qs_deck_fade_height);
+        // Where the notifications stop when scrolled over the compact tiles: the stack scrolls
+        // its top up to the quick settings offset, a few pixels below the status bar.
+        mDeckClosedTop = SystemBarUtils.getQuickQsOffsetHeight(mPanelView.getContext());
+        mDeckFinish = deckFinish(mPanelView.getContext());
         if (mQs != null) {
             mQs.setInSplitShade(mSplitShadeEnabled);
         }
@@ -510,23 +530,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         mQuickQsHeaderHeight = mLargeScreenShadeHeaderHeight;
 
         mEnableClipping = mResources.getBoolean(R.bool.qs_enable_clipping);
-        final float dividerLip = mResources.getDimension(
-                com.android.internal.R.dimen.alpha_shade_divider_lip);
-        final float dividerReach = mResources.getInteger(
-                com.android.internal.R.integer.alpha_shade_divider_reach) / 100f;
-        // Stock with Native keeps AOSP's rounded divider.
-        final boolean dividerAllowed =
-                !mResources.getBoolean(com.android.internal.R.bool.alpha_theme_aosp);
-        final boolean dividerChanged = dividerLip != mDividerLip || dividerReach != mDividerReach
-                || dividerAllowed != mDividerAllowed;
-        mDividerLip = dividerLip;
-        mDividerReach = dividerReach;
-        mDividerAllowed = dividerAllowed;
         updateGestureInsetsCache();
-        // A new shape or style changes the divider while the shade may be open and still.
-        if (dividerChanged && isQsFragmentCreated()) {
-            setClippingBounds();
-        }
     }
 
     // TODO (b/265054088): move this and others to a CoreStartable
@@ -1370,15 +1374,32 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             }
             mScrimController.setNotificationBottomRadius(bottomRadius);
         }
-        // Not on the lock screen or the shade pulled over it, nor beside Quick Settings in split
-        // shade.
-        final boolean divider = mDividerAllowed && mIsFullWidth && !mSplitShadeEnabled
-                && mBarState == SHADE;
-        final boolean rtl = mPanelView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        // The lip rises only as far as the notifications show, so with Quick Settings filling the
-        // shade and the notifications below its bottom, none of it peeks above that edge.
-        final float lip = Math.min(mDividerLip, Math.max(0, bottom - top));
+        // The Control Deck holds Quick Settings below the status bar, in the shade and in the
+        // shade over the lock screen from the first pull of it. Not on the lock screen itself,
+        // nor in split shade, beside the notifications.
+        final boolean deck = mDeckAllowed && mIsFullWidth && !mSplitShadeEnabled
+                && (mBarState == StatusBarState.SHADE || mBarState == StatusBarState.SHADE_LOCKED
+                        || mTransitioningToFullShadeProgress > 0f);
+        final float qsFraction = MathUtils.constrain(computeExpansionFraction(), 0f, 1f);
+        // Its top sinks from under the status bar to under the expanded header, where the
+        // expanded panel's tiles begin.
+        final int deckTop = mStatusBarMinHeight + Math.round(mDeckExpandedDrop * qsFraction);
+        // Notifications scrolled over the compact tiles close it, and it fades as it closes,
+        // gone by the time they stop.
+        final int deckClosed = Math.max(deckTop, mDeckClosedTop);
+        final float deckAmount = deck
+                ? MathUtils.constrain((top - deckClosed) / (float) mDeckFadeHeight, 0f, 1f) : 0f;
+        // The notifications stop below the deck, clear of the page dots' cradle on its edge.
+        final int deckGap = Math.round(mDeckNotificationsGap * deckAmount);
         if (isQsFragmentCreated()) {
+            // Quick Settings show below the deck's edge only for the cradle's lower half, while
+            // the edge is at the compact panel's bottom: not while it uncovers the tiles above,
+            // nor once it leaves the cradle behind as the panel expands.
+            final int qqsEdge = mQs.getQsMinExpansionHeight();
+            final int cradleBottom =
+                    qqsEdge + deckGap + Math.round(mDeckExpandedDrop * qsFraction);
+            final int qsDeckGap = MathUtils.constrain(
+                    Math.min(top - (qqsEdge - deckGap), cradleBottom - top), 0, deckGap);
             float qsTranslation = 0;
             boolean pulseExpanding = mPulseExpansionHandler.isExpanding();
             if (mTransitioningToFullShadeProgress > 0.0f
@@ -1397,23 +1418,25 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             float currentTranslation = mQsFrame.getTranslationY();
             int clipTop = (int) (top - currentTranslation - mQsFrame.getTop());
             int clipBottom = (int) (bottom - currentTranslation - mQsFrame.getTop());
+            clipTop = Math.max(clipTop, Math.min(clipTop + qsDeckGap, clipBottom));
             mVisible = qsVisible;
             mQs.setQsVisible(qsVisible);
             if (mEnableClipping) {
-                if (mQs instanceof QSFragmentCompose qs) {
-                    qs.setShadeDivider(divider, lip, mDividerReach, rtl);
-                }
+                // Under the deck the notifications are cut straight, and Quick Settings with them.
                 mQs.setFancyClipping(
                         mDisplayLeftInset,
                         clipTop,
                         mDisplayRightInset,
                         clipBottom,
-                        radius,
+                        deck ? 0 : radius,
                         qsVisible && !mSplitShadeEnabled,
                         mIsFullWidth);
             }
 
         }
+
+        mScrimController.setControlDeck(deck, deckTop, mDeckInset, mDeckRadius, deckAmount,
+                mDeckMarginBottom, mDeckFinish);
 
         // Increase the height of the notifications scrim when not in split shade
         // (e.g. portrait tablet) so the rounded corners are not visible at the bottom,
@@ -1427,21 +1450,19 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         }
 
         mScrimController.setScrimCornerRadius(radius);
-        mScrimController.setShadeDivider(divider, lip, mDividerReach, rtl);
 
         if (!SceneContainerFlag.isEnabled()) {
             // Convert global clipping coordinates to local ones,
             // relative to NotificationStackScrollLayout
             int nsslLeft = calculateNsslLeft(left);
             int nsslRight = calculateNsslRight(right);
-            int nsslTop = getNotificationsClippingTopBounds(top);
+            int nsslTop = getNotificationsClippingTopBounds(top) + deckGap;
             int nsslBottom = bottom - mNotificationStackScrollLayoutController.getTop();
             int bottomRadius = mSplitShadeEnabled ? radius : 0;
             // TODO (b/265193930): remove dependency on NPVC
-            int topRadius = mSplitShadeEnabled
+            // Under the deck the notifications are cut straight, along its bottom edge.
+            int topRadius = deck || mSplitShadeEnabled
                     && mPanelViewControllerLazy.get().isExpandingFromHeadsUp() ? 0 : radius;
-            mNotificationStackScrollLayoutController.setShadeDivider(divider, lip, mDividerLip,
-                    mDividerReach, rtl);
             mNotificationStackScrollLayoutController.setRoundedClippingBounds(
                     nsslLeft, nsslTop, nsslRight, nsslBottom, topRadius, bottomRadius);
         }
@@ -1631,6 +1652,63 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         } else {
             return mPanelView.getBottom();
         }
+    }
+
+    /**
+     * The style's finish around the deck. Every deck has an outline in the palette's boundary,
+     * subtle or strong with the style: Filament's dashed, Alloy's and glass's lit at the top; a
+     * Terrace ledge or, where nothing is glass, a shadow below it; and Channel's bar.
+     */
+    private static ScrimDrawable.DeckFinish deckFinish(Context context) {
+        final Resources res = context.getResources();
+        final float dp = res.getDisplayMetrics().density;
+        final boolean night = (res.getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        final boolean filament = res.getBoolean(R.bool.alpha_style_filament);
+        final boolean alloy = res.getBoolean(R.bool.alpha_slider_bevel);
+        final boolean glass = res.getBoolean(R.bool.alpha_style_atmos)
+                || res.getBoolean(R.bool.alpha_dashboard_glass);
+        final int boundary = context.getColor(com.android.internal.R.color.alpha_role_boundary);
+        final int top;
+        final int middle;
+        final int bottom;
+        if (alloy) {
+            top = Color.argb(night ? 0.34f : 0.75f, 1f, 1f, 1f);
+            middle = ColorUtils.setAlphaComponent(boundary, Math.round(0.45f * 255));
+            bottom = Color.argb(night ? 0.46f : 0.18f, 0f, 0f, 0f);
+        } else if (glass) {
+            top = Color.argb(night ? 0.38f : 0.85f, 1f, 1f, 1f);
+            bottom = ColorUtils.setAlphaComponent(boundary,
+                    Math.round((night ? 0.28f : 0.35f) * 255));
+            middle = ColorUtils.blendARGB(top, bottom, 0.5f);
+        } else {
+            top = ColorUtils.setAlphaComponent(boundary,
+                    Math.round((filament ? 0.72f : 0.36f) * 255));
+            middle = top;
+            bottom = top;
+        }
+        final float width = (filament || alloy ? 1.4f : 1.1f) * dp;
+        final int ledge;
+        final float ledgeOffset;
+        if (res.getBoolean(R.bool.alpha_style_terrace)) {
+            ledge = ColorUtils.setAlphaComponent(boundary,
+                    Math.round((night ? 0.5f : 0.36f) * 255));
+            ledgeOffset = 3f * dp;
+        } else if (glass) {
+            ledge = Color.TRANSPARENT;
+            ledgeOffset = 0f;
+        } else {
+            ledge = Color.argb(night ? 0.28f : 0.07f, 0f, 0f, 0f);
+            ledgeOffset = 4f * dp;
+        }
+        final int bar = res.getBoolean(R.bool.alpha_style_channel)
+                ? ColorUtils.setAlphaComponent(
+                        context.getColor(com.android.internal.R.color.alpha_role_control),
+                        Math.round(0.78f * 255))
+                : Color.TRANSPARENT;
+        return new ScrimDrawable.DeckFinish(top, middle, bottom, width,
+                filament ? 6f * dp : 0f, filament ? 4f * dp : 0f, ledge, ledgeOffset, bar,
+                5f * dp);
     }
 
     private int calculateLeftClippingBound() {

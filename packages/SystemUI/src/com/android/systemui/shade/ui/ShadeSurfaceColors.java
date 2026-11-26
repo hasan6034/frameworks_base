@@ -15,14 +15,19 @@ import com.android.internal.graphics.drawable.AlphaQsFaces;
  * The shade's two parts. Quick Settings lies on the page itself; the notifications lie on a
  * non-overlapping sheet of its own behind a lighter tone of the page at night and a darker one by
  * day, carrying the pair's tint when the surface is tinted, separated from Quick Settings above
- * and from the notification cards sitting on it. At the user's opacity each part stays as opaque
- * as its text needs.
+ * and from the notification cards sitting on it. Under the Control Deck the shade is the page, as
+ * Settings is, and Quick Settings lie on the deck's own tone. At the user's opacity each part
+ * stays as opaque as its text needs.
  */
 public final class ShadeSurfaceColors {
     /** The least contrast between the two parts. */
     private static final double PARTS = 1.18;
     /** Minimum contrast between a notification card and the notification region behind it. */
     private static final double CARDS = 1.07;
+    /** The lightness gap, in L*, from the page to the panel that leaves room for the deck. */
+    private static final double DECK_ROOM = 10.0;
+    /** The deck's step from the page, in L*, where the panel is too close for it to sit between. */
+    private static final double DECK_STEP = 5.0;
     /** The least contrast for text lying on a see-through shade, over anything behind it. */
     private static final double TEXT = 4.5;
     /** The least for secondary text there: large text's and glyphs' contrast. */
@@ -55,6 +60,26 @@ public final class ShadeSurfaceColors {
 
     public static int quickSettings(int page) {
         return opaque(page);
+    }
+
+    /**
+     * The Control Deck's tone on the page, where the panel's tiles and cards lie: halfway from the
+     * page to the panel when the two are far enough apart, otherwise a step from the page away from
+     * the panel, up to white or black. It carries the pair's tint when the panel is tinted.
+     */
+    public static int controlDeck(int page, int panel) {
+        final double[] pLab = new double[3];
+        final double[] cLab = new double[3];
+        ColorUtils.colorToLAB(opaque(page), pLab);
+        ColorUtils.colorToLAB(opaque(panel), cLab);
+        final boolean usePanelHue = Math.hypot(cLab[1], cLab[2]) > Math.hypot(pLab[1], pLab[2]);
+        final double a = usePanelHue ? cLab[1] : pLab[1];
+        final double b = usePanelHue ? cLab[2] : pLab[2];
+        final double gap = cLab[0] - pLab[0];
+        final double l = Math.abs(gap) >= DECK_ROOM
+                ? pLab[0] + gap / 2
+                : Math.max(0.0, Math.min(100.0, pLab[0] - (gap >= 0 ? DECK_STEP : -DECK_STEP)));
+        return opaque(ColorUtils.LABToColor(l, a, b));
     }
 
     /**

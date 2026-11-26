@@ -81,6 +81,7 @@ import com.android.systemui.keyguard.ui.viewmodel.PrimaryBouncerToGoneTransition
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.scene.shared.model.Scenes;
+import com.android.systemui.scrim.ScrimDrawable;
 import com.android.systemui.scrim.ScrimView;
 import com.android.systemui.shade.NotificationPanelViewController;
 import com.android.systemui.shade.transition.LargeScreenShadeInterpolator;
@@ -103,6 +104,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi;
 import java.io.PrintWriter;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 import javax.inject.Inject;
@@ -288,6 +290,17 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private float mNotificationsRight;
     private float mNotificationsBottom;
     private int mNotificationsOverScrollAmount;
+    private boolean mDeckEnabled;
+    private int mDeckTop;
+    private int mDeckInset;
+    private float mDeckRadius;
+    private float mDeckAmount;
+    private int mDeckMarginBottom;
+    private ScrimDrawable.DeckFinish mDeckFinish;
+    private boolean mDeckShown;
+    /** The shade's two scrim colours, behind and notifications, and the deck's in their place. */
+    @Nullable private int[] mShadeColors;
+    @Nullable private int[] mDeckColors;
 
     private int mScrimsVisibility;
     private final TriConsumer<ScrimState, Float, GradientColors> mScrimStateListener;
@@ -617,10 +630,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             }
         }
         if (Flags.notificationShadeBlur()) {
-            for (ScrimState state : ScrimState.values()) {
-                state.setNotificationScrimColor(getNotificationsScrimColor());
-                state.setShadePanelColor(getShadePanelColor());
-            }
+            updateShadeColors();
         }
         applyAndDispatchState();
     }
@@ -647,15 +657,85 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     }
 
     /**
-     * Shapes the notifications scrim's top edge, and the behind scrim's edge that meets it, as the
-     * shade divider. See {@link com.android.systemui.scrim.ShadeDivider}.
+     * Shapes the shade as the Control Deck. The scrim behind Quick Settings draws only a rounded
+     * panel around them, {@code inset} inside the notifications' sides, from {@code top} down to
+     * the notifications' top; the notifications scrim covers the rest of the shade and, above the
+     * deck, draws the style's {@code finish} around it.
      */
-    public void setShadeDivider(boolean enabled, float lip, float reach, boolean rtl) {
-        if (mScrimBehind == null || mNotificationsScrim == null) {
+    public void setControlDeck(boolean enabled, int top, int inset, float radius, float amount,
+            int marginBottom, ScrimDrawable.DeckFinish finish) {
+        if (mDeckEnabled == enabled && mDeckTop == top && mDeckInset == inset
+                && mDeckRadius == radius && mDeckAmount == amount
+                && mDeckMarginBottom == marginBottom && Objects.equals(mDeckFinish, finish)) {
             return;
         }
-        mScrimBehind.setDivider(enabled, lip, reach, rtl);
-        mNotificationsScrim.setDivider(enabled, lip, reach, rtl);
+        final boolean enabledChanged = mDeckEnabled != enabled;
+        mDeckEnabled = enabled;
+        mDeckTop = top;
+        mDeckInset = inset;
+        mDeckRadius = radius;
+        mDeckAmount = amount;
+        mDeckMarginBottom = marginBottom;
+        mDeckFinish = finish;
+        if (enabledChanged) {
+            updateDeckColors();
+            if (mState == ScrimState.UNLOCKED || mState == ScrimState.SHADE_LOCKED
+                    || mState == ScrimState.KEYGUARD) {
+                applyAndDispatchState();
+                return;
+            }
+        }
+        updateBehindScrimCutout();
+    }
+
+    /** The shade's scrim colours in every state, and the deck's in the unlocked shade under it. */
+    private void updateShadeColors() {
+        mShadeColors = new int[] {getShadePanelColor(), getNotificationsScrimColor()};
+        mDeckColors = ShadeColors.deckScrims(mContext, isBlurCurrentlySupported(),
+                isShadeBlurSupported());
+        for (ScrimState state : ScrimState.values()) {
+            state.setShadePanelColor(mShadeColors[0]);
+            state.setNotificationScrimColor(mShadeColors[1]);
+        }
+        updateDeckColors();
+    }
+
+    /**
+     * Under the deck the shade, unlocked or over the lock screen, takes the deck's colours: its
+     * own tone behind Quick Settings and the page around it. Pulled over the lock screen, the
+     * page comes in as the notifications scrim.
+     */
+    private void updateDeckColors() {
+        if (mShadeColors == null || mDeckColors == null) return;
+        final int[] colors = mDeckEnabled && !mClipsQsScrim ? mDeckColors : mShadeColors;
+        ScrimState.UNLOCKED.setShadePanelColor(colors[0]);
+        ScrimState.UNLOCKED.setNotificationScrimColor(colors[1]);
+        ScrimState.SHADE_LOCKED.setShadePanelColor(colors[0]);
+        ScrimState.SHADE_LOCKED.setNotificationScrimColor(colors[1]);
+        ScrimState.KEYGUARD.setNotificationScrimColor(colors[1]);
+    }
+
+    private boolean isDeckShown() {
+        // The lock screen itself has no shade; the deck comes in as the shade is pulled over it.
+        return mDeckEnabled && !mClipsQsScrim && (mState == ScrimState.UNLOCKED
+                || mState == ScrimState.SHADE_LOCKED
+                || mState == ScrimState.KEYGUARD && mTransitioningToFullShade);
+    }
+
+    /**
+     * The share of the behind scrim's alpha it keeps around the deck, so that with the
+     * notifications scrim over it the backdrop is as dark as the behind scrim alone: none once
+     * the notifications scrim is as opaque, all of it while that one is clear.
+     */
+    private static float deckSurround(float behindAlpha, float notificationsAlpha) {
+        if (behindAlpha <= notificationsAlpha) {
+            return 0f;
+        }
+        if (notificationsAlpha <= 0f) {
+            return 1f;
+        }
+        return MathUtils.constrain((behindAlpha - notificationsAlpha)
+                / (behindAlpha * (1f - notificationsAlpha)), 0f, 1f);
     }
 
     void setScrimVisibleListener(Consumer<Integer> listener) {
@@ -822,15 +902,10 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     public void applyBackScaling(float scale) {
         mNotificationsScrim.setScaleX(scale);
         mNotificationsScrim.setScaleY(scale);
-        if (mScrimBehind != null) {
-            // The hole the behind scrim leaves for the notifications shrinks with them, or an
-            // unshaded ring opens around the shrinking sheet.
-            mScrimBehind.setCutoutScale(scale,
-                    mNotificationsScrim.getLeft() + mNotificationsScrim.getPivotX()
-                            - mScrimBehind.getLeft(),
-                    mNotificationsScrim.getTop() + mNotificationsScrim.getPivotY()
-                            - mScrimBehind.getTop());
-        }
+        // The deck is part of the shade that scales; AOSP's behind scrim covers the screen.
+        final float behindScale = mDeckShown ? scale : 1f;
+        mScrimBehind.setScaleX(behindScale);
+        mScrimBehind.setScaleY(behindScale);
     }
 
     public float getBackScaling() {
@@ -965,7 +1040,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             // see: b/186644628
             mNotificationsScrim.setDrawableBounds(left - 1, top, right + 1, bottom);
             mScrimBehind.setBottomEdgePosition((int) top);
-        } else {
+        } else if (!isDeckShown()) {
             mNotificationsScrim.setDrawableBounds(left, top, right, bottom);
         }
 
@@ -1240,6 +1315,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         if (mState != ScrimState.UNLOCKED) {
             mAnimatingPanelExpansionOnUnlock = false;
         }
+        if (isDeckShown()) {
+            // The deck is never clearer than the page around it, which over the lock screen
+            // comes in ahead of the scrim behind.
+            mBehindAlpha = Math.max(mBehindAlpha, mNotificationsAlpha);
+        }
 
         assertAlphasValid();
     }
@@ -1429,6 +1509,42 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private void updateBehindScrimCutout() {
         if (mScrimBehind == null) {
             return;
+        }
+        if (isDeckShown()) {
+            final float left = mNotificationsLeft + mDeckInset;
+            final float right = mNotificationsRight - mDeckInset;
+            // It ends where the notifications begin, and short of the screen's bottom.
+            float bottom = mNotificationsTop + mNotificationsOverScrollAmount;
+            if (mScrimBehind.getHeight() > 0) {
+                bottom = Math.min(bottom, mScrimBehind.getHeight() - mDeckMarginBottom);
+            }
+            mScrimBehind.setCutoutBounds(0f, 0f, 0f, 0f);
+            mScrimBehind.setDeck(ScrimDrawable.DECK_ONLY, left, mDeckTop, right, bottom,
+                    mDeckRadius, mDeckAmount);
+            mScrimBehind.setDeckSurround(deckSurround(mBehindAlpha, mNotificationsAlpha));
+            // The notifications scrim spans the whole shade, so it stays put while the deck's
+            // bottom follows the over-scroll.
+            mNotificationsScrim.setTranslationY(0f);
+            mNotificationsScrim.setDrawableBounds(mNotificationsLeft, 0f, mNotificationsRight,
+                    mNotificationsBottom + mNotificationsOverScrollAmount);
+            mNotificationsScrim.setDeck(ScrimDrawable.DECK_HOLE, left, mDeckTop, right, bottom,
+                    mDeckRadius, mDeckAmount);
+            mNotificationsScrim.setDeckFinish(mDeckFinish);
+            mDeckShown = true;
+            return;
+        }
+        if (mDeckShown) {
+            mDeckShown = false;
+            mScrimBehind.setScaleX(1f);
+            mScrimBehind.setScaleY(1f);
+            mScrimBehind.setDeck(ScrimDrawable.DECK_NONE, 0f, 0f, 0f, 0f, 0f, 0f);
+            mScrimBehind.setDeckSurround(0f);
+            mNotificationsScrim.setDeck(ScrimDrawable.DECK_NONE, 0f, 0f, 0f, 0f, 0f, 0f);
+            mNotificationsScrim.setTranslationY(mNotificationsOverScrollAmount);
+            if (!mClipsQsScrim) {
+                mNotificationsScrim.setDrawableBounds(mNotificationsLeft, mNotificationsTop,
+                        mNotificationsRight, mNotificationsBottom);
+            }
         }
         boolean cutout = !mClipsQsScrim && mNotificationsAlpha > 0f
                 && (mState == ScrimState.UNLOCKED
@@ -1777,9 +1893,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         }
         for (ScrimState state : ScrimState.values()) {
             state.setBouncerSurfaceColor(surface);
-            state.setShadePanelColor(getShadePanelColor());
-            state.setNotificationScrimColor(getNotificationsScrimColor());
         }
+        updateShadeColors();
         mFollowsUserOpacity = ShadeColors.followsUserOpacity(mContext);
 
         mNeedsDrawableColorUpdate = true;

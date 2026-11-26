@@ -88,6 +88,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import java.io.PrintWriter
 import javax.inject.Named
+import kotlin.math.roundToInt
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -224,31 +225,61 @@ constructor(
                 },
         )
 
-    /**
-     * Top padding for the collapsed QQS grid: at least the notification scroll boundary plus a top
-     * breathing margin so tiles stay below both the status bar header and the shade S-divider when
-     * notifications scroll up.
-     */
-    val qqsTopPadding by
+    /** Room under the top of the shade's Control Deck, which AOSP's panel and split shade lack. */
+    val deckGapTop by
         hydrator.hydratedStateOf(
-            traceName = "qqsTopPadding",
+            traceName = "deckGapTop",
             initialValue = 0,
             source =
                 configurationInteractor.onAnyConfigurationChange.map {
-                    if (LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources)) {
-                        0
+                    if (hasDeck()) resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_gap_top)
+                    else 0
+                },
+        )
+
+    /**
+     * Room under the expanded panel's footer, so it ends the deck's gap above the deck's bottom,
+     * which stops short of the screen's: the footer keeps its bottom padding and its buttons' 4dp
+     * of touch padding below them already.
+     */
+    val deckBottomRoom by
+        hydrator.hydratedStateOf(
+            traceName = "deckBottomRoom",
+            initialValue = 0,
+            source =
+                configurationInteractor.onAnyConfigurationChange.map {
+                    if (hasDeck()) {
+                        resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_margin_bottom) +
+                            resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_gap_top) -
+                            resources.getDimensionPixelSize(
+                                R.dimen.qs_footer_actions_bottom_padding
+                            ) -
+                            (4 * resources.displayMetrics.density).roundToInt()
                     } else {
-                        val header =
-                            maxOf(
-                                largeScreenHeaderHelper.getLargeScreenHeaderHeight(),
-                                resources.getDimensionPixelSize(
-                                    com.android.internal.R.dimen.quick_qs_offset_height
-                                ),
-                            )
-                        header + resources.getDimensionPixelSize(R.dimen.qqs_panel_padding_top)
+                        0
                     }
                 },
         )
+
+    /**
+     * How far the deck's top comes down as the panel expands, from under the status bar to under
+     * the expanded header: the tiles ride with it, so the compact and expanded ones meet the same
+     * gap under it.
+     */
+    val deckTravel by
+        hydrator.hydratedStateOf(
+            traceName = "deckTravel",
+            initialValue = 0,
+            source =
+                configurationInteractor.onAnyConfigurationChange.map {
+                    if (hasDeck()) resources.getDimensionPixelSize(R.dimen.qs_panel_padding_top)
+                    else 0
+                },
+        )
+
+    private fun hasDeck(): Boolean =
+        !LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources) &&
+            !resources.getBoolean(com.android.internal.R.bool.alpha_theme_aosp)
 
     val qqsBottomPadding by
         hydrator.hydratedStateOf(

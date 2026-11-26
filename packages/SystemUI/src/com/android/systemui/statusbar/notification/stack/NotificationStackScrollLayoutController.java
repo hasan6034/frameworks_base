@@ -1903,13 +1903,6 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         mView.setRoundedClippingBounds(left, top, right, bottom, topRadius, bottomRadius);
     }
 
-    /** The shade divider on top of the rounded clip. See {@link #setRoundedClippingBounds}. */
-    public void setShadeDivider(boolean enabled, float lip, float fullLip, float reach,
-            boolean rtl) {
-        SceneContainerFlag.assertInLegacyMode();
-        mView.setShadeDivider(enabled, lip, fullLip, reach, rtl);
-    }
-
     /**
      * Request an animation whenever the toppadding changes next
      */

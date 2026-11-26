@@ -75,6 +75,26 @@ object ShadeColors {
     fun scrimNotifications(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): Int =
         scrims(context, blurSupported, shadeBlurs)[1]
 
+    /**
+     * The two scrims under the Control Deck, as [scrimBehind] and [scrimNotifications] are
+     * otherwise: the deck's own tone ([ShadeSurfaceColors.controlDeck]) behind Quick Settings, and
+     * the page around it, as in Settings.
+     */
+    @JvmStatic
+    fun deckScrims(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): IntArray {
+        val page = context.getColor(com.android.internal.R.color.alpha_role_page)
+        return scrims(
+            context,
+            blurSupported,
+            shadeBlurs,
+            ShadeSurfaceColors.controlDeck(
+                page,
+                context.getColor(com.android.internal.R.color.alpha_role_panel),
+            ),
+            ShadeSurfaceColors.quickSettings(page),
+        )
+    }
+
     /** Whether the shade takes the user's opacity for the current style rather than its own. */
     @JvmStatic
     fun followsUserOpacity(context: Context): Boolean = shadeLevel(context) != null
@@ -87,16 +107,31 @@ object ShadeColors {
         return if (shade == AlphaThemeSettings.SHADE_OWN) null else shade / 100f
     }
 
-    private fun scrims(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): IntArray {
+    private fun scrims(context: Context, blurSupported: Boolean, shadeBlurs: Boolean): IntArray =
+        scrims(
+            context,
+            blurSupported,
+            shadeBlurs,
+            shadePanelFallback(context),
+            notificationScrimFallback(context),
+        )
+
+    private fun scrims(
+        context: Context,
+        blurSupported: Boolean,
+        shadeBlurs: Boolean,
+        behindColor: Int,
+        notificationsColor: Int,
+    ): IntArray {
         // A style that blurs keeps its own scrims' opacity, not their colours.
         val behind =
             ColorUtils.setAlphaComponent(
-                shadePanelFallback(context),
+                behindColor,
                 Color.alpha(shadePanel(context, blurSupported, withScrim = true)),
             )
         val notifications =
             ColorUtils.setAlphaComponent(
-                notificationScrimFallback(context),
+                notificationsColor,
                 Color.alpha(notificationScrim(context, blurSupported)),
             )
         val level = shadeLevel(context) ?: return ShadeSurfaceColors.own(behind, notifications)

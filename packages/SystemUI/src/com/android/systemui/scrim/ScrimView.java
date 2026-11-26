@@ -384,6 +384,29 @@ public class ScrimView extends View {
         }
     }
 
+    /** See {@link ScrimDrawable#setDeckFinish}. */
+    public void setDeckFinish(@Nullable ScrimDrawable.DeckFinish finish) {
+        if (mDrawable instanceof ScrimDrawable) {
+            mDrawable.setLayoutDirection(getLayoutDirection());
+            ((ScrimDrawable) mDrawable).setDeckFinish(finish);
+        }
+    }
+
+    /** See {@link ScrimDrawable#setDeck}. */
+    public void setDeck(int mode, float left, float top, float right, float bottom, float radius,
+            float amount) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setDeck(mode, left, top, right, bottom, radius, amount);
+        }
+    }
+
+    /** See {@link ScrimDrawable#setDeckSurround}. */
+    public void setDeckSurround(float surround) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setDeckSurround(surround);
+        }
+    }
+
     /**
      * Corner radius of both concave or convex corners.
      * @see #enableRoundedCorners(boolean)
@@ -392,21 +415,6 @@ public class ScrimView extends View {
     public void setCornerRadius(int radius) {
         if (mDrawable instanceof ScrimDrawable) {
             ((ScrimDrawable) mDrawable).setRoundedCorners(radius);
-        }
-    }
-
-    /**
-     * The shade divider in place of the top corners. See {@link ShadeDivider}.
-     */
-    public void setCutoutScale(float scale, float pivotX, float pivotY) {
-        if (mDrawable instanceof ScrimDrawable) {
-            ((ScrimDrawable) mDrawable).setCutoutScale(scale, pivotX, pivotY);
-        }
-    }
-
-    public void setDivider(boolean enabled, float lip, float reach, boolean rtl) {
-        if (mDrawable instanceof ScrimDrawable) {
-            ((ScrimDrawable) mDrawable).setDivider(enabled, lip, reach, rtl);
         }
     }
 

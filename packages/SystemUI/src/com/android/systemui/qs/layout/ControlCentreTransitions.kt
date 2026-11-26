@@ -33,9 +33,29 @@ fun TransitionBuilder.controlCentreToQuickSettings() {
     sharedElement(Media.Elements.PlayPauseButton, enabled = false)
 }
 
-internal fun Modifier.controlCentreSceneMotion(progress: () -> Float): Modifier = graphicsLayer {
+/**
+ * The expanded scene fades in as it comes down into place. Under the Control Deck it comes down
+ * with the deck's top, by [deckTravel]; without the deck, by A16's 300px.
+ */
+internal fun Modifier.controlCentreSceneMotion(
+    progress: () -> Float,
+    deckTravel: () -> Int,
+): Modifier = graphicsLayer {
     val expansion = progress().coerceIn(0f, 1f)
     alpha = ((expansion - 0.5f) / 0.5f).coerceIn(0f, 1f)
+    val travel = deckTravel().takeIf { it > 0 } ?: 300
     // Keep the hidden, always-composed expanded scene out of the collapsed hit region.
-    translationY = if (expansion == 0f) -5000f else -(1f - expansion) * 300f
+    translationY = if (expansion == 0f) -5000f else -(1f - expansion) * travel
+}
+
+/**
+ * The compact scene goes down with the Control Deck's top while it fades out, rather than
+ * standing above the deck's top as it comes down. It is back in place when idle.
+ */
+internal fun Modifier.controlCentreCompactMotion(
+    progress: () -> Float,
+    deckTravel: () -> Int,
+): Modifier = graphicsLayer {
+    val expansion = progress()
+    translationY = if (expansion > 0f && expansion < 1f) expansion * deckTravel() else 0f
 }

@@ -726,9 +726,6 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 TypedValue.TYPE_INT_DEC,
                 AlphaVariationSurfaces.variation(selection.styleOverlay, selection.variation),
                 null);
-        setShapeDimension("alpha_shade_divider_lip", AlphaShapePolicy.dividerLipDp(policy));
-        mShapeOverlay.setResourceValue("android:integer/alpha_shade_divider_reach",
-                TypedValue.TYPE_INT_DEC, AlphaShapePolicy.dividerReachPercent(policy), null);
         final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
         mShapeOverlay.setResourceValue("android:bool/alpha_shape_native",
                 TypedValue.TYPE_INT_BOOLEAN, nativeShape ? 1 : 0, null);

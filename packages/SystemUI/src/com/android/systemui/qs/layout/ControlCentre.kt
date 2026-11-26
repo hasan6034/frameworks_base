@@ -2,6 +2,8 @@
 package com.android.systemui.qs.layout
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -34,10 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
@@ -49,6 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
@@ -187,6 +193,12 @@ private fun ContentScope.ControlCentreContent(
     // Dedicated gap above the page dots, halved in the split shade.
     val dotsGap =
         dimensionResource(R.dimen.qs_pager_dots_margin_top).let { if (splitShade) it / 2 else it }
+    // The shade's Control Deck cradles them; AOSP's panel and split shade have no deck.
+    val deckDots = !splitShade && !booleanResource(InternalR.bool.alpha_theme_aosp)
+    val deckDotsHeight = dimensionResource(R.dimen.alpha_qs_deck_dots_height)
+    // In the compact shade the deck ends the panel's bottom padding below the last pager, and
+    // that pager's cradle sits across the edge.
+    val deckEdgePx = if (qqs && preview == null && deckDots) viewModel.qqsBottomPadding else null
     val labelTopGap = dimensionResource(R.dimen.qs_tile_label_margin_top)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (preview == null && !qqs && availableHeight != Dp.Infinity) {
@@ -238,7 +250,7 @@ private fun ContentScope.ControlCentreContent(
                 controlRowPx = with(density) { controlHeight.roundToPx() },
                 tileRowPx = with(density) { (tileHeight + labelHeight).roundToPx() },
                 gapPx = with(density) { spacing.roundToPx() },
-                dotsPx = with(density) { 6.dp.roundToPx() },
+                dotsPx = with(density) { (if (deckDots) deckDotsHeight else 6.dp).roundToPx() },
                 availableHeightPx =
                     if (availableHeight == Dp.Infinity) Int.MAX_VALUE
                     else
@@ -374,6 +386,14 @@ private fun ContentScope.ControlCentreContent(
                     }
             }
             if (brightnessShown && brightness.sliderAtTop) PreviewBrightness()
+            // Only the pager with nothing below it reaches the deck's edge.
+            val nothingBelowTiles =
+                !(brightnessShown && !brightness.sliderAtTop) &&
+                    !(expandedMedia && classic) &&
+                    !mediaShown
+            val tilesEdgePx = deckEdgePx?.takeIf { nothingBelowTiles }
+            val controlsEdgePx =
+                tilesEdgePx?.takeIf { pages.tiles.isEmpty() && !(expandedMedia && !classic) }
             if (pages.controls.isNotEmpty()) {
                 ControlPages(
                     pages.controls,
@@ -385,6 +405,8 @@ private fun ContentScope.ControlCentreContent(
                     spacing,
                     dotsGap,
                     squareCells,
+                    deckDots = deckDots,
+                    dotsEdgePx = controlsEdgePx,
                 ) { item ->
                     Item(item)
                 }
@@ -402,6 +424,8 @@ private fun ContentScope.ControlCentreContent(
                     dotsGap,
                     squareCells,
                     labels = labels,
+                    deckDots = deckDots,
+                    dotsEdgePx = tilesEdgePx,
                 ) { item ->
                     Item(item)
                 }
@@ -446,6 +470,8 @@ private fun ControlPages(
     dotsGap: Dp,
     squareCells: Boolean,
     labels: Boolean = false,
+    deckDots: Boolean = false,
+    dotsEdgePx: Int? = null,
     content: @Composable (QsLayoutItem) -> Unit,
 ) {
     val pager = rememberPagerState { pages.size }
@@ -538,15 +564,66 @@ private fun ControlPages(
                 }
             }
             if (pages.size > 1) {
-                PagerDots(
-                    pagerState = pager,
-                    activeColor = colorResource(InternalR.color.alpha_role_text),
-                    nonActiveColor = colorResource(InternalR.color.alpha_role_sub),
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = dotsGap),
-                    clickToCyclePages = true,
-                )
+                val dotsModifier =
+                    Modifier.align(Alignment.CenterHorizontally).padding(top = dotsGap)
+                if (deckDots && dotsEdgePx != null) {
+                    // Across the deck's edge, dotsEdgePx below the pager; it takes no room.
+                    DeckPagerDots(
+                        pager,
+                        Modifier.align(Alignment.CenterHorizontally).layout { measurable, c ->
+                            val cradle = measurable.measure(c.copy(minHeight = 0))
+                            layout(cradle.width, 0) {
+                                cradle.place(0, dotsEdgePx - cradle.height / 2)
+                            }
+                        },
+                    )
+                } else if (deckDots) {
+                    DeckPagerDots(pager, dotsModifier)
+                } else {
+                    PagerDots(
+                        pagerState = pager,
+                        activeColor = colorResource(InternalR.color.alpha_role_text),
+                        nonActiveColor = colorResource(InternalR.color.alpha_role_sub),
+                        modifier = dotsModifier,
+                        clickToCyclePages = true,
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * The page dots on the shade's Control Deck, in a cradle: the palette's inset (the page under
+ * Filament's wireframe) rimmed in its boundary, the current page's dot in the accent.
+ */
+@Composable
+private fun DeckPagerDots(pagerState: PagerState, modifier: Modifier) {
+    val filament = booleanResource(R.bool.alpha_style_filament)
+    val height = dimensionResource(R.dimen.alpha_qs_deck_dots_height)
+    val corner = min(dimensionResource(InternalR.dimen.alpha_shape_control), height / 2)
+    val shape = RoundedCornerShape(corner)
+    val fill =
+        colorResource(
+            if (filament) InternalR.color.alpha_role_page else InternalR.color.alpha_role_inset
+        )
+    val rim = colorResource(InternalR.color.alpha_role_boundary)
+    Box(
+        modifier
+            .height(height)
+            .background(fill, shape)
+            .border(1.1.dp, rim.copy(alpha = if (filament) 0.8f else 0.45f), shape)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        PagerDots(
+            pagerState = pagerState,
+            activeColor = colorResource(InternalR.color.alpha_role_control),
+            nonActiveColor = colorResource(InternalR.color.alpha_role_text).copy(alpha = 0.65f),
+            dotSize = 4.6.dp,
+            spaceSize = 4.dp,
+            clickToCyclePages = true,
+        )
     }
 }
 
