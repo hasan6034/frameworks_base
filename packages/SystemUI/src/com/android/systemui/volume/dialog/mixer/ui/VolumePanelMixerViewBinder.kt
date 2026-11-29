@@ -35,7 +35,7 @@ import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogVisibilityInteractor
 import com.android.systemui.volume.dialog.mixer.VolumePanelMixerState
 import com.android.systemui.volume.dialog.mixer.ui.compose.ObliqueMixer
-import com.android.systemui.volume.dialog.mixer.ui.compose.WheelMixerColumn
+import com.android.systemui.volume.dialog.mixer.ui.compose.ObliqueModes
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.VolumeDialogRingerDrawerViewModel
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
 import com.android.systemui.volume.dialog.sliders.domain.interactor.VolumeDialogSlidersInteractor
@@ -43,11 +43,9 @@ import com.android.systemui.volume.dialog.sliders.domain.model.VolumeDialogSlide
 import com.android.systemui.volume.dialog.sliders.ui.compose.AnnexMixerColumn
 import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeAnnexBar
 import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeAnnexVerticalSlider
-import com.android.systemui.volume.dialog.sliders.ui.compose.VolumeWheel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSlidersViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
 import com.android.systemui.volume.dialog.ui.utils.applyAnnexBacking
-import com.android.systemui.volume.dialog.ui.utils.applyWheelBacking
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -75,10 +73,11 @@ private val MIXER_STREAMS =
     )
 
 /**
- * Binds the mixer that the Oblique and Spine & wheel panels expand into; does nothing in the
- * standard layout. Oblique's puts every stream on its own leaning slider. Spine & wheel's lists the
- * streams in a column, and its wheel moves the one picked there. Both carry the sound modes,
- * captions, and the way to Settings › Sound.
+ * Binds the mixer that the Oblique and Spine & annex panels expand into; does nothing in the
+ * standard layout. Oblique's puts every stream on its own leaning slider. Spine & annex's lists the
+ * streams in a column of sliders, and its annex picks the stream the spine's slider moves. Both
+ * carry the sound modes, captions, and the way to Settings › Sound. Oblique's compact panel also
+ * holds its sound modes in a row here.
  */
 @VolumeDialogScope
 class VolumePanelMixerViewBinder
@@ -101,13 +100,12 @@ constructor(
         val mixer: View = view.findViewById(R.id.alpha_volume_mixer) ?: return
         val card: View = mixer.requireViewById(R.id.alpha_volume_mixer_card)
         val content: ComposeView = mixer.requireViewById(R.id.alpha_volume_mixer_content)
-        val wheel: ComposeView? = mixer.findViewById(R.id.alpha_volume_mixer_wheel)
         val annexBar: ComposeView? = view.findViewById(R.id.alpha_volume_annex_bar)
         val compact =
             listOf(
                     R.id.volume_dialog_background,
                     R.id.volume_dialog_stream_block,
-                    R.id.alpha_volume_wheel_readout,
+                    R.id.alpha_volume_mode_row,
                     R.id.alpha_volume_annex_bar,
                     R.id.volume_dialog_top_section_container,
                     R.id.volume_dialog_main_slider_container,
@@ -145,6 +143,14 @@ constructor(
             faces?.let { card.background?.setQsFill(it.face(AlphaQsFaces.TILE, false, true)) }
         }
         val ink = faces?.let { Color(it.ink(AlphaQsFaces.TILE, false, true)) }
+        view.findViewById<ComposeView>(R.id.alpha_volume_mode_row)?.setContent {
+            PlatformTheme {
+                AlphaQsScope {
+                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                    ObliqueModes(ringer, ink, ringerViewModel::selectRingerMode)
+                }
+            }
+        }
 
         launchTraced("VPMVB#addTouchableBounds") { dialogViewModel.addTouchableBounds(mixer) }
 
@@ -154,8 +160,6 @@ constructor(
         if (annexBar != null) {
             state.hasAnnex = true
             bindAnnexMixer(view, annexBar, content, faders, keysStream, ink)
-        } else if (wheel != null) {
-            bindWheelMixer(wheel, content, faders, keysStream, ink)
         } else {
             bindObliqueMixer(content, faders, keysStream, ink)
         }
@@ -201,58 +205,6 @@ constructor(
         }
     }
 
-    private fun CoroutineScope.bindWheelMixer(
-        wheel: ComposeView,
-        content: ComposeView,
-        faders: List<VolumeDialogSliderComponent>,
-        keysStream: Flow<Int>,
-        ink: Color?,
-    ) {
-        applyWheelBacking(wheel, slidersViewModel.showBlur, windowRootViewBlurInteractor)
-        // The stream picked in the column, until then the one the volume keys move.
-        val picked = combine(state.wheelStream, keysStream) { picked, keys -> picked ?: keys }
-        wheel.setContent {
-            PlatformTheme {
-                AlphaQsScope {
-                    val stream by picked.collectAsStateWithLifecycle(null)
-                    val index = MIXER_STREAMS.indexOf(stream)
-                    if (index >= 0) {
-                        key(index) {
-                            VolumeWheel(faders[index].sliderViewModel(), hapticsViewModelFactory)
-                        }
-                    }
-                }
-            }
-        }
-        content.setContent {
-            PlatformTheme {
-                AlphaQsScope {
-                    val stream by picked.collectAsStateWithLifecycle(null)
-                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
-                    val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
-                    val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
-                    WheelMixerColumn(
-                        faders = faders,
-                        streams = MIXER_STREAMS,
-                        picked = stream,
-                        ringer = ringer,
-                        captionsVisible = captionsVisible,
-                        captionsOn = captionsOn,
-                        ink = ink,
-                        onPick = { pickedStream ->
-                            state.setWheelStream(pickedStream)
-                            dialogViewModel.resetDialogTimeout()
-                        },
-                        onRingerMode = ringerViewModel::selectRingerMode,
-                        onCaptions = captionsViewModel::onButtonClicked,
-                        onSoundSettings = ::openSoundSettings,
-                        onCollapse = { state.setExpanded(false) },
-                    )
-                }
-            }
-        }
-    }
-
     private fun CoroutineScope.bindAnnexMixer(
         view: View,
         annexBar: ComposeView,
@@ -262,7 +214,8 @@ constructor(
         ink: Color?,
     ) {
         applyAnnexBacking(annexBar, slidersViewModel.showBlur, windowRootViewBlurInteractor)
-        val picked = combine(state.wheelStream, keysStream) { picked, keys -> picked ?: keys }
+        // The stream picked on the annex or in the mixer, until then the one the volume keys move.
+        val picked = combine(state.pickedStream, keysStream) { picked, keys -> picked ?: keys }
         val mainSlider: ComposeView = view.requireViewById(R.id.volume_dialog_slider)
         annexBar.setContent {
             PlatformTheme {
@@ -274,7 +227,7 @@ constructor(
                         picked = stream,
                         ink = ink,
                         onPick = { pickedStream ->
-                            state.setWheelStream(pickedStream)
+                            state.pickStream(pickedStream)
                             dialogViewModel.resetDialogTimeout()
                         },
                     )
@@ -314,7 +267,7 @@ constructor(
                         ink = ink,
                         hapticsViewModelFactory = hapticsViewModelFactory,
                         onPick = { pickedStream ->
-                            state.setWheelStream(pickedStream)
+                            state.pickStream(pickedStream)
                             dialogViewModel.resetDialogTimeout()
                         },
                         onRingerMode = ringerViewModel::selectRingerMode,

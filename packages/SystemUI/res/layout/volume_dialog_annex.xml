@@ -108,7 +108,7 @@
 
         <FrameLayout
             android:id="@+id/alpha_volume_mixer_card"
-            android:layout_width="@dimen/alpha_volume_wheel_column_width"
+            android:layout_width="@dimen/alpha_volume_annex_column_width"
             android:layout_height="wrap_content"
             android:background="@drawable/volume_dialog_background">
 

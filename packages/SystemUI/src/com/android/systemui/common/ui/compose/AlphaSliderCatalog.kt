@@ -111,12 +111,17 @@ internal fun alphaSliderCatalog(glass: AlphaGlassMaterial?, qs: Boolean): AlphaS
     val design = if (id == 0) 0 else resources.getInteger(id)
     // Atmos's QS surfaces are opaque; Dashboard glass owns the existing live fallback/coat.
     val coat = if (glass == null || glass.solid) 1f else glass.coat
-    return remember(context, configuration, density, design, coat) {
+    val companion = LocalAlphaCompanion.current
+    return remember(context, configuration, density, design, coat, companion) {
         if (design == 0) return@remember null
         val track = AlphaSliderDrawable.create(resources, context.theme, design, true, false)
         val thumb = AlphaSliderDrawable.create(resources, context.theme, design, true, true)
         track.setCoat(coat)
         thumb.setCoat(coat)
+        if (companion) {
+            track.useCompanion(resources, context.theme)
+            thumb.useCompanion(resources, context.theme)
+        }
         AlphaSliderCatalog(
             design,
             track,

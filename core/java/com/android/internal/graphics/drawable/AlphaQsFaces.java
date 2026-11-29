@@ -9,6 +9,7 @@ import android.graphics.Color;
 
 import com.android.internal.R;
 import com.android.internal.graphics.ColorUtils;
+import com.android.internal.graphics.alpha.AlphaPalette;
 
 /**
  * A QS package: the faces of the tiles, buttons, media card and sound control that go with a QS
@@ -65,6 +66,31 @@ public final class AlphaQsFaces {
         f.line = r.getColor(R.color.alpha_role_line, theme);
         f.chip = r.getColor(R.color.alpha_role_chip, theme);
         f.edge = r.getColor(R.color.alpha_role_edge, theme);
+    }
+
+    /**
+     * Gives the accent's parts of {@code f} the palette's companion, as resolved for
+     * {@code theme}: its fill, marks and selected tint, with their inks.
+     */
+    static void useCompanion(AlphaQsDesigns f, Resources r, Theme theme) {
+        int companion = r.getColor(R.color.alpha_role_companion, theme);
+        int onCompanion = r.getColor(R.color.alpha_role_on_companion, theme);
+        f.active = AlphaPalette.selectedTint(f.panel, companion, f.onActive, f.active);
+        f.control = companion;
+        f.mark = companion;
+        f.glassMark = companion;
+        f.accent = companion;
+        f.onControl = onCompanion;
+        f.onMark = onCompanion;
+        f.onGlassMark = onCompanion;
+    }
+
+    /**
+     * Draws the accent's parts in the palette's companion instead, for the one item picked among
+     * several of a kind.
+     */
+    public void useCompanion(Resources r, Theme theme) {
+        useCompanion(mFaces, r, theme);
     }
 
     /** The faces of QS design {@code design}, or null where the style's own are kept. */

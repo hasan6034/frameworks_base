@@ -277,7 +277,11 @@ private fun terraceSlider(): AlphaSliderTerrace? {
 @Composable
 private fun alloyBevel(): AlphaSliderBevel? {
     val ink = colorResource(InternalR.color.alpha_role_text)
-    val activeInk = colorResource(InternalR.color.alpha_role_on_control)
+    val activeInk =
+        colorResource(
+            if (LocalAlphaCompanion.current) InternalR.color.alpha_role_on_companion
+            else InternalR.color.alpha_role_on_control
+        )
     val outline = colorResource(R.color.alpha_alloy_outline_inactive)
     return alphaOwnLook()?.let { AlphaSliderBevel(it, ink, activeInk, Color.White, outline) }
 }

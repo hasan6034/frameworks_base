@@ -46,9 +46,12 @@ constructor(
 
     override fun CoroutineScope.bind(view: View) {
         val button = view.requireViewById<ImageButton>(R.id.volume_dialog_settings)
-        val isAnnex = view.findViewById<View>(R.id.alpha_volume_annex_bar) != null
+        // Oblique's and Spine & annex's buttons sit bare on the panel, in its ink.
+        val onPanel =
+            view.findViewById<View>(R.id.alpha_volume_annex_bar) != null ||
+                view.findViewById<View>(R.id.volume_dialog_stream_block) != null
         val faces = button.context.alphaQsFaces()
-        if (isAnnex) {
+        if (onPanel) {
             button.setColorFilter(
                 faces?.ink(AlphaQsFaces.TILE, false, true)
                     ?: button.context.getColor(com.android.internal.R.color.materialColorOnSurface)
@@ -66,7 +69,7 @@ constructor(
             .launchInTraced("VDSBVB#isVisible", this)
 
         if (view.findViewById<View>(R.id.alpha_volume_mixer) != null) {
-            // Oblique, Spine & wheel and Spine & annex expand into their mixer instead of the sheet.
+            // Oblique and Spine & annex expand into their mixer instead of the sheet.
             button.setImageResource(R.drawable.ic_open_in_full)
             button.contentDescription = button.context.getString(R.string.alpha_volume_expand)
             button.setOnClickListener { mixerState.setExpanded(true) }

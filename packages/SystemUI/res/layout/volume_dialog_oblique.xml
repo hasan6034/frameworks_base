@@ -2,7 +2,8 @@
 <!-- SPDX-FileCopyrightText: 2026 AlphaDroid
      SPDX-License-Identifier: Apache-2.0 -->
 <!-- volume_dialog.xml's views and IDs, arranged for the Oblique layout: the panel holds the
-     stream block on its inner side and the slider, which VolumeDialog turns by the tilt. -->
+     stream block on its inner side, the sound modes in a row and the slider, which VolumeDialog
+     turns by the tilt. The modes' drawer stays hidden. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -33,6 +34,17 @@
         app:layout_constraintBottom_toBottomOf="@id/volume_dialog_background"
         app:layout_constraintStart_toStartOf="@id/volume_dialog_background"
         app:layout_constraintTop_toTopOf="@id/volume_dialog_background" />
+
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/alpha_volume_mode_row"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/volume_dialog_button_size"
+        android:layout_marginStart="@dimen/alpha_volume_oblique_modes_inset"
+        android:layout_marginEnd="@dimen/alpha_volume_oblique_modes_inset"
+        android:layout_marginBottom="@dimen/alpha_volume_oblique_modes_gap"
+        app:layout_constraintBottom_toTopOf="@id/volume_dialog_main_slider_container"
+        app:layout_constraintEnd_toEndOf="@id/volume_dialog_background"
+        app:layout_constraintStart_toEndOf="@id/volume_dialog_stream_block" />
 
     <FrameLayout
         android:id="@+id/volume_dialog_top_section_container"
@@ -71,14 +83,14 @@
         android:layout_marginStart="@dimen/alpha_volume_oblique_bottom_inset"
         android:layout_marginTop="@dimen/alpha_volume_oblique_spacing"
         android:clipChildren="false"
-        android:orientation="vertical"
+        android:orientation="horizontal"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintHeight_default="wrap"
         app:layout_constraintStart_toEndOf="@id/volume_dialog_stream_block"
         app:layout_constraintTop_toBottomOf="@id/volume_dialog_main_slider_container"
         app:layout_constraintVertical_bias="0">
 
-        <include layout="@layout/volume_dialog_bottom_section" />
+        <include layout="@layout/alpha_volume_oblique_bottom_section" />
     </LinearLayout>
 
     <LinearLayout

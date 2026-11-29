@@ -15,8 +15,7 @@ public final class VolumePanelLayout {
     public static final int STANDARD = 0;
     /** The side panel with its slider leaning in, beside a block naming the stream. */
     public static final int OBLIQUE = 1;
-    /** A spine at the edge, with a wheel turning out from behind it as the slider. */
-    public static final int WHEEL = 2;
+    // 2 was Spine & wheel, removed: a stored 2 reads as the default.
     /** A 60dp spine with a vertical translucent slider beside a thinner 1x1 stream annex. */
     public static final int ANNEX = 3;
     public static final int DEFAULT = STANDARD;
@@ -24,6 +23,6 @@ public final class VolumePanelLayout {
     private VolumePanelLayout() { }
 
     public static int normalize(int value) {
-        return value >= STANDARD && value <= ANNEX ? value : DEFAULT;
+        return value == STANDARD || value == OBLIQUE || value == ANNEX ? value : DEFAULT;
     }
 }

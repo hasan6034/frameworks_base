@@ -65,6 +65,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 
 private const val CLOSE_DRAWER_DELAY = 300L
@@ -211,7 +213,11 @@ constructor(
             view.addOnAttachStateChangeListener(onAttachStateChangeListener)
         }
 
+        // Oblique holds its sound modes in a row of its own: its drawer stays away, as without modes.
+        val inlineModes = view.findViewById<View>(R.id.alpha_volume_mode_row) != null
         viewModel.ringerViewModel
+            .map { if (inlineModes) RingerViewModelState.Unavailable else it }
+            .distinctUntilChanged()
             .mapLatest { ringerState ->
                 when (ringerState) {
                     is RingerViewModelState.Available -> {

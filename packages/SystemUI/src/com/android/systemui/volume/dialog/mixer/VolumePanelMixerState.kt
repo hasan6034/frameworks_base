@@ -12,17 +12,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Whether the Oblique, Spine & wheel or Spine & annex panel shows its mixer in place of the
- * compact panel, and, for wheel/annex, the stream picked to adjust; null for the one the volume
- * keys move.
+ * Whether the Oblique or Spine & annex panel shows its mixer in place of the compact panel, and,
+ * for Spine & annex, the stream picked to adjust; null for the one the volume keys move.
  */
 @VolumeDialogScope
 class VolumePanelMixerState @Inject constructor() {
     private val _expanded = MutableStateFlow(false)
     val expanded: StateFlow<Boolean> = _expanded.asStateFlow()
 
-    private val _wheelStream = MutableStateFlow<Int?>(null)
-    val wheelStream: StateFlow<Int?> = _wheelStream.asStateFlow()
+    private val _pickedStream = MutableStateFlow<Int?>(null)
+    val pickedStream: StateFlow<Int?> = _pickedStream.asStateFlow()
 
     /** True when the compact panel itself lets non-key streams be adjusted (Spine & annex). */
     var hasAnnex: Boolean = false
@@ -31,7 +30,7 @@ class VolumePanelMixerState @Inject constructor() {
         _expanded.value = expanded
     }
 
-    fun setWheelStream(stream: Int) {
-        _wheelStream.value = stream
+    fun pickStream(stream: Int) {
+        _pickedStream.value = stream
     }
 }

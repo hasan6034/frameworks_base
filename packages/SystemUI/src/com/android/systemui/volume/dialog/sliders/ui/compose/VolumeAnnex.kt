@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.internal.R as InternalR
 import com.android.settingslib.volume.shared.model.RingerMode
 import com.android.systemui.common.shared.model.Icon as StreamIcon
+import com.android.systemui.common.ui.compose.AlphaCompanion
 import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
@@ -87,7 +88,6 @@ import com.android.systemui.volume.dialog.sliders.ui.VolumeSliderDimensions
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderStateModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
-import kotlin.math.roundToInt
 
 /**
  * The Spine & annex compact bar docked on the spine's inner edge: five 1x1 stream buttons
@@ -415,7 +415,6 @@ fun AnnexMixerColumn(
                         component = component,
                         on = stream == picked,
                         height = tileHeight,
-                        accent = accent,
                         hapticsViewModelFactory = hapticsViewModelFactory,
                         onSelect = { onPick(stream) },
                     )
@@ -458,14 +457,14 @@ private val ANNEX_COLUMN_FIXED_HEIGHT = 164.dp
 
 /**
  * A stream's row in the mixer: the style's horizontal slider without a thumb across the whole row,
- * holding the stream's icon, which mutes it, and its name over its level.
+ * holding the stream's icon, which mutes it, and its name over its level. The picked stream's row
+ * is drawn in the palette's companion and outlined in it, so it stands out even at 0%.
  */
 @Composable
 private fun AnnexStreamSliderTile(
     component: VolumeDialogSliderComponent,
     on: Boolean,
     height: Dp,
-    accent: Color,
     hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     onSelect: () -> Unit,
 ) {
@@ -508,29 +507,31 @@ private fun AnnexStreamSliderTile(
         }
     ) {
         if (model != null) {
-            VolumeDialogSlider(
-                viewModel = viewModel,
-                overscrollViewModel = component.overscrollViewModel(),
-                hapticsViewModelFactory = hapticsViewModelFactory,
-                isVolumeDialogVertical = false,
-                showIcons = false,
-                dimensions = VolumeSliderDimensions.Horizontal.copy(trackSize = height),
-                thumbless = true,
-                trackCorner = corner,
-                trackOverlay = { fraction, colors ->
-                    // On the track, not the row: the slider keeps a minimum thumb slot, so the
-                    // track sits a little inside the row's ends.
-                    if (on) {
-                        val picked = accent.copy(alpha = 0.85f)
-                        Spacer(
-                            Modifier.matchParentSize()
-                                .border(1.4.dp, picked, RoundedCornerShape(corner))
-                        )
-                    }
-                    TrackLabel(model, on, fraction, colors, !model.isDisabled)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            AlphaCompanion(enabled = on) {
+                VolumeDialogSlider(
+                    viewModel = viewModel,
+                    overscrollViewModel = component.overscrollViewModel(),
+                    hapticsViewModelFactory = hapticsViewModelFactory,
+                    isVolumeDialogVertical = false,
+                    showIcons = false,
+                    dimensions = VolumeSliderDimensions.Horizontal.copy(trackSize = height),
+                    thumbless = true,
+                    trackCorner = corner,
+                    trackOverlay = { fraction, colors ->
+                        // On the track, not the row: the slider keeps a minimum thumb slot, so the
+                        // track sits a little inside the row's ends.
+                        if (on) {
+                            val picked = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                            Spacer(
+                                Modifier.matchParentSize()
+                                    .border(1.4.dp, picked, RoundedCornerShape(corner))
+                            )
+                        }
+                        TrackLabel(model, on, fraction, colors, !model.isDisabled)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (!model.isDisabled) {
                 // The icon's mute for accessibility; touch reaches it through the row.
                 Box(
@@ -622,13 +623,6 @@ private fun BoxScope.TrackLabelInk(
 }
 
 private val ICON_SIZE = 20.dp
-
-private fun VolumeDialogSliderStateModel.fraction(): Float {
-    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1f)
-    return ((value - valueRange.start) / span).coerceIn(0f, 1f)
-}
-
-private fun VolumeDialogSliderStateModel.percent(): String = "${(fraction() * 100f).roundToInt()}%"
 
 private fun StreamIcon.ownCopy(): StreamIcon {
     if (this !is StreamIcon.Loaded) return this

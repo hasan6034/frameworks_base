@@ -153,7 +153,6 @@ constructor(
             setContentView(
                 when (panelLayout) {
                     VolumePanelLayout.OBLIQUE -> R.layout.volume_dialog_oblique
-                    VolumePanelLayout.WHEEL -> R.layout.volume_dialog_wheel
                     VolumePanelLayout.ANNEX -> R.layout.volume_dialog_annex
                     else -> R.layout.volume_dialog
                 }

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- volume_dialog_bottom_section.xml's buttons in a row for Oblique: the expand button first, under
+     the slider's foot, where it stays when Live Caption is unavailable; captions beside it. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <ImageButton
+        android:id="@+id/volume_dialog_settings"
+        android:layout_width="@dimen/volume_dialog_button_size"
+        android:layout_height="@dimen/volume_dialog_button_size"
+        android:layout_gravity="center"
+        android:background="@drawable/ripple_drawable_20dp"
+        android:contentDescription="@string/accessibility_volume_settings"
+        android:scaleType="centerInside"
+        android:soundEffectsEnabled="false"
+        android:padding="4dp"
+        android:tint="@color/materialColorPrimary"/>
+
+    <com.android.systemui.volume.CaptionsToggleImageButton
+        android:id="@+id/odi_captions_icon"
+        android:src="@drawable/ic_volume_odi_captions_disabled"
+        android:layout_width="@dimen/volume_dialog_button_size"
+        android:layout_height="@dimen/volume_dialog_button_size"
+        android:tint="@color/materialColorPrimary"
+        android:background="@drawable/volume_dialog_captions_button_transition_bg"
+        android:scaleType="centerInside"
+        android:soundEffectsEnabled="false"
+        android:visibility="gone"/>
+</merge>

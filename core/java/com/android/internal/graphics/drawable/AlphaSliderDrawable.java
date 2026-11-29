@@ -12,6 +12,7 @@ import android.util.AttributeSet;
 import android.view.View;
 
 import com.android.internal.R;
+import com.android.internal.graphics.alpha.AlphaPalette;
 import com.android.internal.graphics.alpha.AlphaThemeSettings;
 
 import org.xmlpull.v1.XmlPullParser;
@@ -122,6 +123,21 @@ public final class AlphaSliderDrawable extends Drawable {
         mFace.sub = r.getColor(R.color.alpha_role_sub, theme);
         mFace.disabledTrack = r.getColor(R.color.alpha_role_disabled_track, theme);
         mFace.disabledControl = r.getColor(R.color.alpha_role_disabled_control, theme);
+    }
+
+    /**
+     * Draws the accent's parts in the palette's companion instead, for the one slider picked
+     * among several.
+     */
+    public void useCompanion(Resources r, Theme theme) {
+        if (mFace == null) return;
+        int companion = r.getColor(R.color.alpha_role_companion, theme);
+        mFace.active = AlphaPalette.selectedTint(mFace.panel, companion, mFace.onActive,
+                mFace.active);
+        mFace.mark = companion;
+        mFace.control = companion;
+        mFace.onControl = r.getColor(R.color.alpha_role_on_companion, theme);
+        invalidateSelf();
     }
 
     public float getGapDp() {

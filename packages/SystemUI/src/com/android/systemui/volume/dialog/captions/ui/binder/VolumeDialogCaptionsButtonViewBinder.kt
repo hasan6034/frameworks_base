@@ -56,9 +56,12 @@ constructor(
         }
 
         val captionsButton = view.requireViewById<CaptionsToggleImageButton>(R.id.odi_captions_icon)
-        val isAnnex = view.findViewById<View>(R.id.alpha_volume_annex_bar) != null
+        // Oblique's and Spine & annex's buttons sit bare on the panel, in its ink, until lit.
+        val onPanel =
+            view.findViewById<View>(R.id.alpha_volume_annex_bar) != null ||
+                view.findViewById<View>(R.id.volume_dialog_stream_block) != null
         val qs = captionsButton.context.alphaQsFaces()
-        if (isAnnex) {
+        if (onPanel) {
             val transition = captionsButton.background as TransitionDrawable
             transition.getDrawable(0).mutate().setQsFill(Color.TRANSPARENT)
             qs?.let {
@@ -99,7 +102,7 @@ constructor(
                     )
 
                     setColorFilter(
-                        if (isAnnex && !isEnabled) {
+                        if (onPanel && !isEnabled) {
                             qs?.ink(AlphaQsFaces.TILE, false, true)
                                 ?: captionsButton.context.getColor(
                                     com.android.internal.R.color.materialColorOnSurface

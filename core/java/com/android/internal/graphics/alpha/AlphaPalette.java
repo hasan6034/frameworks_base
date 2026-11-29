@@ -1371,6 +1371,24 @@ public final class AlphaPalette {
         return apca(text, background);
     }
 
+    /**
+     * {@code accent} tinted into {@code panel} as a selected row tints the palette's accent, with
+     * {@code ink} on it as legible as on {@code reference}, the accent's own selected tint.
+     */
+    public static int selectedTint(int panel, int accent, int ink, int reference) {
+        panel = ColorUtils.setAlphaComponent(panel, 255);
+        ink = ColorUtils.setAlphaComponent(ink, 255);
+        reference = ColorUtils.setAlphaComponent(reference, 255);
+        final int seed = ColorUtils.blendARGB(panel, ColorUtils.setAlphaComponent(accent, 255),
+                SELECTED_TINT);
+        try {
+            return fit(seed, new int[]{panel}, SELECTED_CONTRAST,
+                    ColorUtils.calculateContrast(ink, reference), ink);
+        } catch (IllegalArgumentException e) {
+            return reference;
+        }
+    }
+
     /** APCA's screen luminance: a plain 2.4 exponent, soft-clamped near black. */
     private static double screenLuminance(int color) {
         final double y = 0.2126729 * Math.pow(((color >> 16) & 255) / 255.0, 2.4)

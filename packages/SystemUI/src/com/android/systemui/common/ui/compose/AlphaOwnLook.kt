@@ -26,15 +26,20 @@ import com.android.systemui.common.ui.drawable.createAlphaOwnLook
 import kotlin.math.min
 
 /**
- * The applied style's own look, which the framework paints in each surface's own colors. Null
- * under Stock.
+ * The applied style's own look, which the framework paints in each surface's own colors, its
+ * accent the companion inside [AlphaCompanion]. Null under Stock.
  */
 @Composable
 fun alphaOwnLook(): AlphaQsFaces? {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val family = integerResource(InternalR.integer.alpha_style_variation) / 10
-    return remember(context, configuration, family) { context.createAlphaOwnLook() }
+    val companion = LocalAlphaCompanion.current
+    return remember(context, configuration, family, companion) {
+        context.createAlphaOwnLook()?.apply {
+            if (companion) useCompanion(context.resources, context.theme)
+        }
+    }
 }
 
 /**

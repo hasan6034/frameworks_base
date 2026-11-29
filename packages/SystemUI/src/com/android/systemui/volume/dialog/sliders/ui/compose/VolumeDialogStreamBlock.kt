@@ -41,12 +41,11 @@ import com.android.systemui.common.ui.compose.alphaSurfaceColor
 import com.android.systemui.common.ui.compose.hasAlphaSurface
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
-import kotlin.math.roundToInt
 
 /**
- * The Oblique panel's stream block: the stream's icon, its name read upward and its level in
- * steps, on the slider's lit colour. The slider carries the stream for TalkBack, so the block is
- * left out of the accessibility tree.
+ * The Oblique panel's stream block: the stream's icon, its name read upward and its level as a
+ * percentage, on the accent. The slider carries the stream for TalkBack, so the block is left out
+ * of the accessibility tree.
  */
 @Composable
 fun VolumeDialogStreamBlock(viewModel: VolumeDialogSliderViewModel) {
@@ -59,8 +58,8 @@ fun VolumeDialogStreamBlock(viewModel: VolumeDialogSliderViewModel) {
             .coerceAtLeast(0.dp)
     val colors = MaterialTheme.colorScheme
     // "Volume panel on left" turns the dialog right-to-left; a level has no letters to set its
-    // direction, so it would read "30 /" there.
-    val level = TextDirection.ContentOrLtr
+    // direction, so it would read "%30" there.
+    val level = TextDirection.Ltr
     val enabled = !model.isDisabled
     val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
     val blockShape = RoundedCornerShape(topStart = corner, bottomStart = corner)
@@ -112,17 +111,12 @@ fun VolumeDialogStreamBlock(viewModel: VolumeDialogSliderViewModel) {
             UpwardText(model.label.uppercase(), ink)
         }
         Text(
-            text = model.value.roundToInt().toString(),
+            text = model.percent(),
             color = ink,
-            style = MaterialTheme.typography.titleMedium.copy(textDirection = level),
+            style = MaterialTheme.typography.titleSmall.copy(textDirection = level),
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
-        )
-        Text(
-            text = "/ ${model.valueRange.endInclusive.roundToInt()}",
-            color = ink.copy(alpha = 0.82f),
-            style = MaterialTheme.typography.labelSmall.copy(textDirection = level),
-            maxLines = 1,
+            softWrap = false,
         )
     }
 }

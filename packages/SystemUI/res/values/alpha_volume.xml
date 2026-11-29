@@ -4,16 +4,22 @@
 <resources>
     <!-- Oblique volume panel (VolumePanelLayout.OBLIQUE): a block naming the stream on the
          panel's inner side, and beside it the slider leaning out by the tilt. The panel is wide
-         enough for the leaning slider and its 52dp thumb: 228dp at 13° spans 102dp. The
-         sound-mode button sits over the slider's top end and the bottom buttons under its foot. -->
+         enough for the leaning slider and its 52dp thumb: 228dp at 13° spans 102dp. The sound
+         modes sit in a row over the slider, and the expand button under its foot with Live
+         Caption beside it. -->
     <dimen name="alpha_volume_oblique_width">168dp</dimen>
     <dimen name="alpha_volume_oblique_edge_margin">8dp</dimen>
     <dimen name="alpha_volume_oblique_block_width">48dp</dimen>
     <dimen name="alpha_volume_oblique_block_inset">4dp</dimen>
     <dimen name="alpha_volume_oblique_slider_height">228dp</dimen>
     <dimen name="alpha_volume_oblique_spacing">10dp</dimen>
-    <!-- From the slider's top: the spacing, the 48dp sound-mode button and a 6dp margin. -->
-    <dimen name="alpha_volume_oblique_top_margin">-64dp</dimen>
+    <!-- From the slider's top: the gap under the sound modes, their 48dp row and 2dp over it. -->
+    <dimen name="alpha_volume_oblique_top_margin">-58dp</dimen>
+    <!-- The sound modes' row, between the stream block and the panel's edge: a 48dp tap height,
+         and the chosen mode on a face. -->
+    <dimen name="alpha_volume_oblique_modes_inset">3dp</dimen>
+    <dimen name="alpha_volume_oblique_modes_gap">8dp</dimen>
+    <dimen name="alpha_volume_oblique_modes_face">32dp</dimen>
     <dimen name="alpha_volume_oblique_bottom_inset">10dp</dimen>
     <integer name="alpha_volume_oblique_tilt">13</integer>
 
@@ -23,25 +29,6 @@
     <dimen name="alpha_volume_mixer_slider_height">196dp</dimen>
     <dimen name="alpha_volume_mixer_column_width">74dp</dimen>
     <dimen name="alpha_volume_mixer_padding">20dp</dimen>
-
-    <!-- Spine & wheel (VolumePanelLayout.WHEEL): the standard panel's 60dp spine, and beside it
-         a wheel whose centre lies on the spine's inner edge, so half of it turns out from behind.
-         The band turns through the span; along its middle that is 250dp, more than the standard
-         slider's 235dp. The spine reaches past the wheel by its overhang above and below. -->
-    <dimen name="alpha_volume_wheel_radius">140dp</dimen>
-    <dimen name="alpha_volume_wheel_diameter">280dp</dimen>
-    <dimen name="alpha_volume_wheel_band_inner">94dp</dimen>
-    <dimen name="alpha_volume_wheel_band_outer">130dp</dimen>
-    <integer name="alpha_volume_wheel_span">128</integer>
-    <dimen name="alpha_volume_wheel_hub">44dp</dimen>
-    <dimen name="alpha_volume_wheel_overhang">-50dp</dimen>
-    <!-- The sound-mode button's foot under the wheel's top, which puts its top the inset under
-         the spine's. Measured from the wheel: the spine grows over the drawer when it opens. -->
-    <dimen name="alpha_volume_wheel_button_reach">-6dp</dimen>
-    <dimen name="alpha_volume_wheel_inset">8dp</dimen>
-    <dimen name="alpha_volume_wheel_outline">1dp</dimen>
-    <!-- The mixer's stream column, the spine widened. -->
-    <dimen name="alpha_volume_wheel_column_width">168dp</dimen>
 
     <!-- Spine & annex (VolumePanelLayout.ANNEX): the 60dp spine holds a centred 40x200dp vertical
          translucent-fill slider with the percentage level above it and the selected stream's icon
@@ -57,6 +44,8 @@
     <dimen name="alpha_volume_annex_inset">8dp</dimen>
     <dimen name="alpha_volume_annex_top_margin">-56dp</dimen>
     <dimen name="alpha_volume_annex_bottom_margin">-8dp</dimen>
+    <!-- The mixer's stream column. -->
+    <dimen name="alpha_volume_annex_column_width">168dp</dimen>
 
     <!-- The standard panel's top above its slider while it holds the sound-mode button: the
          button, the spacing under it and the panel's margin, so the button needs no backing of

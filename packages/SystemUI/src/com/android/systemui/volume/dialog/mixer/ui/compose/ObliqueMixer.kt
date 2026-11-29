@@ -8,6 +8,8 @@ package com.android.systemui.volume.dialog.mixer.ui.compose
 import android.media.AudioManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,13 +27,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,6 +45,7 @@ import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.internal.R as InternalR
 import com.android.settingslib.volume.shared.model.RingerMode
+import com.android.systemui.common.ui.compose.AlphaCompanion
 import com.android.systemui.common.ui.compose.AlphaQsPart
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
@@ -63,13 +71,14 @@ import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.RingerViewModelState
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
 import com.android.systemui.volume.dialog.sliders.ui.VolumeDialogSlider
-import kotlin.math.roundToInt
+import com.android.systemui.volume.dialog.sliders.ui.compose.percent
 import kotlin.math.sin
 
 /**
  * Oblique's mixer: a header, every stream on a slider leaning like the compact panel's, and the
- * sound modes and captions in one row. Labels sit under each slider's foot. The stream the volume
- * keys move is named in the accent.
+ * sound modes and captions in one row. Each slider's icon, level as a percentage and name sit
+ * under its foot, in the panel's ink. The slider of the stream the volume keys move is drawn in
+ * the palette's companion, so it stands out among the five.
  *
  * @param ink the panel's text colour under the applied style, or null for the theme's
  */
@@ -90,7 +99,7 @@ fun ObliqueMixer(
 ) {
     val text = ink ?: MaterialTheme.colorScheme.onSurface
     val quiet = text.copy(alpha = 0.72f)
-    val accent = MaterialTheme.colorScheme.primary
+    val off = text.copy(alpha = 0.38f)
     val padding = dimensionResource(R.dimen.alpha_volume_mixer_padding)
     // Narrower screens take narrower columns, and short ones (landscape) shorter sliders, so the
     // mixer stays on screen; the header, labels and modes keep their sizes.
@@ -114,7 +123,7 @@ fun ObliqueMixer(
     val tilt = if (left) -lean else lean
     val foot = length / 2 * sin(Math.toRadians(lean.toDouble())).toFloat()
     val footOffset = if (left) foot else -foot
-    val level = TextDirection.ContentOrLtr
+    val level = TextDirection.Ltr
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.width(column * faders.size + padding * 2).padding(padding)) {
@@ -147,7 +156,7 @@ fun ObliqueMixer(
                     androidx.compose.material3.Icon(
                         painterResource(R.drawable.ic_settings),
                         contentDescription = stringResource(R.string.accessibility_volume_settings),
-                        tint = accent,
+                        tint = text,
                     )
                 }
                 IconButton(onClick = onCollapse) {
@@ -176,13 +185,15 @@ fun ObliqueMixer(
                                 )
                                 .graphicsLayer { rotationZ = tilt }
                         ) {
-                            VolumeDialogSlider(
-                                viewModel = component.sliderViewModel(),
-                                overscrollViewModel = component.overscrollViewModel(),
-                                hapticsViewModelFactory = hapticsViewModelFactory,
-                                isVolumeDialogVertical = true,
-                                showIcons = false,
-                            )
+                            AlphaCompanion(enabled = keys) {
+                                VolumeDialogSlider(
+                                    viewModel = component.sliderViewModel(),
+                                    overscrollViewModel = component.overscrollViewModel(),
+                                    hapticsViewModelFactory = hapticsViewModelFactory,
+                                    isVolumeDialogVertical = true,
+                                    showIcons = false,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(12.dp))
                         if (model != null) {
@@ -190,9 +201,10 @@ fun ObliqueMixer(
                                 Modifier.offset(x = footOffset),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
+                                val ink = if (model.isDisabled) off else text
                                 Icon(
                                     icon = model.icon,
-                                    tint = if (keys) accent else quiet,
+                                    tint = ink,
                                     modifier =
                                         Modifier.size(20.dp)
                                             .then(
@@ -206,22 +218,22 @@ fun ObliqueMixer(
                                             ),
                                 )
                                 Text(
-                                    "${model.value.roundToInt()} / " +
-                                        "${model.valueRange.endInclusive.roundToInt()}",
-                                    color = text,
+                                    model.percent(),
+                                    color = ink,
                                     style =
                                         MaterialTheme.typography.labelLarge.copy(
                                             textDirection = level
                                         ),
                                     fontWeight =
-                                        if (keys) FontWeight.ExtraBold else FontWeight.Medium,
+                                        if (keys) FontWeight.Bold else FontWeight.SemiBold,
                                     maxLines = 1,
                                 )
                                 Text(
                                     model.label,
-                                    color = if (keys) accent else quiet,
+                                    color = if (model.isDisabled) off else quiet,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (keys) FontWeight.Bold else FontWeight.Normal,
+                                    fontWeight =
+                                        if (keys) FontWeight.SemiBold else FontWeight.Normal,
                                     textAlign = TextAlign.Center,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -311,30 +323,12 @@ private fun RowScope.Segment(
     onClick: () -> Unit,
     labelVisible: Boolean = true,
 ) {
-    val styled = hasAlphaSurface() || LocalAlphaQsPackage.current != null
-    val face = MaterialTheme.colorScheme.primary
-    val ink =
-        if (on) alphaQsInk(MaterialTheme.colorScheme.onPrimary, active = true, part = AlphaQsPart.Knob)
-        else text
+    val ink = modeInk(on, text)
     Row(
         Modifier.weight(1f)
             .fillMaxHeight()
             .clip(shape)
-            .then(
-                when {
-                    on && styled ->
-                        Modifier.background(alphaSurfaceColor(face))
-                            .alphaStyleSurface(
-                                shape,
-                                face,
-                                ink,
-                                active = true,
-                                part = AlphaQsPart.Knob,
-                            )
-                    on -> Modifier.background(face)
-                    else -> Modifier
-                }
-            )
+            .then(modeFace(on, shape, ink))
             .clickable(onClick = onClick)
             .semantics {
                 role = Role.Tab
@@ -361,6 +355,79 @@ private fun RowScope.Segment(
         }
     }
 }
+
+/**
+ * Oblique's sound modes in the compact panel: a row over the slider, each mode one tap away and
+ * the chosen one on the accent. Nothing opens, so the panel keeps its size.
+ *
+ * @param ink the panel's text colour under the applied style, or null for the theme's
+ */
+@Composable
+fun ObliqueModes(ringer: RingerViewModelState, ink: Color?, onRingerMode: (RingerMode) -> Unit) {
+    val buttons = (ringer as? RingerViewModelState.Available)?.uiModel ?: return
+    val text = ink ?: MaterialTheme.colorScheme.onSurface
+    val face = dimensionResource(R.dimen.alpha_volume_oblique_modes_face)
+    val shape =
+        RoundedCornerShape(minOf(dimensionResource(InternalR.dimen.alpha_shape_control), face / 2))
+    // The modes keep their order with the panel on the left, as the mixer's row does.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxSize()) {
+            buttons.availableButtons.forEachIndexed { index, button ->
+                val on = index == buttons.currentButtonIndex
+                val label = stringResource(modeLabel(button.ringerMode))
+                val press = remember { MutableInteractionSource() }
+                val iconInk = modeInk(on, text)
+                Box(
+                    Modifier.weight(1f)
+                        .fillMaxHeight()
+                        .clickable(interactionSource = press, indication = null) {
+                            if (!on) onRingerMode(button.ringerMode)
+                        }
+                        .semantics {
+                            role = Role.Tab
+                            selected = on
+                            contentDescription = label
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier.size(face)
+                            .clip(shape)
+                            .then(modeFace(on, shape, iconInk))
+                            .indication(press, ripple()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.material3.Icon(
+                            painterResource(button.imageResId),
+                            contentDescription = null,
+                            tint = iconInk,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The chosen sound mode's face: the accent, in the applied style's material for it. */
+@Composable
+private fun modeFace(on: Boolean, shape: Shape, ink: Color): Modifier {
+    if (!on) return Modifier
+    val face = MaterialTheme.colorScheme.primary
+    return if (hasAlphaSurface() || LocalAlphaQsPackage.current != null) {
+        Modifier.background(alphaSurfaceColor(face))
+            .alphaStyleSurface(shape, face, ink, active = true, part = AlphaQsPart.Knob)
+    } else {
+        Modifier.background(face)
+    }
+}
+
+/** A sound mode's icon and label: on the chosen mode's face, or in the panel's [text]. */
+@Composable
+private fun modeInk(on: Boolean, text: Color): Color =
+    if (on) alphaQsInk(MaterialTheme.colorScheme.onPrimary, active = true, part = AlphaQsPart.Knob)
+    else text
 
 /** The mixer's height besides its sliders: header, spacing, labels and the modes row. */
 private val FIXED_HEIGHT = 196.dp
