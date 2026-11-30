@@ -34,12 +34,17 @@ public final class AlphaShapePolicy {
     public static final int SEARCH = 9;
     /** QS tiles and the sound controls: large faces, on which the button corner reads square. */
     public static final int TILE = 10;
+    /**
+     * The power menu's stacked actions: the button corner, except that Adaptive, which makes
+     * controls pills, keeps these large faces at Native's.
+     */
+    public static final int ACTION = 11;
 
     private static final String[] RESOURCES = {
             "alpha_shape_group", "alpha_shape_button", "alpha_shape_dialog",
             "alpha_shape_control", "alpha_shape_tooltip", "alpha_shape_progress",
             "alpha_shape_group_fill", "alpha_shape_switch_track", "alpha_shape_switch_thumb",
-            "alpha_shape_search", "alpha_shape_tile"
+            "alpha_shape_search", "alpha_shape_tile", "alpha_shape_action"
     };
 
     // A corner reads by its share of the object's height: a 40dp button face, a 32dp switch
@@ -82,6 +87,7 @@ public final class AlphaShapePolicy {
      * search field is less round than the cards. Every other preset is shared.
      */
     public static int radiusDp(String policy, int index, String style) {
+        if (index == ACTION) return radiusDp(actionPolicy(policy), BUTTON, style);
         if ((!AlphaThemeSettings.STYLE_DASHBOARD.equals(style)
                 && !AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(style))
                 || !NATIVE.equals(knownName(policy))
@@ -95,6 +101,7 @@ public final class AlphaShapePolicy {
 
     public static int radiusDp(String policy, int index) {
         final String known = knownName(policy);
+        if (index == ACTION) return radiusDp(actionPolicy(known), BUTTON);
         // Both current styles have a 1dp group border and a 4dp inset switch handle.
         // Keep their inner curves concentric as the outer policy changes.
         if (index == GROUP_FILL) return Math.max(0, radiusDp(known, GROUP) - 1);
@@ -129,5 +136,10 @@ public final class AlphaShapePolicy {
             default -> NATIVE_DP;
         };
         return values[index];
+    }
+
+    private static String actionPolicy(String policy) {
+        final String known = knownName(policy);
+        return ADAPTIVE.equals(known) ? NATIVE : known;
     }
 }

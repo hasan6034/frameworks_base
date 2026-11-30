@@ -17,17 +17,18 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
-import android.widget.Button;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.android.internal.policy.SystemBarUtils;
 import com.android.systemui.HardwareBgDrawable;
 import com.android.systemui.res.R;
 
 import org.lineageos.internal.util.PowerMenuLayout;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Three arrangements of the existing global actions, independent of the style overlay. */
 public class GlobalActionsLayoutStack extends GlobalActionsLayout {
@@ -39,25 +40,12 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         setOnClickListener(v -> { });
     }
 
-    /** How many actions {@code layout} shows on this screen before the rest go to More. */
-    public static int capacity(Context context, int layout) {
-        Resources res = context.getResources();
-        Configuration config = res.getConfiguration();
-        float statusBar = SystemBarUtils.getStatusBarHeight(context)
-                / res.getDisplayMetrics().density;
-        return PowerMenuLayout.capacity(layout, config.screenWidthDp,
-                Math.round(config.screenHeightDp - statusBar), config.fontScale, metrics(res));
-    }
-
     private static PowerMenuLayout.Metrics metrics(Resources res) {
         return new PowerMenuLayout.Metrics(dp(res, R.dimen.alpha_power_menu_margin),
                 dp(res, R.dimen.alpha_power_menu_padding),
                 dp(res, R.dimen.alpha_power_menu_max_width),
                 dp(res, R.dimen.alpha_power_menu_gap),
-                dp(res, R.dimen.alpha_power_menu_pill_height),
-                dp(res, R.dimen.alpha_power_menu_cell_width),
-                dp(res, R.dimen.alpha_power_menu_utility_width),
-                dp(res, R.dimen.alpha_power_menu_more_height));
+                dp(res, R.dimen.alpha_power_menu_utility_width));
     }
 
     @Override
@@ -65,15 +53,7 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         super.onFinishInflate();
         mLayout = Integer.parseInt((String) getTag());
         mPanel = findViewById(R.id.alpha_power_panel);
-        if (mLayout == PowerMenuLayout.VERTICAL) {
-            mPanel.setBackground(null);
-            // Off a panel, More carries the panel's color under the actions' face, as they do.
-            Button more = findViewById(R.id.global_actions_overflow_button);
-            more.setBackground(face(getContext(), R.drawable.global_actions_stack_pill));
-            more.setTextColor(getContext().getColor(R.color.global_actions_lite_button_icon));
-            int padding = px(getContext(), R.dimen.alpha_power_menu_face_padding_horizontal);
-            more.setPaddingRelative(padding, 0, padding, 0);
-        }
+        if (mLayout == PowerMenuLayout.VERTICAL) mPanel.setBackground(null);
     }
 
     @Override
@@ -122,14 +102,13 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int available = MeasureSpec.getSize(widthMeasureSpec);
-        float scale = Math.max(1f, getResources().getConfiguration().fontScale);
-        int width = Math.min(available, mLayout == PowerMenuLayout.VERTICAL
-                ? Math.min(px(getContext(), R.dimen.alpha_power_menu_stack_max_width),
-                        Math.round(px(getContext(), R.dimen.alpha_power_menu_stack_width) * scale))
-                : px(getContext(), R.dimen.alpha_power_menu_max_width));
-        super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                heightMeasureSpec);
+        // The stack and the rail are as wide as their actions need, up to the cap; Split's
+        // columns share the panel.
+        int width = Math.min(MeasureSpec.getSize(widthMeasureSpec), px(getContext(),
+                mLayout == PowerMenuLayout.VERTICAL ? R.dimen.alpha_power_menu_stack_max_width
+                        : R.dimen.alpha_power_menu_max_width));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(width, mLayout == PowerMenuLayout.SPLIT
+                ? MeasureSpec.EXACTLY : MeasureSpec.AT_MOST), heightMeasureSpec);
     }
 
     @Override
@@ -154,18 +133,11 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         View last = null;
         for (int i = 0; i < adapter.getCount(); i++) {
             View action = adapter.getView(i, null, list);
-            boolean special = action.findViewById(com.android.internal.R.id.message) == null;
             boolean tile = Boolean.TRUE.equals(action.getTag(R.id.alpha_power_primary));
-            if (special || mLayout == PowerMenuLayout.VERTICAL || submenu) {
+            if (mLayout == PowerMenuLayout.VERTICAL || submenu) {
                 if (submenu) {
                     bindAction(action, PowerMenuLayout.VERTICAL, false, false,
                             mLayout != PowerMenuLayout.VERTICAL);
-                } else if (special && mLayout == PowerMenuLayout.VERTICAL) {
-                    // The silent-mode tri-state lies on the dim as well; it takes the pills'
-                    // backing, its options keeping their own faces.
-                    action.setBackground(context.getDrawable(R.drawable.global_actions_stack_pill));
-                    int padding = px(context, R.dimen.alpha_power_menu_face_padding_horizontal);
-                    action.setPaddingRelative(padding, 0, padding, 0);
                 }
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                         LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
@@ -194,11 +166,6 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
             ((LinearLayout.LayoutParams) list.getChildAt(1).getLayoutParams()).topMargin =
                     px(context, R.dimen.alpha_power_menu_section_gap);
         }
-        View overflow = findViewById(R.id.global_actions_overflow_button);
-        overflow.setVisibility(!submenu && adapter.hasOverflow() ? VISIBLE : GONE);
-        if (last != null && overflow.getVisibility() == VISIBLE) {
-            last.setNextFocusForwardId(overflow.getId());
-        }
     }
 
     private void updateHorizontalList(LinearLayout list,
@@ -218,38 +185,41 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         Context context = getContext();
         Resources res = getResources();
         Configuration config = res.getConfiguration();
-        int columns = capacity(context, PowerMenuLayout.HORIZONTAL);
         int gap = px(context, R.dimen.alpha_power_menu_gap);
-        float inner = metrics(res).inner(config.screenWidthDp) * res.getDisplayMetrics().density;
-        // Keep readable cells as actions grow; the rail scrolls instead of shrinking them.
-        int width = Math.round(Math.max(
-                px(context, R.dimen.alpha_power_menu_cell_width) * Math.max(1f, config.fontScale),
-                (inner - (columns - 1) * gap) / columns));
-        View last = null;
+        List<View> actions = new ArrayList<>();
+        int widest = 0;
+        int widestWord = 0;
         for (int i = 0; i < adapter.getCount(); i++) {
             View action = adapter.getView(i, null, rail);
-            if (action.findViewById(com.android.internal.R.id.message) == null) {
-                // The silent-mode tri-state needs the full panel width for its three controls.
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                        LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-                params.topMargin = gap;
-                list.addView(action, params);
-                continue;
+            // The label, not its cell: a cell's width ignores children that fill it.
+            TextView label = action.findViewById(com.android.internal.R.id.message);
+            if (label != null) {
+                label.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+                widest = Math.max(widest, label.getMeasuredWidth());
+                int padding = label.getTotalPaddingLeft() + label.getTotalPaddingRight();
+                for (String word : label.getText().toString().split("\\s+")) {
+                    widestWord = Math.max(widestWord, padding
+                            + (int) Math.ceil(label.getPaint().measureText(word)));
+                }
             }
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    width, LayoutParams.WRAP_CONTENT);
-            params.setMarginStart(rail.getChildCount() == 0 ? 0 : gap);
-            rail.addView(action, params);
-            if (last != null) last.setNextFocusForwardId(action.getId());
-            last = action;
+            actions.add(action);
         }
-        for (int i = 1; i < list.getChildCount(); i++) {
-            View action = list.getChildAt(i);
+        // Cells meet edge to edge, each the widest label with a gap on either side, so the
+        // language sets the width. Where that overflows the screen the labels wrap between
+        // words; no cell is narrower than a word or the minimum, so past the screen the rail
+        // scrolls instead.
+        int count = Math.max(1, actions.size());
+        float inner = metrics(res).inner(config.screenWidthDp) * res.getDisplayMetrics().density;
+        float minimum = Math.max(widestWord,
+                px(context, R.dimen.alpha_power_menu_cell_width) * Math.max(1f, config.fontScale));
+        int width = (int) Math.max(minimum, Math.min(widest + 2 * gap, inner / count));
+        View last = null;
+        for (View action : actions) {
+            rail.addView(action, new LinearLayout.LayoutParams(width, LayoutParams.WRAP_CONTENT));
             if (last != null) last.setNextFocusForwardId(action.getId());
             last = action;
         }
         scroll.setVisibility(rail.getChildCount() == 0 ? GONE : VISIBLE);
-        findViewById(R.id.global_actions_overflow_button).setVisibility(GONE);
     }
 
     private LinearLayout row() {
@@ -271,7 +241,6 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         if (!(view instanceof LinearLayout item)) return;
         ImageView icon = view.findViewById(com.android.internal.R.id.icon);
         TextView label = view.findViewById(com.android.internal.R.id.message);
-        // The silent-mode tri-state keeps its own controls.
         if (icon == null || label == null) return;
         view.setTag(R.id.alpha_power_primary, primary);
         Context context = view.getContext();

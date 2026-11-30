@@ -324,8 +324,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     ActionsDialogLiteDelegate mDelegate;
 
     private int mPowerMenuLayout = PowerMenuLayout.DEFAULT;
-    private Context mPowerMenuContext;
-    private int mMaxShownPowerItemsForTesting;
     private Action mSilentModeAction;
     private ToggleAction mAirplaneModeOn;
 
@@ -700,33 +698,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         return action.shouldShow();
     }
 
-    /**
-     * Returns the maximum number of power menu items to show based on which GlobalActions
-     * layout is being used.
-     */
-    private int getMaxShownPowerItems() {
-        if (mMaxShownPowerItemsForTesting > 0) {
-            return mMaxShownPowerItemsForTesting;
-        }
-        return GlobalActionsLayoutStack.capacity(mPowerMenuContext, mPowerMenuLayout);
-    }
-
-    /**
-     * Add a power menu action item for to either the main or overflow items lists, depending on
-     * whether controls are enabled and whether the max number of shown items has been reached.
-     */
-    private void addActionItem(Action action) {
-        long shown = mItems.stream().filter(a -> !(a instanceof SilentModeTriStateAction)).count();
-        // The tri-state has three live controls, not a press action; never put it in More.
-        if (mPowerMenuLayout == PowerMenuLayout.HORIZONTAL
-                || action instanceof SilentModeTriStateAction
-                || shown < getMaxShownPowerItems()) {
-            mItems.add(action);
-        } else {
-            mOverflowItems.add(action);
-        }
-    }
-
     @NonNull
     private String[] getDefaultActions() {
         return mResources.getStringArray(R.array.config_globalActionsList);
@@ -765,13 +736,15 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mRestartItems.clear();
         mUsersItems.clear();
 
-        List<GlobalActionType> actionTypes = new ArrayList<>();
-        for (String actionKey : mActions) {
-            GlobalActionType actionType = GlobalActionType.Companion.fromConfigKey(actionKey);
-            if (actionType != null) {
-                actionTypes.add(actionType);
-            } else {
-                Log.e(TAG, "Unknown global action key: " + actionKey);
+        // The main actions only: Power off and Restart, then Lockdown, Emergency and Settings
+        // when picked. Other configured keys are ignored.
+        List<String> picked = Arrays.asList(mActions);
+        List<GlobalActionType> actionTypes = new ArrayList<>(
+                List.of(GlobalActionType.POWER, GlobalActionType.RESTART));
+        for (GlobalActionType optional : new GlobalActionType[] {GlobalActionType.LOCKDOWN,
+                GlobalActionType.EMERGENCY, GlobalActionType.SETTINGS}) {
+            if (picked.contains(optional.getConfigKey())) {
+                actionTypes.add(optional);
             }
         }
         String[] restartActions = getRestartActions();
@@ -848,7 +821,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     }
                     break;
                 case SETTINGS:
-                    addIfShouldShowAction(tempActions, getSettingsAction());
+                    addIfShouldShowAction(tempActions, new SettingsAction());
                     break;
                 case LOCKDOWN:
                     if (shouldDisplayLockdown(currentUserInfo)) {
@@ -903,17 +876,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             }
         }
 
-        if (mPowerMenuLayout == PowerMenuLayout.SPLIT) {
-            // Keep the dock's primary tiles visible; utilities retain their configured order.
-            for (Action primary : new Action[] {shutdownAction, restartAction}) {
-                if (tempActions.remove(primary)) {
-                    addActionItem(primary);
-                }
-            }
-        }
-        for (int i = 0; i < tempActions.size(); i++) {
-            addActionItem(tempActions.get(i));
-        }
+        mItems.addAll(tempActions);
     }
 
     private void onRefresh() {
@@ -962,7 +925,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mPowerMenuLayout = PowerMenuLayout.normalize(mSecureSettings.getIntForUser(
                 Settings.Secure.ALPHA_POWER_MENU_LAYOUT, PowerMenuLayout.DEFAULT,
                 mUserTracker.getUserId()));
-        mPowerMenuContext = context;
         initDialogItems();
 
         mDelegate = mDelegateFactory.create(
@@ -1573,29 +1535,29 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
     }
 
-    private Action getSettingsAction() {
-        return new SinglePressAction(R.drawable.ic_settings,
-                R.string.global_action_settings) {
+    /** The power menu's own settings: Alpha's Power menu page. */
+    private final class SettingsAction extends SinglePressAction {
+        SettingsAction() {
+            super(R.drawable.ic_settings, R.string.global_action_settings);
+        }
 
-            @Override
-            public void onPress() {
-                // The power menu's own settings: Alpha's Power menu page.
-                Intent intent = new Intent().setClassName(
-                        "com.android.settings", "com.android.settings.AlphaPowerMenuActivity");
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                mContext.startActivity(intent);
-            }
+        @Override
+        public void onPress() {
+            Intent intent = new Intent().setClassName(
+                    "com.android.settings", "com.android.settings.AlphaPowerMenuActivity");
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            mContext.startActivity(intent);
+        }
 
-            @Override
-            public boolean showDuringKeyguard() {
-                return true;
-            }
+        @Override
+        public boolean showDuringKeyguard() {
+            return true;
+        }
 
-            @Override
-            public boolean showBeforeProvisioning() {
-                return true;
-            }
-        };
+        @Override
+        public boolean showBeforeProvisioning() {
+            return true;
+        }
     }
 
     private Action getAssistAction() {
@@ -1856,10 +1818,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
      */
     public class MyAdapter extends MultiListAdapter {
         private boolean mShowingRestartOptions = false;
-
-        public boolean hasOverflow() {
-            return !mOverflowItems.isEmpty();
-        }
 
         public int getLayoutStyle() {
             return mPowerMenuLayout;
@@ -2766,12 +2724,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     @VisibleForTesting
     void setDismissLatchForTesting(@NonNull CountDownLatch latch) {
         mDismissLatchForTesting = latch;
-    }
-
-    /** Sets how many actions the main list shows before the rest go to More. */
-    @VisibleForTesting
-    void setMaxShownPowerItemsForTesting(int maxShownPowerItems) {
-        mMaxShownPowerItemsForTesting = maxShownPowerItems;
     }
 
     private void onAirplaneModeChanged() {

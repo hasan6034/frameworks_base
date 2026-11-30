@@ -5,5 +5,5 @@
      panel's color here. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/materialColorSurfaceContainerHighest" />
-    <corners android:radius="@*android:dimen/alpha_shape_button" />
+    <corners android:radius="@*android:dimen/alpha_shape_action" />
 </shape>

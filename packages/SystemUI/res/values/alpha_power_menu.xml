@@ -3,20 +3,17 @@
      SPDX-License-Identifier: Apache-2.0 -->
 <resources>
     <item type="id" name="alpha_power_primary" />
-    <string name="alpha_power_more">More</string>
 
-    <!-- The vertical, horizontal and split power menus. PowerMenuLayout.capacity() fits the
-         actions from these same sizes, so the main list and the overflow agree. -->
+    <!-- The vertical, horizontal and split power menus. PowerMenuLayout.Metrics takes these
+         same sizes: the rail's widest share and Split's utility columns. -->
     <dimen name="alpha_power_menu_margin">16dp</dimen>
     <dimen name="alpha_power_menu_padding">16dp</dimen>
     <dimen name="alpha_power_menu_max_width">600dp</dimen>
-    <dimen name="alpha_power_menu_stack_width">260dp</dimen>
     <dimen name="alpha_power_menu_stack_max_width">400dp</dimen>
     <dimen name="alpha_power_menu_gap">8dp</dimen>
     <dimen name="alpha_power_menu_row_gap">12dp</dimen>
     <dimen name="alpha_power_menu_section_gap">16dp</dimen>
     <dimen name="alpha_power_menu_slide">32dp</dimen>
-    <dimen name="alpha_power_menu_more_height">48dp</dimen>
 
     <!-- Actions: vertical pills, split tiles and circles with their label below. -->
     <dimen name="alpha_power_menu_pill_height">64dp</dimen>

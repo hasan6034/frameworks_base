@@ -24,21 +24,14 @@ public final class PowerMenuLayout {
         final float padding;
         final float maxWidth;
         final float gap;
-        final float pill;
-        final float cell;
         final float utility;
-        final float more;
 
-        public Metrics(float margin, float padding, float maxWidth, float gap, float pill,
-                float cell, float utility, float more) {
+        public Metrics(float margin, float padding, float maxWidth, float gap, float utility) {
             this.margin = margin;
             this.padding = padding;
             this.maxWidth = maxWidth;
             this.gap = gap;
-            this.pill = pill;
-            this.cell = cell;
             this.utility = utility;
-            this.more = more;
         }
 
         /** The width inside the panel on a screen {@code widthDp} wide. */
@@ -49,25 +42,6 @@ public final class PowerMenuLayout {
 
     public static int normalize(int value) {
         return value >= VERTICAL && value <= SPLIT ? value : DEFAULT;
-    }
-
-    /**
-     * How many actions the main list shows before the rest go to More. Larger text widens and
-     * heightens each action instead of shrinking touch targets.
-     *
-     * @param heightDp the screen's height below the status bar
-     */
-    public static int capacity(int layout, int widthDp, int heightDp, float fontScale,
-            Metrics m) {
-        float scale = Math.max(1f, fontScale);
-        if (layout == VERTICAL) {
-            float height = heightDp - 2 * (m.margin + m.padding) - m.gap - m.more;
-            return clamp(fit(height, m.pill * scale, m.gap), 2, 5);
-        }
-        if (layout == HORIZONTAL) {
-            return clamp(fit(m.inner(widthDp), m.cell * scale, m.gap), 2, 5);
-        }
-        return 2 + utilityColumns(widthDp, fontScale, m);
     }
 
     public static int utilityColumns(int widthDp, float fontScale, Metrics m) {

@@ -173,7 +173,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     private FakeDeviceEntryRepository mFakeDeviceEntryRepository;
     private TestScope mTestScope;
     private GlobalActionsDialogLite.ActionsDialogLiteDelegate.Factory mDelegateFactory;
-    private int mMaxShownPowerItems;
 
     @Before
     public void setUp() throws Exception {
@@ -243,7 +242,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testPredictiveBackCallbackRegisteredAndUnregistered() throws InterruptedException {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -289,7 +287,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     @FlakyTest
     @Test
     public void testPredictiveBackInvocationDismissesDialog() throws InterruptedException {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -335,7 +332,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testSingleTap_logAndDismiss() {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -356,7 +352,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testTouchReschedulesBurnInTimeout() throws InterruptedException {
         final int timeout = 10000;
         mFakeGlobalSettings.putInt(Settings.Global.GLOBAL_ACTIONS_TIMEOUT_MILLIS, timeout);
-        setMaxShownPowerItems(1);
         mRepository.setPossibleGlobalActions(List.of(GlobalActionType.POWER));
         setShouldDisplayLockdown(true);
         GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
@@ -394,7 +389,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testSwipeDownLockscreen_logAndOpenQS() {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -416,7 +410,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testSwipeDown_logAndOpenNotificationShade() {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -438,7 +431,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testSwipeDown_pastStatusBarHeight_shadeNotOpened() {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -503,7 +495,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -544,7 +535,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -586,7 +576,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
         // make sure emergency action will NOT be shown
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(false);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -692,7 +681,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         doReturn(new String[]{GlobalActionsDialogLite.GLOBAL_ACTION_KEY_FEEDBACK})
                 .when(mResources).getStringArray(R.array.config_globalActionsList);
-        setMaxShownPowerItems(1);
         mRepository.setPossibleGlobalActions(List.of(GlobalActionType.FEEDBACK));
         when(mUserTracker.getUserId()).thenReturn(0);
 
@@ -747,7 +735,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         doReturn(new String[]{GlobalActionsDialogLite.GLOBAL_ACTION_KEY_FEEDBACK})
                 .when(mResources).getStringArray(R.array.config_globalActionsList);
-        setMaxShownPowerItems(1);
         mRepository.setPossibleGlobalActions(List.of(GlobalActionType.FEEDBACK));
         when(mUserTracker.getUserId()).thenReturn(0);
 
@@ -790,7 +777,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         doReturn(new String[]{GlobalActionsDialogLite.GLOBAL_ACTION_KEY_FEEDBACK})
                 .when(mResources).getStringArray(R.array.config_globalActionsList);
-        setMaxShownPowerItems(1);
         mRepository.setPossibleGlobalActions(List.of(GlobalActionType.FEEDBACK));
         when(mUserTracker.getUserId()).thenReturn(0);
 
@@ -842,7 +828,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testOnLockScreen_disableSmartLock() throws InterruptedException {
         int expectedUser = 100;
         doReturn(expectedUser).when(mFakeSelectedUserInteractor).getSelectedUserId();
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -933,7 +918,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(5);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -976,7 +960,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(5);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -1014,7 +997,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(5);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -1053,7 +1035,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(5);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -1090,7 +1071,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     @FlakyTest(bugId = 479814486)
     @Test
     public void userSwitching_dismissDialog() throws InterruptedException {
-        setMaxShownPowerItems(2);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.POWER,
                 GlobalActionType.RESTART
@@ -1135,7 +1115,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     @Test
     public void testCreateActionItems_standbyEnabled_doesShowStandby() {
         // Test like a TV, which only has standby and shut down
-        setMaxShownPowerItems(2);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.STANDBY,
                 GlobalActionType.POWER
@@ -1154,7 +1133,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(5);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCKDOWN,
@@ -1191,7 +1169,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testCreateActionItems_standbyEnabled_locked_showsStandby()
             throws InterruptedException {
         // Test like a TV, which only has standby and shut down
-        setMaxShownPowerItems(2);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.STANDBY,
                 GlobalActionType.POWER
@@ -1225,7 +1202,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testCreateActionItems_standbyEnabled_notProvisioned_showsStandby()
             throws InterruptedException {
         // Test like a TV, which only has standby and shut down.
-        setMaxShownPowerItems(2);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.STANDBY,
                 GlobalActionType.POWER
@@ -1260,7 +1236,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         // Test like a TV, which only has standby and shut down.
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)).thenReturn(false);
-        setMaxShownPowerItems(2);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.STANDBY,
                 GlobalActionType.POWER
@@ -1308,7 +1283,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         // Test like a TV, which only has standby and shut down.
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)).thenReturn(true);
-        setMaxShownPowerItems(2);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.STANDBY,
                 GlobalActionType.POWER
@@ -1359,7 +1333,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testCreateActionItems_lockEnabled_doesShowLock() throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCK,
@@ -1400,7 +1373,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCK,
@@ -1438,7 +1410,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
             throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCK,
@@ -1475,7 +1446,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testCreateActionItems_noLockScreen_doesNotShowLock() throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCK,
@@ -1512,7 +1482,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     public void testCreateActionItems_deviceLocked_doesNotShowLock() throws InterruptedException {
         when(mPackageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_CALLING))
                 .thenReturn(true);
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCK,
@@ -1616,7 +1585,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testMyAdapter_getView_setsAccessibilityRoleButton() {
-        setMaxShownPowerItems(1);
         mRepository.setPossibleGlobalActions(List.of(GlobalActionType.POWER));
         GlobalActionsDialogLite globalActionsDialogLite = createGlobalActionsDialogLite();
         globalActionsDialogLite.showOrHideDialog(false, true, null, Display.DEFAULT_DISPLAY);
@@ -1635,7 +1603,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     }
 
     private void mockConfigurationForInsetFocusRings(boolean enableConfig) {
-        setMaxShownPowerItems(1);
         mRepository.setPossibleGlobalActions(List.of(GlobalActionType.POWER));
         when(mResources.getBoolean(com.android.internal.R.bool.config_enableInsetFocusRingsInSuw))
                 .thenReturn(enableConfig);
@@ -1643,7 +1610,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
 
     @Test
     public void testDeviceGoesFromEnteredToLocked_dismissesDialog() throws InterruptedException {
-        setMaxShownPowerItems(4);
         mRepository.setPossibleGlobalActions(List.of(
                 GlobalActionType.EMERGENCY,
                 GlobalActionType.LOCK,
@@ -1718,16 +1684,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
     }
 
     /**
-     * Sets the value of {@link GlobalActionsDialogLite#getMaxShownPowerItems} for the dialogs
-     * {@link #createGlobalActionsDialogLite} creates.
-     *
-     * @param value the value to set
-     */
-    private void setMaxShownPowerItems(int value) {
-        mMaxShownPowerItems = value;
-    }
-
-    /**
      * Sets the value of {@link GlobalActionsDialogLite#shouldDisplayLockdown} by setting up the
      * relevant mocks.
      *
@@ -1781,7 +1737,6 @@ public class GlobalActionsDialogLiteTest extends SysuiTestCase {
                 mScreenshotHelper,
                 mDelegateFactory);
         globalActionsDialogLite.setZeroDialogPressDelayForTesting();
-        globalActionsDialogLite.setMaxShownPowerItemsForTesting(mMaxShownPowerItems);
         return globalActionsDialogLite;
     }
 }

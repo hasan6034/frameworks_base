@@ -246,6 +246,8 @@
     <!-- QS tiles and the sound controls, rounder than a button. Native holds AOSP's active tile
          corner; a tile draws AOSP's own corners under Native and does not read it. -->
     <dimen name="alpha_shape_tile">24dp</dimen>
+    <!-- The power menu's stacked actions: the button corner, but Native's under Adaptive. -->
+    <dimen name="alpha_shape_action">12dp</dimen>
     <!-- Not a shape knob: larger than half of any face's short side, so a face drawn with it
          is a circle or a pill under every shape, as AOSP draws the power menu's actions. -->
     <dimen name="alpha_full_radius">1000dp</dimen>
