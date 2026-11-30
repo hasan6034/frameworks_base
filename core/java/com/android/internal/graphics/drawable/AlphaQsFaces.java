@@ -73,16 +73,20 @@ public final class AlphaQsFaces {
      * {@code theme}: its fill, marks and selected tint, with their inks.
      */
     static void useCompanion(AlphaQsDesigns f, Resources r, Theme theme) {
-        int companion = r.getColor(R.color.alpha_role_companion, theme);
-        int onCompanion = r.getColor(R.color.alpha_role_on_companion, theme);
-        f.active = AlphaPalette.selectedTint(f.panel, companion, f.onActive, f.active);
-        f.control = companion;
-        f.mark = companion;
-        f.glassMark = companion;
-        f.accent = companion;
-        f.onControl = onCompanion;
-        f.onMark = onCompanion;
-        f.onGlassMark = onCompanion;
+        useAccent(f, r.getColor(R.color.alpha_role_companion, theme),
+                r.getColor(R.color.alpha_role_on_companion, theme));
+    }
+
+    /** Gives the accent's parts of {@code f} {@code accent} and {@code onAccent}, its ink. */
+    private static void useAccent(AlphaQsDesigns f, int accent, int onAccent) {
+        f.active = AlphaPalette.selectedTint(f.panel, accent, f.onActive, f.active);
+        f.control = accent;
+        f.mark = accent;
+        f.glassMark = accent;
+        f.accent = accent;
+        f.onControl = onAccent;
+        f.onMark = onAccent;
+        f.onGlassMark = onAccent;
     }
 
     /**
@@ -91,6 +95,35 @@ public final class AlphaQsFaces {
      */
     public void useCompanion(Resources r, Theme theme) {
         useCompanion(mFaces, r, theme);
+    }
+
+    /**
+     * Draws the accent's parts in the palette's red instead, as resolved for {@code theme}, for
+     * an action that stands for an emergency: the accent itself when it is red, otherwise the
+     * palette's error red.
+     */
+    public void useRed(Resources r, Theme theme) {
+        if (AlphaPalette.isRed(mFaces.control)) return;
+        useAccent(mFaces, r.getColor(R.color.alpha_role_error, theme),
+                r.getColor(R.color.alpha_role_on_error, theme));
+    }
+
+    /** The accent these faces draw in. */
+    public int accent() {
+        return mFaces.control;
+    }
+
+    /** The ink on {@link #accent()}. */
+    public int onAccent() {
+        return mFaces.onControl;
+    }
+
+    /**
+     * Draws every face as the flat-topped hexagon its box holds ({@link AlphaHexagon}), rounded
+     * at the corner it is given.
+     */
+    public void setHexagon(boolean hexagon) {
+        mFaces.hexagon = hexagon;
     }
 
     /** The faces of QS design {@code design}, or null where the style's own are kept. */

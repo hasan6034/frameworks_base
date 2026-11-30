@@ -1831,6 +1831,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             mShowingRestartOptions = show;
         }
 
+        /** Returns from Restart's options to the menu, as the back gesture does. */
+        public void closeRestartOptions() {
+            if (mDelegate != null) mDelegate.hideRestartOptionsMenu();
+        }
+
         private int countItems(boolean separated) {
             int count = 0;
             List<Action> items = mShowingRestartOptions ? mRestartItems : mItems;
@@ -3028,7 +3033,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, mRestartOptionsBackCallback);
         }
 
-        private void hideRestartOptionsMenu() {
+        void hideRestartOptionsMenu() {
             mCurrentDialog.getOnBackInvokedDispatcher()
                     .unregisterOnBackInvokedCallback(mRestartOptionsBackCallback);
             mAdapter.setShowingRestartOptions(false);
@@ -3051,6 +3056,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                         com.android.systemui.res.R.layout.global_actions_vertical;
                 case PowerMenuLayout.HORIZONTAL ->
                         com.android.systemui.res.R.layout.global_actions_horizontal;
+                case PowerMenuLayout.HONEYCOMB ->
+                        com.android.systemui.res.R.layout.global_actions_honeycomb;
                 default -> com.android.systemui.res.R.layout.global_actions_split;
             };
             dialog.setContentView(layout);

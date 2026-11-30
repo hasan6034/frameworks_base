@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/global_actions_container"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <com.android.systemui.globalactions.GlobalActionsLayoutStack
+        android:id="@id/global_actions_view" android:tag="4"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="@dimen/alpha_power_menu_margin"
+        android:orientation="vertical">
+        <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fillViewport="false" android:clipToPadding="false">
+            <LinearLayout android:id="@+id/alpha_power_panel"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="@dimen/alpha_power_menu_padding">
+                <LinearLayout android:id="@android:id/list"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </ScrollView>
+    </com.android.systemui.globalactions.GlobalActionsLayoutStack>
+</FrameLayout>

@@ -29,10 +29,9 @@ internal fun Drawable.setQsFill(color: Int) {
     }
 }
 
-/** QS colours for the compact View dialog, including the consumer's live glass fallback. */
 /**
- * The applied style's own look, which the framework paints. Alloy's material is this app's
- * overlay's.
+ * The applied style's own look, which the framework paints. Alloy's material and Dashboard
+ * glass's coat are this app's overlay's.
  */
 internal fun Context.createAlphaOwnLook(): AlphaQsFaces? =
     AlphaQsFaces.createOwn(
@@ -52,23 +51,35 @@ internal fun Context.createAlphaOwnLook(): AlphaQsFaces? =
                     resources.getFloat(R.dimen.alpha_alloy_satin_strength),
                 )
             }
+            if (resources.getBoolean(R.bool.alpha_dashboard_glass)) {
+                setGlass(
+                    resources.getFloat(R.dimen.alpha_glass_coat),
+                    glassSolid(),
+                    resources.getFloat(R.dimen.alpha_glass_reflection),
+                    resources.getFloat(R.dimen.alpha_glass_glint),
+                    resources.getFloat(R.dimen.alpha_glass_well_share),
+                )
+            }
         }
 
+/** QS colours for the compact View dialog, including the consumer's live glass fallback. */
 internal fun Context.alphaQsFaces(): AlphaQsFaces? =
     AlphaQsFaces.create(resources, theme)?.also { faces ->
         if (faces.isGlass) {
-            val solid =
-                !resources.getBoolean(R.bool.alpha_dashboard_glass) ||
-                    getSystemService(UiModeManager::class.java).contrast > .5f ||
-                    !getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
             faces.setGlass(
                 resources.getFloat(R.dimen.alpha_glass_coat),
-                solid,
+                glassSolid(),
                 resources.getFloat(R.dimen.alpha_glass_reflection),
                 resources.getFloat(R.dimen.alpha_glass_glint),
             )
         }
     }
+
+/** Glass drawn opaque: outside Dashboard glass, at high contrast, or without window blur. */
+private fun Context.glassSolid(): Boolean =
+    !resources.getBoolean(R.bool.alpha_dashboard_glass) ||
+        getSystemService(UiModeManager::class.java).contrast > .5f ||
+        !getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
 
 /** Retains GradientDrawable's animated colour/corners and the native blur layer's casts. */
 internal class AlphaQsBackground(private val faces: AlphaQsFaces, source: GradientDrawable) :

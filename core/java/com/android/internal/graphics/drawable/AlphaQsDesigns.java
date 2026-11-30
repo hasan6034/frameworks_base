@@ -34,6 +34,8 @@ final class AlphaQsDesigns {
     int accent, line, chip, edge;
     float coat = 1f, reflection, glint;
     boolean solid;
+    /** Every face is the flat-topped hexagon its box holds, as {@link AlphaHexagon} draws it. */
+    boolean hexagon;
     /** Ledge's lower edge, as deep as its slider's. */
     private static final float LEDGE = 2f;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -246,9 +248,7 @@ final class AlphaQsDesigns {
         fill(c, 0f, 0f, w, h, r, base);
         if (!enabled) return;
         int save = c.save();
-        Path outline = new Path();
-        rect.set(0f, 0f, w, h);
-        outline.addRoundRect(rect, r, r, Path.Direction.CW);
+        Path outline = new Path(outline(0f, 0f, w, h, r));
         c.clipPath(outline);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(on || part == KNOB
@@ -342,9 +342,7 @@ final class AlphaQsDesigns {
             return;
         }
         int save = c.save();
-        Path outline = new Path();
-        rect.set(0f, 0f, w, h);
-        outline.addRoundRect(rect, r, r, Path.Direction.CW);
+        Path outline = new Path(outline(0f, 0f, w, h, r));
         c.clipPath(outline);
         if (part != RIM) {
             // The gradient replaces the coat's RGB; it does not add another translucent surface.
@@ -423,7 +421,9 @@ final class AlphaQsDesigns {
         if (lit && !card) {
             int save = c.save();
             clip(c, 0f, 0f, w, h, r);
-            fill(c, 0f, h - 3f, w, h, 0f, mark);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(mark);
+            c.drawRect(0f, h - 3f, w, h, paint);
             c.restoreToCount(save);
             gradientRim(c, 0f, 0f, w, h, r, 0x47FFFFFF, edge, 0, 1.5f);
         } else {
@@ -550,7 +550,7 @@ final class AlphaQsDesigns {
         paint.setColor(Color.WHITE);
         paint.setStrokeWidth(width);
         paint.setShader(shader);
-        c.drawRoundRect(rect, corner, corner, paint);
+        shape(c, corner);
         paint.setShader(null);
     }
 
@@ -617,7 +617,7 @@ final class AlphaQsDesigns {
             paint.setShader(new LinearGradient(0f, 0f, 0f, 3f,
                     ColorUtils.setAlphaComponent(boundary, 115), Color.TRANSPARENT,
                     Shader.TileMode.CLAMP));
-            c.drawPath(outline(0f, 0f, w, 3f, 0f), paint);
+            c.drawRect(0f, 0f, w, 3f, paint);
             paint.setShader(null);
             c.restoreToCount(save);
         }
@@ -739,11 +739,25 @@ final class AlphaQsDesigns {
     }
 
     private Path outline(float l, float t, float r, float b, float radius) {
+        float corner = Math.min(radius, Math.min(r - l, b - t) / 2f);
+        if (hexagon) {
+            AlphaHexagon.inscribe(path, l, t, r, b, corner);
+            return path;
+        }
         path.reset();
         rect.set(l, t, r, b);
-        float corner = Math.min(radius, Math.min(r - l, b - t) / 2f);
         path.addRoundRect(rect, corner, corner, Path.Direction.CW);
         return path;
+    }
+
+    /** {@link #rect} rounded to {@code corner}, or the hexagon it holds, in {@link #paint}. */
+    private void shape(Canvas c, float corner) {
+        if (hexagon) {
+            AlphaHexagon.inscribe(path, rect.left, rect.top, rect.right, rect.bottom, corner);
+            c.drawPath(path, paint);
+        } else {
+            c.drawRoundRect(rect, corner, corner, paint);
+        }
     }
 
     private void clip(Canvas c, float l, float t, float r, float b, float radius) {
@@ -755,8 +769,7 @@ final class AlphaQsDesigns {
         rect.set(l, t, r, b);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(color);
-        float corner = Math.min(radius, Math.min(r - l, b - t) / 2f);
-        c.drawRoundRect(rect, corner, corner, paint);
+        shape(c, Math.min(radius, Math.min(r - l, b - t) / 2f));
     }
 
     /** A line inside the edge of the shape. */
@@ -768,7 +781,6 @@ final class AlphaQsDesigns {
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(color);
         paint.setStrokeWidth(width);
-        float corner = Math.max(0f, Math.min(radius, Math.min(r - l, b - t) / 2f) - half);
-        c.drawRoundRect(rect, corner, corner, paint);
+        shape(c, Math.max(0f, Math.min(radius, Math.min(r - l, b - t) / 2f) - half));
     }
 }

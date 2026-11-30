@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- Back as one outline: the head, the shaft and its closed end. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp" android:height="18dp"
+    android:viewportWidth="22" android:viewportHeight="18"
+    android:autoMirrored="true">
+    <path android:pathData="M1,9 L10,1 L10,5.64 L21,5.64 L21,12.36 L10,12.36 L10,17 Z"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7"
+        android:strokeLineJoin="round" />
+</vector>

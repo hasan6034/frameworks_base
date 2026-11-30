@@ -4,8 +4,8 @@
 <resources>
     <item type="id" name="alpha_power_primary" />
 
-    <!-- The vertical, horizontal and split power menus. PowerMenuLayout.Metrics takes these
-         same sizes: the rail's widest share and Split's utility columns. -->
+    <!-- The vertical, horizontal, split and honeycomb power menus. PowerMenuLayout.Metrics takes
+         these same sizes: the rail's widest share and Split's utility columns. -->
     <dimen name="alpha_power_menu_margin">16dp</dimen>
     <dimen name="alpha_power_menu_padding">16dp</dimen>
     <dimen name="alpha_power_menu_max_width">600dp</dimen>
@@ -26,6 +26,17 @@
     <dimen name="alpha_power_menu_icon_size">28dp</dimen>
     <dimen name="alpha_power_menu_circle_size">52dp</dimen>
     <dimen name="alpha_power_menu_circle_padding">14dp</dimen>
+
+    <!-- Honeycomb: flat-topped hexagons the gap apart, at least this far from centre to vertex
+         where the screen is wide enough. A label that needs more room widens them all. -->
+    <dimen name="alpha_power_menu_hex_radius">51dp</dimen>
+    <dimen name="alpha_power_menu_hex_icon_size">24dp</dimen>
+    <dimen name="alpha_power_menu_hex_spacing">4dp</dimen>
+    <dimen name="alpha_power_menu_hex_label_size">12sp</dimen>
+    <!-- Restart's options: the back button, a small hexagon centred under them, and how far
+         each hexagon travels on the diagonal when the menus sweep. -->
+    <dimen name="alpha_power_menu_hex_back_radius">26dp</dimen>
+    <dimen name="alpha_power_menu_hex_sweep">12dp</dimen>
 
     <!-- The More popup: Material's menu rows, each with its action's icon at the start. -->
     <dimen name="alpha_power_popup_item_height">48dp</dimen>

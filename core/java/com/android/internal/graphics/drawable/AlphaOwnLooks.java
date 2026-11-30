@@ -1284,8 +1284,16 @@ final class AlphaOwnLooks {
         return Math.max(min, Math.min(max, v));
     }
 
-    /** The outline inset by {@code inset}, each corner smaller by as much. */
+    /**
+     * The outline inset by {@code inset}, each corner smaller by as much. A hexagon takes the
+     * first corner.
+     */
     private Path outline(Path path, float w, float h, float[] radii, float inset) {
+        if (mRoles.hexagon) {
+            AlphaHexagon.inscribe(path, inset, inset, w - inset, h - inset,
+                    Math.max(radii[0] - inset, 0f));
+            return path;
+        }
         path.reset();
         mRect.set(inset, inset, Math.max(w - inset, inset), Math.max(h - inset, inset));
         for (int i = 0; i < 4; i++) {
