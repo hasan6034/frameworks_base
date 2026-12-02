@@ -556,7 +556,8 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.POWER_MENU_ACTIONS, ANY_STRING_VALIDATOR);
         VALIDATORS.put(Secure.ADVANCED_REBOOT, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.ADVANCED_REBOOT_SECURED, BOOLEAN_VALIDATOR);
-        VALIDATORS.put(Secure.ALPHA_POWER_MENU_LAYOUT, new InclusiveIntegerRangeValidator(1, 4));
+        VALIDATORS.put(Secure.ALPHA_POWER_MENU_LAYOUT,
+                new DiscreteValueValidator(new String[] {"1", "2", "4", "5", "6", "7"}));
         VALIDATORS.put(Secure.ALPHA_VOLUME_PANEL_LAYOUT,
                 new DiscreteValueValidator(new String[] {"0", "1", "3"}));
         VALIDATORS.put(Secure.NETWORK_TRAFFIC_MODE, new InclusiveIntegerRangeValidator(0, 3));

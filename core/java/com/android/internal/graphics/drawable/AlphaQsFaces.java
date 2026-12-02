@@ -119,11 +119,11 @@ public final class AlphaQsFaces {
     }
 
     /**
-     * Draws every face as the flat-topped hexagon its box holds ({@link AlphaHexagon}), rounded
-     * at the corner it is given.
+     * Draws every face as the shape its box holds, rounded at the corner it is given, or as the
+     * box's rounded rectangle where {@code shape} is null.
      */
-    public void setHexagon(boolean hexagon) {
-        mFaces.hexagon = hexagon;
+    public void setOutline(AlphaOutline shape) {
+        mFaces.contour = shape;
     }
 
     /** The faces of QS design {@code design}, or null where the style's own are kept. */

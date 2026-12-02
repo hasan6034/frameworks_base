@@ -177,8 +177,6 @@ import dagger.assisted.Assisted;
 import dagger.assisted.AssistedFactory;
 import dagger.assisted.AssistedInject;
 
-import lineageos.app.LineageGlobalActions;
-
 import org.lineageos.internal.util.PowerMenuLayout;
 import org.lineageos.internal.util.PowerMenuUtils;
 
@@ -301,8 +299,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     private final EmergencyAffordanceManager mEmergencyAffordanceManager;
     @NonNull
     private final ScreenshotHelper mScreenshotHelper;
-    @NonNull
-    private final LineageGlobalActions mLineageGlobalActions;
 
     // Used for RingerModeTracker
     private final LifecycleRegistry mLifecycle = new LifecycleRegistry(this);
@@ -330,17 +326,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     private MyAdapter mAdapter;
     private MyOverflowAdapter mOverflowAdapter;
     private MyUsersAdapter mUsersAdapter;
-    private String[] mActions;
-
-    private final ContentObserver mPowerMenuActionsObserver = new ContentObserver(null) {
-        @Override
-        public void onChange(boolean selfChange) {
-            mActions = loadPowerMenuActions();
-            if (mDelegate != null && mDelegate.isShowing()) {
-                mDelegate.refreshDialog();
-            }
-        }
-    };
 
     private boolean mKeyguardShowing = false;
     private boolean mDeviceProvisioned = false;
@@ -567,11 +552,6 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         mEmergencyAffordanceManager = emergencyAffordanceManager;
         mScreenshotHelper = screenshotHelper;
-        mLineageGlobalActions = LineageGlobalActions.getInstance(mContext);
-        mActions = loadPowerMenuActions();
-        mContext.getContentResolver().registerContentObserver(
-                Settings.Secure.getUriFor(Settings.Secure.POWER_MENU_ACTIONS),
-                false, mPowerMenuActionsObserver);
 
         mConfigurationController.addCallback(this);
     }
@@ -584,29 +564,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mTelephonyListenerManager.removeServiceStateListener(mPhoneStateListener);
         mGlobalSettings.unregisterContentObserverAsync(mAirplaneModeObserver);
         mGlobalSettings.unregisterContentObserverAsync(mGlobalActionsTimeoutObserver);
-        mContext.getContentResolver().unregisterContentObserver(mPowerMenuActionsObserver);
         mConfigurationController.removeCallback(this);
         if (mShowSilentToggle) {
             mRingerModeTracker.getRingerMode().removeObservers(this);
         }
-    }
-
-    private String[] loadPowerMenuActions() {
-        try {
-            String[] actions = mLineageGlobalActions.getUserActionsArray();
-            if (actions != null) {
-                return actions;
-            }
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Unable to load Lineage power menu actions", e);
-        }
-
-        List<GlobalActionType> defaultActions = mInteractor.getPossibleGlobalActions();
-        String[] actions = new String[defaultActions.size()];
-        for (int i = 0; i < defaultActions.size(); i++) {
-            actions[i] = defaultActions.get(i).getConfigKey();
-        }
-        return actions;
     }
 
     /**
@@ -736,17 +697,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mRestartItems.clear();
         mUsersItems.clear();
 
-        // The main actions only: Power off and Restart, then Lockdown, Emergency and Settings
-        // when picked. Other configured keys are ignored.
-        List<String> picked = Arrays.asList(mActions);
-        List<GlobalActionType> actionTypes = new ArrayList<>(
-                List.of(GlobalActionType.POWER, GlobalActionType.RESTART));
-        for (GlobalActionType optional : new GlobalActionType[] {GlobalActionType.LOCKDOWN,
-                GlobalActionType.EMERGENCY, GlobalActionType.SETTINGS}) {
-            if (picked.contains(optional.getConfigKey())) {
-                actionTypes.add(optional);
-            }
-        }
+        // The main actions, in this order on every layout: Power off, Restart, Lockdown,
+        // Emergency and Settings. Lockdown shows only with a secure lock screen that is not
+        // already required (after a restart, before the first unlock), Emergency only where the
+        // device can call; each layout holds the menu with or without either.
+        List<GlobalActionType> actionTypes = List.of(GlobalActionType.POWER,
+                GlobalActionType.RESTART, GlobalActionType.LOCKDOWN, GlobalActionType.EMERGENCY,
+                GlobalActionType.SETTINGS);
         String[] restartActions = getRestartActions();
 
         ShutDownAction shutdownAction = new ShutDownAction();
@@ -762,12 +719,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         CurrentUserProvider currentUser = new CurrentUserProvider();
         final UserInfo currentUserInfo = currentUser.get();
 
-        // Make sure emergency affordance action is first
-        boolean handledEmergencyAffordance = false;
-        if (mEmergencyAffordanceManager.needsEmergencyAffordance()) {
-            addIfShouldShowAction(tempActions, new EmergencyAffordanceAction());
-            handledEmergencyAffordance = true;
-        }
+        // Where the network needs its emergency affordance, it takes Emergency's place.
+        boolean handledEmergencyAffordance = mEmergencyAffordanceManager.needsEmergencyAffordance();
 
         for (String actionKey : restartActions) {
             if (!addedRestartKeys.add(actionKey)) {
@@ -862,9 +815,9 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     addIfShouldShowAction(tempActions, new DeviceControlsAction());
                     break;
                 case EMERGENCY:
-                    // Only add the standard EmergencyDialerAction if the
-                    // EmergencyAffordanceAction was NOT already handled.
-                    if (!handledEmergencyAffordance) {
+                    if (handledEmergencyAffordance) {
+                        addIfShouldShowAction(tempActions, new EmergencyAffordanceAction());
+                    } else {
                         if (shouldDisplayEmergency()) {
                             addIfShouldShowAction(tempActions, new EmergencyDialerAction());
                         }
@@ -1912,7 +1865,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             View view = action.create(context, convertView, parent, LayoutInflater.from(context));
 
             GlobalActionsLayoutStack.bindAction(view, mPowerMenuLayout,
-                    action instanceof ShutDownAction || action instanceof RestartAction,
+                    action instanceof ShutDownAction,
                     action instanceof EmergencyAction,
                     mPowerMenuLayout != PowerMenuLayout.VERTICAL);
 
@@ -3058,7 +3011,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                         com.android.systemui.res.R.layout.global_actions_horizontal;
                 case PowerMenuLayout.HONEYCOMB ->
                         com.android.systemui.res.R.layout.global_actions_honeycomb;
-                default -> com.android.systemui.res.R.layout.global_actions_split;
+                default -> com.android.systemui.res.R.layout.global_actions_orbital;
             };
             dialog.setContentView(layout);
             fixNavBarClipping(dialog);
@@ -3287,7 +3240,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 // right.
                 float translation =
                         isEnter ? translationPx * (1 - progress) : translationPx * progress;
-                if (mAdapter.getLayoutStyle() == PowerMenuLayout.VERTICAL) {
+                if (mAdapter.getLayoutStyle() == PowerMenuLayout.VERTICAL
+                        || PowerMenuLayout.isOrbital(mAdapter.getLayoutStyle())) {
                     mGlobalActionsLayout.setTranslationX(
                             mGlobalActionsLayout.isLayoutRtl() ? -translation : translation);
                 } else {

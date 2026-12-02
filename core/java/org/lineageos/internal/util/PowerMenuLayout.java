@@ -13,9 +13,12 @@ package org.lineageos.internal.util;
 public final class PowerMenuLayout {
     public static final int VERTICAL = 1;
     public static final int HORIZONTAL = 2;
-    public static final int SPLIT = 3;
+    // 3 was Split, which the Orbital layouts replace.
     public static final int HONEYCOMB = 4;
-    public static final int DEFAULT = SPLIT;
+    public static final int ORBITAL_SOCKET = 5;
+    public static final int DOCKED_KEYSTONE = 6;
+    public static final int INTERLOCKING_CRADLE = 7;
+    public static final int DEFAULT = ORBITAL_SOCKET;
 
     private static final float SQRT3 = (float) Math.sqrt(3);
     // A larger corner would round a hexagon's sides away and leave a circle.
@@ -28,15 +31,11 @@ public final class PowerMenuLayout {
         final float margin;
         final float padding;
         final float maxWidth;
-        final float gap;
-        final float utility;
 
-        public Metrics(float margin, float padding, float maxWidth, float gap, float utility) {
+        public Metrics(float margin, float padding, float maxWidth) {
             this.margin = margin;
             this.padding = padding;
             this.maxWidth = maxWidth;
-            this.gap = gap;
-            this.utility = utility;
         }
 
         /** The width inside the panel on a screen {@code widthDp} wide. */
@@ -46,7 +45,14 @@ public final class PowerMenuLayout {
     }
 
     public static int normalize(int value) {
-        return value >= VERTICAL && value <= HONEYCOMB ? value : DEFAULT;
+        return value == VERTICAL || value == HORIZONTAL || value == HONEYCOMB || isOrbital(value)
+                ? value : DEFAULT;
+    }
+
+    /** Whether {@code layout} is one of the Orbital layouts ({@link PowerMenuOrbit}). */
+    public static boolean isOrbital(int layout) {
+        return layout == ORBITAL_SOCKET || layout == DOCKED_KEYSTONE
+                || layout == INTERLOCKING_CRADLE;
     }
 
     /**
@@ -159,18 +165,5 @@ public final class PowerMenuLayout {
      */
     public static float hexCorner(float radius, float corner) {
         return Math.min(corner, radius * MAX_HEX_CORNER);
-    }
-
-    public static int utilityColumns(int widthDp, float fontScale, Metrics m) {
-        return clamp(fit(m.inner(widthDp), m.utility * Math.max(1f, fontScale), m.gap), 1, 3);
-    }
-
-    /** How many items {@code size} long fit in {@code space}, {@code gap} apart. */
-    private static int fit(float space, float size, float gap) {
-        return (int) ((space + gap) / (size + gap));
-    }
-
-    private static int clamp(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
     }
 }

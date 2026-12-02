@@ -34,8 +34,8 @@ final class AlphaQsDesigns {
     int accent, line, chip, edge;
     float coat = 1f, reflection, glint;
     boolean solid;
-    /** Every face is the flat-topped hexagon its box holds, as {@link AlphaHexagon} draws it. */
-    boolean hexagon;
+    /** The shape every face takes in its box, or null for the box's rounded rectangle. */
+    AlphaOutline contour;
     /** Ledge's lower edge, as deep as its slider's. */
     private static final float LEDGE = 2f;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -740,8 +740,8 @@ final class AlphaQsDesigns {
 
     private Path outline(float l, float t, float r, float b, float radius) {
         float corner = Math.min(radius, Math.min(r - l, b - t) / 2f);
-        if (hexagon) {
-            AlphaHexagon.inscribe(path, l, t, r, b, corner);
+        if (contour != null) {
+            contour.inscribe(path, l, t, r, b, corner);
             return path;
         }
         path.reset();
@@ -750,10 +750,13 @@ final class AlphaQsDesigns {
         return path;
     }
 
-    /** {@link #rect} rounded to {@code corner}, or the hexagon it holds, in {@link #paint}. */
+    /**
+     * {@link #rect} rounded to {@code corner}, or the {@link #contour} it holds, in
+     * {@link #paint}.
+     */
     private void shape(Canvas c, float corner) {
-        if (hexagon) {
-            AlphaHexagon.inscribe(path, rect.left, rect.top, rect.right, rect.bottom, corner);
+        if (contour != null) {
+            contour.inscribe(path, rect.left, rect.top, rect.right, rect.bottom, corner);
             c.drawPath(path, paint);
         } else {
             c.drawRoundRect(rect, corner, corner, paint);
