@@ -117,7 +117,7 @@ constructor(
      * closes, so the stream moved there would otherwise spawn beside the compact panel.
      */
     private fun VolumeDialogController.makeActive() {
-        if (!mixerState.expanded.value && !mixerState.hasAnnex) {
+        if (!mixerState.expanded.value && !mixerState.holdsOtherStreams) {
             setActiveStream(sliderType.audioStream, true)
         }
     }

@@ -74,6 +74,12 @@ constructor(
             VolumePanelLayout.STANDARD
         }
 
+    /** Pocket bento, Top canopy and Duo rail draw their whole panel, compact and mixer. */
+    private val isDeck: Boolean =
+        panelLayout == VolumePanelLayout.POCKET_BENTO ||
+            panelLayout == VolumePanelLayout.TOP_CANOPY ||
+            panelLayout == VolumePanelLayout.DUO_RAIL
+
     private val volumePanelOnLeftObserver =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
@@ -105,7 +111,10 @@ constructor(
 
         if (isVolumeDialogVertical) {
             win.setLayout(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                // A deck's card changes size as it opens; the window spans the screen around it,
+                // and the card alone takes touches.
+                if (isDeck) ViewGroup.LayoutParams.MATCH_PARENT
+                else ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
             win.setGravity(side)
@@ -154,9 +163,14 @@ constructor(
                 when (panelLayout) {
                     VolumePanelLayout.OBLIQUE -> R.layout.volume_dialog_oblique
                     VolumePanelLayout.ANNEX -> R.layout.volume_dialog_annex
+                    VolumePanelLayout.POCKET_BENTO,
+                    VolumePanelLayout.DUO_RAIL -> R.layout.volume_dialog_deck
+                    VolumePanelLayout.TOP_CANOPY -> R.layout.volume_dialog_canopy
                     else -> R.layout.volume_dialog
                 }
             )
+            // The deck reads from its card which layout it draws.
+            findViewById<View>(R.id.alpha_volume_deck_card)?.tag = panelLayout
         } else {
             setContentView(R.layout.volume_dialog_horizontal)
         }

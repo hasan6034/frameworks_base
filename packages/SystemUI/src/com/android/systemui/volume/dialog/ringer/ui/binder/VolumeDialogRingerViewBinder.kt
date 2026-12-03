@@ -213,8 +213,11 @@ constructor(
             view.addOnAttachStateChangeListener(onAttachStateChangeListener)
         }
 
-        // Oblique holds its sound modes in a row of its own: its drawer stays away, as without modes.
-        val inlineModes = view.findViewById<View>(R.id.alpha_volume_mode_row) != null
+        // Oblique and the decks hold their sound modes in a row of their own: the drawer stays
+        // away, as without modes.
+        val inlineModes =
+            view.findViewById<View>(R.id.alpha_volume_mode_row) != null ||
+                view.findViewById<View>(R.id.alpha_volume_deck_card) != null
         viewModel.ringerViewModel
             .map { if (inlineModes) RingerViewModelState.Unavailable else it }
             .distinctUntilChanged()

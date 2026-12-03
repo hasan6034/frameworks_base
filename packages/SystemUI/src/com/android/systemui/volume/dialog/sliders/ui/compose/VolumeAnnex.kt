@@ -458,15 +458,17 @@ private val ANNEX_COLUMN_FIXED_HEIGHT = 164.dp
 /**
  * A stream's row in the mixer: the style's horizontal slider without a thumb across the whole row,
  * holding the stream's icon, which mutes it, and its name over its level. The picked stream's row
- * is drawn in the palette's companion and outlined in it, so it stands out even at 0%.
+ * is drawn in the palette's companion and outlined in it, so it stands out even at 0%. A [narrow]
+ * row, half a mixer wide, sets its name a little smaller and closer to the icon.
  */
 @Composable
-private fun AnnexStreamSliderTile(
+internal fun AnnexStreamSliderTile(
     component: VolumeDialogSliderComponent,
     on: Boolean,
     height: Dp,
     hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     onSelect: () -> Unit,
+    narrow: Boolean = false,
 ) {
     val viewModel = component.sliderViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle(null)
@@ -527,7 +529,7 @@ private fun AnnexStreamSliderTile(
                                     .border(1.4.dp, picked, RoundedCornerShape(corner))
                             )
                         }
-                        TrackLabel(model, on, fraction, colors, !model.isDisabled)
+                        TrackLabel(model, on, narrow, fraction, colors, !model.isDisabled)
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -560,16 +562,17 @@ private val ICON_REACH = 48.dp
 private fun BoxScope.TrackLabel(
     model: VolumeDialogSliderStateModel,
     bold: Boolean,
+    narrow: Boolean,
     fraction: () -> Float,
     colors: SliderColors,
     enabled: Boolean,
 ) {
     val lit = if (enabled) colors.activeTickColor else colors.disabledActiveTickColor
     val unlit = if (enabled) colors.inactiveTickColor else colors.disabledInactiveTickColor
-    TrackLabelInk(model, bold, unlit, fraction) { split ->
+    TrackLabelInk(model, bold, narrow, unlit, fraction) { split ->
         clipRect(left = split) { this@TrackLabelInk.drawContent() }
     }
-    TrackLabelInk(model, bold, lit, fraction) { split ->
+    TrackLabelInk(model, bold, narrow, lit, fraction) { split ->
         clipRect(right = split) { this@TrackLabelInk.drawContent() }
     }
 }
@@ -578,6 +581,7 @@ private fun BoxScope.TrackLabel(
 private fun BoxScope.TrackLabelInk(
     model: VolumeDialogSliderStateModel,
     bold: Boolean,
+    narrow: Boolean,
     color: Color,
     fraction: () -> Float,
     clip: ContentDrawScope.(split: Float) -> Unit,
@@ -588,18 +592,18 @@ private fun BoxScope.TrackLabelInk(
     Row(
         Modifier.matchParentSize()
             .drawWithContent { clip(size.width * fraction()) }
-            .padding(start = (ICON_REACH - ICON_SIZE) / 2, end = 12.dp),
+            .padding(start = (ICON_REACH - ICON_SIZE) / 2, end = if (narrow) 8.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon = icon, tint = color, modifier = Modifier.size(ICON_SIZE))
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (narrow) 8.dp else 12.dp))
         Column {
             Text(
                 model.label,
                 color = color,
                 style =
                     MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 12.5.sp,
+                        fontSize = if (narrow) 11.5.sp else 12.5.sp,
                         lineHeight = 17.sp,
                         fontWeight = weight,
                     ),
@@ -624,7 +628,8 @@ private fun BoxScope.TrackLabelInk(
 
 private val ICON_SIZE = 20.dp
 
-private fun StreamIcon.ownCopy(): StreamIcon {
+/** A copy of a loaded icon's drawable for one more ink: a painter tints the drawable itself. */
+internal fun StreamIcon.ownCopy(): StreamIcon {
     if (this !is StreamIcon.Loaded) return this
     val copy = drawable.constantState?.newDrawable()?.mutate() ?: return this
     return StreamIcon.Loaded(copy, contentDescription, resId, packageName)

@@ -43,6 +43,7 @@ import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteracto
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.onEach
+import org.lineageos.internal.util.VolumePanelLayout
 
 @VolumeDialogScope
 class VolumeDialogSlidersViewBinder
@@ -65,9 +66,13 @@ constructor(
         val streamBlock: ComposeView? = view.findViewById(R.id.volume_dialog_stream_block)
         val modeRow: View? = view.findViewById(R.id.alpha_volume_mode_row)
         val annexBar: ComposeView? = view.findViewById(R.id.alpha_volume_annex_bar)
+        val deckCard: View? = view.findViewById(R.id.alpha_volume_deck_card)
 
         launchTraced("VDSVB#addTouchableBounds") {
-            if (streamBlock != null || annexBar != null) {
+            if (deckCard != null) {
+                // A deck draws its whole panel on the card; the AOSP views are out of sight.
+                dialogViewModel.addTouchableBounds(deckCard)
+            } else if (streamBlock != null || annexBar != null) {
                 // The Oblique and Spine & annex panels take touches in full: their companion views
                 // are part of them, not outside the dialog.
                 dialogViewModel.addTouchableBounds(
@@ -86,6 +91,18 @@ constructor(
 
         viewModel.sliders
             .onEach { uiModel ->
+                if (deckCard != null) {
+                    // The deck draws the keys' slider (VolumePanelMixerViewBinder), and no
+                    // floating ones: its mixer has every stream. Its card follows the slider's
+                    // overscroll along the sliders' axis, which Top canopy's run across.
+                    val moves =
+                        if (deckCard.tag == VolumePanelLayout.TOP_CANOPY) emptyArray()
+                        else arrayOf(deckCard)
+                    with(uiModel.sliderComponent.overscrollViewBinder()) {
+                        bind(mainSliderContainer, moves)
+                    }
+                    return@onEach
+                }
                 val viewsToAnimate =
                     listOfNotNull(
                             mainSliderContainer,

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<!-- volume_dialog.xml's views and IDs for the deck layouts, which draw the whole panel in Compose
+     (alpha_volume_deck): the dialog's binders keep their views, out of sight. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:visibility="gone">
+
+    <View
+        android:id="@+id/volume_dialog_background"
+        android:layout_width="@dimen/volume_dialog_width"
+        android:layout_height="wrap_content"
+        android:background="@drawable/volume_dialog_background" />
+
+    <FrameLayout
+        android:id="@+id/volume_dialog_top_section_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content">
+
+        <include layout="@layout/volume_dialog_top_section" />
+    </FrameLayout>
+
+    <include
+        android:id="@+id/volume_dialog_main_slider_container"
+        layout="@layout/volume_dialog_slider"
+        android:layout_width="@dimen/volume_dialog_slider_width"
+        android:layout_height="wrap_content" />
+
+    <LinearLayout
+        android:id="@+id/volume_dialog_bottom_section_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <include layout="@layout/volume_dialog_bottom_section" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/volume_dialog_floating_sliders_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+</FrameLayout>

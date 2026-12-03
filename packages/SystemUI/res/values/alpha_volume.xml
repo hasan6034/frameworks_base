@@ -47,6 +47,29 @@
     <!-- The mixer's stream column. -->
     <dimen name="alpha_volume_annex_column_width">168dp</dimen>
 
+    <!-- The deck layouts (Pocket bento, Top canopy, Duo rail) draw their panel whole in Compose,
+         compact and mixer, and morph between the two. Their compact and mixer sizes; the rest of
+         each layout's geometry is VolumeDeck's. -->
+    <!-- Pocket bento: a pod at thumb height, the keys' slider at the edge beside the stream's
+         level, the sound modes and the buttons; its mixer holds the keys' stream as a wide bar
+         over the other streams two by two. -->
+    <dimen name="alpha_volume_bento_width">184dp</dimen>
+    <dimen name="alpha_volume_bento_height">192dp</dimen>
+    <dimen name="alpha_volume_bento_mixer_width">302dp</dimen>
+    <!-- Top canopy: a horizontal bar resting slightly above screen centre so its mixer
+         unfolds downward into exact vertical and horizontal centre, a row per stream. -->
+    <dimen name="alpha_volume_canopy_width">372dp</dimen>
+    <dimen name="alpha_volume_canopy_height">72dp</dimen>
+    <dimen name="alpha_volume_canopy_mixer_width">378dp</dimen>
+    <dimen name="alpha_volume_canopy_mixer_height">328dp</dimen>
+    <dimen name="alpha_volume_canopy_edge_margin">16dp</dimen>
+    <!-- Duo rail: the keys' stream's and Ring's (Media's) sliders at the edge; its mixer fans the
+         other streams' out beside them, a column each. -->
+    <dimen name="alpha_volume_duo_width">132dp</dimen>
+    <dimen name="alpha_volume_duo_height">296dp</dimen>
+    <dimen name="alpha_volume_duo_mixer_height">324dp</dimen>
+    <dimen name="alpha_volume_duo_column">68dp</dimen>
+
     <!-- The standard panel's top above its slider while it holds the sound-mode button: the
          button, the spacing under it and the panel's margin, so the button needs no backing of
          its own. AOSP's volume_dialog_background_top_margin covers half the button. -->

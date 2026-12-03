@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Whether the Oblique or Spine & annex panel shows its mixer in place of the compact panel, and,
- * for Spine & annex, the stream picked to adjust; null for the one the volume keys move.
+ * Whether the Oblique, Spine & annex or a deck panel shows its mixer, and, for Spine & annex, the
+ * stream picked to adjust; null for the one the volume keys move.
  */
 @VolumeDialogScope
 class VolumePanelMixerState @Inject constructor() {
@@ -23,8 +23,11 @@ class VolumePanelMixerState @Inject constructor() {
     private val _pickedStream = MutableStateFlow<Int?>(null)
     val pickedStream: StateFlow<Int?> = _pickedStream.asStateFlow()
 
-    /** True when the compact panel itself lets non-key streams be adjusted (Spine & annex). */
-    var hasAnnex: Boolean = false
+    /**
+     * True when the panel sets other streams than the keys' one outside the mixer: Spine & annex's
+     * switcher, Duo rail's second rail, and a deck's mixer while it folds away.
+     */
+    var holdsOtherStreams: Boolean = false
 
     fun setExpanded(expanded: Boolean) {
         _expanded.value = expanded

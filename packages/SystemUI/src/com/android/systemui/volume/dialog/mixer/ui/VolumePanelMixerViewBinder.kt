@@ -36,6 +36,7 @@ import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogVisibili
 import com.android.systemui.volume.dialog.mixer.VolumePanelMixerState
 import com.android.systemui.volume.dialog.mixer.ui.compose.ObliqueMixer
 import com.android.systemui.volume.dialog.mixer.ui.compose.ObliqueModes
+import com.android.systemui.volume.dialog.mixer.ui.compose.VolumeDeck
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.VolumeDialogRingerDrawerViewModel
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
 import com.android.systemui.volume.dialog.sliders.domain.interactor.VolumeDialogSlidersInteractor
@@ -54,6 +55,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import org.lineageos.internal.util.VolumePanelLayout
 
 private fun blurRadius(view: View, supported: Boolean): Int =
     if (supported) {
@@ -73,8 +75,8 @@ private val MIXER_STREAMS =
     )
 
 /**
- * Binds the mixer that the Oblique and Spine & annex panels expand into; does nothing in the
- * standard layout. Oblique's puts every stream on its own leaning slider. Spine & annex's lists the
+ * Binds the mixer that the Oblique and Spine & annex panels expand into, and the deck layouts'
+ * panel, which draws its own; does nothing in the standard layout. Oblique's puts every stream on its own leaning slider. Spine & annex's lists the
  * streams in a column of sliders, and its annex picks the stream the spine's slider moves. Both
  * carry the sound modes, captions, and the way to Settings › Sound. Oblique's compact panel also
  * holds its sound modes in a row here.
@@ -97,6 +99,10 @@ constructor(
 ) : ViewBinder {
 
     override fun CoroutineScope.bind(view: View) {
+        view.findViewById<ComposeView>(R.id.alpha_volume_deck)?.let {
+            bindDeck(view, it)
+            return
+        }
         val mixer: View = view.findViewById(R.id.alpha_volume_mixer) ?: return
         val card: View = mixer.requireViewById(R.id.alpha_volume_mixer_card)
         val content: ComposeView = mixer.requireViewById(R.id.alpha_volume_mixer_content)
@@ -114,7 +120,42 @@ constructor(
                 )
                 .mapNotNull { view.findViewById<View>(it) }
 
-        // The compact panel's own material, colour and blur.
+        val ink = applyPanelSurface(card)
+        view.findViewById<ComposeView>(R.id.alpha_volume_mode_row)?.setContent {
+            PlatformTheme {
+                AlphaQsScope {
+                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                    ObliqueModes(ringer, ink, ringerViewModel::selectRingerMode)
+                }
+            }
+        }
+
+        launchTraced("VPMVB#addTouchableBounds") { dialogViewModel.addTouchableBounds(mixer) }
+
+        val faders =
+            MIXER_STREAMS.map { sliderComponentFactory.create(VolumeDialogSliderType.Stream(it)) }
+        val keysStream = slidersInteractor.sliders.map { it.slider.audioStream }
+        if (annexBar != null) {
+            state.holdsOtherStreams = true
+            bindAnnexMixer(view, annexBar, content, faders, keysStream, ink)
+        } else {
+            bindObliqueMixer(content, faders, keysStream, ink)
+        }
+
+        state.expanded
+            .onEach { expanded ->
+                compact.forEach { it.visibility = if (expanded) View.INVISIBLE else View.VISIBLE }
+                mixer.visibility = if (expanded) View.VISIBLE else View.GONE
+                dialogViewModel.resetDialogTimeout()
+            }
+            .launchInTraced("VPMVB#expanded", this)
+    }
+
+    /**
+     * Gives [card] the compact panel's own material, colour and blur, and returns the ink for what
+     * sits on it under the applied style, or null for the theme's.
+     */
+    private fun CoroutineScope.applyPanelSurface(card: View): Color? {
         card.applyAlphaStyleBackground(AlphaQsView.Body)
         val faces = card.context.alphaQsFaces()
         val surface = card.background
@@ -142,35 +183,66 @@ constructor(
             card.background = surface?.mutate()
             faces?.let { card.background?.setQsFill(it.face(AlphaQsFaces.TILE, false, true)) }
         }
-        val ink = faces?.let { Color(it.ink(AlphaQsFaces.TILE, false, true)) }
-        view.findViewById<ComposeView>(R.id.alpha_volume_mode_row)?.setContent {
-            PlatformTheme {
-                AlphaQsScope {
-                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
-                    ObliqueModes(ringer, ink, ringerViewModel::selectRingerMode)
-                }
-            }
-        }
+        return faces?.let { Color(it.ink(AlphaQsFaces.TILE, false, true)) }
+    }
 
-        launchTraced("VPMVB#addTouchableBounds") { dialogViewModel.addTouchableBounds(mixer) }
-
+    /**
+     * Pocket bento, Top canopy and Duo rail: one Compose panel on the card draws the compact panel
+     * and the mixer, and the keys' slider. The card follows the panel's size; for Top canopy its
+     * centred anchor takes the expanded mixer's height so the compact bar sits slightly above
+     * centre and unfolds downward into exact centre.
+     */
+    private fun CoroutineScope.bindDeck(view: View, deck: ComposeView) {
+        val card: View = view.requireViewById(R.id.alpha_volume_deck_card)
+        val anchor: View? = view.findViewById(R.id.alpha_volume_canopy_anchor)
+        val layout = card.tag as? Int ?: VolumePanelLayout.POCKET_BENTO
+        val ink = applyPanelSurface(card)
+        // Duo rail sets its second stream from the compact panel, and every deck's mixer stays on
+        // screen a moment as it folds away: neither may hand the volume keys their stream.
+        state.holdsOtherStreams = true
         val faders =
             MIXER_STREAMS.map { sliderComponentFactory.create(VolumeDialogSliderType.Stream(it)) }
         val keysStream = slidersInteractor.sliders.map { it.slider.audioStream }
-        if (annexBar != null) {
-            state.hasAnnex = true
-            bindAnnexMixer(view, annexBar, content, faders, keysStream, ink)
-        } else {
-            bindObliqueMixer(content, faders, keysStream, ink)
-        }
-
-        state.expanded
-            .onEach { expanded ->
-                compact.forEach { it.visibility = if (expanded) View.INVISIBLE else View.VISIBLE }
-                mixer.visibility = if (expanded) View.VISIBLE else View.GONE
-                dialogViewModel.resetDialogTimeout()
+        fun anchorHeight(mixerHeightPx: Int) {
+            if (anchor != null && anchor.minimumHeight != mixerHeightPx) {
+                anchor.minimumHeight = mixerHeightPx
             }
-            .launchInTraced("VPMVB#expanded", this)
+        }
+        deck.setContent {
+            PlatformTheme {
+                AlphaQsScope {
+                    val main by slidersViewModel.sliders.collectAsStateWithLifecycle(null)
+                    val keys by keysStream.collectAsStateWithLifecycle(null)
+                    val expanded by state.expanded.collectAsStateWithLifecycle()
+                    val ringer by ringerViewModel.ringerViewModel.collectAsStateWithLifecycle()
+                    val captionsVisible by captionsViewModel.isVisible.collectAsStateWithLifecycle()
+                    val captionsOn by captionsViewModel.isEnable.collectAsStateWithLifecycle()
+                    main?.let {
+                        VolumeDeck(
+                            layout = layout,
+                            keys = it.sliderComponent,
+                            keysStream = keys,
+                            faders = faders,
+                            streams = MIXER_STREAMS,
+                            expanded = expanded,
+                            ringer = ringer,
+                            captionsVisible = captionsVisible,
+                            captionsOn = captionsOn,
+                            ink = ink,
+                            hapticsViewModelFactory = hapticsViewModelFactory,
+                            onRingerMode = ringerViewModel::selectRingerMode,
+                            onCaptions = captionsViewModel::onButtonClicked,
+                            onSoundSettings = ::openSoundSettings,
+                            onExpand = state::setExpanded,
+                            onAnchorHeight = ::anchorHeight,
+                        )
+                    }
+                }
+            }
+        }
+        state.expanded
+            .onEach { dialogViewModel.resetDialogTimeout() }
+            .launchInTraced("VPMVB#deckExpanded", this)
     }
 
     private fun bindObliqueMixer(

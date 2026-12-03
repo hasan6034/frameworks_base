@@ -46,6 +46,7 @@ import com.android.systemui.volume.dialog.dagger.scope.VolumeDialog
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.shared.model.VolumeDialogVisibilityModel
 import com.android.systemui.volume.dialog.ui.utils.JankListenerFactory
+import com.android.systemui.volume.dialog.ui.utils.applyDeckEntrance
 import com.android.systemui.volume.dialog.ui.utils.suspendAnimate
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.volume.dialog.utils.VolumeTracer
@@ -199,7 +200,9 @@ constructor(
                     (absGravity and Gravity.START) == Gravity.START
             } ?: false
 
-        view.applyAnimationProgress(FRACTION_HIDE, isLeft)
+        // A deck pops its card in; its window spans the screen.
+        val deckCard: View? = view.findViewById(R.id.alpha_volume_deck_card)
+        view.applyAnimationProgress(FRACTION_HIDE, isLeft, deckCard)
         val animationValueHolder = FloatValueHolder(FRACTION_HIDE)
         val animation: SpringAnimation =
             SpringAnimation(animationValueHolder)
@@ -209,7 +212,9 @@ constructor(
                         .setDampingRatio(SPRING_DAMPING_RATIO)
                 )
                 .setMinimumVisibleChange(ANIMATION_MINIMUM_VISIBLE_CHANGE)
-                .addUpdateListener { _, value, _ -> view.applyAnimationProgress(value, isLeft) }
+                .addUpdateListener { _, value, _ ->
+                    view.applyAnimationProgress(value, isLeft, deckCard)
+                }
         var junkListener: DynamicAnimation.OnAnimationUpdateListener? = null
 
         visibilityModel
@@ -244,9 +249,14 @@ constructor(
     /**
      * @param fraction in range [0, 1]. 0 corresponds to the dialog being hidden and 1 - visible.
      * @param isLeft whether the dialog is positioned on the left side of the screen.
+     * @param deckCard a deck layout's card, which pops in instead of the dialog sliding in.
      */
-    private fun View.applyAnimationProgress(fraction: Float, isLeft: Boolean) {
+    private fun View.applyAnimationProgress(fraction: Float, isLeft: Boolean, deckCard: View?) {
         alpha = ceil(fraction)
+        if (deckCard != null) {
+            deckCard.applyDeckEntrance(fraction, isLeft)
+            return
+        }
 
         val startTranslationX = if (isLeft) {
             -width.toFloat()

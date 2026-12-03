@@ -412,7 +412,7 @@ fun ObliqueModes(ringer: RingerViewModelState, ink: Color?, onRingerMode: (Ringe
 
 /** The chosen sound mode's face: the accent, in the applied style's material for it. */
 @Composable
-private fun modeFace(on: Boolean, shape: Shape, ink: Color): Modifier {
+internal fun modeFace(on: Boolean, shape: Shape, ink: Color): Modifier {
     if (!on) return Modifier
     val face = MaterialTheme.colorScheme.primary
     return if (hasAlphaSurface() || LocalAlphaQsPackage.current != null) {
@@ -425,7 +425,7 @@ private fun modeFace(on: Boolean, shape: Shape, ink: Color): Modifier {
 
 /** A sound mode's icon and label: on the chosen mode's face, or in the panel's [text]. */
 @Composable
-private fun modeInk(on: Boolean, text: Color): Color =
+internal fun modeInk(on: Boolean, text: Color): Color =
     if (on) alphaQsInk(MaterialTheme.colorScheme.onPrimary, active = true, part = AlphaQsPart.Knob)
     else text
 
