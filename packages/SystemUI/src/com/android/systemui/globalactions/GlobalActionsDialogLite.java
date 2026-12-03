@@ -320,6 +320,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
     ActionsDialogLiteDelegate mDelegate;
 
     private int mPowerMenuLayout = PowerMenuLayout.DEFAULT;
+    private boolean mPowerMenuLabels = true;
     private Action mSilentModeAction;
     private ToggleAction mAirplaneModeOn;
 
@@ -878,6 +879,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         mPowerMenuLayout = PowerMenuLayout.normalize(mSecureSettings.getIntForUser(
                 Settings.Secure.ALPHA_POWER_MENU_LAYOUT, PowerMenuLayout.DEFAULT,
                 mUserTracker.getUserId()));
+        mPowerMenuLabels = mSecureSettings.getIntForUser(Settings.Secure.ALPHA_POWER_MENU_LABELS,
+                PowerMenuLayout.DEFAULT_LABELS, mUserTracker.getUserId()) != 0;
         initDialogItems();
 
         mDelegate = mDelegateFactory.create(
@@ -1173,7 +1176,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
     private final class RestartSystemAction extends SinglePressAction implements LongPressAction {
         RestartSystemAction() {
-            super(R.drawable.ic_restart,
+            super(com.android.systemui.res.R.drawable.ic_alpha_restart_system,
                     com.android.systemui.res.R.string.global_action_restart_system);
         }
 
@@ -1776,6 +1779,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             return mPowerMenuLayout;
         }
 
+        /** Whether the actions show their labels, or their icons alone. */
+        public boolean showsLabels() {
+            return mPowerMenuLabels;
+        }
+
         public boolean isShowingRestartOptions() {
             return mShowingRestartOptions;
         }
@@ -1789,9 +1797,13 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             if (mDelegate != null) mDelegate.hideRestartOptionsMenu();
         }
 
+        private List<Action> items(boolean restart) {
+            return restart ? mRestartItems : mItems;
+        }
+
         private int countItems(boolean separated) {
             int count = 0;
-            List<Action> items = mShowingRestartOptions ? mRestartItems : mItems;
+            List<Action> items = items(mShowingRestartOptions);
             for (int i = 0; i < items.size(); i++) {
                 final Action action = items.get(i);
 
@@ -1827,10 +1839,35 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             return false;
         }
 
+        /** The menu's actions shown, or with {@code restart} Restart's options. */
+        public int count(boolean restart) {
+            int count = 0;
+            for (Action action : items(restart)) {
+                if (shouldShowAction(action)) count++;
+            }
+            return count;
+        }
+
+        /**
+         * Where Restart lies among the menu's actions shown, or -1 where it restarts at once
+         * instead of opening its options.
+         */
+        public int restartIndex() {
+            if (!shouldShowRestartSubmenu() || count(true) == 0) return -1;
+            for (int i = 0; i < count(false); i++) {
+                if (getItem(false, i) instanceof RestartAction) return i;
+            }
+            return -1;
+        }
+
         @Override
         public Action getItem(int position) {
+            return getItem(mShowingRestartOptions, position);
+        }
+
+        private Action getItem(boolean restart, int position) {
             int filteredPos = 0;
-            List<Action> items = mShowingRestartOptions ? mRestartItems : mItems;
+            List<Action> items = items(restart);
             for (int i = 0; i < items.size(); i++) {
                 final Action action = items.get(i);
                 if (!shouldShowAction(action)) {
@@ -1860,14 +1897,21 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            Action action = getItem(position);
+            return getView(mShowingRestartOptions, position, convertView, parent);
+        }
+
+        /**
+         * The view of the menu's action at {@code position}, or with {@code restart} Restart's
+         * option's; a panel layout shows both at once.
+         */
+        public View getView(boolean restart, int position, View convertView, ViewGroup parent) {
+            Action action = getItem(restart, position);
             Context context = parent.getContext();
             View view = action.create(context, convertView, parent, LayoutInflater.from(context));
 
-            GlobalActionsLayoutStack.bindAction(view, mPowerMenuLayout,
+            GlobalActionsLayoutStack.bindAction(view, mPowerMenuLayout, mPowerMenuLabels, restart,
                     action instanceof ShutDownAction,
-                    action instanceof EmergencyAction,
-                    mPowerMenuLayout != PowerMenuLayout.VERTICAL);
+                    action instanceof EmergencyAction);
 
             if (Flags.enableInsetFocusRings()
                     && mResources.getBoolean(
@@ -1895,16 +1939,19 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                 }
             });
 
-            view.setOnClickListener(v -> onClickItem(position));
+            view.setOnClickListener(v -> onClickAction(action));
             if (action instanceof LongPressAction) {
-                view.setOnLongClickListener(v -> onLongClickItem(position));
+                view.setOnLongClickListener(v -> onLongClickAction(action));
             }
             return view;
         }
 
         @Override
         public boolean onLongClickItem(int position) {
-            final Action action = mAdapter.getItem(position);
+            return onLongClickAction(mAdapter.getItem(position));
+        }
+
+        private boolean onLongClickAction(Action action) {
             if (action instanceof LongPressAction) {
                 if (mDelegate != null) {
                     // Usually clicking an item shuts down the phone, locks, or starts an activity.
@@ -1921,7 +1968,10 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onClickItem(int position) {
-            Action item = mAdapter.getItem(position);
+            onClickAction(mAdapter.getItem(position));
+        }
+
+        private void onClickAction(Action item) {
             if (!(item instanceof SilentModeTriStateAction)) {
                 if (mDelegate != null) {
                     // don't dismiss the dialog if we're opening the restart options or users menu
@@ -2980,6 +3030,11 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
         }
 
         public void showRestartOptionsMenu() {
+            // A panel keeps Restart on screen with its options, so a second tap closes them.
+            if (mAdapter.isShowingRestartOptions()) {
+                hideRestartOptionsMenu();
+                return;
+            }
             mAdapter.setShowingRestartOptions(true);
             mGlobalActionsLayout.updateList();
             mCurrentDialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(

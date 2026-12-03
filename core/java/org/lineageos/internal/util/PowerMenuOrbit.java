@@ -25,6 +25,9 @@ import com.android.internal.graphics.drawable.AlphaOutline;
  * @hide
  */
 public final class PowerMenuOrbit {
+    /** The scale of a menu without labels, whose icons alone need less room, at the least. */
+    public static final float COMPACT = 0.7f;
+    private static final float COMPACT_STEP = 0.02f;
     // The bezel margin, and each layout's sizes and angles (degrees clockwise from the x axis,
     // y growing down) for the menu, then for Restart's options.
     private static final float MARGIN = 16f;
@@ -162,6 +165,38 @@ public final class PowerMenuOrbit {
         PowerMenuOrbit orbit = new PowerMenuOrbit(hub, tiles);
         orbit.hubAnchor[0] = cx - (hub.ri + hub.ro) / 2f;
         return orbit;
+    }
+
+    /**
+     * The scale at which the {@code layout}'s {@code count} actions hold their icons alone, each
+     * an {@code icon} square {@code inset} inside its shape at its anchor: {@link #COMPACT}, grown
+     * where many actions narrow their sectors, up to the full size. Lengths are in dp.
+     */
+    public static float compactScale(int layout, int count, boolean restart, float icon,
+            float inset, float gap) {
+        float scale = COMPACT;
+        while (scale < 1f && !holds(arrange(layout, count, restart, scale, gap), icon, inset)) {
+            scale = Math.min(1f, scale + COMPACT_STEP);
+        }
+        return scale;
+    }
+
+    /** Whether every shape holds an {@code icon} square at its anchor, {@code inset} inside. */
+    private static boolean holds(PowerMenuOrbit orbit, float icon, float inset) {
+        float half = icon / 2f;
+        for (int i = 0; i <= orbit.tiles.length; i++) {
+            boolean hub = i == orbit.tiles.length;
+            Shape shape = hub ? orbit.hub : orbit.tiles[i];
+            float x = hub ? orbit.hubAnchor[0] : orbit.anchors[2 * i];
+            float y = hub ? orbit.hubAnchor[1] : orbit.anchors[2 * i + 1];
+            for (int corner = 0; corner < 4; corner++) {
+                if (!shape.contains(x + (corner % 2 == 0 ? -half : half),
+                        y + (corner < 2 ? -half : half), -inset)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

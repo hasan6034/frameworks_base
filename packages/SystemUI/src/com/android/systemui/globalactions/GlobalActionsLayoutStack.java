@@ -12,12 +12,12 @@ import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.PointF;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.util.AttributeSet;
@@ -31,7 +31,6 @@ import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -40,6 +39,7 @@ import com.android.systemui.HardwareBgDrawable;
 import com.android.systemui.res.R;
 
 import org.lineageos.internal.util.PowerMenuLayout;
+import org.lineageos.internal.util.PowerMenuPanel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,16 +54,12 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
     private FrameLayout mStage;
     private boolean mStageRestart;
     private OrbitalMenu mOrbit;
+    private PanelMenu mMenu;
+    private int mPanelAlpha = 255;
 
     public GlobalActionsLayoutStack(Context context, AttributeSet attrs) {
         super(context, attrs);
         setOnClickListener(v -> { });
-    }
-
-    private static PowerMenuLayout.Metrics metrics(Resources res) {
-        return new PowerMenuLayout.Metrics(dp(res, R.dimen.alpha_power_menu_margin),
-                dp(res, R.dimen.alpha_power_menu_padding),
-                dp(res, R.dimen.alpha_power_menu_max_width));
     }
 
     @Override
@@ -71,18 +67,18 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         super.onFinishInflate();
         mLayout = Integer.parseInt((String) getTag());
         mPanel = findViewById(R.id.alpha_power_panel);
-        if (floating()) mPanel.setBackground(null);
+        // PanelMenu draws its own parted capsule shells; Honeycomb and Orbital float on the dim.
+        if (mPanel != null) mPanel.setBackground(null);
         // Only an Orbital menu's actions take touches; between them, a tap closes the menu.
         if (PowerMenuLayout.isOrbital(mLayout)) setClickable(false);
     }
 
-    /** The stack's pills and Honeycomb's hexagons sit on the dim, with no panel behind them. */
+    /** Honeycomb's hexagons and the Orbital menus sit on the dim, with no panel behind them. */
     private boolean floating() {
-        return mLayout == PowerMenuLayout.VERTICAL || mLayout == PowerMenuLayout.HONEYCOMB
-                || PowerMenuLayout.isOrbital(mLayout);
+        return mLayout == PowerMenuLayout.HONEYCOMB || PowerMenuLayout.isOrbital(mLayout);
     }
 
-    /** The stack and the Orbital menus stand on the end edge and slide in from it. */
+    /** The Vertical panel and the Orbital menus stand on the end edge and slide in from it. */
     private boolean onEdge() {
         return mLayout == PowerMenuLayout.VERTICAL || PowerMenuLayout.isOrbital(mLayout);
     }
@@ -109,9 +105,12 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
     protected void updateBackground(int color) {
         if (mPanel == null || floating()) return;
         // Swap the complete face: tinting a layered drawable also recolors its edges and satin.
-        mPanel.setBackgroundResource(Color.alpha(color) < 255
-                ? R.drawable.global_actions_stack_panel
-                : R.drawable.global_actions_stack_panel_opaque);
+        mPanelAlpha = Color.alpha(color);
+        if (mMenu != null) {
+            mMenu.setPanelSurface(mPanelAlpha < 255
+                    ? R.drawable.global_actions_stack_panel
+                    : R.drawable.global_actions_stack_panel_opaque, mPanelAlpha);
+        }
     }
 
     @Override
@@ -131,8 +130,8 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        // The stack, the rail and the honeycomb are as wide as their actions need, up to the
-        // cap; an Orbital menu sizes itself to the screen.
+        // The panels and the honeycomb are as wide as their actions need, up to the cap; an
+        // Orbital menu sizes itself to the screen.
         int width = MeasureSpec.getSize(widthMeasureSpec);
         if (!PowerMenuLayout.isOrbital(mLayout)) {
             width = Math.min(width, px(getContext(), floating()
@@ -157,22 +156,37 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
             updateOrbital(list, adapter);
             return;
         }
-        list.removeAllViews();
-        if (mLayout == PowerMenuLayout.HORIZONTAL) {
-            updateHorizontalList(list, adapter);
-            return;
+        updatePanel(list, adapter);
+    }
+
+    /** The Vertical or Horizontal panel: the menu, with Restart's options under Restart. */
+    private void updatePanel(LinearLayout list, GlobalActionsDialogLite.MyAdapter adapter) {
+        if (mMenu == null || mMenu.getParent() != list) {
+            list.removeAllViews();
+            list.setClipChildren(false);
+            list.setClipToPadding(false);
+            if (mPanel instanceof ViewGroup vg) {
+                vg.setClipChildren(false);
+                vg.setClipToPadding(false);
+            }
+            mMenu = new PanelMenu(getContext(), mLayout == PowerMenuLayout.VERTICAL,
+                    adapter.showsLabels());
+            mMenu.setPanelSurface(mPanelAlpha < 255
+                    ? R.drawable.global_actions_stack_panel
+                    : R.drawable.global_actions_stack_panel_opaque, mPanelAlpha);
+            list.addView(mMenu, new LinearLayout.LayoutParams(
+                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
-        int gap = px(getContext(), R.dimen.alpha_power_menu_gap);
-        View last = null;
-        for (int i = 0; i < adapter.getCount(); i++) {
-            View action = adapter.getView(i, null, list);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            params.topMargin = list.getChildCount() == 0 ? 0 : gap;
-            list.addView(action, params);
-            if (last != null) last.setNextFocusForwardId(action.getId());
-            last = action;
+        List<View> actions = new ArrayList<>();
+        for (int i = 0; i < adapter.count(false); i++) {
+            actions.add(adapter.getView(false, i, null, mMenu));
         }
+        int restart = adapter.restartIndex();
+        List<View> options = new ArrayList<>();
+        for (int i = 0; restart >= 0 && i < adapter.count(true); i++) {
+            options.add(adapter.getView(true, i, null, mMenu));
+        }
+        mMenu.show(actions, restart, options, adapter.isShowingRestartOptions());
     }
 
     /**
@@ -200,7 +214,7 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         }
         if (mOrbit == null || mOrbit.getParent() != list) {
             list.removeAllViews();
-            mOrbit = new OrbitalMenu(context);
+            mOrbit = new OrbitalMenu(context, adapter.showsLabels());
             list.addView(mOrbit, new LinearLayout.LayoutParams(
                     LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
@@ -213,92 +227,13 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         mOrbit.show(mLayout, restart, hub, tiles);
     }
 
-    private void updateHorizontalList(LinearLayout list,
-            GlobalActionsDialogLite.MyAdapter adapter) {
-        HorizontalScrollView scroll = new HorizontalScrollView(getContext());
-        scroll.setFillViewport(true);
-        scroll.setHorizontalScrollBarEnabled(true);
-        scroll.setScrollbarFadingEnabled(false);
-        scroll.setScrollBarStyle(SCROLLBARS_INSIDE_INSET);
-        scroll.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
-        LinearLayout rail = row();
-        scroll.addView(rail, new HorizontalScrollView.LayoutParams(
-                LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
-        list.addView(scroll, new LinearLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-
-        Context context = getContext();
-        Resources res = getResources();
-        Configuration config = res.getConfiguration();
-        int gap = px(context, R.dimen.alpha_power_menu_gap);
-        List<View> actions = new ArrayList<>();
-        int widest = 0;
-        int widestWord = 0;
-        for (int i = 0; i < adapter.getCount(); i++) {
-            View action = adapter.getView(i, null, rail);
-            // The label, not its cell: a cell's width ignores children that fill it.
-            TextView label = action.findViewById(com.android.internal.R.id.message);
-            if (label != null) {
-                label.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-                widest = Math.max(widest, label.getMeasuredWidth());
-                int padding = label.getTotalPaddingLeft() + label.getTotalPaddingRight();
-                for (String word : label.getText().toString().split("\\s+")) {
-                    widestWord = Math.max(widestWord, padding
-                            + (int) Math.ceil(label.getPaint().measureText(word)));
-                }
-            }
-            actions.add(action);
-        }
-        // Cells meet edge to edge, each the widest label with a gap on either side, so the
-        // language sets the width. Where that overflows the screen the labels wrap between
-        // words; no cell is narrower than a word or the minimum, so past the screen the rail
-        // scrolls instead.
-        int count = Math.max(1, actions.size());
-        float inner = metrics(res).inner(config.screenWidthDp) * res.getDisplayMetrics().density;
-        float minimum = Math.max(widestWord,
-                px(context, R.dimen.alpha_power_menu_cell_width) * Math.max(1f, config.fontScale));
-        int width = (int) Math.max(minimum, Math.min(widest + 2 * gap, inner / count));
-        View last = null;
-        for (View action : actions) {
-            rail.addView(action, new LinearLayout.LayoutParams(width, LayoutParams.WRAP_CONTENT));
-            if (last != null) last.setNextFocusForwardId(action.getId());
-            last = action;
-        }
-        scroll.setVisibility(rail.getChildCount() == 0 ? GONE : VISIBLE);
-    }
-
     private void updateHoneycomb(LinearLayout list, GlobalActionsDialogLite.MyAdapter adapter) {
         Context context = getContext();
         Cluster cluster = new Cluster(context);
-        float labelSize = getResources().getDimension(R.dimen.alpha_power_menu_hex_label_size);
-        int spacing = px(context, R.dimen.alpha_power_menu_hex_spacing);
-        int icon = px(context, R.dimen.alpha_power_menu_hex_icon_size);
         List<View> actions = new ArrayList<>();
-        List<TextView> labels = new ArrayList<>();
-        float widest = 0;
-        float widestWord = 0;
-        int line = 0;
         for (int i = 0; i < adapter.getCount(); i++) {
-            View action = adapter.getView(i, null, cluster);
-            TextView label = action.findViewById(com.android.internal.R.id.message);
-            if (label != null) {
-                label.setTextSize(TypedValue.COMPLEX_UNIT_PX, labelSize);
-                String text = label.getText().toString();
-                int padding = label.getTotalPaddingLeft() + label.getTotalPaddingRight();
-                widest = Math.max(widest, padding + label.getPaint().measureText(text));
-                for (String word : text.split("\\s+")) {
-                    widestWord = Math.max(widestWord,
-                            padding + label.getPaint().measureText(word));
-                }
-                line = Math.max(line, label.getLineHeight());
-                labels.add(label);
-            }
-            actions.add(action);
+            actions.add(adapter.getView(i, null, cluster));
         }
-        // A hexagon narrows away from its middle, so a label gets the width at the content's
-        // lower edge. Labels take one line where the base size holds them; otherwise two, with
-        // every hexagon wide enough for the widest word, so the language sets the size.
-        float base = px(context, R.dimen.alpha_power_menu_hex_radius);
         float gap = px(context, R.dimen.alpha_power_menu_gap);
         // Never past the screen's width; there a label wraps sooner instead.
         float room = Math.min(getResources().getConfiguration().screenWidthDp
@@ -307,20 +242,8 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
                 px(context, R.dimen.alpha_power_menu_stack_max_width))
                 - 2 * px(context, R.dimen.alpha_power_menu_padding);
         float limit = PowerMenuLayout.honeycombMaxRadius(room, gap);
-        int lines = 1;
-        float radius = hexRadius(widest, icon + spacing + line, spacing);
-        if (radius > Math.min(base, limit)) {
-            lines = 2;
-            radius = hexRadius(widestWord, icon + spacing + 2 * line, spacing);
-        }
-        radius = Math.min(Math.max(base, radius), limit);
-        float content = icon + spacing + lines * line;
-        int labelWidth = (int) Math.ceil(2 * (radius - content / 2 / SQRT3) - 2 * spacing);
-        for (TextView label : labels) {
-            label.setMaxLines(lines);
-            label.setLayoutParams(new LinearLayout.LayoutParams(labelWidth,
-                    LayoutParams.WRAP_CONTENT));
-        }
+        float radius = adapter.showsLabels() ? fitLabels(actions, limit) : Math.min(limit,
+                getResources().getDimension(R.dimen.alpha_power_menu_hex_compact_radius));
         int cellWidth = Math.round(2 * radius);
         int cellHeight = Math.round(SQRT3 * radius);
         float corner = getResources().getDimension(com.android.internal.R.dimen.alpha_shape_action);
@@ -404,6 +327,52 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         back.setContentDescription(context.getString(R.string.accessibility_back));
         back.setOnClickListener(v -> adapter.closeRestartOptions());
         return back;
+    }
+
+    /**
+     * The hexagons' radius for their labels, up to {@code limit}, with the labels sized to it. A
+     * hexagon narrows away from its middle, so a label gets the width at the content's lower
+     * edge. Labels take one line where the base size holds them; otherwise two, with every
+     * hexagon wide enough for the widest word, so the language sets the size.
+     */
+    private float fitLabels(List<View> actions, float limit) {
+        Context context = getContext();
+        float labelSize = getResources().getDimension(R.dimen.alpha_power_menu_hex_label_size);
+        int spacing = px(context, R.dimen.alpha_power_menu_hex_spacing);
+        int icon = px(context, R.dimen.alpha_power_menu_hex_icon_size);
+        List<TextView> labels = new ArrayList<>();
+        float widest = 0;
+        float widestWord = 0;
+        int line = 0;
+        for (View action : actions) {
+            TextView label = action.findViewById(com.android.internal.R.id.message);
+            if (label == null) continue;
+            label.setTextSize(TypedValue.COMPLEX_UNIT_PX, labelSize);
+            String text = label.getText().toString();
+            int padding = label.getTotalPaddingLeft() + label.getTotalPaddingRight();
+            widest = Math.max(widest, padding + label.getPaint().measureText(text));
+            for (String word : text.split("\\s+")) {
+                widestWord = Math.max(widestWord, padding + label.getPaint().measureText(word));
+            }
+            line = Math.max(line, label.getLineHeight());
+            labels.add(label);
+        }
+        float base = px(context, R.dimen.alpha_power_menu_hex_radius);
+        int lines = 1;
+        float radius = hexRadius(widest, icon + spacing + line, spacing);
+        if (radius > Math.min(base, limit)) {
+            lines = 2;
+            radius = hexRadius(widestWord, icon + spacing + 2 * line, spacing);
+        }
+        radius = Math.min(Math.max(base, radius), limit);
+        float content = icon + spacing + lines * line;
+        int labelWidth = (int) Math.ceil(2 * (radius - content / 2 / SQRT3) - 2 * spacing);
+        for (TextView label : labels) {
+            label.setMaxLines(lines);
+            label.setLayoutParams(new LinearLayout.LayoutParams(labelWidth,
+                    LayoutParams.WRAP_CONTENT));
+        }
+        return radius;
     }
 
     /** The radius at which {@code width} of label fits below the middle of the content. */
@@ -585,97 +554,135 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         TextView label = back.findViewById(com.android.internal.R.id.message);
         icon.setImageResource(R.drawable.ic_alpha_power_back);
         label.setText(R.string.accessibility_back);
-        bindAction(back, layout, false, false, false);
+        bindAction(back, layout, adapter.showsLabels(), false, false, false);
         back.setOnClickListener(v -> adapter.closeRestartOptions());
         return back;
     }
 
-    private LinearLayout row() {
-        LinearLayout row = new LinearLayout(getContext());
-        row.setOrientation(HORIZONTAL);
-        // Top, so a cell grown by a wrapped label doesn't lift its neighbours' icons.
-        row.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-        row.setLayoutParams(new LinearLayout.LayoutParams(
-                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        return row;
-    }
-
     /**
-     * Preserve each action's content and listeners while changing only its arrangement. Off a
-     * panel, a pill carries the panel's color under its face, so its label reads over the dim.
-     * Power off is the {@code hub} an Orbital menu centres on.
+     * Preserve each action's content and listeners while changing only its arrangement, with its
+     * {@code labels} or its icon alone. Power off is the {@code hub} an Orbital menu centres on; a
+     * {@code sub} item is one of Restart's options, which a panel shows as Restart's sub-items.
      */
-    public static void bindAction(View view, int layout, boolean hub, boolean emergency,
-            boolean onPanel) {
+    public static void bindAction(View view, int layout, boolean labels, boolean sub,
+            boolean hub, boolean emergency) {
         if (!(view instanceof LinearLayout item)) return;
         ImageView icon = view.findViewById(com.android.internal.R.id.icon);
         TextView label = view.findViewById(com.android.internal.R.id.message);
         if (icon == null || label == null) return;
         view.setTag(R.id.alpha_power_hub, hub);
-        Context context = view.getContext();
-        boolean pill = layout == PowerMenuLayout.VERTICAL;
         label.setSingleLine(false);
         label.setMaxLines(3);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setSelected(false);
         if (layout == PowerMenuLayout.HONEYCOMB || PowerMenuLayout.isOrbital(layout)) {
-            bindShaped(item, icon, label, emergency, layout == PowerMenuLayout.HONEYCOMB);
-            return;
-        }
-        item.setMinimumHeight(px(context, pill ? R.dimen.alpha_power_menu_pill_height
-                : R.dimen.alpha_power_menu_cell_height));
-        item.setGravity(Gravity.CENTER);
-        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        if (pill) {
-            int horizontal = px(context, R.dimen.alpha_power_menu_face_padding_horizontal);
-            int vertical = px(context, R.dimen.alpha_power_menu_face_padding_vertical);
-            item.setOrientation(HORIZONTAL);
-            item.setPaddingRelative(horizontal, vertical, horizontal, vertical);
-            item.setBackgroundTintList(null);
-            item.setBackground(face(context, emergency
-                    ? R.drawable.global_actions_stack_emergency
-                    : onPanel ? R.drawable.global_actions_stack_button
-                    : R.drawable.global_actions_stack_pill));
-            icon.setBackground(null);
-            icon.setPadding(0, 0, 0, 0);
-            int foreground = context.getColor(emergency
-                    ? R.color.global_actions_lite_emergency_icon
-                    : R.color.global_actions_lite_button_icon);
-            icon.setImageTintList(ColorStateList.valueOf(foreground));
-            label.setTextColor(foreground);
-            int size = px(context, R.dimen.alpha_power_menu_icon_size);
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
-            ip.setMarginEnd(horizontal);
-            icon.setLayoutParams(ip);
-            label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            label.setLayoutParams(new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+            bindShaped(item, icon, label, emergency, layout == PowerMenuLayout.HONEYCOMB,
+                    labels);
         } else {
-            if (emergency) {
-                icon.setImageTintList(ColorStateList.valueOf(
-                        context.getColor(R.color.global_actions_lite_emergency_icon)));
-            }
-            int size = px(context, R.dimen.alpha_power_menu_circle_size);
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
-            ip.bottomMargin = px(context, R.dimen.alpha_power_menu_gap);
-            icon.setLayoutParams(ip);
-            int padding = px(context, R.dimen.alpha_power_menu_circle_padding);
-            icon.setPadding(padding, padding, padding, padding);
-            label.setGravity(Gravity.CENTER);
-            label.setMaxLines(2);
-            // A wrapped label hangs below its icon, which stays where a one-line label puts it.
-            label.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-            int content = size + ip.bottomMargin + label.getMeasuredHeight();
-            item.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            item.setPaddingRelative(0, Math.max(0, (item.getMinimumHeight() - content) / 2), 0, 0);
+            bindPanel(item, icon, label, emergency, layout == PowerMenuLayout.VERTICAL, labels,
+                    sub);
+        }
+        label.setVisibility(labels ? VISIBLE : GONE);
+        if (!labels) {
+            // An icon alone, centred and grown to the compact size, named by its hidden label.
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            ((LinearLayout.LayoutParams) icon.getLayoutParams()).bottomMargin = 0;
+            item.setContentDescription(label.getText());
         }
     }
 
     /**
-     * Honeycomb's and the Orbital menus' cell: the icon over its label, on a face in the cell's
-     * shape, a {@code hexagon} or the sector the Orbital menu gives it.
+     * A panel's action: the style's button holding the icon, centred in a square without its
+     * {@code labels}, and the label after the icon in a {@code vertical} panel's row and under it
+     * in a horizontal one's cell. A {@code sub} option sits directly on the thinner inner bar
+     * without its own button box, taking a smaller icon and a masked ripple on press.
+     */
+    private static void bindPanel(LinearLayout item, ImageView icon, TextView label,
+            boolean emergency, boolean vertical, boolean labels, boolean sub) {
+        Context context = item.getContext();
+        Resources res = context.getResources();
+        float density = res.getDisplayMetrics().density;
+        item.setMinimumHeight(0);
+        item.setBackgroundTintList(null);
+        int fg;
+        if (sub) {
+            item.setTag(R.id.alpha_power_face, null);
+            android.graphics.drawable.GradientDrawable mask =
+                    new android.graphics.drawable.GradientDrawable();
+            mask.setColor(Color.WHITE);
+            mask.setCornerRadius(res.getDimension(com.android.internal.R.dimen.alpha_shape_control));
+            int rPad = Math.round(3f * density);
+            item.setBackground(new InsetDrawable(
+                    new RippleDrawable(highlight(context), null, mask), rPad, rPad, rPad, rPad));
+            fg = context.getColor(com.android.internal.R.color.alpha_role_text);
+        } else {
+            // At most a pill one action high, so a taller labelled cell stays concentric with
+            // its panel and its label clear of the curve.
+            ActionFaceDrawable face = new ActionFaceDrawable(context, emergency, Math.min(
+                    res.getDimension(com.android.internal.R.dimen.alpha_shape_action),
+                    PowerMenuPanel.CELL / 2f * density), true);
+            item.setTag(R.id.alpha_power_face, face);
+            item.setBackground(ripple(context, face));
+            fg = face.getInk();
+        }
+        item.setClipChildren(true);
+        icon.setBackground(null);
+        icon.setPadding(0, 0, 0, 0);
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        icon.setImageTintList(ColorStateList.valueOf(fg));
+        label.setTextColor(fg);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, res.getDimension(
+                sub ? R.dimen.alpha_power_menu_sub_label_size
+                        : R.dimen.alpha_power_menu_label_size));
+        int size = px(context, sub
+                ? labels ? R.dimen.alpha_power_menu_sub_icon_size
+                        : R.dimen.alpha_power_menu_sub_compact_icon_size
+                : labels ? R.dimen.alpha_power_menu_icon_size
+                        : R.dimen.alpha_power_menu_compact_icon_size);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
+        if (vertical) {
+            if (labels) {
+                // An option starts at the inner bar's side, an action inside the capsule's
+                // padding: the option's icon centres under the actions' and its label starts
+                // with theirs.
+                float shift = sub ? PowerMenuPanel.PADDING - PowerMenuPanel.CORE_INSET : 0f;
+                int start = Math.round((PowerMenuPanel.CELL / 2f + shift) * density - size / 2f);
+                int labelStart = Math.round((PowerMenuPanel.CELL + shift) * density);
+                item.setOrientation(HORIZONTAL);
+                item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                item.setPaddingRelative(start, 0, 0, 0);
+                ip.setMarginEnd(labelStart - start - size);
+            } else {
+                item.setOrientation(HORIZONTAL);
+                item.setGravity(Gravity.CENTER);
+                item.setPaddingRelative(0, 0, 0, 0);
+            }
+            label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        } else {
+            if (labels) {
+                int topPad = Math.round((sub ? 7f * density
+                        : (PowerMenuPanel.CELL * density - size) / 2f));
+                item.setOrientation(VERTICAL);
+                item.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+                item.setPaddingRelative(0, topPad, 0, 0);
+                ip.bottomMargin = Math.round((sub ? 3f : PowerMenuPanel.GAP) * density);
+            } else {
+                item.setOrientation(VERTICAL);
+                item.setGravity(Gravity.CENTER);
+                item.setPaddingRelative(0, 0, 0, 0);
+            }
+            label.setGravity(Gravity.CENTER);
+        }
+        icon.setLayoutParams(ip);
+    }
+
+    /**
+     * Honeycomb's and the Orbital menus' cell: the icon over its label, or alone without
+     * {@code labels}, on a face in the cell's shape, a {@code hexagon} or the sector the Orbital
+     * menu gives it.
      */
     private static void bindShaped(LinearLayout item, ImageView icon, TextView label,
-            boolean emergency, boolean hexagon) {
+            boolean emergency, boolean hexagon, boolean labels) {
         Context context = item.getContext();
         item.setOrientation(VERTICAL);
         item.setGravity(Gravity.CENTER);
@@ -694,7 +701,8 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         icon.setImageTintList(ColorStateList.valueOf(face.getInk()));
         label.setTextColor(face.getInk());
-        int size = px(context, hexagon ? R.dimen.alpha_power_menu_hex_icon_size
+        int size = px(context, !labels ? R.dimen.alpha_power_menu_compact_icon_size
+                : hexagon ? R.dimen.alpha_power_menu_hex_icon_size
                 : R.dimen.alpha_power_menu_orbit_icon_size);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(size, size);
         ip.bottomMargin = px(context, hexagon ? R.dimen.alpha_power_menu_hex_spacing
@@ -720,15 +728,7 @@ public class GlobalActionsLayoutStack extends GlobalActionsLayout {
         return ColorStateList.valueOf(highlight.data);
     }
 
-    private static Drawable face(Context context, int drawable) {
-        return ripple(context, context.getDrawable(drawable).mutate());
-    }
-
     private static int px(Context context, int dimen) {
         return context.getResources().getDimensionPixelSize(dimen);
-    }
-
-    private static float dp(Resources res, int dimen) {
-        return res.getDimension(dimen) / res.getDisplayMetrics().density;
     }
 }

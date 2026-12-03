@@ -21,6 +21,9 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -39,6 +42,7 @@ import android.view.animation.DecelerateInterpolator;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.graphics.ColorUtils;
+import com.android.systemui.res.R;
 import com.android.systemui.statusbar.notification.stack.StackStateAnimator;
 
 import java.util.Objects;
@@ -118,6 +122,108 @@ public class ScrimDrawable extends Drawable {
             mLedgeOffset = ledgeOffset;
             mBarColor = barColor;
             mBarWidth = barWidth;
+        }
+
+        /**
+         * The style's finish around the deck. Every deck has an outline in the palette's boundary,
+         * subtle or strong with the style: Filament's dashed, Alloy's and glass's lit at the top; a
+         * Terrace ledge or, where nothing is glass, a shadow below it; and Channel's bar.
+         */
+        public static DeckFinish forStyle(Context context) {
+            final Resources res = context.getResources();
+            final float dp = res.getDisplayMetrics().density;
+            final boolean night = (res.getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            final boolean filament = res.getBoolean(R.bool.alpha_style_filament);
+            final boolean alloy = res.getBoolean(R.bool.alpha_slider_bevel);
+            final boolean glass = res.getBoolean(R.bool.alpha_style_atmos)
+                    || res.getBoolean(R.bool.alpha_dashboard_glass);
+            final int boundary = context.getColor(com.android.internal.R.color.alpha_role_boundary);
+            final int top;
+            final int middle;
+            final int bottom;
+            if (alloy) {
+                top = Color.argb(night ? 0.34f : 0.75f, 1f, 1f, 1f);
+                middle = ColorUtils.setAlphaComponent(boundary, Math.round(0.45f * 255));
+                bottom = Color.argb(night ? 0.46f : 0.18f, 0f, 0f, 0f);
+            } else if (glass) {
+                top = Color.argb(night ? 0.38f : 0.85f, 1f, 1f, 1f);
+                bottom = ColorUtils.setAlphaComponent(boundary,
+                        Math.round((night ? 0.28f : 0.35f) * 255));
+                middle = ColorUtils.blendARGB(top, bottom, 0.5f);
+            } else {
+                top = ColorUtils.setAlphaComponent(boundary,
+                        Math.round((filament ? 0.72f : 0.36f) * 255));
+                middle = top;
+                bottom = top;
+            }
+            final float width = (filament || alloy ? 1.4f : 1.1f) * dp;
+            final int ledge;
+            final float ledgeOffset;
+            if (res.getBoolean(R.bool.alpha_style_terrace)) {
+                ledge = ColorUtils.setAlphaComponent(boundary,
+                        Math.round((night ? 0.5f : 0.36f) * 255));
+                ledgeOffset = 3f * dp;
+            } else if (glass) {
+                ledge = Color.TRANSPARENT;
+                ledgeOffset = 0f;
+            } else {
+                ledge = Color.argb(night ? 0.28f : 0.07f, 0f, 0f, 0f);
+                ledgeOffset = 4f * dp;
+            }
+            final int bar = res.getBoolean(R.bool.alpha_style_channel)
+                    ? ColorUtils.setAlphaComponent(
+                            context.getColor(com.android.internal.R.color.alpha_role_control),
+                            Math.round(0.78f * 255))
+                    : Color.TRANSPARENT;
+            return new DeckFinish(top, middle, bottom, width,
+                    filament ? 6f * dp : 0f, filament ? 4f * dp : 0f, ledge, ledgeOffset, bar,
+                    5f * dp);
+        }
+
+        /**
+         * Draws this finish around {@code path}, a deck of any shape within {@code bounds}, at
+         * {@code alpha}: the ledge below it, the bar along its start edge and the outline inside
+         * it. {@code paint} and {@code scratch} are the caller's to reuse.
+         */
+        public void drawAlong(Canvas canvas, Path path, RectF bounds, boolean rtl, int alpha,
+                Paint paint, Path scratch) {
+            paint.reset();
+            paint.setAntiAlias(true);
+            if (Color.alpha(mLedgeColor) > 0 && mLedgeOffset > 0f) {
+                scratch.set(path);
+                scratch.offset(0f, mLedgeOffset);
+                paint.setColor(scaled(mLedgeColor, alpha));
+                canvas.save();
+                canvas.clipOutPath(path);
+                canvas.drawPath(scratch, paint);
+                canvas.restore();
+            }
+            canvas.save();
+            canvas.clipPath(path);
+            if (Color.alpha(mBarColor) > 0 && mBarWidth > 0f) {
+                paint.setColor(scaled(mBarColor, alpha));
+                canvas.drawRect(rtl ? bounds.right - mBarWidth : bounds.left, bounds.top,
+                        rtl ? bounds.right : bounds.left + mBarWidth, bounds.bottom, paint);
+            }
+            if (mOutlineWidth > 0f) {
+                // Twice as wide and clipped to the deck, so it lies inside the edge.
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(2 * mOutlineWidth);
+                paint.setShader(new LinearGradient(0f, bounds.top, 0f, bounds.bottom,
+                        new int[] {mOutlineTop, mOutlineMiddle, mOutlineBottom}, null,
+                        Shader.TileMode.CLAMP));
+                paint.setAlpha(alpha);
+                if (mDashOn > 0f && mDashOff > 0f) {
+                    paint.setPathEffect(new DashPathEffect(new float[] {mDashOn, mDashOff}, 0f));
+                }
+                canvas.drawPath(path, paint);
+            }
+            canvas.restore();
+        }
+
+        private static int scaled(int color, int alpha) {
+            return ColorUtils.setAlphaComponent(color, Color.alpha(color) * alpha / 255);
         }
 
         @Override

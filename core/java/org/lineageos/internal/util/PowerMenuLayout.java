@@ -7,7 +7,8 @@ package org.lineageos.internal.util;
 
 /**
  * Shared contract for the power menu layout preference,
- * {@code Settings.Secure.ALPHA_POWER_MENU_LAYOUT}.
+ * {@code Settings.Secure.ALPHA_POWER_MENU_LAYOUT}, and whether its actions show their labels,
+ * {@code Settings.Secure.ALPHA_POWER_MENU_LABELS}.
  * @hide
  */
 public final class PowerMenuLayout {
@@ -19,30 +20,14 @@ public final class PowerMenuLayout {
     public static final int DOCKED_KEYSTONE = 6;
     public static final int INTERLOCKING_CRADLE = 7;
     public static final int DEFAULT = ORBITAL_SOCKET;
+    /** Labels show unless turned off; without them every layout shows its icons alone. */
+    public static final int DEFAULT_LABELS = 1;
 
     private static final float SQRT3 = (float) Math.sqrt(3);
     // A larger corner would round a hexagon's sides away and leave a circle.
     private static final float MAX_HEX_CORNER = 0.4f;
 
     private PowerMenuLayout() { }
-
-    /** The layouts' sizes in dp, from SystemUI's {@code alpha_power_menu_*} dimens. */
-    public static final class Metrics {
-        final float margin;
-        final float padding;
-        final float maxWidth;
-
-        public Metrics(float margin, float padding, float maxWidth) {
-            this.margin = margin;
-            this.padding = padding;
-            this.maxWidth = maxWidth;
-        }
-
-        /** The width inside the panel on a screen {@code widthDp} wide. */
-        public float inner(int widthDp) {
-            return Math.min(widthDp - 2 * margin, maxWidth) - 2 * padding;
-        }
-    }
 
     public static int normalize(int value) {
         return value == VERTICAL || value == HORIZONTAL || value == HONEYCOMB || isOrbital(value)

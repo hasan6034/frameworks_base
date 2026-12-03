@@ -30,23 +30,26 @@ import org.lineageos.internal.util.PowerMenuLayout
 import org.lineageos.internal.util.PowerMenuOrbit
 
 /**
- * The face of one Honeycomb or Orbital action: the style's QS button in its Variation, drawn in
- * the action's shape and rounded to [corner]. Emergency is that button lit, in the palette's red.
+ * The face of one power menu action: the style's QS button in its Variation, drawn in the
+ * action's shape and rounded to [corner]. Emergency is that button lit, in the palette's red.
  * Under Stock, the stacked actions' fill, or Emergency's.
  *
- * Honeycomb's face is the flat-topped hexagon its bounds hold. An Orbital face is the sector or
- * hub [setOrbit] places, which may move and change shape past the bounds while the menus trade
- * places.
+ * Honeycomb's face is the flat-topped hexagon its bounds hold, a [rectangle] face the rounded
+ * rectangle of a panel's action. An Orbital face is the sector or hub [setOrbit] places, which
+ * may move and change shape past the bounds while the menus trade places.
  */
-class ActionFaceDrawable(
+class ActionFaceDrawable
+@JvmOverloads
+constructor(
     context: Context,
     private val emergency: Boolean,
     private val corner: Float,
+    private val rectangle: Boolean = false,
 ) : Drawable() {
     private val packaged = context.alphaQsFaces()
     private val faces =
         (packaged ?: context.createAlphaOwnLook())?.apply {
-            setOutline(AlphaOutline.HEXAGON)
+            setOutline(if (rectangle) null else AlphaOutline.HEXAGON)
             if (emergency) useRed(context.resources, context.theme)
         }
     private val fill: Int
@@ -124,6 +127,12 @@ class ActionFaceDrawable(
 
     override fun onBoundsChange(bounds: Rect) {
         if (orbit != null) return
+        if (rectangle) {
+            round = min(corner, min(bounds.width(), bounds.height()) / 2f)
+            outline.reset()
+            outline.addRoundRect(RectF(bounds), round, round, Path.Direction.CW)
+            return
+        }
         round = PowerMenuLayout.hexCorner(min(bounds.width() / 2f, bounds.height() / SQRT3), corner)
         AlphaHexagon.inscribe(
             outline,
@@ -138,7 +147,7 @@ class ActionFaceDrawable(
     override fun draw(canvas: Canvas) {
         val shape = orbit
         if (shape == null) {
-            drawHexagon(canvas)
+            drawCell(canvas)
             return
         }
         val b = bounds
@@ -181,7 +190,8 @@ class ActionFaceDrawable(
         canvas.restoreToCount(save)
     }
 
-    private fun drawHexagon(canvas: Canvas) {
+    /** Honeycomb's hexagon, or a panel's [rectangle], in the bounds. */
+    private fun drawCell(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
         val save =

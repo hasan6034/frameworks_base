@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
-     SPDX-License-Identifier: Apache-2.0 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/global_actions_lite_emergency_background" />
-    <corners android:radius="@*android:dimen/alpha_shape_action" />
-</shape>

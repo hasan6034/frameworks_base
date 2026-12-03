@@ -353,6 +353,7 @@ public class SecureSettings {
         Settings.Secure.ADVANCED_REBOOT,
         Settings.Secure.ADVANCED_REBOOT_SECURED,
         Settings.Secure.ALPHA_POWER_MENU_LAYOUT,
+        Settings.Secure.ALPHA_POWER_MENU_LABELS,
         Settings.Secure.ALPHA_VOLUME_PANEL_LAYOUT,
         Settings.Secure.NETWORK_TRAFFIC_MODE,
         Settings.Secure.NETWORK_TRAFFIC_POSITION,

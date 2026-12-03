@@ -32,7 +32,7 @@ import java.util.List;
 /**
  * An Orbital power menu ({@link PowerMenuOrbit}): a hub by the screen's end edge and the other
  * actions round it, each a view whose face is its sector. A label that needs more room grows the
- * whole menu, as far as the screen allows. Opening Restart's options moves the menu out and the
+ * whole menu, as far as the screen allows; without labels the menu is its compact size. Opening Restart's options moves the menu out and the
  * options in, and closing them the other way, each layout its own way: Orbital Socket revolves
  * them round the hub, Docked Keystone folds them into the top action and fans the others out of
  * it, Interlocking Cradle sends them out from under the hub and draws the others in.
@@ -98,6 +98,7 @@ final class OrbitalMenu extends ViewGroup {
     }
 
     private final boolean mMirror;
+    private final boolean mLabels;
     private final float mGap;
     private int mLayout;
     private Page mPage;
@@ -107,10 +108,12 @@ final class OrbitalMenu extends ViewGroup {
     private int mWidth;
     private int mHeight;
 
-    OrbitalMenu(Context context) {
+    /** An Orbital menu whose actions show their {@code labels}, or their icons alone. */
+    OrbitalMenu(Context context, boolean labels) {
         super(context);
         mMirror = context.getResources().getConfiguration().getLayoutDirection()
                 == LAYOUT_DIRECTION_RTL;
+        mLabels = labels;
         mGap = context.getResources().getDimension(R.dimen.alpha_power_menu_gap);
         setClipChildren(false);
         setClipToPadding(false);
@@ -191,13 +194,15 @@ final class OrbitalMenu extends ViewGroup {
     /**
      * The page: each label where its sector has the most room for it, on two lines where one
      * is not enough, and the whole grown until every word fits, up to what the screen holds.
+     * Without labels, each icon where its sector centres it, the whole no larger than they need.
      */
     private Page page(int layout, boolean restart, View hub, List<View> tiles) {
         Context context = getContext();
         Resources res = context.getResources();
         float density = res.getDisplayMetrics().density;
         float inset = res.getDimension(R.dimen.alpha_power_menu_orbit_inset);
-        float icon = res.getDimension(R.dimen.alpha_power_menu_orbit_icon_size);
+        float icon = res.getDimension(mLabels ? R.dimen.alpha_power_menu_orbit_icon_size
+                : R.dimen.alpha_power_menu_compact_icon_size);
         float spacing = res.getDimension(R.dimen.alpha_power_menu_orbit_spacing);
         float size = res.getDimension(R.dimen.alpha_power_menu_orbit_label_size);
         List<View> views = new ArrayList<>(tiles);
@@ -206,7 +211,7 @@ final class OrbitalMenu extends ViewGroup {
         float[] widest = new float[n + 1];
         float[] full = new float[n + 1];
         float line = 0;
-        for (int i = 0; i <= n; i++) {
+        for (int i = 0; mLabels && i <= n; i++) {
             TextView label = views.get(i).findViewById(com.android.internal.R.id.message);
             if (label == null) continue;
             label.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
@@ -225,11 +230,16 @@ final class OrbitalMenu extends ViewGroup {
                 (config.screenHeightDp * density - 2 * margin)
                         / (2 * Math.max(-bounds.top, bounds.bottom)),
                 (config.screenWidthDp * density - margin) / -bounds.left);
-        float scale = Math.min(1f, most);
-        PowerMenuOrbit orbit = null;
+        float scale = Math.min(mLabels ? 1f : PowerMenuOrbit.compactScale(layout, n, restart,
+                icon / density, inset / density, mGap / density), most);
+        PowerMenuOrbit orbit = PowerMenuOrbit.arrange(layout, n, restart, scale * density, mGap);
         float[][] spots = new float[n + 1][];
         int[] lines = new int[n + 1];
-        for (int pass = 0; pass < 3; pass++) {
+        for (int i = 0; !mLabels && i <= n; i++) {
+            spots[i] = i == n ? orbit.hubAnchor : new float[] {
+                    orbit.anchors[2 * i], orbit.anchors[2 * i + 1]};
+        }
+        for (int pass = 0; mLabels && pass < 3; pass++) {
             orbit = PowerMenuOrbit.arrange(layout, n, restart, scale * density, mGap);
             float need = 0;
             for (int i = 0; i <= n; i++) {
@@ -256,8 +266,8 @@ final class OrbitalMenu extends ViewGroup {
         for (int i = 0; i <= n; i++) {
             View view = views.get(i);
             TextView label = view.findViewById(com.android.internal.R.id.message);
-            int w = Math.max(1, (int) Math.floor(spots[i][2]));
-            if (label != null) {
+            if (label != null && mLabels) {
+                int w = Math.max(1, (int) Math.floor(spots[i][2]));
                 if (widest[i] > w) {
                     label.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                             Math.max(size * w / widest[i], size * 0.75f));

@@ -5,28 +5,31 @@
     <item type="id" name="alpha_power_hub" />
     <item type="id" name="alpha_power_face" />
 
-    <!-- The vertical, horizontal, honeycomb and Orbital power menus. PowerMenuLayout.Metrics
-         takes these same sizes for the rail's widest share. -->
+    <!-- The vertical, horizontal, honeycomb and Orbital power menus. -->
     <dimen name="alpha_power_menu_margin">16dp</dimen>
     <dimen name="alpha_power_menu_padding">16dp</dimen>
     <dimen name="alpha_power_menu_max_width">600dp</dimen>
     <dimen name="alpha_power_menu_stack_max_width">400dp</dimen>
     <dimen name="alpha_power_menu_gap">8dp</dimen>
     <dimen name="alpha_power_menu_slide">32dp</dimen>
+    <!-- Every layout's icons without labels, which leaves them more room. -->
+    <dimen name="alpha_power_menu_compact_icon_size">28dp</dimen>
 
-    <!-- Actions: vertical pills and circles with their label below. -->
-    <dimen name="alpha_power_menu_pill_height">64dp</dimen>
-    <dimen name="alpha_power_menu_cell_height">96dp</dimen>
-    <dimen name="alpha_power_menu_cell_width">64dp</dimen>
-    <dimen name="alpha_power_menu_face_padding_horizontal">16dp</dimen>
-    <dimen name="alpha_power_menu_face_padding_vertical">12dp</dimen>
-    <dimen name="alpha_power_menu_icon_size">28dp</dimen>
-    <dimen name="alpha_power_menu_circle_size">52dp</dimen>
-    <dimen name="alpha_power_menu_circle_padding">14dp</dimen>
+    <!-- The vertical and horizontal panels' actions: the icon, and the label where labels show.
+         PowerMenuPanel holds their sizes. -->
+    <dimen name="alpha_power_menu_icon_size">24dp</dimen>
+    <!-- Restart's options on the thinner inner bar: smaller than the main actions' icons, both
+         without labels and with them. -->
+    <dimen name="alpha_power_menu_sub_compact_icon_size">22dp</dimen>
+    <dimen name="alpha_power_menu_sub_icon_size">20dp</dimen>
+    <dimen name="alpha_power_menu_label_size">12sp</dimen>
+    <dimen name="alpha_power_menu_sub_label_size">11sp</dimen>
 
     <!-- Honeycomb: flat-topped hexagons the gap apart, at least this far from centre to vertex
-         where the screen is wide enough. A label that needs more room widens them all. -->
+         where the screen is wide enough. A label that needs more room widens them all; without
+         labels they are the compact size. -->
     <dimen name="alpha_power_menu_hex_radius">51dp</dimen>
+    <dimen name="alpha_power_menu_hex_compact_radius">34dp</dimen>
     <dimen name="alpha_power_menu_hex_icon_size">24dp</dimen>
     <dimen name="alpha_power_menu_hex_spacing">4dp</dimen>
     <dimen name="alpha_power_menu_hex_label_size">12sp</dimen>
@@ -36,7 +39,8 @@
     <dimen name="alpha_power_menu_hex_sweep">12dp</dimen>
 
     <!-- Orbital: each action's icon over its label, kept this far inside its sector. The
-         sectors' sizes are PowerMenuOrbit's, grown where a label needs more room. -->
+         sectors' sizes are PowerMenuOrbit's, grown where a label needs more room, or its compact
+         scale without labels. -->
     <dimen name="alpha_power_menu_orbit_icon_size">24dp</dimen>
     <dimen name="alpha_power_menu_orbit_spacing">4dp</dimen>
     <dimen name="alpha_power_menu_orbit_label_size">12sp</dimen>

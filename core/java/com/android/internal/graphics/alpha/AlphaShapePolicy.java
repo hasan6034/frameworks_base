@@ -35,16 +35,26 @@ public final class AlphaShapePolicy {
     /** QS tiles and the sound controls: large faces, on which the button corner reads square. */
     public static final int TILE = 10;
     /**
-     * The power menu's stacked actions: the button corner, except that Adaptive, which makes
-     * controls pills, keeps these large faces at Native's.
+     * The power menu's actions, in every layout: the button corner, except that Adaptive, which
+     * makes controls pills, keeps these large faces at Native's.
      */
     public static final int ACTION = 11;
+    /**
+     * A panel of actions, the power menu's Vertical and Horizontal: the action corner and the
+     * panel's padding round it, so the two are concentric. Where actions are pills, the corner
+     * of a pill one action high, so a panel one action wide or high is a pill too.
+     */
+    public static final int PANEL = 12;
+    /** A panel's padding round its buttons and their height (PowerMenuPanel PADDING, CELL). */
+    private static final int PANEL_PADDING = 8;
+    private static final int PANEL_BUTTON = 48;
+    private static final int PILL = 99;
 
     private static final String[] RESOURCES = {
             "alpha_shape_group", "alpha_shape_button", "alpha_shape_dialog",
             "alpha_shape_control", "alpha_shape_tooltip", "alpha_shape_progress",
             "alpha_shape_group_fill", "alpha_shape_switch_track", "alpha_shape_switch_thumb",
-            "alpha_shape_search", "alpha_shape_tile", "alpha_shape_action"
+            "alpha_shape_search", "alpha_shape_tile", "alpha_shape_action", "alpha_shape_panel"
     };
 
     // A corner reads by its share of the object's height: a 40dp button face, a 32dp switch
@@ -88,6 +98,7 @@ public final class AlphaShapePolicy {
      */
     public static int radiusDp(String policy, int index, String style) {
         if (index == ACTION) return radiusDp(actionPolicy(policy), BUTTON, style);
+        if (index == PANEL) return panel(radiusDp(policy, ACTION, style));
         if ((!AlphaThemeSettings.STYLE_DASHBOARD.equals(style)
                 && !AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(style))
                 || !NATIVE.equals(knownName(policy))
@@ -102,6 +113,7 @@ public final class AlphaShapePolicy {
     public static int radiusDp(String policy, int index) {
         final String known = knownName(policy);
         if (index == ACTION) return radiusDp(actionPolicy(known), BUTTON);
+        if (index == PANEL) return panel(radiusDp(known, ACTION));
         // Both current styles have a 1dp group border and a 4dp inset switch handle.
         // Keep their inner curves concentric as the outer policy changes.
         if (index == GROUP_FILL) return Math.max(0, radiusDp(known, GROUP) - 1);
@@ -136,6 +148,10 @@ public final class AlphaShapePolicy {
             default -> NATIVE_DP;
         };
         return values[index];
+    }
+
+    private static int panel(int action) {
+        return Math.min(action, PANEL_BUTTON / 2) + PANEL_PADDING;
     }
 
     private static String actionPolicy(String policy) {

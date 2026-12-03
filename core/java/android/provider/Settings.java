@@ -15239,6 +15239,12 @@ public final class Settings {
         public static final String ALPHA_POWER_MENU_LAYOUT = "alpha_power_menu_layout";
 
         /**
+         * Whether the power menu's actions show their labels: 1, or 0 for their icons alone.
+         * @hide
+         */
+        public static final String ALPHA_POWER_MENU_LABELS = "alpha_power_menu_labels";
+
+        /**
          * Arrangement of the volume panel, one of
          * {@code org.lineageos.internal.util.VolumePanelLayout}'s layouts.
          * @hide
