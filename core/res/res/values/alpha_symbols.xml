@@ -112,6 +112,11 @@
     <java-symbol type="dimen" name="alpha_style_card_radius" />
     <java-symbol type="dimen" name="alpha_style_banner_radius" />
     <java-symbol type="dimen" name="alpha_style_popup_radius" />
+    <java-symbol type="dimen" name="alpha_style_volume_panel_radius" />
+    <java-symbol type="dimen" name="alpha_style_volume_bar_radius" />
+    <java-symbol type="dimen" name="alpha_style_volume_slider_radius" />
+    <java-symbol type="dimen" name="alpha_style_volume_button_radius" />
+    <java-symbol type="dimen" name="alpha_style_volume_mode_radius" />
     <java-symbol type="dimen" name="alpha_style_menu_radius" />
     <java-symbol type="dimen" name="alpha_style_search_radius" />
     <java-symbol type="bool" name="alpha_theme_aosp" />

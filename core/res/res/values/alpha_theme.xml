@@ -180,6 +180,15 @@
     <dimen name="alpha_style_card_radius">42dp</dimen>
     <dimen name="alpha_style_banner_radius">28dp</dimen>
     <dimen name="alpha_style_popup_radius">24dp</dimen>
+    <!-- SystemUI's volume panel, at AOSP's corners: the panel, the horizontal bar, a floating
+         slider's backing, the sound-mode buttons and the selected mode. A style, or a shape other
+         than Native under Stock, gives the containers the group corner and the buttons the
+         control corner. -->
+    <dimen name="alpha_style_volume_panel_radius">30dp</dimen>
+    <dimen name="alpha_style_volume_bar_radius">28dp</dimen>
+    <dimen name="alpha_style_volume_slider_radius">20dp</dimen>
+    <dimen name="alpha_style_volume_button_radius">12dp</dimen>
+    <dimen name="alpha_style_volume_mode_radius">20dp</dimen>
     <!-- Popup and overflow menus, at AOSP's 2dp, and Settings' homepage search bar, at AOSP's
          40dp. A style, or a shape other than Native under Stock, gives a menu the group corner
          and the bar the control corner, as a style's dropdown and text field take them. -->

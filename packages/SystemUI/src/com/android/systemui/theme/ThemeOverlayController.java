@@ -760,10 +760,15 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.BUTTON));
             for (String surface : new String[] {"alpha_style_card_radius",
                     "alpha_style_banner_radius", "alpha_style_popup_radius",
-                    "alpha_style_menu_radius"}) {
+                    "alpha_style_menu_radius", "alpha_style_volume_panel_radius",
+                    "alpha_style_volume_bar_radius", "alpha_style_volume_slider_radius"}) {
                 setShapeDimension(surface,
                         AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.GROUP));
             }
+            setShapeDimension("alpha_style_volume_button_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.CONTROL));
+            setShapeDimension("alpha_style_volume_mode_radius",
+                    AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.CONTROL));
             // One step rounder than the preference group. Native keeps the 40dp pill.
             setShapeDimension("alpha_style_search_radius",
                     AlphaShapePolicy.radiusDp(policy, AlphaShapePolicy.SEARCH));
