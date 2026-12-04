@@ -266,6 +266,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     // Calculated based on mRawPanelExpansionFraction and mPanelScrimMinFraction
     private float mPanelExpansionFraction = 1f; // Assume shade is expanded during initialization
     private float mQsExpansion;
+    // Whether Quick Settings are open at all, while mQsExpansion's curve is still at 0.
+    private boolean mQsOpen;
     private boolean mQsBottomVisible;
     private boolean mAnimatingPanelExpansionOnUnlock; // don't animate scrim
 
@@ -716,10 +718,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     }
 
     private boolean isDeckShown() {
-        // The lock screen itself has no shade; the deck comes in as the shade is pulled over it.
+        // The lock screen itself has no shade; the deck comes in as the shade or Quick Settings
+        // are pulled over it.
         return mDeckEnabled && !mClipsQsScrim && (mState == ScrimState.UNLOCKED
                 || mState == ScrimState.SHADE_LOCKED
-                || mState == ScrimState.KEYGUARD && mTransitioningToFullShade);
+                || mState == ScrimState.KEYGUARD && (mTransitioningToFullShade || mQsOpen));
     }
 
     /**
@@ -1072,10 +1075,13 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         if (isNaN(expansionFraction)) {
             return;
         }
+        final boolean qsOpen = expansionFraction > 0f;
         expansionFraction = ShadeInterpolation.getNotificationScrimAlpha(expansionFraction);
         boolean qsBottomVisible = qsPanelBottomY > 0;
-        if (mQsExpansion != expansionFraction || mQsBottomVisible != qsBottomVisible) {
+        if (mQsExpansion != expansionFraction || mQsBottomVisible != qsBottomVisible
+                || mQsOpen != qsOpen) {
             mQsExpansion = expansionFraction;
+            mQsOpen = qsOpen;
             mQsBottomVisible = qsBottomVisible;
             boolean relevantState = (mState == ScrimState.SHADE_LOCKED
                     || mState == ScrimState.KEYGUARD

@@ -374,10 +374,27 @@ constructor(
                 }
             }
 
+    /** The top of the notifications' clip over this view, or -1 while they don't clip it. */
+    var notificationClipTop by mutableIntStateOf(-1)
+
+    /** The bottom of the expanded panel's content in this view, without [qsScrollTranslationY]. */
+    var qsContentBottom by mutableIntStateOf(0)
+
     val qsScrollTranslationY: Float
         get() {
-            val panelTranslationY = translationScaleY * heightDiff
-            return if (onKeyguardAndExpanded) panelTranslationY else 0f
+            if (!onKeyguardAndExpanded) return 0f
+            if (isAlphaLayout && !isInSplitShade && notificationClipTop >= 0 && qsContentBottom > 0) {
+                // Pulled down over the lock screen, the expanded panel shows at once and the
+                // notifications' edge follows the finger: the panel comes down with that edge
+                // rather than being uncovered by it, the deck's room above it, and rests once the
+                // edge passes it. A panel taller than the space still comes to rest at full
+                // expansion.
+                return maxOf(
+                    minOf(0, notificationClipTop - deckGapTop - qsContentBottom).toFloat(),
+                    (qsExpansion - 1f) * qsContentBottom,
+                )
+            }
+            return translationScaleY * heightDiff
         }
 
     val viewAlpha by derivedStateOf {
@@ -673,6 +690,8 @@ constructor(
                     println("translationScaleY", translationScaleY)
                     println("viewTranslationY", viewTranslationY)
                     println("qsScrollTranslationY", qsScrollTranslationY)
+                    println("notificationClipTop", "${notificationClipTop}px")
+                    println("qsContentBottom", "${qsContentBottom}px")
                     println("viewAlpha", viewAlpha)
                 }
             }

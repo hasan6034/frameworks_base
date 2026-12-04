@@ -62,6 +62,9 @@ import androidx.annotation.Nullable;
 import com.android.app.animation.Interpolators;
 import com.android.app.displaylib.PerDisplayRepository;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.dynamicanimation.animation.FloatValueHolder;
+import com.android.internal.dynamicanimation.animation.SpringAnimation;
+import com.android.internal.dynamicanimation.animation.SpringForce;
 import com.android.internal.jank.Cuj;
 import com.android.internal.jank.InteractionJankMonitor;
 import com.android.internal.logging.MetricsLogger;
@@ -99,6 +102,7 @@ import com.android.systemui.statusbar.PulseExpansionHandler;
 import com.android.systemui.statusbar.QsFrameTranslateController;
 import com.android.systemui.statusbar.StatusBarState;
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector;
+import com.android.systemui.statusbar.notification.PhysicsPropertyAnimator;
 import com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsInteractor;
 import com.android.systemui.statusbar.notification.stack.AmbientState;
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout;
@@ -136,6 +140,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     public static final String TAG = "QuickSettingsController";
 
     public static final int SHADE_BACK_ANIM_SCALE_MULTIPLIER = 100;
+    private static final float CLIPPING_SPRING_MIN_VISIBLE_CHANGE = 0.001f;
 
     private QS mQs;
     private final PerDisplayRepository<ReferenceSysUIDisplaySubcomponent>
@@ -320,6 +325,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
     /** The animator for the qs clipping bounds. */
     private ValueAnimator mClippingAnimator = null;
+    private SpringAnimation mClippingSpring = null;
+    private Runnable mClippingSpringDelayRunnable = null;
     /** The main animator for QS expansion */
     private ValueAnimator mExpansionAnimator;
     /** The animator for QS size change */
@@ -1295,6 +1302,27 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         applyClippingBounds(left, top, right, bottom, qsOrQqsVisible);
     }
 
+    private boolean isClippingAnimating() {
+        return mClippingAnimator != null || mClippingSpring != null;
+    }
+
+    private void cancelClippingAnimation() {
+        if (mClippingAnimator != null) {
+            final ValueAnimator animator = mClippingAnimator;
+            mClippingAnimator = null;
+            animator.cancel();
+        }
+        if (mClippingSpringDelayRunnable != null) {
+            mPanelView.removeCallbacks(mClippingSpringDelayRunnable);
+            mClippingSpringDelayRunnable = null;
+        }
+        if (mClippingSpring != null) {
+            final SpringAnimation spring = mClippingSpring;
+            mClippingSpring = null;
+            spring.cancel();
+        }
+    }
+
     /**
      * Applies clipping to quick settings, notifications layout and
      * updates bounds of the notifications background (notifications scrim).
@@ -1305,7 +1333,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private void applyClippingBounds(int left, int top, int right, int bottom,
             boolean qsVisible) {
         if (!mAnimateNextNotificationBounds || mLastClipBounds.isEmpty()) {
-            if (mClippingAnimator != null) {
+            if (isClippingAnimating()) {
                 // update the end position of the animator
                 mClippingAnimationEndBounds.set(left, top, right, bottom);
             } else {
@@ -1317,35 +1345,90 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             final int startTop = mLastClipBounds.top;
             final int startRight = mLastClipBounds.right;
             final int startBottom = mLastClipBounds.bottom;
-            if (mClippingAnimator != null) {
-                mClippingAnimator.cancel();
-            }
-            mClippingAnimator = ValueAnimator.ofFloat(0.0f, 1.0f);
-            mClippingAnimator.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
-            mClippingAnimator.setDuration(mNotificationBoundsAnimationDuration);
-            mClippingAnimator.setStartDelay(mNotificationBoundsAnimationDelay);
-            mClippingAnimator.addUpdateListener(animation -> {
-                float fraction = animation.getAnimatedFraction();
-                int animLeft = (int) MathUtils.lerp(startLeft,
-                        mClippingAnimationEndBounds.left, fraction);
-                int animTop = (int) MathUtils.lerp(startTop,
-                        mClippingAnimationEndBounds.top, fraction);
-                int animRight = (int) MathUtils.lerp(startRight,
-                        mClippingAnimationEndBounds.right, fraction);
-                int animBottom = (int) MathUtils.lerp(startBottom,
-                        mClippingAnimationEndBounds.bottom, fraction);
-                applyClippingImmediately(animLeft, animTop, animRight, animBottom,
-                        qsVisible /* qsVisible */);
-            });
-            mClippingAnimator.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    mClippingAnimator = null;
-                    mIsTranslationResettingAnimator = false;
-                    mIsPulseExpansionResettingAnimator = false;
+            cancelClippingAnimation();
+            if (Flags.physicalNotificationMovement()) {
+                // Match ViewState's PhysicsPropertyAnimator spring so the QS clip and
+                // Control Deck move in lockstep with the notification rows.
+                final SpringForce spring = PhysicsPropertyAnimator.createDefaultSpring()
+                        .setFinalPosition(0f);
+                final SpringAnimation springAnim = new SpringAnimation(new FloatValueHolder(-1f))
+                        .setSpring(spring)
+                        .setStartValue(-1f)
+                        .setMinimumVisibleChange(CLIPPING_SPRING_MIN_VISIBLE_CHANGE);
+                springAnim.addUpdateListener((animation, offset, velocity) -> {
+                    final boolean didRemoveBounciness =
+                            spring.getDampingRatio() == SpringForce.DAMPING_RATIO_NO_BOUNCY;
+                    if (offset > 0f && velocity < 0f && !didRemoveBounciness) {
+                        spring.setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY);
+                    } else if (offset < 0f && (didRemoveBounciness || velocity < 0f)) {
+                        springAnim.skipToEnd();
+                    }
+                    final float fraction = 1f + offset;
+                    final float clampedFraction = MathUtils.saturate(fraction);
+                    final int animLeft = (int) MathUtils.lerp(startLeft,
+                            mClippingAnimationEndBounds.left, clampedFraction);
+                    final int animRight = (int) MathUtils.lerp(startRight,
+                            mClippingAnimationEndBounds.right, clampedFraction);
+                    final int animBottom = (int) MathUtils.lerp(startBottom,
+                            mClippingAnimationEndBounds.bottom, clampedFraction);
+                    final int animTop = MathUtils.constrain(
+                            (int) MathUtils.lerp(startTop, mClippingAnimationEndBounds.top,
+                                    fraction),
+                            0, animBottom);
+                    applyClippingImmediately(animLeft, animTop, animRight, animBottom,
+                            qsVisible /* qsVisible */);
+                });
+                springAnim.addEndListener((animation, canceled, value, velocity) -> {
+                    if (mClippingSpring == animation) {
+                        mClippingSpring = null;
+                        mIsTranslationResettingAnimator = false;
+                        mIsPulseExpansionResettingAnimator = false;
+                    }
+                });
+                mClippingSpring = springAnim;
+                if (mNotificationBoundsAnimationDelay > 0) {
+                    mClippingSpringDelayRunnable = () -> {
+                        mClippingSpringDelayRunnable = null;
+                        if (mClippingSpring == springAnim) {
+                            springAnim.start();
+                        }
+                    };
+                    mPanelView.postDelayed(mClippingSpringDelayRunnable,
+                            mNotificationBoundsAnimationDelay);
+                } else {
+                    springAnim.start();
                 }
-            });
-            mClippingAnimator.start();
+            } else {
+                final ValueAnimator animator = ValueAnimator.ofFloat(0.0f, 1.0f);
+                animator.setInterpolator(Interpolators.FAST_OUT_SLOW_IN);
+                animator.setDuration(mNotificationBoundsAnimationDuration);
+                animator.setStartDelay(mNotificationBoundsAnimationDelay);
+                animator.addUpdateListener(animation -> {
+                    float fraction = animation.getAnimatedFraction();
+                    int animLeft = (int) MathUtils.lerp(startLeft,
+                            mClippingAnimationEndBounds.left, fraction);
+                    int animTop = (int) MathUtils.lerp(startTop,
+                            mClippingAnimationEndBounds.top, fraction);
+                    int animRight = (int) MathUtils.lerp(startRight,
+                            mClippingAnimationEndBounds.right, fraction);
+                    int animBottom = (int) MathUtils.lerp(startBottom,
+                            mClippingAnimationEndBounds.bottom, fraction);
+                    applyClippingImmediately(animLeft, animTop, animRight, animBottom,
+                            qsVisible /* qsVisible */);
+                });
+                animator.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        if (mClippingAnimator == animation) {
+                            mClippingAnimator = null;
+                            mIsTranslationResettingAnimator = false;
+                            mIsPulseExpansionResettingAnimator = false;
+                        }
+                    }
+                });
+                mClippingAnimator = animator;
+                animator.start();
+            }
         }
         mAnimateNextNotificationBounds = false;
         mNotificationBoundsAnimationDelay = 0;
@@ -1371,15 +1454,20 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             mScrimController.setNotificationBottomRadius(bottomRadius);
         }
         // The Control Deck holds Quick Settings below the status bar, in the shade and in the
-        // shade over the lock screen from the first pull of it. Not on the lock screen itself,
-        // nor in split shade, beside the notifications.
+        // shade over the lock screen from the first pull of it, and Quick Settings pulled down
+        // over the lock screen. Not on the lock screen itself, nor in split shade, beside the
+        // notifications.
+        final float qsFraction = MathUtils.constrain(computeExpansionFraction(), 0f, 1f);
+        final boolean keyguardQs = mBarState == StatusBarState.KEYGUARD
+                && mTransitioningToFullShadeProgress == 0f && qsFraction > 0f;
         final boolean deck = mDeckAllowed && mIsFullWidth && !mSplitShadeEnabled
                 && (mBarState == StatusBarState.SHADE || mBarState == StatusBarState.SHADE_LOCKED
-                        || mTransitioningToFullShadeProgress > 0f);
-        final float qsFraction = MathUtils.constrain(computeExpansionFraction(), 0f, 1f);
+                        || mTransitioningToFullShadeProgress > 0f || keyguardQs);
         // Its top sinks from under the status bar to under the expanded header, where the
-        // expanded panel's tiles begin.
-        final int deckTop = mStatusBarMinHeight + Math.round(mDeckExpandedDrop * qsFraction);
+        // expanded panel's tiles begin. Over the lock screen it opens there, with the expanded
+        // panel.
+        final int deckTop = mStatusBarMinHeight
+                + Math.round(mDeckExpandedDrop * (keyguardQs ? 1f : qsFraction));
         // Notifications scrolled over the compact tiles close it, and it fades as it closes,
         // gone by the time they stop.
         final int deckClosed = Math.max(deckTop, mDeckClosedTop);
@@ -1390,16 +1478,17 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         if (isQsFragmentCreated()) {
             // Quick Settings show below the deck's edge only for the cradle's lower half, while
             // the edge is at the compact panel's bottom: not while it uncovers the tiles above,
-            // nor once it leaves the cradle behind as the panel expands.
+            // nor once it leaves the cradle behind as the panel expands. Over the lock screen
+            // Quick Settings open expanded, with no compact panel and so no cradle.
             final int qqsEdge = mQs.getQsMinExpansionHeight();
             final int cradleBottom =
                     qqsEdge + deckGap + Math.round(mDeckExpandedDrop * qsFraction);
-            final int qsDeckGap = MathUtils.constrain(
+            final int qsDeckGap = keyguardQs ? 0 : MathUtils.constrain(
                     Math.min(top - (qqsEdge - deckGap), cradleBottom - top), 0, deckGap);
             float qsTranslation = 0;
             boolean pulseExpanding = mPulseExpansionHandler.isExpanding();
             if (mTransitioningToFullShadeProgress > 0.0f
-                    || pulseExpanding || (mClippingAnimator != null
+                    || pulseExpanding || (isClippingAnimating()
                     && (mIsTranslationResettingAnimator || mIsPulseExpansionResettingAnimator))) {
                 if (pulseExpanding || mIsPulseExpansionResettingAnimator) {
                     // qsTranslation should only be positive during pulse expansion because it's

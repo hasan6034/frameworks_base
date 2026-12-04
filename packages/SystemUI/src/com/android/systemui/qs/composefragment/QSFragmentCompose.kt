@@ -70,7 +70,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.layout.layout
@@ -219,6 +221,7 @@ constructor(
     private val locationTemp = IntArray(2)
     private var bottomBarPositionInRoot = IntRect(IntOffset(0, 0), 0)
     private var bottomContentPadding by mutableIntStateOf(0)
+    private var appliedQsScrollTranslation = 0
 
     // Classic's expanded panel ends at its footer, and the shade shows the notifications below.
     private var shortPanelContentHeight by mutableIntStateOf(0)
@@ -626,6 +629,9 @@ constructor(
         visible: Boolean,
         fullWidth: Boolean,
     ) {
+        // The container draws the clip shifted by its own translation.
+        viewModel.notificationClipTop =
+            if (visible) top - (containerView?.translationY ?: 0f).fastRoundToInt() else -1
         containerView?.clipData =
             visible to
                 NotificationScrimClipParams(
@@ -936,11 +942,26 @@ constructor(
                                             bottom = bottom,
                                         )
                                     }
+                                    .thenIf(alphaLayout && !viewModel.isInSplitShade) {
+                                        // Brought down over the lock screen, the panel slides out
+                                        // from under the deck's top edge, clear of the header.
+                                        Modifier.drawWithContent {
+                                            if (viewModel.qsScrollTranslationY < 0f) {
+                                                clipRect(
+                                                    top = headerPadding.toPx() -
+                                                        viewModel.deckGapTop
+                                                ) {
+                                                    this@drawWithContent.drawContent()
+                                                }
+                                            } else {
+                                                drawContent()
+                                            }
+                                        }
+                                    }
                                     .offset {
-                                        IntOffset(
-                                            x = 0,
-                                            y = viewModel.qsScrollTranslationY.fastRoundToInt(),
-                                        )
+                                        val y = viewModel.qsScrollTranslationY.fastRoundToInt()
+                                        appliedQsScrollTranslation = y
+                                        IntOffset(x = 0, y = y)
                                     }
                                     .onSizeChanged { viewModel.qsScrollHeight = it.height }
                                     .padding(top = if (alphaLayout) headerPadding else 0.dp)
@@ -1006,6 +1027,14 @@ constructor(
                             Box(
                                 modifier =
                                     Modifier.fillMaxWidth()
+                                        .thenIf(alphaLayout) {
+                                            Modifier.onPlaced { coordinates ->
+                                                viewModel.qsContentBottom =
+                                                    coordinates.positionInRoot().y.fastRoundToInt() +
+                                                        coordinates.size.height -
+                                                        appliedQsScrollTranslation
+                                            }
+                                        }
                                         .sysuiResTag(ResIdTags.quickSettingsPanel)
                                         .padding(
                                             top =
