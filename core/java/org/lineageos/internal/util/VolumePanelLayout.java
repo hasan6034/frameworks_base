@@ -24,7 +24,7 @@ public final class VolumePanelLayout {
     public static final int TOP_CANOPY = 5;
     /** Rails at the edge for the keys' stream and Ring (or Media); fans out into every stream. */
     public static final int DUO_RAIL = 6;
-    public static final int DEFAULT = STANDARD;
+    public static final int DEFAULT = POCKET_BENTO;
 
     private VolumePanelLayout() { }
 
