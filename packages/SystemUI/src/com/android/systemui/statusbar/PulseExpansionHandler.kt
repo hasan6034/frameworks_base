@@ -251,6 +251,7 @@ constructor(
                 "com.android.systemui:PULSEDRAG",
             )
         }
+        lockscreenShadeTransitionController.onPulseExpansionFinishing()
         lockscreenShadeTransitionController.goToLockedShade(startingChild, needsQSAnimation = false)
         lockscreenShadeTransitionController.finishPulseAnimation(cancelled = false)
         leavingLockscreen = true

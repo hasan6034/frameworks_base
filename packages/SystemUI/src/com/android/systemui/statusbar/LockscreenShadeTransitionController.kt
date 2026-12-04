@@ -717,18 +717,22 @@ constructor(
     }
 
     /**
+     * Notify this class that a pulse expansion is about to go to the locked shade. Called before
+     * [goToLockedShade], whose state change moves the notification bounds at once: the callbacks
+     * arm their animation from the pulse first.
+     */
+    fun onPulseExpansionFinishing() {
+        callbacks.forEach { it.onPulseExpansionFinished() }
+    }
+
+    /**
      * Finish the pulse animation when the touch interaction finishes
      *
      * @param cancelled was the interaction cancelled and this is a reset?
      */
     fun finishPulseAnimation(cancelled: Boolean) {
         logger.logPulseExpansionFinished(cancelled)
-        if (cancelled) {
-            setPulseHeight(0f, animate = true)
-        } else {
-            callbacks.forEach { it.onPulseExpansionFinished() }
-            setPulseHeight(0f, animate = false)
-        }
+        setPulseHeight(0f, animate = cancelled)
     }
 
     /** Notify this class that a pulse expansion is starting */
