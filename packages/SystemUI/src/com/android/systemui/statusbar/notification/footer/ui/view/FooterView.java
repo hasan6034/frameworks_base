@@ -383,6 +383,9 @@ public class FooterView extends StackScrollerDecorView {
      * padding, in place of its tinted fill. Returns the face's ink.
      */
     private @ColorInt int styleButton(Drawable background) {
+        // The buttons share the resource's cached state; swapping the inset's drawable in it
+        // would hand every later button one inset, sized to whichever was laid out last.
+        background.mutate();
         background.setColorFilter(null);
         background.setAlpha(0xFF);
         final ActionFaceDrawable face;
