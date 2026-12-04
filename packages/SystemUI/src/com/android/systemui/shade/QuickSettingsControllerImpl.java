@@ -321,6 +321,12 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private final Region mInterceptRegion = new Region();
     /** The end bounds of a clipping animation. */
     private final Rect mClippingAnimationEndBounds = new Rect();
+    /**
+     * Whether QS is visible at the end of a clipping animation. Like the end bounds it follows
+     * the latest state: an animation armed before a state change (a pulse expanding into the
+     * locked shade) starts while QS still counts as hidden.
+     */
+    private boolean mClippingAnimationQsVisible;
     private final Rect mLastClipBounds = new Rect();
 
     /** The animator for the qs clipping bounds. */
@@ -1342,11 +1348,13 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             if (isClippingAnimating()) {
                 // update the end position of the animator
                 mClippingAnimationEndBounds.set(left, top, right, bottom);
+                mClippingAnimationQsVisible = qsVisible;
             } else {
                 applyClippingImmediately(left, top, right, bottom, qsVisible);
             }
         } else {
             mClippingAnimationEndBounds.set(left, top, right, bottom);
+            mClippingAnimationQsVisible = qsVisible;
             final int startLeft = mLastClipBounds.left;
             final int startTop = mLastClipBounds.top;
             final int startRight = mLastClipBounds.right;
@@ -1382,7 +1390,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                                     fraction),
                             0, animBottom);
                     applyClippingImmediately(animLeft, animTop, animRight, animBottom,
-                            qsVisible /* qsVisible */);
+                            mClippingAnimationQsVisible);
                 });
                 springAnim.addEndListener((animation, canceled, value, velocity) -> {
                     if (mClippingSpring == animation) {
@@ -1420,7 +1428,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                     int animBottom = (int) MathUtils.lerp(startBottom,
                             mClippingAnimationEndBounds.bottom, fraction);
                     applyClippingImmediately(animLeft, animTop, animRight, animBottom,
-                            qsVisible /* qsVisible */);
+                            mClippingAnimationQsVisible);
                 });
                 animator.addListener(new AnimatorListenerAdapter() {
                     @Override
