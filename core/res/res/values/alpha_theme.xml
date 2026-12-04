@@ -144,6 +144,9 @@
          other selection draws alpha_error_popup this far clear of the editor, or of a dialog's
          panel, preferring above. -->
     <dimen name="alpha_error_popup_gap">4dp</dimen>
+    <!-- A notification's small icon outside AOSP's look: a ring this wide in the notification's
+         color, around the icon in that color, rather than AOSP's filled circle. -->
+    <dimen name="alpha_notification_icon_ring">1.5dp</dimen>
 
     <!-- Whether the selection is Stock with Monet and the Native shape: AOSP's look with no
          change, so an object that AOSP draws in colors no palette reaches keeps them. The theme

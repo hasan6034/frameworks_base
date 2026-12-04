@@ -19,14 +19,20 @@ package com.android.internal.widget;
 import android.annotation.IntDef;
 import android.annotation.Nullable;
 import android.content.Context;
+import android.content.res.Resources;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.RemotableViewMethod;
 import android.widget.RemoteViews;
+
+import com.android.internal.R;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -240,6 +246,7 @@ public class NotificationRowIconView extends CachingIconView {
         }
         if (mOriginalIconColor != ColoredIconHelper.COLOR_INVALID) {
             super.setOriginalIconColor(mOriginalIconColor);
+            outline(mOriginalIconColor);
             mOriginalIconColor = ColoredIconHelper.COLOR_INVALID;
         }
     }
@@ -261,8 +268,48 @@ public class NotificationRowIconView extends CachingIconView {
         // Ignore color overrides if we're showing the app icon.
         if (mAppIcon == null) {
             super.setOriginalIconColor(color);
+            outline(color);
         } else {
             mOriginalIconColor = color;
+        }
+    }
+
+    @Override
+    public void setGrayedOut(boolean grayedOut) {
+        super.setGrayedOut(grayedOut);
+        // An outlined icon is grayed with its ring.
+        final Drawable icon = getDrawable();
+        if (isOutlined() && getBackground() != null && icon != null) {
+            ColoredIconHelper.applyGrayTint(mContext, icon, grayedOut, getOriginalIconColor());
+        }
+    }
+
+    /** Whether the small icon is outlined: under any look but AOSP's own. */
+    private boolean isOutlined() {
+        return !getResources().getBoolean(R.bool.alpha_theme_aosp);
+    }
+
+    /**
+     * Outlines the small icon: its circle becomes a ring, rounded as the shape's controls unless
+     * the shape is Native, and the icon takes the ring's {@code color} rather than the row's, so
+     * it stands on the row in that color.
+     */
+    private void outline(int color) {
+        if (!isOutlined() || !(getBackground() instanceof GradientDrawable ring)) return;
+        final Resources res = getResources();
+        ring.setColor(Color.TRANSPARENT);
+        // Any opaque color: the ring is tinted.
+        ring.setStroke(res.getDimensionPixelSize(R.dimen.alpha_notification_icon_ring),
+                Color.BLACK);
+        if (res.getBoolean(R.bool.alpha_shape_native)) {
+            ring.setShape(GradientDrawable.OVAL);
+        } else {
+            ring.setShape(GradientDrawable.RECTANGLE);
+            ring.setCornerRadius(res.getDimension(R.dimen.alpha_shape_control));
+        }
+        final Drawable icon = getDrawable();
+        if (color != ColoredIconHelper.COLOR_INVALID && icon != null) {
+            icon.mutate().setColorFilter(color, PorterDuff.Mode.SRC_ATOP);
         }
     }
 

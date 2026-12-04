@@ -34,6 +34,10 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.util.AttributeSet;
 import android.util.IndentingPrintWriter;
 import android.view.View;
@@ -43,6 +47,7 @@ import androidx.annotation.NonNull;
 
 import com.android.internal.graphics.ColorUtils;
 import com.android.systemui.common.shared.colors.SurfaceEffectColors;
+import com.android.systemui.globalactions.ActionFaceDrawable;
 import com.android.systemui.res.R;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.statusbar.notification.ColorUpdateLogger;
@@ -343,14 +348,23 @@ public class FooterView extends StackScrollerDecorView {
             scHigh = 0;
         }
 
+        // Under a style the buttons are its QS buttons, as the QS footer's are, in their ink.
+        final boolean styled = mContext.getResources().getInteger(
+                com.android.internal.R.integer.alpha_style_variation) / 10 > 0;
+        final @ColorInt int ink = styled ? styleButton(clearAllBg) : onSurface;
+        if (styled) {
+            styleButton(settingsBg);
+            styleButton(historyBg);
+        }
+
         mClearAllButton.setBackground(clearAllBg);
-        mClearAllButton.setTextColor(onSurface);
+        mClearAllButton.setTextColor(ink);
 
         mSettingsButton.setBackground(settingsBg);
-        mSettingsButton.setCompoundDrawableTintList(ColorStateList.valueOf(onSurface));
+        mSettingsButton.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
 
         mHistoryButton.setBackground(historyBg);
-        mHistoryButton.setCompoundDrawableTintList(ColorStateList.valueOf(onSurface));
+        mHistoryButton.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
 
         mSeenNotifsFooterTextView.setTextColor(onSurface);
         mSeenNotifsFooterTextView.setCompoundDrawableTintList(ColorStateList.valueOf(onSurface));
@@ -362,6 +376,29 @@ public class FooterView extends StackScrollerDecorView {
                             + " backgroundTint(surfaceContainerHigh)=" + hexColorString(scHigh)
                             + " background=" + DrawableDumpKt.dumpToString(settingsBg));
         }
+    }
+
+    /**
+     * Lays the style's QS button face under a button's ripple, inside the background's inset and
+     * padding, in place of its tinted fill. Returns the face's ink.
+     */
+    private @ColorInt int styleButton(Drawable background) {
+        background.setColorFilter(null);
+        background.setAlpha(0xFF);
+        final ActionFaceDrawable face;
+        if (background instanceof RippleDrawable ripple
+                && ripple.getDrawable(0) instanceof InsetDrawable inset
+                && inset.getDrawable() instanceof GradientDrawable fill) {
+            face = new ActionFaceDrawable(mContext, false, fill.getCornerRadius(), true);
+            // The fill stays for its padding; the face fills the bounds beside it.
+            fill.setColor(Color.TRANSPARENT);
+            final LayerDrawable layers = new LayerDrawable(new Drawable[] {fill, face});
+            layers.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
+            inset.setDrawable(layers);
+        } else {
+            face = new ActionFaceDrawable(mContext, false, 0f, true);
+        }
+        return face.getInk();
     }
 
     public void setIsBlurSupported(boolean isBlurSupported) {

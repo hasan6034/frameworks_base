@@ -38,11 +38,13 @@ import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.internal.graphics.drawable.AlphaQsFaces;
 import com.android.internal.graphics.drawable.AlphaVariationSurfaces;
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.internal.util.ContrastColorUtil;
 import com.android.systemui.Dumpable;
 import com.android.systemui.common.shared.colors.SurfaceEffectColors;
+import com.android.systemui.common.ui.drawable.AlphaQsBackgroundKt;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.notification.shared.NotificationAddXOnHoverToDismiss;
 import com.android.systemui.util.Assert;
@@ -68,6 +70,11 @@ public class NotificationBackgroundView extends View implements Dumpable,
     private final float[] mCornerRadii = new float[8];
     /** The selected variation's notification surface; null where the style's own body stays. */
     private @Nullable AlphaVariationSurfaces mSurfaces;
+    /**
+     * The style's own look, whose panel edge the body wears where the variation has no surface of
+     * its own, as the style's other panels do.
+     */
+    private @Nullable AlphaQsFaces mOwnLook;
     /** Whether the body is the notification's own color, which the surface may cover. */
     private boolean mOwnColor;
     private final float[] mSurfaceRadii = new float[4];
@@ -259,15 +266,23 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     /**
      * Draws the selected variation's notification surface over the body, with the body's corners:
-     * its paint and its marks, or a glass variation's marks over its own coat. A colorized
-     * notification keeps its own color.
+     * its paint and its marks, or a glass variation's marks over its own coat. Under the style's
+     * own look, its panel edge. A colorized notification keeps its own color.
      */
     private void drawSurface(Canvas canvas, Rect bounds) {
-        if (mSurfaces == null || !mOwnColor || bounds.isEmpty()) return;
+        if (mSurfaces == null && mOwnLook == null || !mOwnColor || bounds.isEmpty()) return;
         mSurfaceRadii[0] = mCornerRadii[0];
         mSurfaceRadii[1] = mCornerRadii[2];
         mSurfaceRadii[2] = mCornerRadii[4];
         mSurfaceRadii[3] = mCornerRadii[6];
+        if (mSurfaces == null) {
+            final int save = canvas.save();
+            canvas.translate(bounds.left, bounds.top);
+            mOwnLook.drawOwnPanel(canvas, bounds.width(), bounds.height(), mSurfaceRadii,
+                    mTintColor, mDrawableAlpha);
+            canvas.restoreToCount(save);
+            return;
+        }
         final int save = mDrawableAlpha < 255
                 ? canvas.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom,
                         mDrawableAlpha)
@@ -365,6 +380,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 AlphaVariationSurfaces.create(mContext.getResources(), mContext.getTheme());
         mSurfaces = surfaces != null && surfaces.draws(AlphaVariationSurfaces.NOTIFICATION)
                 ? surfaces : null;
+        mOwnLook = mSurfaces == null ? AlphaQsBackgroundKt.createAlphaOwnLook(mContext) : null;
     }
 
     /**
