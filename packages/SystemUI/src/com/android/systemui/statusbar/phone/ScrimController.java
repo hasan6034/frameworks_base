@@ -293,6 +293,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private float mNotificationsBottom;
     private int mNotificationsOverScrollAmount;
     private boolean mDeckEnabled;
+    private boolean mDeckTopAttached;
     private int mDeckTop;
     private int mDeckInset;
     private float mDeckRadius;
@@ -659,20 +660,22 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     }
 
     /**
-     * Shapes the shade as the Control Deck. The scrim behind Quick Settings draws only a rounded
-     * panel around them, {@code inset} inside the notifications' sides, from {@code top} down to
-     * the notifications' top; the notifications scrim covers the rest of the shade and, above the
-     * deck, draws the style's {@code finish} around it.
+     * Shapes the shade as the Control Deck (or Compact's top-attached canopy when
+     * {@code topAttached} is true). The scrim behind Quick Settings draws only the panel,
+     * {@code inset} inside the notifications' sides, from {@code top} down to the notifications'
+     * top; the notifications scrim covers the rest of the shade and, above the deck, draws the
+     * style's {@code finish} around it.
      */
-    public void setControlDeck(boolean enabled, int top, int inset, float radius, float amount,
-            int marginBottom, ScrimDrawable.DeckFinish finish) {
-        if (mDeckEnabled == enabled && mDeckTop == top && mDeckInset == inset
-                && mDeckRadius == radius && mDeckAmount == amount
+    public void setControlDeck(boolean enabled, boolean topAttached, int top, int inset,
+            float radius, float amount, int marginBottom, ScrimDrawable.DeckFinish finish) {
+        if (mDeckEnabled == enabled && mDeckTopAttached == topAttached && mDeckTop == top
+                && mDeckInset == inset && mDeckRadius == radius && mDeckAmount == amount
                 && mDeckMarginBottom == marginBottom && Objects.equals(mDeckFinish, finish)) {
             return;
         }
         final boolean enabledChanged = mDeckEnabled != enabled;
         mDeckEnabled = enabled;
+        mDeckTopAttached = topAttached;
         mDeckTop = top;
         mDeckInset = inset;
         mDeckRadius = radius;
@@ -1526,7 +1529,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             }
             mScrimBehind.setCutoutBounds(0f, 0f, 0f, 0f);
             mScrimBehind.setDeck(ScrimDrawable.DECK_ONLY, left, mDeckTop, right, bottom,
-                    mDeckRadius, mDeckAmount);
+                    mDeckRadius, mDeckAmount, mDeckTopAttached);
             mScrimBehind.setDeckSurround(deckSurround(mBehindAlpha, mNotificationsAlpha));
             // The notifications scrim spans the whole shade, so it stays put while the deck's
             // bottom follows the over-scroll.
@@ -1534,7 +1537,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             mNotificationsScrim.setDrawableBounds(mNotificationsLeft, 0f, mNotificationsRight,
                     mNotificationsBottom + mNotificationsOverScrollAmount);
             mNotificationsScrim.setDeck(ScrimDrawable.DECK_HOLE, left, mDeckTop, right, bottom,
-                    mDeckRadius, mDeckAmount);
+                    mDeckRadius, mDeckAmount, mDeckTopAttached);
             mNotificationsScrim.setDeckFinish(mDeckFinish);
             mDeckShown = true;
             return;

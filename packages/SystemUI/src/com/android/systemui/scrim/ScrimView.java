@@ -394,10 +394,17 @@ public class ScrimView extends View {
 
     /** See {@link ScrimDrawable#setDeck}. */
     public void setDeck(int mode, float left, float top, float right, float bottom, float radius,
-            float amount) {
+            float amount, boolean topAttached) {
         if (mDrawable instanceof ScrimDrawable) {
-            ((ScrimDrawable) mDrawable).setDeck(mode, left, top, right, bottom, radius, amount);
+            ((ScrimDrawable) mDrawable).setDeck(mode, left, top, right, bottom, radius, amount,
+                    topAttached);
         }
+    }
+
+    /** See {@link ScrimDrawable#setDeck}. */
+    public void setDeck(int mode, float left, float top, float right, float bottom, float radius,
+            float amount) {
+        setDeck(mode, left, top, right, bottom, radius, amount, false);
     }
 
     /** See {@link ScrimDrawable#setDeckSurround}. */

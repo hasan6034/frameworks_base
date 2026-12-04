@@ -213,7 +213,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private int mDisplayRightInset = 0; // in pixels
     private int mDisplayLeftInset = 0; // in pixels
     private boolean mSplitShadeEnabled;
-    private boolean mControlCentre;
+    private QsLayoutMode mQsLayoutMode = QsLayoutMode.CURRENT;
     /**
      * The padding between the start of notifications and the qs boundary on the lockscreen.
      * On lockscreen, notifications aren't inset this extra amount, but we still want the
@@ -500,11 +500,15 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
     void updateResources() {
         mSplitShadeEnabled = mSplitShadeStateController.shouldUseSplitNotificationShade(mResources);
-        // Stock with Native keeps AOSP's notification panel; every other look has the deck, on
-        // the notification cards' side margins, rounded as a dialog.
+        // Stock with Native keeps AOSP's notification panel; under any style or shape, Default
+        // keeps that bottom sheet (with the shape's corner), Dashboard uses the floating Control
+        // Deck, and Compact uses a full-width top canopy.
         mDeckAllowed = !mResources.getBoolean(com.android.internal.R.bool.alpha_theme_aosp);
         mDeckInset = mResources.getDimensionPixelSize(R.dimen.notification_side_paddings_single);
         mDeckRadius = mResources.getDimension(com.android.internal.R.dimen.alpha_shape_dialog);
+        mScrimCornerRadius = mDeckAllowed
+                ? Math.round(mDeckRadius)
+                : mResources.getDimensionPixelSize(R.dimen.notification_scrim_corner_radius);
         mDeckNotificationsGap =
                 mResources.getDimensionPixelSize(R.dimen.alpha_qs_deck_dots_height) / 2;
         mDeckExpandedDrop = mResources.getDimensionPixelSize(R.dimen.qs_panel_padding_top);
@@ -524,7 +528,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         mUseLargeScreenShadeHeader =
                 LargeScreenUtils.shouldUseLargeScreenShadeHeader(mPanelView.getResources());
         mLargeScreenShadeHeaderHeight =
-                mLargeScreenHeaderHelperLazy.get().getLargeScreenHeaderHeight(mControlCentre);
+                mLargeScreenHeaderHelperLazy.get().getLargeScreenHeaderHeight(
+                        mQsLayoutMode == QsLayoutMode.CONTROL_CENTRE);
         int topMargin = mUseLargeScreenShadeHeader ? mLargeScreenShadeHeaderHeight :
                 mResources.getDimensionPixelSize(R.dimen.notification_panel_margin_top);
         mShadeHeaderController.setLargeScreenActive(mUseLargeScreenShadeHeader);
@@ -540,11 +545,12 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     void init() {
         initNotificationStackScrollLayoutController();
         mJavaAdapter.alwaysCollectFlow(mShadeHeaderController.getQsLayoutSelection(), selection -> {
-            boolean controlCentre = selection.getMode() == QsLayoutMode.CONTROL_CENTRE;
-            if (mControlCentre != controlCentre) {
-                mControlCentre = controlCentre;
+            final QsLayoutMode mode = selection.getMode();
+            if (mQsLayoutMode != mode) {
+                mQsLayoutMode = mode;
                 updateResources();
                 updateHeightsOnShadeLayoutChange();
+                updateExpansion();
             }
         });
         mJavaAdapter.alwaysCollectFlow(
@@ -1444,8 +1450,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             float screenCornerRadius =
                     mRecordingController.isRecording() || mCastController.hasConnectedCastDevice()
                             ? 0 : mScreenCornerRadius;
-            radius = (int) MathUtils.lerp(screenCornerRadius, mScrimCornerRadius,
-                    Math.min(top / (float) mScrimCornerRadius, 1f));
+            radius = mScrimCornerRadius > 0
+                    ? (int) MathUtils.lerp(screenCornerRadius, mScrimCornerRadius,
+                            Math.min(top / (float) mScrimCornerRadius, 1f))
+                    : 0;
 
             float bottomRadius = mSplitShadeEnabled ? screenCornerRadius : 0;
             if (!getExpanded()) {
@@ -1453,27 +1461,30 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             }
             mScrimController.setNotificationBottomRadius(bottomRadius);
         }
-        // The Control Deck holds Quick Settings below the status bar, in the shade and in the
-        // shade over the lock screen from the first pull of it, and Quick Settings pulled down
-        // over the lock screen. Not on the lock screen itself, nor in split shade, beside the
-        // notifications.
+        // Shade surface per QS layout: Dashboard uses the floating Control Deck below the header,
+        // Compact uses a full-width top-attached canopy, and Default keeps AOSP's bottom
+        // notification sheet. Not on the lock screen itself, nor in split shade.
         final float qsFraction = MathUtils.constrain(computeExpansionFraction(), 0f, 1f);
         final boolean keyguardQs = mBarState == StatusBarState.KEYGUARD
                 && mTransitioningToFullShadeProgress == 0f && qsFraction > 0f;
-        final boolean deck = mDeckAllowed && mIsFullWidth && !mSplitShadeEnabled
+        final boolean inShadeSurface = mDeckAllowed && mIsFullWidth && !mSplitShadeEnabled
                 && (mBarState == StatusBarState.SHADE || mBarState == StatusBarState.SHADE_LOCKED
                         || mTransitioningToFullShadeProgress > 0f || keyguardQs);
-        // Its top sinks from under the status bar to under the expanded header, where the
-        // expanded panel's tiles begin. Over the lock screen it opens there, with the expanded
-        // panel.
-        final int deckTop = mStatusBarMinHeight
-                + Math.round(mDeckExpandedDrop * (keyguardQs ? 1f : qsFraction));
+        final boolean topCanopy = inShadeSurface && mQsLayoutMode == QsLayoutMode.CLASSIC;
+        final boolean deck = inShadeSurface
+                && (mQsLayoutMode == QsLayoutMode.CONTROL_CENTRE || topCanopy);
+        // Dashboard's deck top sinks from under the status bar to under the expanded header
+        // (opening there over the lock screen). Compact's canopy stays anchored to the top edge.
+        final int deckTop = topCanopy ? 0
+                : mStatusBarMinHeight
+                        + Math.round(mDeckExpandedDrop * (keyguardQs ? 1f : qsFraction));
         // Notifications scrolled over the compact tiles close it, and it fades as it closes,
         // gone by the time they stop.
         final int deckClosed = Math.max(deckTop, mDeckClosedTop);
         final float deckAmount = deck
                 ? MathUtils.constrain((top - deckClosed) / (float) mDeckFadeHeight, 0f, 1f) : 0f;
-        // The notifications stop below the deck, clear of the page dots' cradle on its edge.
+        // The notifications stop below the deck or canopy, clear of the page dots' cradle on its
+        // edge.
         final int deckGap = Math.round(mDeckNotificationsGap * deckAmount);
         if (isQsFragmentCreated()) {
             // Quick Settings show below the deck's edge only for the cradle's lower half, while
@@ -1481,8 +1492,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             // nor once it leaves the cradle behind as the panel expands. Over the lock screen
             // Quick Settings open expanded, with no compact panel and so no cradle.
             final int qqsEdge = mQs.getQsMinExpansionHeight();
-            final int cradleBottom =
-                    qqsEdge + deckGap + Math.round(mDeckExpandedDrop * qsFraction);
+            final int cradleBottom = qqsEdge + deckGap
+                    + (topCanopy ? 0 : Math.round(mDeckExpandedDrop * qsFraction));
             final int qsDeckGap = keyguardQs ? 0 : MathUtils.constrain(
                     Math.min(top - (qqsEdge - deckGap), cradleBottom - top), 0, deckGap);
             float qsTranslation = 0;
@@ -1507,7 +1518,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             mVisible = qsVisible;
             mQs.setQsVisible(qsVisible);
             if (mEnableClipping) {
-                // Under the deck the notifications are cut straight, and Quick Settings with them.
+                // Under the deck or canopy the notifications are cut straight, and Quick Settings
+                // with them.
                 mQs.setFancyClipping(
                         mDisplayLeftInset,
                         clipTop,
@@ -1520,8 +1532,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
         }
 
-        mScrimController.setControlDeck(deck, deckTop, mDeckInset, mDeckRadius, deckAmount,
-                mDeckMarginBottom, mDeckFinish);
+        mScrimController.setControlDeck(deck, topCanopy, deckTop,
+                topCanopy ? 0 : mDeckInset, mDeckRadius, deckAmount,
+                topCanopy ? 0 : mDeckMarginBottom, mDeckFinish);
 
         // Increase the height of the notifications scrim when not in split shade
         // (e.g. portrait tablet) so the rounded corners are not visible at the bottom,

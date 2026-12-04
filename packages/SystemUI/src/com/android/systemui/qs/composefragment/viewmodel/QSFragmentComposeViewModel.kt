@@ -225,57 +225,71 @@ constructor(
                 },
         )
 
-    /** Room under the top of the shade's Control Deck, which AOSP's panel and split shade lack. */
-    val deckGapTop by
+    private val deckAllowed by
         hydrator.hydratedStateOf(
-            traceName = "deckGapTop",
+            traceName = "deckAllowed",
+            initialValue = hasDeck(),
+            source = configurationInteractor.onAnyConfigurationChange.map { hasDeck() },
+        )
+
+    private val deckGapTopDimen by
+        hydrator.hydratedStateOf(
+            traceName = "deckGapTopDimen",
             initialValue = 0,
             source =
                 configurationInteractor.onAnyConfigurationChange.map {
-                    if (hasDeck()) resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_gap_top)
-                    else 0
+                    resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_gap_top)
                 },
         )
+
+    private val deckBottomRoomDimen by
+        hydrator.hydratedStateOf(
+            traceName = "deckBottomRoomDimen",
+            initialValue = 0,
+            source =
+                configurationInteractor.onAnyConfigurationChange.map {
+                    resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_margin_bottom) +
+                        resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_gap_top) -
+                        resources.getDimensionPixelSize(
+                            R.dimen.qs_footer_actions_bottom_padding
+                        ) -
+                        (4 * resources.displayMetrics.density).roundToInt()
+                },
+        )
+
+    private val deckTravelDimen by
+        hydrator.hydratedStateOf(
+            traceName = "deckTravelDimen",
+            initialValue = 0,
+            source =
+                configurationInteractor.onAnyConfigurationChange.map {
+                    resources.getDimensionPixelSize(R.dimen.qs_panel_padding_top)
+                },
+        )
+
+    /** Only Dashboard sits inside the floating Control Deck; Compact anchors to the top edge. */
+    private val hasFloatingDeck: Boolean
+        get() = deckAllowed && layoutSelection?.mode == QsLayoutMode.CONTROL_CENTRE
+
+    /** Room under the top of Dashboard's floating Control Deck; Compact and Default lack it. */
+    val deckGapTop: Int
+        get() = if (hasFloatingDeck) deckGapTopDimen else 0
 
     /**
      * Room under the expanded panel's footer, so it ends the deck's gap above the deck's bottom,
      * which stops short of the screen's: the footer keeps its bottom padding and its buttons' 4dp
      * of touch padding below them already.
      */
-    val deckBottomRoom by
-        hydrator.hydratedStateOf(
-            traceName = "deckBottomRoom",
-            initialValue = 0,
-            source =
-                configurationInteractor.onAnyConfigurationChange.map {
-                    if (hasDeck()) {
-                        resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_margin_bottom) +
-                            resources.getDimensionPixelSize(R.dimen.alpha_qs_deck_gap_top) -
-                            resources.getDimensionPixelSize(
-                                R.dimen.qs_footer_actions_bottom_padding
-                            ) -
-                            (4 * resources.displayMetrics.density).roundToInt()
-                    } else {
-                        0
-                    }
-                },
-        )
+    val deckBottomRoom: Int
+        get() = if (hasFloatingDeck) deckBottomRoomDimen else 0
 
     /**
-     * How far the deck's top comes down as the panel expands, from under the status bar to under
-     * the expanded header: the tiles ride with it, so the compact and expanded ones meet the same
-     * gap under it.
+     * How far Dashboard's floating deck top comes down as the panel expands, from under the status
+     * bar to under the expanded header: the tiles ride with it, so the compact and expanded ones
+     * meet the same gap under it.
      */
-    val deckTravel by
-        hydrator.hydratedStateOf(
-            traceName = "deckTravel",
-            initialValue = 0,
-            source =
-                configurationInteractor.onAnyConfigurationChange.map {
-                    if (hasDeck()) resources.getDimensionPixelSize(R.dimen.qs_panel_padding_top)
-                    else 0
-                },
-        )
+    val deckTravel: Int
+        get() = if (hasFloatingDeck) deckTravelDimen else 0
 
     private fun hasDeck(): Boolean =
         !LargeScreenUtils.shouldUseLargeScreenShadeHeader(resources) &&
@@ -386,11 +400,12 @@ constructor(
             if (isAlphaLayout && !isInSplitShade && notificationClipTop >= 0 && qsContentBottom > 0) {
                 // Pulled down over the lock screen, the expanded panel shows at once and the
                 // notifications' edge follows the finger: the panel comes down with that edge
-                // rather than being uncovered by it, the deck's room above it, and rests once the
-                // edge passes it. A panel taller than the space still comes to rest at full
-                // expansion.
+                // rather than being uncovered by it, the deck's room above the edge of the deck or
+                // canopy, and rests once the edge passes it. A panel taller than the space still
+                // comes to rest at full expansion.
+                val edgeRoom = if (deckAllowed) deckGapTopDimen else 0
                 return maxOf(
-                    minOf(0, notificationClipTop - deckGapTop - qsContentBottom).toFloat(),
+                    minOf(0, notificationClipTop - edgeRoom - qsContentBottom).toFloat(),
                     (qsExpansion - 1f) * qsContentBottom,
                 )
             }

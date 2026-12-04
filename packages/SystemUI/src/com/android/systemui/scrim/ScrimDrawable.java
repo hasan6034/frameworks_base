@@ -77,6 +77,7 @@ public class ScrimDrawable extends Drawable {
     private boolean mHasCutout;
     private final Path mHolePath = new Path();
     private int mDeckMode = DECK_NONE;
+    private boolean mDeckTopAttached;
     private final RectF mDeckBounds = new RectF();
     private float mDeckRadius;
     private float mDeckAmount = 1f;
@@ -86,6 +87,7 @@ public class ScrimDrawable extends Drawable {
     private final Path mDeckLedgePath = new Path();
     private final Path mDeckOutlinePath = new Path();
     private final RectF mDeckRect = new RectF();
+    private final float[] mDeckRadii = new float[8];
     private final Paint mDeckPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @Nullable private DeckFinish mDeckFinish;
     @Nullable private LinearGradient mDeckOutlineShader;
@@ -421,26 +423,35 @@ public class ScrimDrawable extends Drawable {
      * alone and {@link #DECK_HOLE} everything in the bounds but the panel, so two scrims meet
      * along its edge without stacking their alpha. Corners and cutouts don't apply meanwhile.
      * At an {@code amount} below 1 the deck fades into the scrim around it, and is gone at 0.
+     * When {@code topAttached} is true, the panel anchors flush to the top and side edges with
+     * rounded bottom corners only (Compact's top canopy).
      */
     public void setDeck(int mode, float left, float top, float right, float bottom, float radius,
-            float amount) {
+            float amount, boolean topAttached) {
         if (mode == DECK_NONE) {
             if (mDeckMode != DECK_NONE) {
                 mDeckMode = DECK_NONE;
+                mDeckTopAttached = false;
                 invalidateSelf();
             }
             return;
         }
-        if (mDeckMode == mode && mDeckRadius == radius && mDeckAmount == amount
-                && mDeckBounds.left == left && mDeckBounds.top == top
+        if (mDeckMode == mode && mDeckTopAttached == topAttached && mDeckRadius == radius
+                && mDeckAmount == amount && mDeckBounds.left == left && mDeckBounds.top == top
                 && mDeckBounds.right == right && mDeckBounds.bottom == bottom) {
             return;
         }
         mDeckMode = mode;
+        mDeckTopAttached = topAttached;
         mDeckBounds.set(left, top, right, bottom);
         mDeckRadius = radius;
         mDeckAmount = amount;
         invalidateSelf();
+    }
+
+    public void setDeck(int mode, float left, float top, float right, float bottom, float radius,
+            float amount) {
+        setDeck(mode, left, top, right, bottom, radius, amount, false);
     }
 
     /**
@@ -539,11 +550,14 @@ public class ScrimDrawable extends Drawable {
     private void drawDeck(Canvas canvas) {
         final boolean hasDeck = mDeckBounds.width() > 0f && mDeckBounds.height() > 0f
                 && mDeckAmount > 0f;
-        final float radius = Math.min(mDeckRadius,
-                Math.min(mDeckBounds.width(), mDeckBounds.height()) / 2f);
+        final float maxRadius = mDeckTopAttached
+                ? Math.min(mDeckBounds.width() / 2f, mDeckBounds.height())
+                : Math.min(mDeckBounds.width(), mDeckBounds.height()) / 2f;
+        final float radius = Math.min(mDeckRadius, maxRadius);
+        final float topRadius = mDeckTopAttached ? 0f : radius;
         if (hasDeck) {
             mDeckPath.reset();
-            mDeckPath.addRoundRect(mDeckBounds, radius, radius, Path.Direction.CW);
+            addDeckPath(mDeckPath, mDeckBounds, topRadius, radius);
         }
         if (mDeckMode == DECK_ONLY) {
             if (mDeckSurround > 0f) {
@@ -568,13 +582,20 @@ public class ScrimDrawable extends Drawable {
             canvas.drawRect(getBounds(), mPaint);
             return;
         }
-        // The hole stops a pixel inside the deck's edge, under its anti-aliasing.
+        // The hole stops a pixel inside the deck's exposed edges, under its anti-aliasing.
         mDeckRect.set(mDeckBounds);
-        mDeckRect.inset(1f, 1f);
+        if (mDeckTopAttached) {
+            mDeckRect.bottom -= 1f;
+        } else {
+            mDeckRect.inset(1f, 1f);
+        }
         mDeckHolePath.reset();
         if (!mDeckRect.isEmpty()) {
-            final float holeRadius = Math.max(0f, radius - 1f);
-            mDeckHolePath.addRoundRect(mDeckRect, holeRadius, holeRadius, Path.Direction.CW);
+            final float holeMaxRadius = mDeckTopAttached
+                    ? Math.min(mDeckRect.width() / 2f, mDeckRect.height())
+                    : Math.min(mDeckRect.width(), mDeckRect.height()) / 2f;
+            final float holeRadius = Math.min(Math.max(0f, radius - 1f), holeMaxRadius);
+            addDeckPath(mDeckHolePath, mDeckRect, mDeckTopAttached ? 0f : holeRadius, holeRadius);
         }
         canvas.save();
         canvas.clipOutPath(mDeckHolePath);
@@ -602,7 +623,7 @@ public class ScrimDrawable extends Drawable {
             mDeckRect.set(mDeckBounds);
             mDeckRect.offset(0f, finish.mLedgeOffset);
             mDeckLedgePath.reset();
-            mDeckLedgePath.addRoundRect(mDeckRect, radius, radius, Path.Direction.CW);
+            addDeckPath(mDeckLedgePath, mDeckRect, mDeckTopAttached ? 0f : radius, radius);
             mDeckPaint.setColor(withAlpha(finish.mLedgeColor));
             canvas.save();
             canvas.clipOutPath(mDeckPath);
@@ -610,17 +631,27 @@ public class ScrimDrawable extends Drawable {
             canvas.restore();
         }
         if (Color.alpha(finish.mBarColor) > 0 && finish.mBarWidth > 0f) {
-            final boolean rtl = getLayoutDirection() == LayoutDirection.RTL;
-            mDeckRect.set(mDeckBounds);
-            if (rtl) {
-                mDeckRect.left = mDeckRect.right - finish.mBarWidth;
-            } else {
-                mDeckRect.right = mDeckRect.left + finish.mBarWidth;
-            }
-            mDeckPaint.setColor(withAlpha(finish.mBarColor));
             canvas.save();
             canvas.clipPath(mDeckPath);
-            canvas.drawRect(mDeckRect, mDeckPaint);
+            if (mDeckTopAttached) {
+                final float barWidth = finish.mBarWidth * 0.6f;
+                mDeckPaint.setStyle(Paint.Style.STROKE);
+                mDeckPaint.setStrokeWidth(barWidth);
+                mDeckPaint.setColor(withAlpha(finish.mBarColor));
+                buildBottomCurvePath(mDeckOutlinePath, mDeckBounds, barWidth / 2f, radius);
+                canvas.drawPath(mDeckOutlinePath, mDeckPaint);
+                mDeckPaint.setStyle(Paint.Style.FILL);
+            } else {
+                final boolean rtl = getLayoutDirection() == LayoutDirection.RTL;
+                mDeckRect.set(mDeckBounds);
+                if (rtl) {
+                    mDeckRect.left = mDeckRect.right - finish.mBarWidth;
+                } else {
+                    mDeckRect.right = mDeckRect.left + finish.mBarWidth;
+                }
+                mDeckPaint.setColor(withAlpha(finish.mBarColor));
+                canvas.drawRect(mDeckRect, mDeckPaint);
+            }
             canvas.restore();
         }
         if (finish.mOutlineWidth > 0f) {
@@ -637,15 +668,19 @@ public class ScrimDrawable extends Drawable {
                                 finish.mOutlineBottom},
                         null, Shader.TileMode.CLAMP);
             }
-            // The outline lies inside the deck, its outer edge on the notification cards' edges.
+            // The outline lies inside the deck's exposed edges.
             final float half = finish.mOutlineWidth / 2f;
-            mDeckRect.set(mDeckBounds);
-            mDeckRect.inset(half, half);
-            mDeckOutlinePath.reset();
-            if (!mDeckRect.isEmpty()) {
-                final float outlineRadius = Math.max(0f, radius - half);
-                mDeckOutlinePath.addRoundRect(mDeckRect, outlineRadius, outlineRadius,
-                        Path.Direction.CW);
+            if (mDeckTopAttached) {
+                buildBottomCurvePath(mDeckOutlinePath, mDeckBounds, half, radius);
+            } else {
+                mDeckRect.set(mDeckBounds);
+                mDeckRect.inset(half, half);
+                mDeckOutlinePath.reset();
+                if (!mDeckRect.isEmpty()) {
+                    final float outlineRadius = Math.max(0f, radius - half);
+                    mDeckOutlinePath.addRoundRect(mDeckRect, outlineRadius, outlineRadius,
+                            Path.Direction.CW);
+                }
             }
             mDeckPaint.setShader(mDeckOutlineShader);
             mDeckPaint.setPathEffect(mDeckDash);
@@ -653,6 +688,33 @@ public class ScrimDrawable extends Drawable {
             mDeckPaint.setShader(null);
             mDeckPaint.setPathEffect(null);
         }
+    }
+
+    private static void buildBottomCurvePath(Path path, RectF bounds, float inset, float radius) {
+        path.reset();
+        final float b = bounds.bottom - inset;
+        final float cr = Math.max(0f, radius - inset);
+        if (cr > 0f) {
+            final float l = bounds.left + inset;
+            final float r = bounds.right - inset;
+            path.moveTo(l, b - cr);
+            path.arcTo(l, b - 2f * cr, l + 2f * cr, b, 180f, -90f, false);
+            path.lineTo(r - cr, b);
+            path.arcTo(r - 2f * cr, b - 2f * cr, r, b, 90f, -90f, false);
+        } else {
+            path.moveTo(bounds.left, b);
+            path.lineTo(bounds.right, b);
+        }
+    }
+
+    /**
+     * Adds a rectangle with circular corners, as the deck's outline and the shape's other corners
+     * are drawn, rather than {@link #addRoundedRectPath}'s curves.
+     */
+    private void addDeckPath(Path path, RectF rect, float topRadius, float bottomRadius) {
+        mDeckRadii[0] = mDeckRadii[1] = mDeckRadii[2] = mDeckRadii[3] = topRadius;
+        mDeckRadii[4] = mDeckRadii[5] = mDeckRadii[6] = mDeckRadii[7] = bottomRadius;
+        path.addRoundRect(rect, mDeckRadii, Path.Direction.CW);
     }
 
     /** {@code color} at its own alpha times the scrim's and the deck's amount. */
