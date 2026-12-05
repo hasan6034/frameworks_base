@@ -1471,11 +1471,13 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         }
         // Shade surface per QS layout: Dashboard uses the floating Control Deck below the header,
         // Compact uses a full-width top-attached canopy, and Default keeps AOSP's bottom
-        // notification sheet. Not on the lock screen itself, nor in split shade.
+        // notification sheet. Not on the lock screen itself, nor in split shade, nor under the
+        // editor, which covers the whole panel.
         final float qsFraction = MathUtils.constrain(computeExpansionFraction(), 0f, 1f);
         final boolean keyguardQs = mBarState == StatusBarState.KEYGUARD
                 && mTransitioningToFullShadeProgress == 0f && qsFraction > 0f;
         final boolean inShadeSurface = mDeckAllowed && mIsFullWidth && !mSplitShadeEnabled
+                && !isCustomizing()
                 && (mBarState == StatusBarState.SHADE || mBarState == StatusBarState.SHADE_LOCKED
                         || mTransitioningToFullShadeProgress > 0f || keyguardQs);
         final boolean topCanopy = inShadeSurface && mQsLayoutMode == QsLayoutMode.CLASSIC;
@@ -1525,6 +1527,22 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             clipTop = Math.max(clipTop, Math.min(clipTop + qsDeckGap, clipBottom));
             mVisible = qsVisible;
             mQs.setQsVisible(qsVisible);
+            if (deck) {
+                // As ScrimDrawable draws it: from the deck's top to the notifications' top, its
+                // corners no rounder than its size allows.
+                final int inset = topCanopy ? 0 : mDeckInset;
+                final float deckWidth = right - left - 2f * inset;
+                final float deckHeight = top - deckTop;
+                final float maxRadius = topCanopy ? Math.min(deckWidth / 2f, deckHeight)
+                        : Math.min(deckWidth, deckHeight) / 2f;
+                final int deckRadius = Math.round(Math.max(0f, Math.min(mDeckRadius, maxRadius)));
+                final int offsetY = (int) (currentTranslation + mQsFrame.getTop());
+                mQs.setDeckClip(left - mQsFrame.getLeft() + inset, deckTop - offsetY,
+                        right - mQsFrame.getLeft() - inset, top - offsetY,
+                        topCanopy ? 0 : deckRadius, deckRadius);
+            } else {
+                mQs.setDeckClip(0, 0, 0, 0, 0, 0);
+            }
             if (mEnableClipping) {
                 // Under the deck or canopy the notifications are cut straight, and Quick Settings
                 // with them.

@@ -159,6 +159,14 @@ public interface QS extends FragmentBase {
             boolean visible, boolean fullWidth);
 
     /**
+     * The panel drawn behind Quick Settings in this view's coordinates, or zero radii when there
+     * is none. Quick Settings stay inside its corners: where the panel is cut short, its round
+     * corners cut the tiles too.
+     */
+    default void setDeckClip(int left, int top, int right, int bottom, int topRadius,
+            int bottomRadius) {}
+
+    /**
      * @return if quick settings is fully collapsed currently
      */
     default boolean isFullyCollapsed() {

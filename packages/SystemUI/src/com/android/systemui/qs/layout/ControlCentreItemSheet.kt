@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -66,43 +67,10 @@ internal fun ControlCentreItemSheet(
             onSave()
         }
     }
-    val ink = colorResource(InternalR.color.alpha_role_text)
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    Column(
-        modifier
-            .fillMaxWidth()
-            // The picker's wash, which keeps its contrast with the items on any style's shade.
-            .background(ink.copy(alpha = .08f), controlCentrePanelShape())
-            .heightIn(max = if (landscape) 176.dp else 300.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                label,
-                color = ink,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier.minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = stringResource(R.string.accessibility_desc_close),
-                    tint = ink,
-                )
-            }
-        }
+    EditorItemSheet(label, onClose, modifier) {
         val spans = rules.availableSpans(state.items, item.id)
         if (spans.size > 1) {
-            Choices(
+            EditorChoices(
                 stringResource(R.string.alpha_qs_edit_size),
                 spans,
                 item.item.span,
@@ -114,7 +82,7 @@ internal fun ControlCentreItemSheet(
         when (QsLayoutPolicy.control(item.id)) {
             QsControl.VOLUME,
             QsControl.VOLUME_HORIZONTAL ->
-                Choices(
+                EditorChoices(
                     stringResource(R.string.alpha_qs_edit_sound),
                     QsVolumeStream.entries,
                     options.stream ?: QsVolumeStream.MEDIA,
@@ -131,7 +99,7 @@ internal fun ControlCentreItemSheet(
                     onOptions(options.copy(stream = it))
                 }
             QsControl.MEDIA -> {
-                Choices(
+                EditorChoices(
                     stringResource(R.string.alpha_qs_edit_artwork),
                     listOf(true, false),
                     options.artwork != false,
@@ -145,7 +113,7 @@ internal fun ControlCentreItemSheet(
                     onOptions(options.copy(artwork = it))
                 }
                 if (item.item.span.rows > 1) {
-                    Choices(
+                    EditorChoices(
                         stringResource(R.string.alpha_qs_edit_buttons),
                         listOf(true, false),
                         options.navigation != false,
@@ -192,10 +160,56 @@ internal fun ControlCentreItemSheet(
     }
 }
 
+/** The editor's sheet for the selected item: its [label] and a close button over [content]. */
+@Composable
+internal fun EditorItemSheet(
+    label: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val ink = colorResource(InternalR.color.alpha_role_text)
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    Column(
+        modifier
+            .fillMaxWidth()
+            // The picker's wash, which keeps its contrast with the items on any style's shade.
+            .background(ink.copy(alpha = .08f), controlCentrePanelShape())
+            .heightIn(max = if (landscape) 176.dp else 300.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                color = ink,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                Modifier.minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = stringResource(R.string.accessibility_desc_close),
+                    tint = ink,
+                )
+            }
+        }
+        content()
+    }
+}
+
 /** One of [choices], as radio buttons after their [title]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Choices(
+internal fun <T> EditorChoices(
     title: String,
     choices: List<T>,
     chosen: T,

@@ -107,7 +107,7 @@ internal fun ControlCentreEditContainer(
 }
 
 @Composable
-private fun BoxScope.RemoveBadge(description: String, onClick: () -> Unit) {
+internal fun BoxScope.RemoveBadge(description: String, onClick: () -> Unit) {
     val touchSize = LocalMinimumInteractiveComponentSize.current
     Box(
         modifier =

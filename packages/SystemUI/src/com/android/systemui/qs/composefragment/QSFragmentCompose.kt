@@ -60,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -92,6 +93,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
@@ -167,6 +169,7 @@ import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTabl
 import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileGrid
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalEditModeLayoutSelector
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
@@ -643,6 +646,22 @@ constructor(
                 )
     }
 
+    override fun setDeckClip(
+        left: Int,
+        top: Int,
+        right: Int,
+        bottom: Int,
+        topRadius: Int,
+        bottomRadius: Int,
+    ) {
+        containerView?.deckClip =
+            if (topRadius > 0 || bottomRadius > 0) {
+                DeckClip(left, top, right, bottom, topRadius, bottomRadius)
+            } else {
+                null
+            }
+    }
+
     override fun isFullyCollapsed(): Boolean {
         return viewModel.isQsFullyCollapsed
     }
@@ -704,6 +723,7 @@ constructor(
                 var lastQqsMediaVisible: Boolean? = null
                 var lastShortPanelHeight = 0
                 this@QSFragmentCompose.view?.setSnapshotBinding {
+                    containerView?.deckClipEnabled = !viewModel.isEditing
                     // Control centre and Classic scroll below a fixed shade header.
                     scrollListener.value?.onQsPanelScrollChanged(
                         if (viewModel.isAlphaLayout) 0 else scrollState.value
@@ -925,6 +945,24 @@ constructor(
                                     .coerceAtLeast(0)
                                     .toDp()
                             }
+                        if (!alphaLayout && viewModel.controlCentreViewport == IntSize.Zero) {
+                            // Default's editor can switch to Dashboard or Compact before either
+                            // has measured its panel (since boot or a theme change): until one
+                            // does, their preview takes the room the panel would have here.
+                            val width = constraints.maxWidth
+                            val height =
+                                with(LocalDensity.current) {
+                                    if (viewModel.isInSplitShade) {
+                                        constraints.maxHeight - 12.dp.roundToPx()
+                                    } else {
+                                        controlCentreHeight.roundToPx()
+                                    }
+                                }
+                            SideEffect {
+                                viewModel.controlCentreViewport =
+                                    IntSize(width, height.coerceAtLeast(0))
+                            }
+                        }
                         Column(
                             modifier =
                                 (if (shortPanel) Modifier.fillMaxWidth()
@@ -1178,16 +1216,19 @@ constructor(
         val editMode = viewModel.containerViewModel.editModeViewModel
         androidx.activity.compose.BackHandler { editMode.stopEditing() }
         DisposableEffect(Unit) { onDispose { editMode.stopEditing() } }
+        val layoutSelector: @Composable (Modifier) -> Unit =
+            remember(viewModel) { { QsLayoutSelector(viewModel, it) } }
         Column(padded.fillMaxSize()) {
             if (viewModel.isAlphaLayout) {
                 ControlCentreEditor(viewModel, animateItemBounds, Modifier.weight(1f))
             } else {
-                QsLayoutSelector(viewModel, Modifier.fillMaxWidth())
-                EditMode(
-                    viewModel = editMode,
-                    modifier = Modifier.weight(1f),
-                    stopOnDispose = false,
-                )
+                CompositionLocalProvider(LocalEditModeLayoutSelector provides layoutSelector) {
+                    EditMode(
+                        viewModel = editMode,
+                        modifier = Modifier.weight(1f),
+                        stopOnDispose = false,
+                    )
+                }
             }
         }
     }
@@ -1396,6 +1437,16 @@ private const val EDIT_MODE_TIME_MILLIS = 500
  */
 private val ShortPanelFooterBottomGap = 12.dp
 
+/** The deck's bounds and corner radii in [FrameLayoutTouchPassthrough]'s coordinates. */
+private data class DeckClip(
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val topRadius: Int,
+    val bottomRadius: Int,
+)
+
 /**
  * Performs different touch handling based on the state of the ComposeView:
  * * Ignore touches below the value returned by [clipData.second.top], when clipping is enabled, as
@@ -1464,6 +1515,30 @@ private class FrameLayoutTouchPassthrough(
             }
         }
 
+    /** The deck behind Quick Settings, whose round corners the clip cuts out with the rest. */
+    var deckClip: DeckClip? = null
+        set(value) {
+            if (value != field) {
+                field = value
+                dirtyClipData = true
+                invalidate()
+            }
+        }
+
+    /** The editor covers the whole panel rather than sitting in the deck, so nothing cuts it. */
+    var deckClipEnabled = true
+        set(value) {
+            if (value != field) {
+                field = value
+                dirtyClipData = true
+                invalidate()
+            }
+        }
+
+    private val deckCornersPath = Path()
+    private val deckShapePath = Path()
+    private val deckRadii = FloatArray(8)
+
     private var dirtyClipData = false
 
     private val clipEnabled
@@ -1489,6 +1564,28 @@ private class FrameLayoutTouchPassthrough(
                 clipParams.radius.toFloat(),
                 Path.Direction.CW,
             )
+            val deck = deckClip?.takeIf { deckClipEnabled }
+            if (deck != null && deck.right > deck.left && deck.bottom > deck.top) {
+                val deckLeft = deck.left.toFloat()
+                val deckTop = deck.top.toFloat()
+                val deckRight = deck.right.toFloat()
+                val deckBottom = deck.bottom.toFloat()
+                deckRadii.fill(deck.topRadius.toFloat(), 0, 4)
+                deckRadii.fill(deck.bottomRadius.toFloat(), 4, 8)
+                deckShapePath.rewind()
+                deckShapePath.addRoundRect(
+                    deckLeft,
+                    deckTop,
+                    deckRight,
+                    deckBottom,
+                    deckRadii,
+                    Path.Direction.CW,
+                )
+                deckCornersPath.rewind()
+                deckCornersPath.addRect(deckLeft, deckTop, deckRight, deckBottom, Path.Direction.CW)
+                deckCornersPath.op(deckShapePath, Path.Op.DIFFERENCE)
+                currentClippingPath.op(deckCornersPath, Path.Op.UNION)
+            }
         }
     }
 
