@@ -102,7 +102,7 @@ fun SettingsBannerContent(
             ),
         elevation = CardDefaults.cardElevation(defaultElevation = style.cardElevation),
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
-            .channelContainer(style, style.bannerRadius, face),
+            .channelContainer(style, style.bannerRadius),
         content = content,
     )
 }

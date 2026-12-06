@@ -54,10 +54,9 @@ fun SettingsSwitch(
             return
         }
     }
-    if (style.channel && !style.filament || style.glassPanes) {
-        ChannelSwitch(checked == true, checked != null && changeable(), contentDescription,
-            wrapOnSwitchWithLog(onCheckedChange), interactionSource,
-            dashboardGlass = style.glassPanes)
+    if (style.glassPanes) {
+        GlassSwitch(checked == true, checked != null && changeable(), contentDescription,
+            wrapOnSwitchWithLog(onCheckedChange), interactionSource)
         return
     }
     if (style.switchShapes) {

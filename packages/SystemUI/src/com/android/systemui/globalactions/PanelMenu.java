@@ -513,7 +513,7 @@ final class PanelMenu extends ViewGroup {
             mPaint.setColor(ColorUtils.setAlphaComponent(mCoreTone, mPanelAlpha));
             canvas.drawPath(mCore, mPaint);
             drawCoreDividersAndShadows(canvas, rtl);
-            mFinish.drawAlong(canvas, mCore, mCoreBounds, rtl, mPanelAlpha, mFinishPaint, mScratch);
+            mFinish.drawAlong(canvas, mCore, mCoreBounds, mPanelAlpha, mFinishPaint, mScratch);
             canvas.restoreToCount(save);
         }
 

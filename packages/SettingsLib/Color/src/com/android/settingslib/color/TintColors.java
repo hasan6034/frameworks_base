@@ -17,19 +17,8 @@ public final class TintColors {
         final int start = wash(seed, wash, surface, floor);
         final int ink = ColorUtils.calculateContrast(Color.WHITE, start)
                 >= ColorUtils.calculateContrast(Color.BLACK, start) ? Color.WHITE : Color.BLACK;
-        return new int[] {fit(start, ink, floor, true,
+        return new int[] {fit(start, ink, floor,
                 ink == Color.WHITE ? Color.BLACK : Color.WHITE), ink};
-    }
-
-    /**
-     * Keeps an existing opaque ink. The floor is capped at its contrast on the original surface;
-     * a wash cannot repair an ink/surface pair which already misses the requested floor.
-     */
-    public static int withInk(int seed, float wash, int surface, int ink, double floor) {
-        final int start = wash(seed, wash, surface, floor);
-        if (Color.alpha(ink) != 255) throw new IllegalArgumentException("Ink must be opaque");
-        final double minimum = Math.min(floor, ColorUtils.calculateContrast(ink, surface));
-        return fit(start, ink, minimum, false, surface);
     }
 
     private static int wash(int seed, float amount, int surface, double floor) {
@@ -40,20 +29,15 @@ public final class TintColors {
         return ColorUtils.blendARGB(surface, seed, amount) | Color.BLACK;
     }
 
-    private static int fit(int start, int ink, double floor, boolean hct, int fallback) {
+    private static int fit(int start, int ink, double floor, int fallback) {
         if (ColorUtils.calculateContrast(ink, start) >= floor) return start;
-        // Preserve the shipped chip (HCT) and lane (LAB) color paths while sharing the policy.
         final float[] cam = new float[3];
-        final double[] lab = new double[3];
-        if (hct) ColorUtils.colorToM3HCT(start, cam);
-        else ColorUtils.colorToLAB(start, lab);
+        ColorUtils.colorToM3HCT(start, cam);
         final double away = ColorUtils.calculateLuminance(ink)
                 > ColorUtils.calculateLuminance(start) ? -0.5 : 0.5;
-        for (double lightness = (hct ? cam[2] : lab[0]) + away;
-                lightness >= 0 && lightness <= 100; lightness += away) {
-            final int color = hct
-                    ? ColorUtils.M3HCTToColor(cam[0], cam[1], (float) lightness)
-                    : ColorUtils.LABToColor(lightness, lab[1], lab[2]);
+        for (double lightness = cam[2] + away; lightness >= 0 && lightness <= 100;
+                lightness += away) {
+            final int color = ColorUtils.M3HCTToColor(cam[0], cam[1], (float) lightness);
             if (ColorUtils.calculateContrast(ink, color) >= floor) return color;
         }
         return fallback;

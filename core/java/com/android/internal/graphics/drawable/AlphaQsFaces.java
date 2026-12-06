@@ -177,10 +177,6 @@ public final class AlphaQsFaces {
         return AlphaQsDesigns.iconKey(mDesign);
     }
 
-    public boolean hasSplitTile() {
-        return AlphaQsDesigns.splitTile(mDesign);
-    }
-
     public boolean isGlass() {
         return AlphaQsDesigns.glass(mDesign);
     }
@@ -208,11 +204,6 @@ public final class AlphaQsFaces {
         return AlphaQsDesigns.has(mDesign);
     }
 
-    /** A flat package: the volume panel's body takes no decoration either. */
-    public boolean isFlat() {
-        return mDesign == 41 || mDesign == 42;
-    }
-
     public void drawSurface(Canvas c, int part, float width, float height, float radius,
             boolean on, int color) {
         int save = c.save();
@@ -230,11 +221,6 @@ public final class AlphaQsFaces {
             float radius,
             boolean on,
             boolean enabled) {
-        draw(c, part, width, height, radius, on, enabled, 60f * mDensity);
-    }
-
-    public void draw(Canvas c, int part, float width, float height, float radius, boolean on,
-            boolean enabled, float splitAt) {
         int save = c.save();
         c.scale(mDensity, mDensity);
         mFaces.draw(
@@ -245,8 +231,7 @@ public final class AlphaQsFaces {
                 height / mDensity,
                 radius / mDensity,
                 on,
-                enabled,
-                splitAt / mDensity);
+                enabled);
         c.restoreToCount(save);
     }
 
@@ -277,20 +262,17 @@ public final class AlphaQsFaces {
 
     /**
      * Draws the own look's {@code part} in {@code face} and {@code ink}. {@code radii} are the
-     * outline's corners in pixels, from the top left, clockwise. {@code innerTarget} is a tile
-     * whose icon has a target of its own; {@code iconTile} a tile without labels; {@code rtl}
-     * puts a leading part on the right.
+     * outline's corners in pixels, from the top left, clockwise. {@code iconTile} is a tile
+     * without labels.
      */
     public void drawOwn(Canvas c, int part, float width, float height, float[] radii, int face,
-            int ink, boolean on, boolean enabled, boolean innerTarget, boolean iconTile,
-            boolean rtl) {
+            int ink, boolean on, boolean enabled, boolean iconTile) {
         float w = width / mDensity;
         float h = height / mDensity;
         for (int i = 0; i < 4; i++) mRadii[i] = Math.min(radii[i] / mDensity, Math.min(w, h) / 2f);
         int save = c.save();
         c.scale(mDensity, mDensity);
-        mOwn.draw(c, mDesign, part, w, h, mRadii, face, ink, on, enabled, innerTarget, iconTile,
-                rtl);
+        mOwn.draw(c, mDesign, part, w, h, mRadii, face, ink, on, enabled, iconTile);
         c.restoreToCount(save);
     }
 

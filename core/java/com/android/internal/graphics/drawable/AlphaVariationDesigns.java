@@ -94,13 +94,11 @@ final class AlphaVariationDesigns {
             switch (d) {
                 case 12:
                 case 22:
-                case 42:
                 case 52:
                     return t.mark;
                 case 21:
                 case 71:
                     return t.onMark;
-                case 41:
                 case 51:
                     return t.onControl;
                 default:
@@ -169,8 +167,8 @@ final class AlphaVariationDesigns {
         final AlphaQsDesigns t = mRoles;
         final boolean top = (edges & EDGE_TOP) != 0;
         final boolean bottom = (edges & EDGE_BOTTOM) != 0;
-        // A gradient or a slanted facet drawn row by row would stripe the group; joined rows
-        // take the body's flat colour and a straight facet.
+        // A gradient drawn row by row would stripe the group; joined rows take the body's flat
+        // colour.
         final boolean whole = edges == EDGES;
         final int n = neutral();
         switch (mVariation) {
@@ -218,15 +216,6 @@ final class AlphaVariationDesigns {
                 if (top) sheen(c, w, h, alpha(WHITE, .12f), Color.TRANSPARENT, .45f);
                 gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.2f,
                         alpha(WHITE, .28f), alpha(t.boundary, .65f), 0);
-                break;
-            case 41:
-                fill(c, w, h, rad, n);
-                band(c, 0f, 6f, 0f, h, t.control);
-                break;
-            case 42:
-                fill(c, w, h, rad, n);
-                if (whole) facet(c, w, h, t.inset, .68f);
-                else band(c, w * .68f, w, 0f, h, t.inset);
                 break;
             case 51:
                 if (surface == CARD) {
@@ -299,17 +288,6 @@ final class AlphaVariationDesigns {
                 fill(c, w, h, rad, wellFace());
                 gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f,
                         alpha(WHITE, .32f), t.glassMark, 0);
-                break;
-            case 41: {
-                // The icon block: its outer corners the group's, its inner ones tight.
-                float outer = Math.min(rad[0], 10f);
-                float[] block = {outer, 2f, 2f, outer};
-                reclip(c, w, h, block);
-                fill(c, w, h, block, t.control);
-                break;
-            }
-            case 42:
-                fill(c, w, h, rad, wellFace());
                 break;
             case 51:
                 fill(c, w, h, rad, t.mark);
@@ -403,20 +381,6 @@ final class AlphaVariationDesigns {
                             alpha(WHITE, .26f), t.boundary, 0);
                 }
                 break;
-            case 41:
-                fill(c, w, h, rad, face);
-                if (!filled) band(c, 0f, 6f, 0f, h, t.boundary);
-                break;
-            case 42:
-                fill(c, w, h, rad, face);
-                if (filled) {
-                    facet(c, w, h, AlphaQsDesigns.readableBlend(face, t.control, .28f,
-                            ink(FILLED, true), t.page), .64f);
-                } else {
-                    facet(c, w, h, ColorUtils.blendARGB(t.panel, t.inset, .65f), .68f);
-                    ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1f, alpha(t.boundary, .55f));
-                }
-                break;
             case 51:
                 fill(c, w, h, rad, filled ? t.mark : t.boundary);
                 fill(c, 1f, 1f, w - 1f, h - 1f, inset(rad, 1f), t.track);
@@ -500,7 +464,6 @@ final class AlphaVariationDesigns {
                 return ColorUtils.blendARGB(neutral(), t.glassMark, .2f);
             case 32:
                 return ColorUtils.blendARGB(t.panel, t.glassMark, .22f);
-            case 41:
             case 51:
                 return t.control;
             case 52:
@@ -542,10 +505,6 @@ final class AlphaVariationDesigns {
         float[] out = new float[4];
         for (int i = 0; i < 4; i++) out[i] = Math.max(0f, rad[i] - by);
         return out;
-    }
-
-    private void reclip(Canvas c, float w, float h, float[] rad) {
-        c.clipPath(shape(0f, 0f, w, h, rad, 0f));
     }
 
     private void fill(Canvas c, float w, float h, float[] rad, int color) {
@@ -681,14 +640,6 @@ final class AlphaVariationDesigns {
                 Shader.TileMode.CLAMP));
         c.drawPath(shape(0f, 0f, w, h, rad, 0f), mPaint);
         mPaint.setShader(null);
-    }
-
-    /** Facet's second tone, past a line 20° off vertical at {@code at} of the width. */
-    private void facet(Canvas c, float w, float h, int color, float at) {
-        mPaint.setShader(null);
-        mPaint.setStyle(Paint.Style.FILL);
-        mPaint.setColor(color);
-        c.drawPath(AlphaQsDesigns.facetPath(w, h, at), mPaint);
     }
 
     private static int alpha(int color, float amount) {

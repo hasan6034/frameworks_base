@@ -120,7 +120,7 @@ fun Spinner(options: List<SpinnerOption>, selectedId: Int?, setId: (id: Int) -> 
                 onDismissRequest = { expanded = false },
                 modifier =
                     Modifier
-                        .channelContainer(style, style.popupRadius, style.panel)
+                        .channelContainer(style, style.popupRadius)
                         .background(if (style.paintsContainers) style.panel
                             else if (style.glassPanes) style.popupFill
                             else MaterialTheme.colorScheme.surfaceContainerLow)

@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import com.android.systemui.res.R
@@ -34,7 +33,6 @@ fun isAlphaGlass(): Boolean =
 fun hasAlphaSurface(): Boolean =
     isAlphaAlloy() ||
         isAlphaTerrace() ||
-        isAlphaChannel() ||
         isAlphaAtmos() ||
         isAlphaFilament() ||
         isAlphaDashboard() ||
@@ -60,14 +58,12 @@ fun Modifier.alphaStyleSurface(
     foreground: Color,
     active: Boolean = false,
     enabled: Boolean = true,
-    hasInnerTarget: Boolean = false,
     iconTile: Boolean = false,
     part: AlphaQsPart = AlphaQsPart.Tile,
-    splitAt: (DrawScope.() -> Float)? = null,
 ): Modifier {
     LocalAlphaQsPackage.current?.let {
         val facePart = if (part == AlphaQsPart.Tile && !iconTile) AlphaQsPart.WideTile else part
-        return alphaQsFace(it, shape, facePart, active, enabled, splitAt)
+        return alphaQsFace(it, shape, facePart, active, enabled)
     }
     val glass = alphaGlassMaterial()
     val own = alphaOwnLook() ?: return this
@@ -78,7 +74,6 @@ fun Modifier.alphaStyleSurface(
         foreground,
         active,
         enabled,
-        hasInnerTarget,
         iconTile,
         part,
         glass,

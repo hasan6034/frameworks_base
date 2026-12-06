@@ -123,6 +123,7 @@ class ChannelCategoryTest {
                 LocalSettingsStyle provides
                     SettingsStyle(
                         channel = true,
+                        filament = true,
                         groupFill = Color.White,
                         groupLine = Color.Gray,
                         control = Color.Blue,

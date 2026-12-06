@@ -70,7 +70,7 @@ final class AlphaOwnLooks {
     }
 
     void draw(Canvas c, int d, int part, float w, float h, float[] radii, int face, int ink,
-            boolean on, boolean enabled, boolean innerTarget, boolean iconTile, boolean rtl) {
+            boolean on, boolean enabled, boolean iconTile) {
         switch (d) {
             case 10:
                 if (part == AlphaQsDesigns.RIM) steppedDishRim(c, w, h, radii);
@@ -83,10 +83,6 @@ final class AlphaOwnLooks {
             case 30:
                 if (part == AlphaQsDesigns.RIM) lumenHaloRim(c, w, h, radii);
                 else lumenHalo(c, w, h, radii, face, ink, on, enabled);
-                break;
-            case 40:
-                if (part == AlphaQsDesigns.RIM) chambersRim(c, w, h, radii);
-                else chambers(c, w, h, radii, face, ink, on, enabled, innerTarget, rtl);
                 break;
             case 50:
                 if (part == AlphaQsDesigns.RIM) twinContourRim(c, w, h, radii);
@@ -121,9 +117,6 @@ final class AlphaOwnLooks {
                 break;
             case 30:
                 lumenHaloPanel(c, w, h, radii, base, alpha);
-                break;
-            case 40:
-                chambersPanel(c, w, h, radii, base, alpha);
                 break;
             case 50:
                 // As shipped, Filament's edge stays opaque while its panel fades.
@@ -487,133 +480,6 @@ final class AlphaOwnLooks {
     }
 
     /**
-     * Channel's Chambers: a satin body inside a contour rim and a top glint. A square tile carries
-     * a recessed ring around its glyph, as round as the tile's corner carried in to it and never
-     * squarer than a control; a wide tile without a target of its own, a recessed leading chamber
-     * behind a seam. The satin lights the top left corner and fades into the face by the middle,
-     * so from there on the body is the neutral the slider's track and the panels share.
-     */
-    private void chambers(Canvas c, float w, float h, float[] radii, int face, int ink,
-            boolean on, boolean enabled, boolean innerTarget, boolean rtl) {
-        face = ColorUtils.setAlphaComponent(face, 255);
-        int edge = mRoles.boundary;
-        int light = face;
-        int chamber = face;
-        int outerRim;
-        int glint;
-        int conduitTop;
-        int conduitBottom;
-        if (!enabled) {
-            outerRim = ColorUtils.blendARGB(face, edge, .28f);
-            glint = ColorUtils.blendARGB(face, Color.WHITE, .10f);
-            conduitTop = ColorUtils.blendARGB(face, edge, .30f);
-            conduitBottom = ColorUtils.blendARGB(face, Color.WHITE, .10f);
-        } else {
-            light = ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, on ? .14f : .12f);
-            chamber = ContrastSafeSatinDrawable.endpoint(face, ink, Color.BLACK,
-                    on ? .22f : .20f);
-            if (on) {
-                outerRim = ColorUtils.blendARGB(face, Color.WHITE, .44f);
-                glint = ColorUtils.blendARGB(face, Color.WHITE, .54f);
-                conduitTop = ColorUtils.blendARGB(face, Color.WHITE, .58f);
-                conduitBottom = ColorUtils.blendARGB(face, Color.BLACK, .24f);
-            } else {
-                outerRim = ColorUtils.blendARGB(face, edge, .46f);
-                glint = ColorUtils.blendARGB(face, Color.WHITE, .24f);
-                conduitTop = ColorUtils.blendARGB(face, edge, .52f);
-                conduitBottom = ColorUtils.blendARGB(face, Color.WHITE, .22f);
-            }
-        }
-        float min = Math.min(w, h);
-        boolean squareWell = !innerTarget && Math.abs(w - h) <= min * .22f && min >= 46f;
-        boolean splitChamber = !innerTarget && !squareWell && h >= 52f && h <= 96f
-                && w >= h * 1.65f && w <= h * 3.4f;
-        int save = c.save();
-        c.clipPath(outline(mOuter, w, h, radii, 0f));
-        shaded(c, mOuter, Paint.Style.FILL, 0f,
-                new LinearGradient(0f, 0f, w / 2f, h / 2f, light, face, Shader.TileMode.CLAMP));
-        if (squareWell) {
-            float ring = min * .30f;
-            float corner = Math.min(
-                    Math.max(mControlCorner, Math.min(radii[0], min / 2f) - (min / 2f - ring)),
-                    ring);
-            float shadow = Math.max(ring - 1.25f, 1f);
-            float shadowCorner = Math.max(corner - (ring - shadow), 0f);
-            float cx = w / 2f;
-            float cy = h / 2f;
-            mPaint.setShader(null);
-            mPaint.setStyle(Paint.Style.FILL);
-            mPaint.setColor(chamber);
-            c.drawRoundRect(cx - ring, cy - ring, cx + ring, cy + ring, corner, corner, mPaint);
-            mPaint.setStyle(Paint.Style.STROKE);
-            mPaint.setStrokeWidth(2.5f);
-            mPaint.setColor(0x33000000);
-            c.drawRoundRect(cx - shadow, cy - shadow, cx + shadow, cy + shadow, shadowCorner,
-                    shadowCorner, mPaint);
-            mPaint.setStrokeWidth(1.5f);
-            mPaint.setColor(Color.BLACK);
-            mPaint.setShader(new LinearGradient(0f, cy - ring, 0f, cy + ring, conduitTop,
-                    conduitBottom, Shader.TileMode.CLAMP));
-            c.drawRoundRect(cx - ring, cy - ring, cx + ring, cy + ring, corner, corner, mPaint);
-            mPaint.setShader(null);
-        } else if (splitChamber) {
-            float width = Math.min(60f, w * .38f);
-            float seam = rtl ? w - width : width;
-            float left = rtl ? w - width : 0f;
-            mPaint.setShader(null);
-            mPaint.setStyle(Paint.Style.FILL);
-            mPaint.setColor(chamber);
-            c.drawRect(left, 0f, left + width, h, mPaint);
-            float shadowX = rtl ? seam + 1.25f : seam - 1.25f;
-            mPaint.setStrokeWidth(2.5f);
-            mPaint.setColor(0x2E000000);
-            c.drawLine(shadowX, 0f, shadowX, h, mPaint);
-            mPaint.setStrokeWidth(1.5f);
-            mPaint.setColor(Color.BLACK);
-            mPaint.setShader(new LinearGradient(0f, 0f, 0f, h, conduitTop, conduitBottom,
-                    Shader.TileMode.CLAMP));
-            c.drawLine(seam, 0f, seam, h, mPaint);
-            mPaint.setShader(null);
-        }
-        // The outer half of each stroke is clipped; its inner half is the rim.
-        shaded(c, mOuter, Paint.Style.STROKE, 2f, new LinearGradient(0f, 0f, 0f, h * .45f, glint,
-                Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        stroke(c, mOuter, outerRim, 3f);
-        c.restoreToCount(save);
-    }
-
-    /** Channel's media card edge over its artwork: the top glint and the contour. */
-    private void chambersRim(Canvas c, float w, float h, float[] radii) {
-        int save = c.save();
-        c.clipPath(outline(mOuter, w, h, radii, 0f));
-        shaded(c, mOuter, Paint.Style.STROKE, 2f, new LinearGradient(0f, 0f, 0f, h / 2f,
-                0x42FFFFFF, Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        stroke(c, mOuter, mRoles.boundary, 3f);
-        c.restoreToCount(save);
-    }
-
-    /** Channel's View panel: the top glint and the contour over the native fill. */
-    private void chambersPanel(Canvas c, float w, float h, float[] radii, int base, int alpha) {
-        int edge = ColorUtils.blendARGB(base, mRoles.boundary, .46f);
-        int save = c.save();
-        c.clipPath(outline(mOuter, w, h, radii, 0f));
-        mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(2f);
-        mPaint.setColor(Color.BLACK);
-        mPaint.setAlpha(alpha);
-        mPaint.setShader(new LinearGradient(0f, 0f, 0f, h / 2f,
-                ColorUtils.blendARGB(base, Color.WHITE, .24f), 0x00FFFFFF,
-                Shader.TileMode.CLAMP));
-        c.drawPath(mOuter, mPaint);
-        mPaint.setShader(null);
-        mPaint.setColor(edge);
-        mPaint.setAlpha(((edge >>> 24) * alpha + 127) / 255);
-        mPaint.setStrokeWidth(3f);
-        c.drawPath(mOuter, mPaint);
-        c.restoreToCount(save);
-    }
-
-    /**
      * Dashboard glass's own face: one coat with a reflective upper face, and a unified perimeter
      * gradient border that carries the top neutral light smoothly into the edge. Lit, disabled or
      * solid it is opaque; a well keeps only part of the coat's transparency. {@code path} is the
@@ -924,7 +790,7 @@ final class AlphaOwnLooks {
                     outer, inside, minSegment, activeFace, inactiveFace, enabled);
             segment(c, w, h, vertical, clamp(split + cut, 0f, length), length, reversed, false,
                     outer, inside, minSegment, activeFace, inactiveFace, enabled);
-        } else if (d == 10 || d == 30 || d == 40 || d == 60) {
+        } else if (d == 10 || d == 30 || d == 60) {
             conduit(c, w, h, vertical, rtl, fraction, outer, activeFace, inactiveFace, enabled,
                     thumbless);
         } else if (d == 20) {
@@ -935,7 +801,7 @@ final class AlphaOwnLooks {
     }
 
     /**
-     * Terrace's slider, also Channel's, Atmos's and Dashboard's: a sunk well with a rim, and the
+     * Terrace's slider, also Atmos's and Dashboard's: a sunk well with a rim, and the
      * value as a satin conduit inside it, with its own lit rim.
      */
     private void conduit(Canvas c, float w, float h, boolean vertical, boolean rtl,
@@ -1188,7 +1054,7 @@ final class AlphaOwnLooks {
     void drawThumb(Canvas c, int d, float w, float h, float radius, int disabledFace, int edge,
             boolean enabled, boolean held) {
         boolean capsule = d == 50;
-        if (!capsule && d != 10 && d != 20 && d != 30 && d != 40 && d != 60 && d != 70) {
+        if (!capsule && d != 10 && d != 20 && d != 30 && d != 60 && d != 70) {
             throw new IllegalArgumentException("No own slider for design " + d);
         }
         radius = Math.min(radius, Math.min(w, h) / 2f);

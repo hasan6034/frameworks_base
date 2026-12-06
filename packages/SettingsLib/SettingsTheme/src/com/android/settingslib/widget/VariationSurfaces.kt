@@ -8,8 +8,8 @@ import android.content.res.Resources
 import android.graphics.drawable.Drawable
 
 /**
- * The selected variation's surfaces for rows this library draws in code: Channel's and Filament's
- * rows and the list's dividers. The framework draws them, as its `alpha_surface_*` drawables; this
+ * The selected variation's surfaces for rows this library draws in code: Filament's rows and the
+ * list's dividers. The framework draws them, as its `alpha_surface_*` drawables; this
  * library may not link the framework's internals, so it reaches them by name. Rows drawn from
  * resources take them through the style overlays instead.
  */

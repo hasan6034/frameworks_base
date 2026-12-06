@@ -2,7 +2,6 @@
  * SPDX-License-Identifier: Apache-2.0 */
 package com.android.settingslib.widget
 
-import android.app.UiModeManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Resources
@@ -22,7 +21,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.preference.PreferenceViewHolder
-import com.android.settingslib.color.TintColors
 import com.android.settingslib.widget.theme.R
 
 /** Contiguous, opaque segments of a Channel group. Only first/last rows have outer corners. */
@@ -87,21 +85,6 @@ object ChannelPreferenceRows {
     private val iconSides = SparseBooleanArray()
 
     /**
-     * The lane behind a row's glyph: the authored accent washed 12% into [face], as
-     * ChannelPlaneDrawable draws its band. Where that leaves the glyph under the contrast level's
-     * floor, or under what it has on the face if that is less, the wash darkens or lightens away
-     * from the glyph and keeps its hue; it never fades back into the face.
-     */
-    @JvmStatic
-    fun laneColor(context: Context, face: Int): Int {
-        val ink = context.getColor(R.color.settingslib_channel_text)
-        val contrast = context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f
-        val floor = if (contrast > 0.5f) 7.0 else if (contrast > 0f) 5.5 else 4.5
-        return TintColors.withInk(context.getColor(R.color.settingslib_channel_accent),
-            0.12f, face, ink, floor)
-    }
-
-    /**
      * Whether a preference layout puts its icon frame at the row's start. A row can end with
      * its icon instead, as the volume sliders do. Measured once per layout, left to right, on
      * an unbound copy.
@@ -148,7 +131,7 @@ object ChannelPreferenceRows {
              hasIcon: Boolean, selected: Boolean, iconLeads: Boolean, hosted: Boolean) {
         if (position == 0) return
         // Ordinary LinearLayout rows, such as the sliders, belong to the group as well: left
-        // out, they keep a card without the group's lane or band and its content inset.
+        // out, they keep a card without the group's line and its content inset.
         bindRow(holder, position, icons, trails, hasIcon, selected, false, iconLeads, hosted)
     }
 
@@ -176,7 +159,6 @@ object ChannelPreferenceRows {
         val row = holder.itemView
         val context = row.context
         val res = row.resources
-        val filament = res.getBoolean(R.bool.settingslib_filament_groups)
         fun dimen(id: Int) = res.getDimensionPixelSize(id)
         fun themeInset(attr: Int): Int {
             val value = TypedValue()
@@ -259,13 +241,12 @@ object ChannelPreferenceRows {
         row.clipToOutline = false
         val panel = context.getColor(R.color.settingslib_channel_panel)
         val control = context.getColor(R.color.settingslib_channel_control)
-        val laneColor = laneColor(context, panel)
         val face = if (selected) context.getColor(R.color.settingslib_channel_active) else panel
         val radius = res.getDimension(R.dimen.settingslib_channel_group_radius)
         val line = context.getColor(R.color.settingslib_channel_line)
         val stroke = res.displayMetrics.density
-        // A variation's card replaces the face, the lane and the filament; Filament's
-        // variations draw their own divider too.
+        // A variation's card replaces the face and the filament; Filament's variations draw
+        // their own divider too.
         val variation = VariationSurfaces.variation(res)
         val surfaces = VariationSurfaces.drawable(context, "card")
             ?.takeIf { VariationSurfaces.has(variation) }
@@ -293,9 +274,8 @@ object ChannelPreferenceRows {
             }
         }
         fun segment(mask: Boolean) = Segment(position, outerStart.toFloat(),
-            outerEnd.toFloat(), lane.toFloat(), gap.toFloat(), radius, face, laneColor,
-            line, control, stroke, mask, filament, icons, trails, hasIcon, glyph.toFloat(),
-            glyphCenter, surfaces)
+            outerEnd.toFloat(), lane.toFloat(), gap.toFloat(), radius, face, line, control,
+            stroke, mask, icons, trails, hasIcon, glyph.toFloat(), glyphCenter, surfaces)
         // Clearing the tint leaves mHasTintList set, so setBackground mutates this ripple.
         // The segment has to clone; a child with no constant state is reused while it
         // already belongs to the ripple, and that shared owner is the homepage flicker.
@@ -310,9 +290,9 @@ object ChannelPreferenceRows {
 
     private class Segment(
         val position: Int, val start: Float, val end: Float,
-        val lane: Float, val gap: Float, val radius: Float, val face: Int, val laneColor: Int,
+        val lane: Float, val gap: Float, val radius: Float, val face: Int,
         val line: Int, val control: Int, val stroke: Float, val mask: Boolean,
-        val filament: Boolean, val icons: Boolean, val trails: Boolean, val hasIcon: Boolean,
+        val icons: Boolean, val trails: Boolean, val hasIcon: Boolean,
         val glyph: Float, val glyphCenter: () -> Float?, val surfaces: Surfaces?,
     ) : Drawable() {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -358,25 +338,20 @@ object ChannelPreferenceRows {
             paint.alpha = drawAlpha
             canvas.drawPath(path, paint)
             if (mask) return
-            val save = canvas.save()
-            if (!filament) canvas.clipPath(path)
-            paint.color = if (filament) line else laneColor
+            paint.color = line
             paint.alpha = drawAlpha
-            if (filament) {
-                val x = if (laneRight) rect.right - lane / 2 else rect.left + lane / 2
-                val y = glyphCenter()?.coerceIn(rect.top, rect.bottom) ?: rect.centerY()
-                val top = if (first && icons) y else rect.top
-                val bottom = if (last && icons) y else rect.bottom
-                paint.strokeWidth = stroke
-                if (hasIcon) {
-                    val halfSlot = glyph / 2 + 4 * stroke
-                    if (y - halfSlot > top) canvas.drawLine(x, top, x, y - halfSlot, paint)
-                    if (bottom > y + halfSlot) canvas.drawLine(x, y + halfSlot, x, bottom, paint)
-                } else canvas.drawLine(x, top, x, bottom, paint)
-            } else {
-                canvas.drawRect(if (laneRight) rect.right - lane else rect.left, rect.top,
-                    if (laneRight) rect.right else rect.left + lane, rect.bottom, paint)
-            }
+            val x = if (laneRight) rect.right - lane / 2 else rect.left + lane / 2
+            val y = glyphCenter()?.coerceIn(rect.top, rect.bottom) ?: rect.centerY()
+            val lineTop = if (first && icons) y else rect.top
+            val lineBottom = if (last && icons) y else rect.bottom
+            paint.strokeWidth = stroke
+            if (hasIcon) {
+                val halfSlot = glyph / 2 + 4 * stroke
+                if (y - halfSlot > lineTop) canvas.drawLine(x, lineTop, x, y - halfSlot, paint)
+                if (lineBottom > y + halfSlot) {
+                    canvas.drawLine(x, y + halfSlot, x, lineBottom, paint)
+                }
+            } else canvas.drawLine(x, lineTop, x, lineBottom, paint)
             if (!last) {
                 paint.color = line
                 canvas.drawRect(rect.left + if (laneRight) gap else lane + gap,
@@ -390,7 +365,6 @@ object ChannelPreferenceRows {
                 paint.strokeWidth = 2 * stroke
                 canvas.drawPath(path, paint)
             }
-            canvas.restoreToCount(save)
         }
         private fun drawSurfaces(canvas: Canvas, s: Surfaces, rtl: Boolean, laneRight: Boolean,
                                  last: Boolean) {
@@ -443,12 +417,10 @@ object ChannelPreferenceRows {
         private val gap = segment.gap
         private val radius = segment.radius
         private val face = segment.face
-        private val laneColor = segment.laneColor
         private val line = segment.line
         private val control = segment.control
         private val stroke = segment.stroke
         private val mask = segment.mask
-        private val filament = segment.filament
         private val icons = segment.icons
         private val trails = segment.trails
         private val hasIcon = segment.hasIcon
@@ -460,9 +432,8 @@ object ChannelPreferenceRows {
         override fun newDrawable(): Drawable = newDrawable(null)
 
         override fun newDrawable(res: Resources?): Drawable =
-            Segment(position, start, end, lane, gap, radius, face, laneColor,
-                line, control, stroke, mask, filament, icons, trails, hasIcon, glyph,
-                glyphCenter, surfaces).also { it.drawAlpha = alpha }
+            Segment(position, start, end, lane, gap, radius, face, line, control, stroke, mask,
+                icons, trails, hasIcon, glyph, glyphCenter, surfaces).also { it.drawAlpha = alpha }
 
         override fun getChangingConfigurations() = 0
     }

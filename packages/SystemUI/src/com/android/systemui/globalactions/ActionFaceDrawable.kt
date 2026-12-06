@@ -172,7 +172,7 @@ constructor(
                 faces.setOutline(if (mirror) mirrored else contour)
                 radii.fill(round)
                 faces.drawOwn(canvas, AlphaQsFaces.BUTTON, w, h, radii, fill, ink, emergency,
-                    true, true, false, mirror)
+                    true, false)
             } else {
                 // The faces light from the start side: drawn flipped, the shape flips back.
                 faces.setOutline(contour)
@@ -209,9 +209,8 @@ constructor(
             canvas.translate(b.left.toFloat(), b.top.toFloat())
             if (packaged == null) {
                 radii.fill(round)
-                // No chamber of its own for the icon, which stands over its label.
                 faces.drawOwn(canvas, AlphaQsFaces.BUTTON, w, h, radii, fill, ink, emergency,
-                    true, true, false, rtl)
+                    true, false)
             } else {
                 if (rtl) {
                     canvas.translate(w, 0f)

@@ -1341,9 +1341,7 @@ private fun LazyGridItemScope.TileGridCell(
                             RoundedCornerShape(InactiveTileCornerRadius),
                             colors.background,
                             colors.label,
-                            hasInnerTarget = !cell.isIcon && cell.tile.isDualTarget,
                             iconTile = cell.isIcon,
-                            splitAt = CommonTileDefaults.splitPosition(),
                         )
                 )
             }
@@ -1550,7 +1548,7 @@ fun EditTile(
     progress: () -> Float,
     colors: TileColors = EditModeTileDefaults.editTileColors(),
 ) {
-    val defaultStartPadding = CommonTileDefaults.LargeTileStartPadding
+    val defaultStartPadding = CommonTileDefaults.StartPadding
     val iconSizeDiff = CommonTileDefaults.SmallTileIconSize - CommonTileDefaults.LargeTileIconSize
     val toggleTargetSize = ToggleTargetSize
     Row(

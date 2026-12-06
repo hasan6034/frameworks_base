@@ -53,7 +53,7 @@ data class SettingsStyle(
     val groupHighlight: Color = Color.Unspecified,
     val channel: Boolean = false,
     val filament: Boolean = false,
-    /** Dashboard: groups and containers are edged cards on the panel, without Channel's lanes. */
+    /** Dashboard: groups and containers are edged cards on the panel. */
     val dashboard: Boolean = false,
     /** Dashboard glass keeps its clear page, with glass panes only when transparency is allowed. */
     val dashboardGlass: Boolean = false,
@@ -64,7 +64,6 @@ data class SettingsStyle(
     val channelBandWidth: Dp = 6.dp,
     val channelContentGap: Dp = 16.dp,
     val channelGlyphSize: Dp = 24.dp,
-    val channelContrastFloor: Double = 4.5,
     val summary: Color = Color.Unspecified,
     val track: Color = Color.Unspecified,
     val boundary: Color = Color.Unspecified,
@@ -118,8 +117,6 @@ data class SettingsStyle(
      * which the theme controller writes; else the label on a control on the page.
      */
     val filledInk: Color = Color.Unspecified,
-    /** The accent as authored, the seed of the Channel lanes' wash. */
-    val accent: Color = Color.Unspecified,
     /** The accent as a mark with no label: radios, checks, filled tracks, focus edges. */
     val mark: Color = Color.Unspecified,
     /** A glyph inside the mark, such as a checkbox's check. */
@@ -282,7 +279,6 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         channelBandWidth = localDp("settingslib_channel_band_width", default.channelBandWidth),
         channelContentGap = localDp("settingslib_channel_content_gap", default.channelContentGap),
         channelGlyphSize = localDp("settingslib_channel_glyph_size", default.channelGlyphSize),
-        channelContrastFloor = if (contrast > 0.5f) 7.0 else if (contrast > 0f) 5.5 else 4.5,
         summary = androidColor("alpha_role_sub"),
         track = androidColor("alpha_role_track"),
         card = androidColor("alpha_role_panel"),
@@ -303,7 +299,6 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
             androidDp("alpha_style_group_divider_inset_icon", default.groupDividerInsetIcon),
         groupDividerInset = androidDp("alpha_style_group_divider_inset", default.groupDividerInset),
         groupFill = if (filament) androidColor("alpha_role_page")
-            else if (channel) androidColor("alpha_role_panel")
             else if (glass) localColor("alpha_atmos_glass")
             else if (dashboardGlass) androidColor("alpha_role_panel")
             else androidColor("alpha_choice_group_fill"),
@@ -334,7 +329,6 @@ private fun Context.getSettingsStyle(contrast: Float): SettingsStyle {
         controlOnPage = androidColor("alpha_role_control_on_page"),
         active = androidColor("alpha_role_active"),
         filledInk = androidColor("alpha_role_filled_ink"),
-        accent = androidColor("alpha_role_accent"),
         mark = androidColor(if (atmos || dashboardGlass)
             "alpha_role_glass_mark" else "alpha_role_mark"),
         onMark = androidColor(if (atmos || dashboardGlass)

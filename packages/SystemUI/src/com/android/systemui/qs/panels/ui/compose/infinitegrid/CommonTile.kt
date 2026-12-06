@@ -170,7 +170,7 @@ fun LargeTileContent(
                             colors.icon,
                             active = colors.iconBackground == MaterialTheme.colorScheme.primary,
                         )
-                pack.hasIconKey || pack.hasSplitTile -> Modifier.clip(iconShape)
+                pack.hasIconKey -> Modifier.clip(iconShape)
                 else -> Modifier.toggleDivider(colors.label.copy(alpha = .2f)).clip(iconShape)
             }
         Box(
@@ -460,7 +460,7 @@ fun Modifier.tileTestTag(iconOnly: Boolean): Modifier {
 @Composable
 fun Modifier.largeTilePadding(isDualTarget: Boolean = false): Modifier {
     return padding(
-        start = CommonTileDefaults.LargeTileStartPadding,
+        start = CommonTileDefaults.StartPadding,
         end = if (isDualTarget) CommonTileDefaults.DualTargetEndPadding else TileEndPadding,
     )
 }
@@ -595,41 +595,16 @@ object CommonTileDefaults {
         @ReadOnlyComposable
         get() = dimensionResource(id = R.dimen.common_tile_default_start_padding)
 
-    // A split package cuts a large tile in two, 3dp apart: a block that holds the icon, 2dp clear
-    // of its toggle target on each side, and one that holds the labels, 10dp past the gap.
-    private val SplitIconMargin = 2.dp
-    private val SplitLabelInset = 3.dp + 10.dp
-
-    private val isSplit: Boolean
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalAlphaQsPackage.current?.hasSplitTile == true
-
-    /** Where a large tile's toggle target starts. */
-    val LargeTileStartPadding: Dp
-        @Composable
-        @ReadOnlyComposable
-        get() = if (isSplit) SplitIconMargin else StartPadding
-
-    /** Extra start padding before a large tile's labels to clear a split block or icon well. */
+    /** Extra start padding before a large tile's labels to clear an icon well. */
     val LargeTileLabelPadding: Dp
         @Composable
         @ReadOnlyComposable
         get() =
-            when {
-                isSplit -> SplitIconMargin + SplitLabelInset - TileArrangementPadding
-                LocalAlphaQsPackage.current?.hasIconKey == true ->
-                    dimensionResource(R.dimen.qs_tile_icon_key_label_padding)
-                else -> 0.dp
+            if (LocalAlphaQsPackage.current?.hasIconKey == true) {
+                dimensionResource(R.dimen.qs_tile_icon_key_label_padding)
+            } else {
+                0.dp
             }
-
-    /** Where a split package cuts a large tile: the end of its icon's block. */
-    @Composable
-    @ReadOnlyComposable
-    fun splitPosition(): DrawScope.() -> Float {
-        val block = ToggleTargetSize + SplitIconMargin * 2
-        return { block.toPx() }
-    }
 
     val TileHeight: Dp
         @Composable

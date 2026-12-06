@@ -412,8 +412,8 @@ abstract class SettingsBasePreferenceFragment : PreferenceFragmentCompat() {
             val homepage = if (grouped == null) parent.adapter as? GroupRowSpacing else null
             if (grouped == null && homepage == null) return
             val res = parent.resources
-            // Dashboard's variations draw their own divider, the group's full width. Channel's
-            // and Filament's rows draw theirs (ChannelPreferenceRows).
+            // Dashboard's variations draw their own divider, the group's full width. Filament's
+            // rows draw theirs (ChannelPreferenceRows).
             val variation = VariationSurfaces.variation(res)
             val surface = if (VariationSurfaces.dividerFullWidth(variation)) {
                 if (variationDividerFor != variation) {

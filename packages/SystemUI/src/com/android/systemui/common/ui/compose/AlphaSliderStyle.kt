@@ -154,7 +154,7 @@ data class AlphaSliderStyle(
 }
 
 /**
- * Terrace's slider, also Channel's, Atmos's and Dashboard's own: a sunk well around a satin
+ * Terrace's slider, also Atmos's and Dashboard's own: a sunk well around a satin
  * conduit, painted by [own]. The well is [panel].
  */
 @Immutable
@@ -245,7 +245,6 @@ fun alphaSliderStyle(qs: Boolean = true): AlphaSliderStyle {
             if (
                 styled &&
                     (booleanResource(R.bool.alpha_style_terrace) ||
-                        booleanResource(R.bool.alpha_style_channel) ||
                         booleanResource(R.bool.alpha_style_atmos) ||
                         booleanResource(R.bool.alpha_style_dashboard))
             )

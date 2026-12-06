@@ -187,7 +187,7 @@ fun alphaSystemSlider(): AlphaSystemSlider? {
     val design = if (id == 0) 0 else resources.getInteger(id)
     val glass = alphaGlassMaterial()
     val coat = if (glass == null || glass.solid) 1f else glass.coat
-    // SettingsLib's slider colours: the glass styles' mark on the accent, Channel's track behind.
+    // SettingsLib's slider colours: the glass styles' mark on the accent.
     val glassMark =
         booleanResource(R.bool.alpha_style_atmos) || booleanResource(R.bool.alpha_dashboard_glass)
     val mark =
@@ -195,11 +195,7 @@ fun alphaSystemSlider(): AlphaSystemSlider? {
             if (glassMark) InternalR.color.alpha_role_glass_mark
             else InternalR.color.alpha_role_mark
         )
-    val empty =
-        colorResource(
-            if (booleanResource(R.bool.alpha_style_channel)) InternalR.color.alpha_role_track
-            else InternalR.color.alpha_role_inset
-        )
+    val empty = colorResource(InternalR.color.alpha_role_inset)
     val disabled = colorResource(InternalR.color.alpha_role_disabled_track)
     val colors =
         SliderDefaults.colors(

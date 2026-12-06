@@ -9,8 +9,6 @@ import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.ALLOY_PL
 import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.ALLOY_ROCKER;
 import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.ATMOS_HALO;
 import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.ATMOS_LENS;
-import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.CHANNEL_BAND;
-import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.CHANNEL_RAIL;
 import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.DASHBOARD_BLADE;
 import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.DASHBOARD_CHAMBERS;
 import static com.android.internal.graphics.drawable.AlphaSwitchDesigns.FILAMENT_FRAME;
@@ -72,7 +70,6 @@ public class AlphaSwitchDrawable extends DrawableWrapper {
     private static final int[] TERRACE = {TERRACE_DEEP, TERRACE_STEP};
     private static final int[] ALLOY = {ALLOY_PLATE, ALLOY_ROCKER};
     private static final int[] ATMOS = {ATMOS_HALO, ATMOS_LENS};
-    private static final int[] CHANNEL = {CHANNEL_BAND, CHANNEL_RAIL};
     private static final int[] FILAMENT = {FILAMENT_FRAME, FILAMENT_TWIN};
     private static final int[] DASHBOARD = {DASHBOARD_CHAMBERS, DASHBOARD_BLADE};
     private static final int[] GLASS = {GLASS_TINT, GLASS_SPLIT};
@@ -135,7 +132,6 @@ public class AlphaSwitchDrawable extends DrawableWrapper {
         if (AlphaThemeSettings.STYLE_ALLOY.equals(style)) return ALLOY;
         if (AlphaThemeSettings.STYLE_ATMOS.equals(style)
                 || AlphaThemeSettings.STYLE_ATMOS_SOLID.equals(style)) return ATMOS;
-        if (AlphaThemeSettings.STYLE_CHANNEL.equals(style)) return CHANNEL;
         if (AlphaThemeSettings.STYLE_FILAMENT.equals(style)) return FILAMENT;
         if (AlphaThemeSettings.STYLE_DASHBOARD.equals(style)) return DASHBOARD;
         if (AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(style)) return GLASS;

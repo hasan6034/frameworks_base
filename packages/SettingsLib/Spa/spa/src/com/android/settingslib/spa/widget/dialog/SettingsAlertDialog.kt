@@ -108,10 +108,8 @@ private fun AlertDialogPresenter.SettingsAlertDialog(
         modifier = Modifier.width(getDialogWidth()).shadow(
             LocalSettingsStyle.current.popupElevation,
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius),
-        ).channelContainer(
-            LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius,
-            LocalSettingsStyle.current.panel,
-        ).liquidGlass(LocalSettingsStyle.current, LocalSettingsStyle.current.panel),
+        ).channelContainer(LocalSettingsStyle.current, LocalSettingsStyle.current.popupRadius)
+            .liquidGlass(LocalSettingsStyle.current, LocalSettingsStyle.current.panel),
         shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else AlertDialogDefaults.shape,
         containerColor =

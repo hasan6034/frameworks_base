@@ -60,10 +60,6 @@ final class AlphaQsDesigns {
         return ColorUtils.blendARGB(page, inset, .56f);
     }
 
-    static boolean splitTile(int d) {
-        return d == 41;
-    }
-
     /** The shared neutral body of a package's tile, QS track and neighbouring surfaces. */
     static int inactiveColor(int d, int page, int inset) {
         if (d == 52) return page;
@@ -78,11 +74,6 @@ final class AlphaQsDesigns {
 
     void draw(
             Canvas c, int d, int part, float w, float h, float radius, boolean on, boolean enabled) {
-        draw(c, d, part, w, h, radius, on, enabled, 60f);
-    }
-
-    void draw(Canvas c, int d, int part, float w, float h, float radius, boolean on,
-            boolean enabled, float splitAt) {
         float r = Math.min(radius, Math.min(w, h) / 2f);
         switch (d) {
             case 11:
@@ -102,12 +93,6 @@ final class AlphaQsDesigns {
                 break;
             case 32:
                 frost(c, part, w, h, r, on, enabled, face(32, part, on, enabled));
-                break;
-            case 41:
-                splitBlock(c, part, w, h, r, on, enabled, splitAt);
-                break;
-            case 42:
-                facet(c, part, w, h, r, on, enabled);
                 break;
             case 51:
                 litWell(c, part, w, h, r, on, enabled);
@@ -141,13 +126,6 @@ final class AlphaQsDesigns {
             if (lit) body = ColorUtils.blendARGB(body, glassMark, d == 71 ? .18f : .38f);
             return ColorUtils.setAlphaComponent(body, Math.round(255f * (solid ? 1f : coat)));
         }
-        if (d == 41) {
-            if (!enabled) return disabledTrack;
-            // Unlit, both pieces take the neutral of the slider's track and the panels.
-            if (!lit) return inset;
-            return part == WIDE_TILE ? active : control;
-        }
-        if (d == 42) return !enabled ? disabledTrack : lit ? active : panel;
         int neutral = inactiveColor(d, page, inset);
         if (d == 52) return enabled && lit ? wash() : neutral;
         if (!enabled) return disabledTrack;
@@ -186,11 +164,6 @@ final class AlphaQsDesigns {
                 return onGlassMark;
             return text;
         }
-        if (d == 41 || d == 42) {
-            if (!enabled) return onDisabledTrack;
-            if (!on && part != KNOB) return text;
-            return d == 41 && part != WIDE_TILE ? onControl : onActive;
-        }
         if (d == 52) return enabled ? text : disabled;
         if (!enabled) return onDisabledTrack;
         if (d == 11) return on || part == KNOB ? onControl : text;
@@ -206,70 +179,6 @@ final class AlphaQsDesigns {
         boolean key = part == KEY || part == KNOB || part == BUTTON;
         if (key) return on || part == KNOB ? onControl : text;
         return on ? onActive : text;
-    }
-
-    private void splitBlock(Canvas c, int part, float w, float h, float r, boolean on,
-            boolean enabled, float splitAt) {
-        if (part == KEY || part == RIM) return;
-        if (part == WIDE_TILE && w > h) {
-            float cut = Math.max(4f, Math.min(splitAt, w - 7f));
-            piece(c, 0f, cut, h, r, true, face(41, TILE, on, enabled));
-            piece(c, cut + 3f, w, h, r, false, face(41, WIDE_TILE, on, enabled));
-        } else if (part == BAR) {
-            float block = (w - 6f) / 3f;
-            int fill = face(41, BAR, false, enabled);
-            piece(c, 0f, block, h, r, true, fill);
-            fill(c, block + 3f, 0f, 2f * block + 3f, h, 2f, fill);
-            piece(c, 2f * block + 6f, w, h, r, false, fill);
-        } else {
-            fill(c, 0f, 0f, w, h, r, face(41, part, on, enabled));
-        }
-    }
-
-    private void piece(Canvas c, float left, float right, float h, float r, boolean start,
-            int color) {
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(color);
-        c.drawPath(SplitTrackPath.create(left, 0f, right, h, r, 2f, false, start, 0f), paint);
-    }
-
-    private void facet(Canvas c, int part, float w, float h, float r, boolean on,
-            boolean enabled) {
-        facet(c, part, w, h, r, on, enabled, face(42, part, on, enabled));
-    }
-
-    private void facet(Canvas c, int part, float w, float h, float r, boolean on,
-            boolean enabled, int base) {
-        if (part == KEY) return;
-        if (part == RIM) {
-            stroke(c, 0f, 0f, w, h, r, boundary, 1f);
-            return;
-        }
-        fill(c, 0f, 0f, w, h, r, base);
-        if (!enabled) return;
-        int save = c.save();
-        Path outline = new Path(outline(0f, 0f, w, h, r));
-        c.clipPath(outline);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setColor(on || part == KNOB
-                ? readableBlend(base, control, .28f, ink(42, part, on, true), page) : inset);
-        c.drawPath(facetPath(w, h, on || part == KNOB ? .6f : .64f), paint);
-        c.restoreToCount(save);
-    }
-
-    /**
-     * Ribbon bar's diagonal: what lies past a line 20° off vertical that crosses the face at [at]
-     * of its width, half way down.
-     */
-    static Path facetPath(float w, float h, float at) {
-        Path facet = new Path();
-        float cut = w * at;
-        facet.moveTo(cut + h * .18f, 0f);
-        facet.lineTo(w, 0f);
-        facet.lineTo(w, h);
-        facet.lineTo(cut - h * .18f, h);
-        facet.close();
-        return facet;
     }
 
     /**
@@ -304,8 +213,7 @@ final class AlphaQsDesigns {
         else if (d == 32) {
             // The selected sound mode is the lens.
             frost(c, color == face(32, KNOB, true, true) ? KNOB : part, w, h, r, on, true, color);
-        } else if (d == 42) facet(c, part, w, h, r, on, true, color);
-        else if (d == 51) litWell(c, part, w, h, r, on, true, color);
+        } else if (d == 51) litWell(c, part, w, h, r, on, true, color);
         else if (d == 52) {
             fill(c, 0f, 0f, w, h, r, color);
             stroke(c, 0f, 0f, w, h, r, on ? mark : boundary, on ? 1.8f : 1.4f);

@@ -130,7 +130,7 @@ internal fun alphaSliderCatalog(glass: AlphaGlassMaterial?, qs: Boolean): AlphaS
             with(density) { thumb.intrinsicHeight.toDp() },
             design in listOf(32, 62, 71),
             Color(resources.getColor(InternalR.color.alpha_role_text, context.theme)),
-            design in listOf(12, 21, 22, 41),
+            design in listOf(12, 21, 22),
         )
     }
 }

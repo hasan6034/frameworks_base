@@ -37,7 +37,6 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Xfermode;
 import android.graphics.drawable.Drawable;
-import android.util.LayoutDirection;
 import android.view.animation.DecelerateInterpolator;
 
 import com.android.internal.annotations.VisibleForTesting;
@@ -97,7 +96,7 @@ public class ScrimDrawable extends Drawable {
 
     /**
      * What a style draws around the deck: an outline along its edge, shaded top to bottom; a ledge
-     * or shadow, the deck's shape offset below it; and a bar along its start edge.
+     * or shadow, the deck's shape offset below it.
      */
     public static final class DeckFinish {
         final int mOutlineTop;
@@ -108,12 +107,9 @@ public class ScrimDrawable extends Drawable {
         final float mDashOff;
         final int mLedgeColor;
         final float mLedgeOffset;
-        final int mBarColor;
-        final float mBarWidth;
 
         public DeckFinish(int outlineTop, int outlineMiddle, int outlineBottom, float outlineWidth,
-                float dashOn, float dashOff, int ledgeColor, float ledgeOffset, int barColor,
-                float barWidth) {
+                float dashOn, float dashOff, int ledgeColor, float ledgeOffset) {
             mOutlineTop = outlineTop;
             mOutlineMiddle = outlineMiddle;
             mOutlineBottom = outlineBottom;
@@ -122,14 +118,12 @@ public class ScrimDrawable extends Drawable {
             mDashOff = dashOff;
             mLedgeColor = ledgeColor;
             mLedgeOffset = ledgeOffset;
-            mBarColor = barColor;
-            mBarWidth = barWidth;
         }
 
         /**
          * The style's finish around the deck. Every deck has an outline in the palette's boundary,
          * subtle or strong with the style: Filament's dashed, Alloy's and glass's lit at the top; a
-         * Terrace ledge or, where nothing is glass, a shadow below it; and Channel's bar.
+         * Terrace ledge or, where nothing is glass, a shadow below it.
          */
         public static DeckFinish forStyle(Context context) {
             final Resources res = context.getResources();
@@ -173,23 +167,17 @@ public class ScrimDrawable extends Drawable {
                 ledge = Color.argb(night ? 0.28f : 0.07f, 0f, 0f, 0f);
                 ledgeOffset = 4f * dp;
             }
-            final int bar = res.getBoolean(R.bool.alpha_style_channel)
-                    ? ColorUtils.setAlphaComponent(
-                            context.getColor(com.android.internal.R.color.alpha_role_control),
-                            Math.round(0.78f * 255))
-                    : Color.TRANSPARENT;
             return new DeckFinish(top, middle, bottom, width,
-                    filament ? 6f * dp : 0f, filament ? 4f * dp : 0f, ledge, ledgeOffset, bar,
-                    5f * dp);
+                    filament ? 6f * dp : 0f, filament ? 4f * dp : 0f, ledge, ledgeOffset);
         }
 
         /**
          * Draws this finish around {@code path}, a deck of any shape within {@code bounds}, at
-         * {@code alpha}: the ledge below it, the bar along its start edge and the outline inside
-         * it. {@code paint} and {@code scratch} are the caller's to reuse.
+         * {@code alpha}: the ledge below it and the outline inside it. {@code paint} and
+         * {@code scratch} are the caller's to reuse.
          */
-        public void drawAlong(Canvas canvas, Path path, RectF bounds, boolean rtl, int alpha,
-                Paint paint, Path scratch) {
+        public void drawAlong(Canvas canvas, Path path, RectF bounds, int alpha, Paint paint,
+                Path scratch) {
             paint.reset();
             paint.setAntiAlias(true);
             if (Color.alpha(mLedgeColor) > 0 && mLedgeOffset > 0f) {
@@ -203,11 +191,6 @@ public class ScrimDrawable extends Drawable {
             }
             canvas.save();
             canvas.clipPath(path);
-            if (Color.alpha(mBarColor) > 0 && mBarWidth > 0f) {
-                paint.setColor(scaled(mBarColor, alpha));
-                canvas.drawRect(rtl ? bounds.right - mBarWidth : bounds.left, bounds.top,
-                        rtl ? bounds.right : bounds.left + mBarWidth, bounds.bottom, paint);
-            }
             if (mOutlineWidth > 0f) {
                 // Twice as wide and clipped to the deck, so it lies inside the edge.
                 paint.setStyle(Paint.Style.STROKE);
@@ -234,14 +217,13 @@ public class ScrimDrawable extends Drawable {
                     && mOutlineMiddle == f.mOutlineMiddle && mOutlineBottom == f.mOutlineBottom
                     && mOutlineWidth == f.mOutlineWidth && mDashOn == f.mDashOn
                     && mDashOff == f.mDashOff && mLedgeColor == f.mLedgeColor
-                    && mLedgeOffset == f.mLedgeOffset && mBarColor == f.mBarColor
-                    && mBarWidth == f.mBarWidth;
+                    && mLedgeOffset == f.mLedgeOffset;
         }
 
         @Override
         public int hashCode() {
             return Objects.hash(mOutlineTop, mOutlineMiddle, mOutlineBottom, mOutlineWidth,
-                    mDashOn, mDashOff, mLedgeColor, mLedgeOffset, mBarColor, mBarWidth);
+                    mDashOn, mDashOff, mLedgeColor, mLedgeOffset);
         }
     }
 
@@ -628,30 +610,6 @@ public class ScrimDrawable extends Drawable {
             canvas.save();
             canvas.clipOutPath(mDeckPath);
             canvas.drawPath(mDeckLedgePath, mDeckPaint);
-            canvas.restore();
-        }
-        if (Color.alpha(finish.mBarColor) > 0 && finish.mBarWidth > 0f) {
-            canvas.save();
-            canvas.clipPath(mDeckPath);
-            if (mDeckTopAttached) {
-                final float barWidth = finish.mBarWidth * 0.6f;
-                mDeckPaint.setStyle(Paint.Style.STROKE);
-                mDeckPaint.setStrokeWidth(barWidth);
-                mDeckPaint.setColor(withAlpha(finish.mBarColor));
-                buildBottomCurvePath(mDeckOutlinePath, mDeckBounds, barWidth / 2f, radius);
-                canvas.drawPath(mDeckOutlinePath, mDeckPaint);
-                mDeckPaint.setStyle(Paint.Style.FILL);
-            } else {
-                final boolean rtl = getLayoutDirection() == LayoutDirection.RTL;
-                mDeckRect.set(mDeckBounds);
-                if (rtl) {
-                    mDeckRect.left = mDeckRect.right - finish.mBarWidth;
-                } else {
-                    mDeckRect.right = mDeckRect.left + finish.mBarWidth;
-                }
-                mDeckPaint.setColor(withAlpha(finish.mBarColor));
-                canvas.drawRect(mDeckRect, mDeckPaint);
-            }
             canvas.restore();
         }
         if (finish.mOutlineWidth > 0f) {

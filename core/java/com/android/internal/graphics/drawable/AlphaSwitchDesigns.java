@@ -16,7 +16,6 @@ import com.android.internal.graphics.ColorUtils;
 final class AlphaSwitchDesigns {
     static final int ALLOY_PLATE = 21, ALLOY_ROCKER = 22;
     static final int ATMOS_HALO = 31, ATMOS_LENS = 32;
-    static final int CHANNEL_BAND = 41, CHANNEL_RAIL = 42;
     static final int FILAMENT_FRAME = 51, FILAMENT_TWIN = 52;
     static final int DASHBOARD_CHAMBERS = 61, DASHBOARD_BLADE = 62;
     static final int GLASS_TINT = 71, GLASS_SPLIT = 72;
@@ -80,28 +79,6 @@ final class AlphaSwitchDesigns {
                         Math.min(7f, radius),
                         glass(enabled ? (on ? mix(glass, mark, .32f) : glass) : bed, enabled));
                 stroke(c, 1f, 9f, 51f, 23f, Math.min(7f, radius), edge, 1f);
-                break;
-            case CHANNEL_BAND:
-                roundedPath(0f, 0f, 52f, 32f, radius);
-                c.clipPath(path);
-                fill(c, 0f, 0f, 52f, 32f, 0f, tonal);
-                fill(c, 0f, 0f, 6f, 32f, 0f, edge);
-                if (!on || !enabled) stroke(c, .5f, .5f, 51.5f, 31.5f, radius, edge, 1f);
-                break;
-            case CHANNEL_RAIL:
-                fill(c, 0f, 8f, 52f, 24f, Math.min(8f, radius), enabled ? track : bed);
-                if (on && enabled) {
-                    fill(c, 0f, 8f, 13f + 26f * position, 24f, Math.min(8f, radius), active);
-                    stroke(
-                            c,
-                            .5f,
-                            8.5f,
-                            12.5f + 26f * position,
-                            23.5f,
-                            Math.min(8f, radius),
-                            mark,
-                            1f);
-                }
                 break;
             case FILAMENT_FRAME:
                 stroke(c, .625f, .625f, 51.375f, 31.375f, radius, edge, 1.25f);
@@ -206,14 +183,6 @@ final class AlphaSwitchDesigns {
             boolean rtl) {
         // The caller's 32dp thumb slot moves 20dp; narrow and split keys have their own travel.
         float offset = 0f, width = 24f, top = 4f, bottom = 28f;
-        if (design == CHANNEL_BAND) offset = 4f * (1f - position);
-        if (design == CHANNEL_RAIL) {
-            offset = 6f * position;
-            width = 18f;
-            top = 2f;
-            bottom = 30f;
-            radius = Math.min(7f, radius);
-        }
         if (design == DASHBOARD_BLADE) {
             offset = 2f + 6f * position;
             width = 14f;
@@ -274,14 +243,6 @@ final class AlphaSwitchDesigns {
             case ATMOS_LENS:
                 fill(c, left, top, right, bottom, radius, on ? mark : mix(panel, boundary, .55f));
                 gradientStroke(c, left, top, right, bottom, radius, 0x99FFFFFF, 0x66FFFFFF, 1.2f);
-                break;
-            case CHANNEL_BAND:
-                fill(c, left, top, right, bottom, radius, key);
-                glyph(c, left, top, on, on ? active : track);
-                break;
-            case CHANNEL_RAIL:
-                fill(c, left, top, right, bottom, Math.min(7f, radius), key);
-                stroke(c, left, top, right, bottom, Math.min(7f, radius), panel, 1.5f);
                 break;
             case FILAMENT_FRAME:
                 if (on) fill(c, left, top, right, bottom, radius, key);
@@ -430,27 +391,5 @@ final class AlphaSwitchDesigns {
         paint.setColor(color);
         paint.setStrokeWidth(width);
         c.drawLine(x1, y1, x2, y2, paint);
-    }
-
-    private void glyph(Canvas c, float l, float t, boolean checked, int color) {
-        path.reset();
-        if (checked) {
-            path.moveTo(l + 6f, t + 12f);
-            path.lineTo(l + 10f, t + 16f);
-            path.lineTo(l + 18f, t + 8f);
-        } else {
-            path.moveTo(l + 8f, t + 8f);
-            path.lineTo(l + 16f, t + 16f);
-            path.moveTo(l + 16f, t + 8f);
-            path.lineTo(l + 8f, t + 16f);
-        }
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(2f);
-        paint.setColor(color);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        c.drawPath(path, paint);
-        paint.setStrokeCap(Paint.Cap.BUTT);
-        paint.setStrokeJoin(Paint.Join.MITER);
     }
 }

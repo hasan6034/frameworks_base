@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,12 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.LayoutDirection
@@ -34,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.SettingsStyle
-import com.android.settingslib.spa.framework.theme.channelLane
 import com.android.settingslib.spa.framework.theme.VariationSurface
 import com.android.settingslib.spa.framework.theme.drawSurface
 import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
@@ -126,16 +122,13 @@ internal fun ChannelCategory(
                     group.updateBounds()
                     hasContent = it.size.height > 0
                 }
-                .then(if (style.filament) Modifier else Modifier.clip(RoundedCornerShape(style.groupRadius)))
                 .then(
                     if (card != null) Modifier.drawBehind { drawSurface(card, true, null) }
                     else Modifier.background(style.groupFill).drawBehind {
-                        if (style.filament) {
-                            val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
-                            val top = if (group.hasIcons) rows.firstOrNull()?.center?.y ?: 0f else 0f
-                            val bottom = if (group.hasIcons) rows.lastOrNull()?.center?.y ?: size.height else size.height
-                            drawFilament(style, group.hasIcons, top, bottom)
-                        } else drawLane(style, group.hasIcons)
+                        val rows = group.bounds.values.filter { it.height > 0 }.sortedBy { it.top }
+                        val top = if (group.hasIcons) rows.firstOrNull()?.center?.y ?: 0f else 0f
+                        val bottom = if (group.hasIcons) rows.lastOrNull()?.center?.y ?: size.height else size.height
+                        drawFilament(style, group.hasIcons, top, bottom)
                     }
                 )
                 .drawWithContent {
@@ -168,8 +161,6 @@ internal fun ChannelCategorySegment(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val style = LocalSettingsStyle.current
-    val top = if (first) style.groupRadius else 0.dp
-    val bottom = if (last) style.groupRadius else 0.dp
     val card = variationCard(style)
     val divider = variationDivider(style)
     val place = when {
@@ -180,15 +171,13 @@ internal fun ChannelCategorySegment(
     }
     Box(
         Modifier.fillMaxWidth()
-            .then(if (style.filament) Modifier else Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)))
             .then(
                 if (card != null) {
                     Modifier.drawBehind { drawSurface(card, true, null, place = place) }
                 } else Modifier.background(style.groupFill).drawBehind {
-                    if (style.filament) drawFilament(style, hasIcons,
+                    drawFilament(style, hasIcons,
                         if (first && hasIcons) size.height / 2 else 0f,
                         if (last && hasIcons) size.height / 2 else size.height)
-                    else drawLane(style, hasIcons)
                 }
             )
             .drawWithContent {
@@ -207,23 +196,6 @@ internal fun ChannelCategorySegment(
             content()
         }
     }
-}
-
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLane(
-    style: SettingsStyle,
-    icons: Boolean,
-) {
-    val width =
-        (if (icons) style.channelLaneWidth else style.channelBandWidth)
-            .toPx()
-            .coerceAtMost(size.width)
-    val color =
-        channelLane(style.groupFill, style.accent, style.summary, style.channelContrastFloor)
-    drawRect(
-        color,
-        Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - width else 0f, 0f),
-        Size(width, size.height),
-    )
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDivider(

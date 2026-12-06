@@ -13,7 +13,6 @@
          (AlphaSliderStyle). Read only while alpha_style_applied. -->
     <bool name="alpha_slider_bevel">false</bool>
     <bool name="alpha_style_terrace">false</bool>
-    <bool name="alpha_style_channel">false</bool>
     <bool name="alpha_style_atmos">false</bool>
     <bool name="alpha_style_filament">false</bool>
     <bool name="alpha_style_dashboard">false</bool>

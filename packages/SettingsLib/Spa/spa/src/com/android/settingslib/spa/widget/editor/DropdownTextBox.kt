@@ -84,7 +84,7 @@ internal fun DropdownTextBox(
         ExposedDropdownMenu(
             expanded = expanded,
             modifier = Modifier.width(Width).channelContainer(LocalSettingsStyle.current,
-                LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel),
+                LocalSettingsStyle.current.popupRadius),
             shape = if (LocalSettingsStyle.current.paintsContainerFaces)
                 RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
             containerColor =

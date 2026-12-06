@@ -32,7 +32,6 @@
     <string name="alpha_style_filament">Wire</string>
     <string name="alpha_style_dashboard">Gauge</string>
     <string name="alpha_style_dashboard_glass">Glass</string>
-    <string name="alpha_style_channel">Lane</string>
     <string name="quick_settings_alpha_styles_label">Alpha styles</string>
     <string name="alpha_styles_scope">Changes apply across Settings and System UI.</string>
     <string name="alpha_styles_style">Style</string>
@@ -54,7 +53,6 @@
         <item>@string/alpha_style_terrace</item>
         <item>@string/alpha_style_alloy</item>
         <item>@string/alpha_style_atmos</item>
-        <item>@string/alpha_style_channel</item>
         <item>@string/alpha_style_filament</item>
         <item>@string/alpha_style_dashboard</item>
         <item>@string/alpha_style_dashboard_glass</item>
@@ -64,7 +62,6 @@
         <item>com.alpha.theme.style.terrace</item>
         <item>com.alpha.theme.style.alloy</item>
         <item>com.alpha.theme.style.atmos</item>
-        <item>com.alpha.theme.style.channel</item>
         <item>com.alpha.theme.style.filament</item>
         <item>com.alpha.theme.style.dashboard</item>
         <item>com.alpha.theme.style.dashboardglass</item>

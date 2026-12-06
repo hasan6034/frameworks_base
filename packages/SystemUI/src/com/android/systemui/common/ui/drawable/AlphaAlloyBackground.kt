@@ -34,7 +34,6 @@ fun View.applyAlphaStyleBackground(qs: AlphaQsView? = null) {
         !resources.getBoolean(R.bool.alpha_style_applied) ||
             !resources.getBoolean(R.bool.alpha_slider_bevel) &&
                 !resources.getBoolean(R.bool.alpha_style_terrace) &&
-                !resources.getBoolean(R.bool.alpha_style_channel) &&
                 !resources.getBoolean(R.bool.alpha_style_atmos) &&
                 !resources.getBoolean(R.bool.alpha_style_filament) &&
                 !resources.getBoolean(R.bool.alpha_style_dashboard) &&
@@ -83,7 +82,6 @@ private fun Drawable.withAlphaMaterial(context: Context, qs: AlphaQsView?): Draw
                 when {
                     qs == AlphaQsView.Button && faces?.hasViewMaterial() == true ->
                         AlphaQsBackground(faces, this)
-                    qs == AlphaQsView.Body && faces?.isFlat == true -> this
                     qs == AlphaQsView.Body &&
                         faces?.hasViewMaterial() == true &&
                         context.resources.getBoolean(R.bool.alpha_style_filament) ->

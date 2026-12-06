@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.integerResource
-import androidx.compose.ui.unit.LayoutDirection
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.AlphaQsFaces
 import com.android.systemui.common.ui.drawable.createAlphaOwnLook
@@ -53,7 +52,6 @@ internal fun Modifier.alphaOwnSurface(
     foreground: Color,
     active: Boolean,
     enabled: Boolean,
-    hasInnerTarget: Boolean,
     iconTile: Boolean,
     part: AlphaQsPart,
     glass: AlphaGlassMaterial? = null,
@@ -75,9 +73,7 @@ internal fun Modifier.alphaOwnSurface(
                     ink,
                     active,
                     enabled,
-                    hasInnerTarget,
                     iconTile,
-                    layoutDirection == LayoutDirection.Rtl,
                 )
             }
         }

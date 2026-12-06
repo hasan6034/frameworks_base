@@ -102,7 +102,7 @@ fun SettingsCardContent(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 1.dp)
-            .channelContainer(style, style.cardRadius, face),
+            .channelContainer(style, style.cardRadius),
         content = content,
     )
 }

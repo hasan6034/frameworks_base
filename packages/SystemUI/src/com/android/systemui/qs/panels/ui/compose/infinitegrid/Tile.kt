@@ -105,7 +105,6 @@ import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.layout.ControlCentreWideTileContent
-import com.android.systemui.qs.layout.controlCentreSplitPosition
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
@@ -348,11 +347,7 @@ fun ContentScope.Tile(
                             active =
                                 uiState.visualState == STATE_ACTIVE && (wholeFace || !isDualTarget),
                             enabled = TileDefaults.surfaceEnabled(uiState),
-                            hasInnerTarget = !iconOnly && isDualTarget && !controlCentre,
                             iconTile = iconOnly,
-                            splitAt =
-                                if (controlCentre) controlCentreSplitPosition()
-                                else CommonTileDefaults.splitPosition(),
                         ),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
@@ -538,7 +533,6 @@ fun LargeStaticTile(
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
                 enabled = TileDefaults.surfaceEnabled(uiState),
-                splitAt = CommonTileDefaults.splitPosition(),
             )
             .height(TileHeight)
             .clickable(onClick = onClick)
@@ -699,11 +693,7 @@ private object TileDefaults {
             label = ink,
             secondaryLabel = ink,
             icon =
-                when {
-                    keyed -> pack.ink(AlphaQsPart.Key, on)
-                    pack.hasSplitTile -> pack.ink(AlphaQsPart.Tile, on, enabled)
-                    else -> ink
-                },
+                if (keyed) pack.ink(AlphaQsPart.Key, on) else ink,
             key = on.takeIf { keyed },
         )
     }

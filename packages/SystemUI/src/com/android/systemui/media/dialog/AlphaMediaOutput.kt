@@ -203,7 +203,6 @@ private class DialogOwner : SavedStateRegistryOwner {
 private class Rim(private val context: Context, private val radius: Float) : Drawable() {
     private val alloy = context.resources.getBoolean(R.bool.alpha_slider_bevel)
     private val terrace = context.resources.getBoolean(R.bool.alpha_style_terrace)
-    private val channel = context.resources.getBoolean(R.bool.alpha_style_channel)
     private val atmos = context.resources.getBoolean(R.bool.alpha_style_atmos)
     private val filament = context.resources.getBoolean(R.bool.alpha_style_filament)
     private val dashboard = context.resources.getBoolean(R.bool.alpha_style_dashboard)
@@ -216,14 +215,13 @@ private class Rim(private val context: Context, private val radius: Float) : Dra
     private val glint =
         ColorUtils.setAlphaComponent(
             Color.WHITE,
-            if (channel) 0x42
-            else Math.round(255 * context.resources.getFloat(R.dimen.alpha_glass_glint)),
+            Math.round(255 * context.resources.getFloat(R.dimen.alpha_glass_glint)),
         )
     private val edge =
         context.getColor(
             when {
                 alloy -> R.color.alpha_alloy_outline_inactive
-                terrace || channel || atmos || filament || dashboard ->
+                terrace || atmos || filament || dashboard ->
                     InternalR.color.alpha_role_boundary
                 else -> InternalR.color.alpha_role_edge
             }
@@ -331,18 +329,6 @@ private class Rim(private val context: Context, private val radius: Float) : Dra
             paint.strokeWidth = dp
             canvas.drawPath(innerPath, paint)
             paint.shader = null
-            canvas.restoreToCount(saved)
-            return
-        }
-        if (channel) {
-            paint.color = Color.BLACK
-            paint.shader = sheen
-            paint.strokeWidth = 2 * dp
-            canvas.drawPath(path, paint)
-            paint.shader = null
-            paint.color = edge
-            paint.strokeWidth = 3 * dp
-            canvas.drawPath(path, paint)
             canvas.restoreToCount(saved)
             return
         }

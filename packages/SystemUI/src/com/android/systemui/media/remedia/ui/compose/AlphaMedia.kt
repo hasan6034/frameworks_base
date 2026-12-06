@@ -64,7 +64,6 @@ internal fun Modifier.alphaMediaRim(): Modifier {
         Color.Transparent,
         active = false,
         enabled = true,
-        hasInnerTarget = false,
         iconTile = false,
         part = AlphaQsPart.Rim,
         glass = glass,

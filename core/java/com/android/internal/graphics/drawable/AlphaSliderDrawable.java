@@ -39,27 +39,24 @@ public final class AlphaSliderDrawable extends Drawable {
 
     public static int design(String style, int choice) {
         if (choice < 1 || choice > 2) return 0;
-        int family =
-                AlphaThemeSettings.STYLE_TERRACE.equals(style)
-                        ? 1
-                        : AlphaThemeSettings.STYLE_ALLOY.equals(style)
-                                ? 2
-                                : AlphaThemeSettings.STYLE_ATMOS.equals(style)
-                                                || AlphaThemeSettings.STYLE_ATMOS_SOLID.equals(
-                                                        style)
-                                        ? 3
-                                        : AlphaThemeSettings.STYLE_CHANNEL.equals(style)
-                                                ? 4
-                                                : AlphaThemeSettings.STYLE_FILAMENT.equals(style)
-                                                        ? 5
-                                                        : AlphaThemeSettings.STYLE_DASHBOARD.equals(
-                                                                        style)
-                                                                ? 6
-                                                                : AlphaThemeSettings
-                                                                                .STYLE_DASHBOARD_GLASS
-                                                                                .equals(style)
-                                                                        ? 7
-                                                                        : 0;
+        // Families number the styles as they did when Lane was 4.
+        final int family;
+        if (AlphaThemeSettings.STYLE_TERRACE.equals(style)) {
+            family = 1;
+        } else if (AlphaThemeSettings.STYLE_ALLOY.equals(style)) {
+            family = 2;
+        } else if (AlphaThemeSettings.STYLE_ATMOS.equals(style)
+                || AlphaThemeSettings.STYLE_ATMOS_SOLID.equals(style)) {
+            family = 3;
+        } else if (AlphaThemeSettings.STYLE_FILAMENT.equals(style)) {
+            family = 5;
+        } else if (AlphaThemeSettings.STYLE_DASHBOARD.equals(style)) {
+            family = 6;
+        } else if (AlphaThemeSettings.STYLE_DASHBOARD_GLASS.equals(style)) {
+            family = 7;
+        } else {
+            family = 0;
+        }
         return family == 0 ? 0 : family * 10 + choice;
     }
 

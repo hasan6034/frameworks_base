@@ -54,7 +54,7 @@ fun SettingsDialogCard(
 ) {
     val style = LocalSettingsStyle.current
     Card(
-        modifier = Modifier.channelContainer(style, style.popupRadius, style.panel),
+        modifier = Modifier.channelContainer(style, style.popupRadius),
         shape = if (style.glassPanes)
             androidx.compose.foundation.shape.RoundedCornerShape(style.popupRadius)
             else style.cornerOr(SettingsShape.CornerExtraLarge1, style.popupRadius),

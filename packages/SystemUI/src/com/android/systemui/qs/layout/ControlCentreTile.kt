@@ -22,7 +22,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
@@ -36,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.android.compose.modifiers.thenIf
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.LocalAlphaQsPackage
-import com.android.systemui.common.ui.compose.isAlphaChannel
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.IconKeyMargin
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LargeTileLabels
@@ -77,16 +75,6 @@ internal fun controlCentreWideSpacing(width: Dp, scale: Float): Float {
     return (room / (WideTileSpacing * scale)).coerceIn(.5f, 1f)
 }
 
-/** The split follows the existing icon box, including its narrow-screen spacing. */
-@Composable
-internal fun controlCentreSplitPosition(): DrawScope.() -> Float {
-    val scale = controlCentreTileScale()
-    return {
-        val spacing = scale * controlCentreWideSpacing(size.width.toDp(), scale)
-        (24.dp * scale + 36.dp * spacing).toPx()
-    }
-}
-
 /**
  * A16's wide tile: the icon, a divider when the icon toggles, then the labels. There is no chip, so
  * the tile's own face shows its state, as a small tile's does.
@@ -107,7 +95,6 @@ fun ControlCentreWideTileContent(
     onLongClick: (() -> Unit)? = null,
 ) {
     val scale = controlCentreTileScale()
-    val channel = isAlphaChannel()
     val hasIconKey = colors.key != null && LocalAlphaQsPackage.current?.hasIconKey == true
     val iconKeyLabelGap = dimensionResource(R.dimen.qs_tile_icon_key_label_gap)
     val longPressLabel = CommonTileDefaults.longPressLabelSettings().takeIf { onLongClick != null }
@@ -115,16 +102,12 @@ fun ControlCentreWideTileContent(
     BoxWithConstraints(modifier) {
         val spacing = scale * controlCentreWideSpacing(maxWidth, scale)
         val iconStart =
-            ((if (channel) 18.dp else 24.dp) * spacing).let {
+            (24.dp * spacing).let {
                 if (hasIconKey) maxOf(it, IconKeyMargin + 8.dp) else it
             }
         val iconEnd =
-            when {
-                channel -> 18.dp * spacing
-                toggleClick != null -> 12.dp * spacing
-                else -> 0.dp
-            }
-        val baseLabelGap = (if (channel) 14.dp else 16.dp) * spacing
+            if (toggleClick != null) 12.dp * spacing else 0.dp
+        val baseLabelGap = 16.dp * spacing
         val labelGap =
             if (hasIconKey) maxOf(baseLabelGap, IconKeyMargin + iconKeyLabelGap - iconEnd)
             else baseLabelGap
@@ -167,7 +150,7 @@ fun ControlCentreWideTileContent(
                 )
             }
             // A key under the icon parts it from the labels by itself.
-            if (toggleClick != null && !channel && colors.key == null) {
+            if (toggleClick != null && colors.key == null) {
                 Box(
                     Modifier.width(1.dp)
                         .height(16.dp * scale)

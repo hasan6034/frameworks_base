@@ -68,7 +68,7 @@ fun MoreOptionsAction(
     val onDismiss = { expanded = false }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
         modifier = Modifier.channelContainer(LocalSettingsStyle.current,
-            LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel)
+            LocalSettingsStyle.current.popupRadius)
             .liquidGlass(LocalSettingsStyle.current, LocalSettingsStyle.current.panel),
         shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,

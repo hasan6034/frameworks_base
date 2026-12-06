@@ -26,9 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -36,7 +34,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
@@ -45,32 +42,9 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsStyle
-import com.android.settingslib.spa.framework.theme.channelLane
-
-/** Channel's paired field roles. */
-@Composable
-private fun channelFieldColors(style: SettingsStyle): TextFieldColors =
-    OutlinedTextFieldDefaults.colors(
-        focusedTextColor = style.text,
-        unfocusedTextColor = style.text,
-        errorTextColor = style.text,
-        disabledTextColor = style.text.copy(alpha = 0.38f),
-        focusedContainerColor = style.groupFill,
-        unfocusedContainerColor = style.groupFill,
-        errorContainerColor = style.groupFill,
-        disabledContainerColor = style.groupFill,
-        focusedBorderColor = style.mark,
-        unfocusedBorderColor = style.boundary,
-        disabledBorderColor = style.disabledControl,
-        focusedLabelColor = style.control,
-        unfocusedLabelColor = style.summary,
-        cursorColor = style.mark,
-        // Material's semantic error colors and supporting-text behavior remain intact.
-    )
 
 /** Dashboard's field: its search field's material, inset with a hairline, the control on focus. */
 @Composable
@@ -99,10 +73,9 @@ private class FieldFrame {
 }
 
 /**
- * Material's outlined text field. Channel keeps Material's decoration, label and edge but paints
- * the face and the leading plane itself: Material cuts the floating label's notch out of the whole
- * container, fill included, which would open a hole of page color in a filled face. Dashboard
- * paints its inset face the same way, without the plane.
+ * Material's outlined text field. Dashboard keeps Material's decoration, label and edge but paints
+ * its inset face itself: Material cuts the floating label's notch out of the whole container, fill
+ * included, which would open a hole of page color in a filled face.
  */
 @Composable
 internal fun SettingsOutlinedField(
@@ -165,19 +138,17 @@ internal fun SettingsOutlinedField(
         )
         return
     }
-    val colors = if (style.dashboard) dashboardFieldColors(style) else channelFieldColors(style)
+    val colors = dashboardFieldColors(style)
     val edgeOnly = colors.copy(
         focusedContainerColor = Color.Transparent,
         unfocusedContainerColor = Color.Transparent,
         errorContainerColor = Color.Transparent,
         disabledContainerColor = Color.Transparent,
     )
-    val channelShape = RoundedCornerShape(style.faceRadius)
+    val faceShape = RoundedCornerShape(style.faceRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val face = colors.containerColor(enabled, isError, focused)
-    val lane = if (style.dashboard) Color.Unspecified
-        else channelLane(face, style.accent, style.summary, style.channelContrastFloor)
     val textStyle = LocalTextStyle.current.let {
         it.merge(TextStyle(color = it.color.takeOrElse { colors.textColor(enabled, isError, focused) }))
     }
@@ -224,18 +195,10 @@ internal fun SettingsOutlinedField(
                         .drawBehind {
                             if (bounds.isEmpty) return@drawBehind
                             val outline =
-                                channelShape.createOutline(bounds.size, layoutDirection, this)
+                                faceShape.createOutline(bounds.size, layoutDirection, this)
                             translate(bounds.left, bounds.top) {
                                 clipPath(Path().apply { addOutline(outline) }) {
                                     drawRect(face, size = bounds.size)
-                                    if (lane.isUnspecified) return@clipPath
-                                    val width =
-                                        style.channelBandWidth.toPx().coerceAtMost(bounds.width)
-                                    val start =
-                                        if (layoutDirection == LayoutDirection.Rtl) {
-                                            bounds.width - width
-                                        } else 0f
-                                    drawRect(lane, Offset(start, 0f), Size(width, bounds.height))
                                 }
                             }
                         },
@@ -264,7 +227,7 @@ internal fun SettingsOutlinedField(
                                     place()
                                 },
                                 colors = edgeOnly,
-                                shape = channelShape,
+                                shape = faceShape,
                             )
                         },
                     )

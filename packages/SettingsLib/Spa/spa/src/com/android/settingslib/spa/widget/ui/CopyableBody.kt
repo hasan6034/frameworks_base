@@ -65,7 +65,7 @@ fun CopyableBody(body: String) {
             onDismissRequest = { expanded = false },
             offset = dpOffset,
             modifier = Modifier.channelContainer(LocalSettingsStyle.current,
-                LocalSettingsStyle.current.popupRadius, LocalSettingsStyle.current.panel),
+                LocalSettingsStyle.current.popupRadius),
             shape = if (LocalSettingsStyle.current.paintsContainerFaces)
             RoundedCornerShape(LocalSettingsStyle.current.popupRadius) else MenuDefaults.shape,
         containerColor =

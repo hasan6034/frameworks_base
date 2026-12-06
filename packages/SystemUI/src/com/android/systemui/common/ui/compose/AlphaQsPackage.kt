@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.AlphaQsFaces
 import kotlin.math.min
@@ -54,9 +53,6 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
     val hasIconKey: Boolean
         get() = faces.hasIconKey()
 
-    val hasSplitTile: Boolean
-        get() = faces.hasSplitTile()
-
     /** The color of a face, for a transition that starts from it. */
     fun face(part: AlphaQsPart, on: Boolean, enabled: Boolean = true): Color =
         Color(faces.face(part.id, on, enabled))
@@ -74,7 +70,6 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
         radius: Float,
         on: Boolean,
         enabled: Boolean,
-        splitAt: Float = with(scope) { 60.dp.toPx() },
     ) {
         scope.drawIntoCanvas {
             val canvas = it.nativeCanvas
@@ -83,7 +78,7 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
                 canvas.translate(width, 0f)
                 canvas.scale(-1f, 1f)
             }
-            faces.draw(canvas, part.id, width, height, radius, on, enabled, splitAt)
+            faces.draw(canvas, part.id, width, height, radius, on, enabled)
             canvas.restoreToCount(save)
         }
     }
@@ -128,7 +123,6 @@ internal fun Modifier.alphaQsFace(
     part: AlphaQsPart,
     on: Boolean,
     enabled: Boolean,
-    splitAt: (DrawScope.() -> Float)? = null,
 ): Modifier = drawWithCache {
     val radius = shape.createOutline(size, layoutDirection, this).cornerRadius()
     if (part == AlphaQsPart.Rim) {
@@ -137,18 +131,7 @@ internal fun Modifier.alphaQsFace(
             pack.draw(this, part, size.width, size.height, radius, on, enabled)
         }
     } else {
-        onDrawBehind {
-            pack.draw(
-                this,
-                part,
-                size.width,
-                size.height,
-                radius,
-                on,
-                enabled,
-                splitAt?.invoke(this) ?: 60.dp.toPx(),
-            )
-        }
+        onDrawBehind { pack.draw(this, part, size.width, size.height, radius, on, enabled) }
     }
 }
 

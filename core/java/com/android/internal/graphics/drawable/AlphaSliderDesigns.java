@@ -34,10 +34,9 @@ final class AlphaSliderDesigns {
         return switch (d) {
             case 11, 31, 62, 71 -> 12f;
             case 12, 61 -> 14f;
-            case 21, 41 -> 16f;
+            case 21 -> 16f;
             case 22, 52 -> 10f;
             case 32 -> 6f;
-            case 42 -> 22f;
             case 51 -> 8f;
             case 72 -> 20f;
             default -> 16f;
@@ -49,11 +48,9 @@ final class AlphaSliderDesigns {
             case 11 -> qs ? 14f : 16f;
             case 12 -> qs ? 12f : 14f;
             case 21 -> qs ? 14f : 15f;
-            case 41 -> qs ? 12f : 15f;
             case 22 -> qs ? 16f : 18f;
             case 31 -> qs ? 16f : 20f;
             case 32, 62 -> qs ? 24f : 20f;
-            case 42 -> 10f;
             case 51 -> qs ? 12f : 18f;
             case 52 -> qs ? 12f : 14f;
             case 72 -> qs ? 13f : 14f;
@@ -74,16 +71,15 @@ final class AlphaSliderDesigns {
             };
         return switch (d) {
             case 11, 22, 52 -> 22f;
-            case 12, 21, 41, 61, 72 -> 24f;
+            case 12, 21, 61, 72 -> 24f;
             case 31, 32, 62, 71 -> 20f;
-            case 42 -> 16f;
             case 51 -> 18f;
             default -> 24f;
         };
     }
 
     static float gap(int d) {
-        return d == 12 || d == 21 || d == 41 ? 3f : 0f;
+        return d == 12 || d == 21 ? 3f : 0f;
     }
 
     void setColorFilter(ColorFilter filter) {
@@ -112,53 +108,15 @@ final class AlphaSliderDesigns {
         int glass = d / 10 == 7 ? AlphaQsDesigns.glassNeutral(page, inset)
                 : mix(page, inset, .55f);
         if (gap(d) > 0f) {
-            // Channel's split carries its leading band at Settings size only; in QS it is flat.
-            boolean band = d == 41 && !qs;
-            int activeFace = band ? wash : fill;
-            int activeEdge = d == 21 && enabled ? 0x61FFFFFF : d == 12 || d == 41 ? 0 : edge;
-            int unlitFace = band ? neutral : bed;
-            int unlitEdge = d == 41 ? 0 : edge;
+            int activeEdge = d == 21 && enabled ? 0x61FFFFFF : d == 12 ? 0 : edge;
+            int topLight = d == 21 && enabled ? 0x52FFFFFF : 0;
             if (thumbless) {
-                continuous(
-                        c,
-                        w,
-                        h,
-                        lit,
-                        r,
-                        unlitFace,
-                        activeFace,
-                        unlitEdge,
-                        activeEdge,
-                        d == 41 ? 0f : 1f,
-                        d == 21 && enabled ? 0x52FFFFFF : 0);
-                if (band && enabled && lit > 0f) {
-                    int save = c.save();
-                    clip(c, 0f, 0f, w, h, r);
-                    fill(c, 0f, 0f, Math.min(6f, lit), h, 0f, ink);
-                    c.restoreToCount(save);
-                }
+                continuous(c, w, h, lit, r, bed, fill, edge, activeEdge, 1f, topLight);
                 return;
             }
             float cut = thumb / 2f + gap(d);
-            int topLight = d == 21 && enabled ? 0x52FFFFFF : 0;
-            segment(c, 0f, Math.max(0f, x - cut), h, r, true, activeFace, activeEdge, topLight);
-            segment(
-                    c,
-                    Math.min(w, x + cut),
-                    w,
-                    h,
-                    r,
-                    false,
-                    unlitFace,
-                    unlitEdge,
-                    topLight);
-            if (band && enabled) {
-                Path outline = split(0f, Math.max(0f, x - cut), h, r, true);
-                int save = c.save();
-                c.clipPath(outline);
-                fill(c, 0f, 0f, 6f, h, 0f, ink);
-                c.restoreToCount(save);
-            }
+            segment(c, 0f, Math.max(0f, x - cut), h, r, true, fill, activeEdge, topLight);
+            segment(c, Math.min(w, x + cut), w, h, r, false, bed, edge, topLight);
             return;
         }
         switch (d) {
@@ -228,13 +186,6 @@ final class AlphaSliderDesigns {
                         0,
                         1f,
                         enabled ? 0x45FFFFFF : 0);
-                break;
-            case 42:
-                if (qs) {
-                    ribbon(c, w, h, lit, r, enabled);
-                    break;
-                }
-                continuous(c, w, h, lit, r, neutral, wash, 0, 0, 0f);
                 break;
             case 51:
                 if (qs) {
@@ -397,19 +348,6 @@ final class AlphaSliderDesigns {
                 gradientStroke(c, 0f, 0f, w, h, r, 0x99FFFFFF, mark, 1.4f);
                 float dot = Math.min(w, h) * .16f;
                 fill(c, cx - dot, cy - dot, cx + dot, cy + dot, dot, mark);
-                break;
-            case 41:
-                fill(c, 0f, 0f, w, h, r, mark);
-                if (!qs) fill(c, cx - 1f, cy - 6f, cx + 1f, cy + 6f, 1f, active);
-                break;
-            case 42:
-                if (qs) {
-                    // The accent, held apart from the lit part by its ink.
-                    fill(c, 0f, 0f, w, h, r, control);
-                    stroke(c, 0f, 0f, w, h, r, onControl, 1.5f);
-                    break;
-                }
-                fill(c, 0f, 0f, w, h, r, mark);
                 break;
             case 51:
                 if (qs) {
@@ -585,31 +523,6 @@ final class AlphaSliderDesigns {
         }
         c.restoreToCount(half);
         c.restoreToCount(save);
-    }
-
-    /**
-     * Ribbon bar in QS: its tiles' faces, off along the track and on in the lit part, both cut by
-     * the tiles' diagonal. The edge keeps the track apart from a body of the same neutral.
-     */
-    private void ribbon(Canvas c, float w, float h, float lit, float r, boolean enabled) {
-        Path facet = AlphaQsDesigns.facetPath(w, h, .64f);
-        int save = c.save();
-        clip(c, 0f, 0f, w, h, r);
-        fill(c, 0f, 0f, w, h, r, enabled ? panel : disabledTrack);
-        if (enabled) {
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(inset);
-            c.drawPath(facet, paint);
-            Path litPart = litPath(0f, 0f, w, h, r, lit);
-            if (!litPart.isEmpty()) {
-                c.clipPath(litPart);
-                fill(c, 0f, 0f, w, h, r, active);
-                paint.setColor(AlphaQsDesigns.readableBlend(active, control, .28f, onActive, page));
-                c.drawPath(facet, paint);
-            }
-        }
-        c.restoreToCount(save);
-        stroke(c, 0f, 0f, w, h, r, enabled ? boundary : disabledControl, 1f);
     }
 
     /** A lit bar inside the track's edge. */

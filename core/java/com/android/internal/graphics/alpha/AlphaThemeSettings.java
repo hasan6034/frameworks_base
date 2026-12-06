@@ -92,12 +92,12 @@ public final class AlphaThemeSettings {
     public static final String STYLE_STOCK = "stock";
     /** Retired object style. Reads as Terrace. */
     private static final String RETIRED_STYLE_ALPHA = "com.alpha.theme.style.alpha";
+    /** Retired Lane style. Reads as Terrace; its component choices are dropped. */
+    private static final String RETIRED_STYLE_CHANNEL = "com.alpha.theme.style.channel";
     /** The Terrace style's overlay package. */
     public static final String STYLE_TERRACE = "com.alpha.theme.style.terrace";
     /** Opaque satin faces and recessed wells, independent of palette. */
     public static final String STYLE_ALLOY = "com.alpha.theme.style.alloy";
-    /** Flat joined faces with a continuous leading lane. */
-    public static final String STYLE_CHANNEL = "com.alpha.theme.style.channel";
     public static final String STYLE_FILAMENT = "com.alpha.theme.style.filament";
     /** The settings dashboard study: solid cards with fine edges, and a dashboard homepage. */
     public static final String STYLE_DASHBOARD = "com.alpha.theme.style.dashboard";
@@ -205,15 +205,7 @@ public final class AlphaThemeSettings {
     public static Selection ensureInitialized(ContentResolver resolver, int userId) {
         final JSONObject json = readJson(resolver, userId);
         if (json.has(KEY_VERSION)) {
-            boolean changed = false;
-            if (RETIRED_STYLE_ALPHA.equals(json.optString(KEY_STYLE))) {
-                try {
-                    json.put(KEY_STYLE, STYLE_TERRACE);
-                    changed = true;
-                } catch (JSONException e) {
-                    Log.w(TAG, "Could not retire the Alpha style", e);
-                }
-            }
+            boolean changed = retireStyles(json);
             if (migrateVariations(json)) {
                 changed = true;
             }
@@ -463,13 +455,37 @@ public final class AlphaThemeSettings {
     }
 
     /**
+     * Moves a retired style's choice to Terrace and drops the retired Lane style's own component
+     * keys.
+     */
+    private static boolean retireStyles(JSONObject json) {
+        boolean changed = false;
+        final String style = json.optString(KEY_STYLE);
+        if (RETIRED_STYLE_ALPHA.equals(style) || RETIRED_STYLE_CHANNEL.equals(style)) {
+            try {
+                json.put(KEY_STYLE, STYLE_TERRACE);
+                changed = true;
+            } catch (JSONException e) {
+                Log.w(TAG, "Could not retire the style " + style, e);
+            }
+        }
+        for (String prefix : new String[] {
+                KEY_VARIATION, KEY_QS_STYLE, KEY_SLIDER, KEY_SWITCH, KEY_SHADE}) {
+            if (json.remove(componentKey(prefix, RETIRED_STYLE_CHANNEL)) != null) {
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /**
      * Migrates pre-variation component keys ({@code alpha_qs}, {@code alpha_slider},
      * {@code alpha_switch}) into {@code alpha_variation.<style>} once per style.
      */
     private static boolean migrateVariations(JSONObject json) {
         final String[] styles = {
-            STYLE_TERRACE, STYLE_ALLOY, STYLE_ATMOS, STYLE_CHANNEL,
-            STYLE_FILAMENT, STYLE_DASHBOARD, STYLE_DASHBOARD_GLASS
+            STYLE_TERRACE, STYLE_ALLOY, STYLE_ATMOS, STYLE_FILAMENT, STYLE_DASHBOARD,
+            STYLE_DASHBOARD_GLASS
         };
         boolean changed = false;
         for (String style : styles) {
@@ -514,11 +530,11 @@ public final class AlphaThemeSettings {
 
     /** Unknown or retired style ids never reach OverlayManager as arbitrary package names. */
     private static String knownStyle(String style) {
-        if (RETIRED_STYLE_ALPHA.equals(style)) {
+        if (RETIRED_STYLE_ALPHA.equals(style) || RETIRED_STYLE_CHANNEL.equals(style)) {
             return STYLE_TERRACE;
         }
         if (STYLE_STOCK.equals(style) || STYLE_TERRACE.equals(style)
-                || STYLE_ALLOY.equals(style) || STYLE_CHANNEL.equals(style) || STYLE_FILAMENT.equals(style)
+                || STYLE_ALLOY.equals(style) || STYLE_FILAMENT.equals(style)
                 || STYLE_DASHBOARD.equals(style) || STYLE_DASHBOARD_GLASS.equals(style)
                 || STYLE_ATMOS.equals(style)
                 || STYLE_ATMOS_SOLID.equals(style)) {

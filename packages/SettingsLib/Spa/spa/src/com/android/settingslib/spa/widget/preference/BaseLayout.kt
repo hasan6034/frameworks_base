@@ -110,7 +110,7 @@ internal fun BaseLayout(
                 }
                 .thenIf(isSpaExpressiveEnabled && LocalIsInCategory.current) {
                     if (channel) {
-                        // The category owns the opaque face and continuous lane; keep ripple/search.
+                        // The category owns the opaque face and the filament; keep ripple/search.
                         Modifier.highlightBackground()
                     } else if (style.alloy && !clearRows) {
                         Modifier.alloyRow(style, enabled())
@@ -156,13 +156,14 @@ internal fun BaseLayout(
         val alphaModifier = Modifier.alphaForEnabled(enabled())
         if (channel) {
             if (channelLane) {
-                Box((if (style.filament) Modifier else alphaModifier).width(style.channelLaneWidth),
-                    contentAlignment = Alignment.Center) {
+                Box(Modifier.width(style.channelLaneWidth), contentAlignment = Alignment.Center) {
+                    // The page behind the glyph interrupts the group's filament.
                     if (icon != null) Box(Modifier
-                        .then(if (style.filament) Modifier.background(style.page).padding(4.dp) else Modifier)
+                        .background(style.page)
+                        .padding(4.dp)
                         .size(style.channelGlyphSize)) {
                         CompositionLocalProvider(LocalContentColor provides style.text) {
-                            Box(if (style.filament) alphaModifier else Modifier) { icon() }
+                            Box(alphaModifier) { icon() }
                         }
                     }
                 }

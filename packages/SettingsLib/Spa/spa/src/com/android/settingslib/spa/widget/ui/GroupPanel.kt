@@ -28,7 +28,7 @@ import com.android.settingslib.spa.framework.theme.variationSurface
 
 /**
  * A group's face around free content: what [Category] draws for a group of one row, for apps
- * that lay out their own cards. Channel's band and Filament's line take the content's start.
+ * that lay out their own cards. Filament's line takes the content's start.
  */
 @Composable
 fun SettingsGroupPanel(
@@ -38,19 +38,17 @@ fun SettingsGroupPanel(
 ) {
     val style = LocalSettingsStyle.current
     val shape = RoundedCornerShape(style.groupRadius)
-    // A variation's card replaces the style's tray, border, lane and row faces; glass keeps its
-    // own under the card's marks.
+    // A variation's card replaces the style's tray, border, filament and row faces; glass keeps
+    // its own under the card's marks.
     val variation = style.hasVariationSurfaces
     val card = Modifier.variationSurface(VariationSurface.Card)
     if (style.channel) {
         Column(
             modifier
                 .fillMaxWidth()
-                .thenIf(!style.filament) { Modifier.clip(shape) }
                 .thenIf(!variation) {
                     Modifier.background(style.groupFill).drawBehind {
-                        if (style.filament) drawFilament(style, icons = false, 0f, size.height)
-                        else drawLane(style, icons = false)
+                        drawFilament(style, icons = false, 0f, size.height)
                     }
                 }
                 .then(card)
