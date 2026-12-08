@@ -66,6 +66,7 @@ public final class AlphaQsFaces {
         f.line = r.getColor(R.color.alpha_role_line, theme);
         f.chip = r.getColor(R.color.alpha_role_chip, theme);
         f.edge = r.getColor(R.color.alpha_role_edge, theme);
+        f.tintedSurfaces = r.getBoolean(R.bool.alpha_background_tinted);
     }
 
     /**
@@ -124,6 +125,11 @@ public final class AlphaQsFaces {
      */
     public void setOutline(AlphaOutline shape) {
         mFaces.contour = shape;
+    }
+
+    /** Draws the faces as the notification shade's buttons, which follow its notifications. */
+    public void setNotificationButtons(boolean notification) {
+        mFaces.notification = notification;
     }
 
     /** The faces of QS design {@code design}, or null where the style's own are kept. */
@@ -257,6 +263,29 @@ public final class AlphaQsFaces {
         int save = c.save();
         c.scale(mDensity, mDensity);
         mOwn.drawPanel(c, mDesign, w, h, mRadii, base, alpha);
+        c.restoreToCount(save);
+    }
+
+    /**
+     * The fill of a notification card where no package is chosen: the own look's, as its unlit
+     * tiles wear it.
+     */
+    public int ownCardFace() {
+        return mOwn.cardFace(mDesign);
+    }
+
+    /**
+     * Draws a notification card's edge over its fill of {@code base}, {@link #ownCardFace()}, at
+     * the drawable's {@code alpha}; {@code radii} in pixels, from the top left, clockwise.
+     */
+    public void drawOwnCard(Canvas c, float width, float height, float[] radii, int base,
+            int alpha) {
+        float w = width / mDensity;
+        float h = height / mDensity;
+        for (int i = 0; i < 4; i++) mRadii[i] = Math.min(radii[i] / mDensity, Math.min(w, h) / 2f);
+        int save = c.save();
+        c.scale(mDensity, mDensity);
+        mOwn.drawCard(c, mDesign, w, h, mRadii, base, alpha);
         c.restoreToCount(save);
     }
 

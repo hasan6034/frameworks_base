@@ -97,13 +97,51 @@ final class AlphaOwnLooks {
                 if (part == AlphaQsDesigns.RIM) {
                     glassRim(c, h);
                 } else {
-                    boolean well = ColorUtils.setAlphaComponent(face, 255) == mRoles.inset;
+                    // The notification shade's buttons are glass, as its notifications and unlit
+                    // tiles are, though they arrive in the inset's color.
+                    boolean well = !mRoles.notification
+                            && ColorUtils.setAlphaComponent(face, 255) == mRoles.inset;
                     glass(c, mOuter, h, face, ink, on, enabled, well);
                 }
                 break;
             default:
                 throw new IllegalArgumentException("No own look for design " + d);
         }
+    }
+
+    /**
+     * The fill of a card that wears the own look as its unlit tiles do: their face, or Dashboard
+     * glass's panel under its coat.
+     */
+    int cardFace(int d) {
+        if (d == 70 && !mRoles.solid) {
+            return ColorUtils.setAlphaComponent(mRoles.panel, Math.round(255f * mRoles.coat));
+        }
+        return d == 70 ? mRoles.panel : mRoles.face(d, AlphaQsDesigns.TILE, false, true);
+    }
+
+    /**
+     * A card's edge over its fill of {@code base}, at the drawable's alpha: the panel's edge, and
+     * Alloy's satin, which its faces wear.
+     */
+    void drawCard(Canvas c, int d, float w, float h, float[] radii, int base, int alpha) {
+        if (d == 20 && mSatin > 0f) {
+            int face = ColorUtils.setAlphaComponent(base, 255);
+            int ink = mRoles.ink(d, AlphaQsDesigns.TILE, false, true);
+            int save = c.save();
+            c.clipPath(outline(mOuter, w, h, radii, 0f));
+            mPaint.setStyle(Paint.Style.FILL);
+            mPaint.setColor(Color.BLACK);
+            mPaint.setAlpha(alpha);
+            mPaint.setShader(new LinearGradient(0f, 0f, w, h,
+                    ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, mSatin),
+                    ContrastSafeSatinDrawable.endpoint(face, ink, Color.BLACK, mSatin),
+                    Shader.TileMode.CLAMP));
+            c.drawPath(mOuter, mPaint);
+            mPaint.setShader(null);
+            c.restoreToCount(save);
+        }
+        drawPanel(c, d, w, h, radii, base, alpha);
     }
 
     /** A View panel's edge over its native fill of {@code base}, at the drawable's alpha. */

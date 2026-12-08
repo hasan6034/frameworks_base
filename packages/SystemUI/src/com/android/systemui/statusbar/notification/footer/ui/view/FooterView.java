@@ -392,14 +392,14 @@ public class FooterView extends StackScrollerDecorView {
         if (background instanceof RippleDrawable ripple
                 && ripple.getDrawable(0) instanceof InsetDrawable inset
                 && inset.getDrawable() instanceof GradientDrawable fill) {
-            face = new ActionFaceDrawable(mContext, false, fill.getCornerRadius(), true);
+            face = new ActionFaceDrawable(mContext, false, fill.getCornerRadius(), true, true);
             // The fill stays for its padding; the face fills the bounds beside it.
             fill.setColor(Color.TRANSPARENT);
             final LayerDrawable layers = new LayerDrawable(new Drawable[] {fill, face});
             layers.setPaddingMode(LayerDrawable.PADDING_MODE_STACK);
             inset.setDrawable(layers);
         } else {
-            face = new ActionFaceDrawable(mContext, false, 0f, true);
+            face = new ActionFaceDrawable(mContext, false, 0f, true, true);
         }
         return face.getInk();
     }

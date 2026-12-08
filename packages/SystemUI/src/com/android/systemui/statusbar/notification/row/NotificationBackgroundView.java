@@ -78,6 +78,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
     /** Whether the body is the notification's own color, which the surface may cover. */
     private boolean mOwnColor;
     private final float[] mSurfaceRadii = new float[4];
+    private final Rect mSurfaceBounds = new Rect();
     private final float[] mFocusOverlayCornerRadii = new float[8];
     private float mFocusOverlayStroke = 0;
     private boolean mBottomIsRounded;
@@ -163,7 +164,8 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 mBackgroundBlurDrawable.setBounds(backgroundBounds);
                 mBackgroundBlurDrawable.draw(canvas);
             } else if (mBackground != null) {
-                mBackground.setBounds(backgroundBounds);
+                mBackground.setBounds(backgroundBounds.left, backgroundBounds.top,
+                        backgroundBounds.right, backgroundBounds.bottom - surfaceLedge());
                 mBackground.draw(canvas);
             }
             if (backgroundBounds != null) drawSurface(canvas, backgroundBounds);
@@ -258,16 +260,23 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 left = (int) ((width - actualWidth) / 2.0f);
                 right = (int) (left + actualWidth);
             }
-            drawable.setBounds(left, top, right, bottom);
+            drawable.setBounds(left, top, right, bottom - surfaceLedge());
             drawable.draw(canvas);
-            drawSurface(canvas, drawable.getBounds());
+            mSurfaceBounds.set(left, top, right, bottom);
+            drawSurface(canvas, mSurfaceBounds);
         }
+    }
+
+    /** The variation's ledge below the body, which the body leaves to the shade behind it. */
+    private int surfaceLedge() {
+        return mSurfaces != null && mOwnColor
+                ? (int) Math.ceil(mSurfaces.notificationLedge()) : 0;
     }
 
     /**
      * Draws the selected variation's notification surface over the body, with the body's corners:
      * its paint and its marks, or a glass variation's marks over its own coat. Under the style's
-     * own look, its panel edge. A colorized notification keeps its own color.
+     * own look, its card edge. A colorized notification keeps its own color.
      */
     private void drawSurface(Canvas canvas, Rect bounds) {
         if (mSurfaces == null && mOwnLook == null || !mOwnColor || bounds.isEmpty()) return;
@@ -278,7 +287,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
         if (mSurfaces == null) {
             final int save = canvas.save();
             canvas.translate(bounds.left, bounds.top);
-            mOwnLook.drawOwnPanel(canvas, bounds.width(), bounds.height(), mSurfaceRadii,
+            mOwnLook.drawOwnCard(canvas, bounds.width(), bounds.height(), mSurfaceRadii,
                     mTintColor, mDrawableAlpha);
             canvas.restoreToCount(save);
             return;

@@ -36,7 +36,8 @@ import org.lineageos.internal.util.PowerMenuOrbit
  *
  * Honeycomb's face is the flat-topped hexagon its bounds hold, a [rectangle] face the rounded
  * rectangle of a panel's action. An Orbital face is the sector or hub [setOrbit] places, which
- * may move and change shape past the bounds while the menus trade places.
+ * may move and change shape past the bounds while the menus trade places. A [notification] face
+ * is one of the notification shade's buttons, drawn as the notifications are.
  */
 class ActionFaceDrawable
 @JvmOverloads
@@ -45,11 +46,13 @@ constructor(
     private val emergency: Boolean,
     private val corner: Float,
     private val rectangle: Boolean = false,
+    notification: Boolean = false,
 ) : Drawable() {
     private val packaged = context.alphaQsFaces()
     private val faces =
         (packaged ?: context.createAlphaOwnLook())?.apply {
             setOutline(if (rectangle) null else AlphaOutline.HEXAGON)
+            setNotificationButtons(notification)
             if (emergency) useRed(context.resources, context.theme)
         }
     private val fill: Int

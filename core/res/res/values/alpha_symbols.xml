@@ -126,6 +126,7 @@
     <java-symbol type="integer" name="alpha_style_slider" />
     <java-symbol type="integer" name="alpha_style_qs" />
     <java-symbol type="integer" name="alpha_style_variation" />
+    <java-symbol type="bool" name="alpha_background_tinted" />
     <java-symbol type="attr" name="alphaDatePickerDialogTheme" />
     <java-symbol type="attr" name="alphaTimePickerDialogTheme" />
     <java-symbol type="dimen" name="alpha_style_group_radius" />

@@ -15,6 +15,8 @@ import com.android.internal.graphics.ColorUtils;
 
 /** Selected slider faces; coordinates are dp along the value axis. */
 final class AlphaSliderDesigns {
+    /** The shade Ledge's QS slider stands on, which its notifications and their buttons share. */
+    static final int LEDGE_SHADE = 0x66000000;
     int mark, control, onControl, panel, page, inset, active, onActive, track, boundary, sub;
     int disabledTrack, disabledControl;
     float coat = 1f;
@@ -123,7 +125,7 @@ final class AlphaSliderDesigns {
             case 11:
                 if (qs && enabled) {
                     if (vertical) {
-                        fill(c, 0f, 0f, w, h, r, 0x66000000);
+                        fill(c, 0f, 0f, w, h, r, LEDGE_SHADE);
                         int save = c.save();
                         c.translate(2f, 0f);
                         continuous(
@@ -140,7 +142,7 @@ final class AlphaSliderDesigns {
                                 0);
                         c.restoreToCount(save);
                     } else {
-                        fill(c, 0f, 2f, w, h, r, 0x66000000);
+                        fill(c, 0f, 2f, w, h, r, LEDGE_SHADE);
                         continuous(c, w, h - 2f, lit, r, bed, wash, edge, ink, 1f, 0);
                     }
                 } else {

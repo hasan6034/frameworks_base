@@ -726,6 +726,11 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 TypedValue.TYPE_INT_DEC,
                 AlphaVariationSurfaces.variation(selection.styleOverlay, selection.variation),
                 null);
+        mShapeOverlay.setResourceValue("android:bool/alpha_background_tinted",
+                TypedValue.TYPE_INT_BOOLEAN,
+                !selection.alphaPalette || AlphaPalette.tintedSurfaces(selection.background)
+                        ? 1 : 0,
+                null);
         final boolean nativeShape = AlphaShapePolicy.NATIVE.equals(policy);
         mShapeOverlay.setResourceValue("android:bool/alpha_shape_native",
                 TypedValue.TYPE_INT_BOOLEAN, nativeShape ? 1 : 0, null);

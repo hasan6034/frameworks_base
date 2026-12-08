@@ -136,6 +136,27 @@ public final class AlphaVariationSurfaces {
         return mDesigns.dividerHeight();
     }
 
+    /**
+     * The ledge below a notification's body, in pixels. Its shade falls on whatever lies behind
+     * the notification, so the painter keeps its own body above it.
+     */
+    public float notificationLedge() {
+        return mDesigns.notificationLedge();
+    }
+
+    /**
+     * The pill behind a notification's expand chevron, or 0 where the template's own stays. The
+     * accent where the variation's notification wears its lit faces' accent edge.
+     */
+    public int expandPill() {
+        return mDesigns.expandPill();
+    }
+
+    /** The chevron and count on {@link #expandPill()}: the accent's own ink. */
+    public int onExpandPill() {
+        return mDesigns.onExpandPill();
+    }
+
     /** The colour text and icons take on {@code surface}. */
     public int ink(int surface, boolean enabled) {
         return mDesigns.ink(surface, enabled);

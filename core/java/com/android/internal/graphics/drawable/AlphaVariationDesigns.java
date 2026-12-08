@@ -84,6 +84,33 @@ final class AlphaVariationDesigns {
         return (mVariation == 51 ? 3f : 1f) * mDensity;
     }
 
+    /** The ledge below a notification's body, in pixels: Ledge's, as deep as its slider's. */
+    float notificationLedge() {
+        return mVariation == 11 ? AlphaQsDesigns.LEDGE * mDensity : 0f;
+    }
+
+    /**
+     * The pill behind a notification's expand chevron: Ledge's, Inset chamber's, Wireframe's, Bar
+     * meter's and Glass lens's are the accent, or 0.
+     */
+    int expandPill() {
+        switch (mVariation) {
+            case 11:
+            case 12:
+            case 52:
+            case 61:
+            case 71:
+                return mRoles.control;
+            default:
+                return 0;
+        }
+    }
+
+    /** The chevron and count on {@link #expandPill()}. */
+    int onExpandPill() {
+        return mRoles.onControl;
+    }
+
     /** The colour text and icons take on {@code surface}. */
     int ink(int surface, boolean enabled) {
         final AlphaQsDesigns t = mRoles;
@@ -114,6 +141,9 @@ final class AlphaVariationDesigns {
         final int d = mVariation;
         if (surface == FILLED) return t.face(d, AlphaQsDesigns.BUTTON, true, enabled);
         if (surface == OUTLINED && !enabled) return t.disabledTrack;
+        if (surface == NOTIFICATION && (d == 11 || d == 12)) {
+            return enabled ? t.notificationFill() : t.disabledTrack;
+        }
         if (surface == WELL) return wellFace();
         if (isOpen(surface)) return t.page;
         return neutral();
@@ -173,14 +203,23 @@ final class AlphaVariationDesigns {
         final int n = neutral();
         switch (mVariation) {
             case 11:
-                // Ledge: the style's own groups already stand on the ledge; a notification
-                // stands on its own.
-                float ledge = surface == NOTIFICATION && bottom ? 2.5f : 0f;
-                if (ledge > 0f) fill(c, w, h, rad, t.boundary);
-                fill(c, 0f, 0f, w, h - ledge, rad, n);
-                ring(c, 0f, 0f, w, h - ledge, rad, edges, 0f, 1f, t.boundary);
+                // Ledge: the style's own groups already stand on the ledge; a notification is
+                // the active part of its QS slider on the slider's ledge, tinted only on tinted
+                // surfaces.
+                boolean notif = surface == NOTIFICATION;
+                float ledge = notif && bottom ? AlphaQsDesigns.LEDGE : 0f;
+                if (ledge > 0f) fill(c, 0f, ledge, w, h, rad, AlphaSliderDesigns.LEDGE_SHADE);
+                fill(c, 0f, 0f, w, h - ledge, rad, notif ? t.notificationFill() : n);
+                ring(c, 0f, 0f, w, h - ledge, rad, edges, 0f, 1f, notif ? t.mark : t.boundary);
                 break;
             case 12:
+                if (surface == NOTIFICATION) {
+                    // A notification is a lit tile, tinted only on tinted surfaces.
+                    fill(c, w, h, rad, t.notificationFill());
+                    if (top) topShade(c, w, AlphaQsDesigns.CHAMBER_LIGHT, t.chamberLight());
+                    ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, t.mark);
+                    break;
+                }
                 fill(c, w, h, rad, n);
                 if (top) topShade(c, w, 3.5f, alpha(BLACK, .22f));
                 ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, t.boundary);
@@ -202,8 +241,13 @@ final class AlphaVariationDesigns {
                 } else {
                     fill(c, w, h, rad, n);
                 }
-                if (bottom) band(c, w, h - 3f, h, t.mark);
-                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1f, alpha(WHITE, .24f), t.boundary, 0);
+                if (surface == NOTIFICATION) {
+                    // The QS tile's lit edge (AlphaQsDesigns, Signal plate).
+                    gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, 0x47FFFFFF, t.mark, 0);
+                } else {
+                    gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1f, alpha(WHITE, .24f),
+                            t.boundary, 0);
+                }
                 break;
             case 31:
                 fill(c, w, h, rad, n);
@@ -232,12 +276,14 @@ final class AlphaVariationDesigns {
                     band(c, 0f, 1.5f, 0f, h, t.mark);
                 } else {
                     fill(c, w, h, rad, n);
-                    ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f, t.boundary);
+                    ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f,
+                            surface == NOTIFICATION ? t.mark : t.boundary);
                 }
                 break;
             case 61:
                 fill(c, w, h, rad, n);
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, t.boundary);
+                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f,
+                        surface == NOTIFICATION ? t.mark : t.boundary);
                 ring(c, 0f, 0f, w, h, rad, edges, 1.5f, 2f, t.track);
                 break;
             case 62:
@@ -246,7 +292,9 @@ final class AlphaVariationDesigns {
                 break;
             case 71:
                 if (top) sheen(c, w, h, alpha(WHITE, .14f), Color.TRANSPARENT, 1f);
-                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f, alpha(WHITE, .42f), rim(), 0);
+                // A notification's rim is its lit tile's accent.
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f, alpha(WHITE, .42f),
+                        surface == NOTIFICATION ? t.glassMark : rim(), 0);
                 break;
             case 72:
                 if (top) sheen(c, w, h, alpha(WHITE, .08f), Color.TRANSPARENT, 1f);
@@ -278,7 +326,6 @@ final class AlphaVariationDesigns {
                 break;
             case 22:
                 fill(c, w, h, rad, wellFace());
-                band(c, w, h - 2f, h, t.mark);
                 break;
             case 31:
                 fill(c, w, h, rad, wellFace());
@@ -351,7 +398,6 @@ final class AlphaVariationDesigns {
                 linear(c, w, h, rad, 145f, new int[] {
                         ColorUtils.blendARGB(face, WHITE, .14f), face}, null);
                 if (filled) {
-                    band(c, w, h - 3f, h, t.mark);
                     gradientRing(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.2f,
                             alpha(WHITE, .30f), t.mark, 0);
                 } else {

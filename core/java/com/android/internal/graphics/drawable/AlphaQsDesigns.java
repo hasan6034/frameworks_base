@@ -36,8 +36,27 @@ final class AlphaQsDesigns {
     boolean solid;
     /** The shape every face takes in its box, or null for the box's rounded rectangle. */
     AlphaOutline contour;
+    /**
+     * The faces are the notification shade's buttons: Signal plate edges them as lit; Ledge, Inset
+     * chamber and Lumen draw them as their notifications; Lit well, Wireframe, Bar meter and
+     * Dashboard glass's packages edge them as their notifications.
+     */
+    boolean notification;
+    /**
+     * The selected background's surfaces are tinted rather than gray. Ledge's and Inset chamber's
+     * notifications and their buttons take the selected tint only on tinted surfaces.
+     */
+    boolean tintedSurfaces = true;
     /** Ledge's lower edge, as deep as its slider's. */
-    private static final float LEDGE = 2f;
+    static final float LEDGE = 2f;
+    /**
+     * How far Ledge's and Inset chamber's notifications move the selected tint, darker by night
+     * and lighter by day: over a whole card it reads paler at night, and deeper by day, than on
+     * the slider's narrow fill or a tile.
+     */
+    private static final float NOTIFICATION_TINT_SHIFT = .1f;
+    /** How deep the light under a lit Inset chamber's top reaches. */
+    static final float CHAMBER_LIGHT = 3f;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
@@ -129,8 +148,8 @@ final class AlphaQsDesigns {
         int neutral = inactiveColor(d, page, inset);
         if (d == 52) return enabled && lit ? wash() : neutral;
         if (!enabled) return disabledTrack;
-        if (d == 11) return lit ? control : neutral;
-        if (d == 12) return lit ? active : neutral;
+        if (d == 11) return lit ? control : notification ? notificationFill() : neutral;
+        if (d == 12) return lit ? active : notification ? notificationFill() : neutral;
         if (d == 21) {
             // The chamber is the face's colour, recessed: lit, the mark is the accent itself.
             if (part == KEY) {
@@ -149,7 +168,7 @@ final class AlphaQsDesigns {
             }
             return lit ? readableBlend(neutral, glassMark, .12f, text, page) : neutral;
         }
-        // Bar meter's lit key stays neutral: its edge and signal light instead.
+        // Bar meter's lit key stays neutral: its edge lights instead.
         if (d == 61) return lit ? panel : neutral;
         if (d == 62) return part == KEY || part == KNOB ? panel : lit ? active : neutral;
         if (part == KEY) return on ? control : panel;
@@ -166,8 +185,8 @@ final class AlphaQsDesigns {
         }
         if (d == 52) return enabled ? text : disabled;
         if (!enabled) return onDisabledTrack;
-        if (d == 11) return on || part == KNOB ? onControl : text;
-        if (d == 12) return on || part == KNOB ? onActive : text;
+        if (d == 11) return on || part == KNOB ? onControl : tintedNotification() ? onActive : text;
+        if (d == 12) return on || part == KNOB || tintedNotification() ? onActive : text;
         if (d == 21) {
             if (part == KEY) return on ? onMark : text;
             return on || part == KNOB ? onControl : text;
@@ -190,6 +209,27 @@ final class AlphaQsDesigns {
         double before = ColorUtils.calculateContrast(ink, base);
         if (ColorUtils.calculateContrast(ink, deeper) >= Math.min(4.5, before)) return deeper;
         return ColorUtils.blendARGB(base, Color.WHITE, amount);
+    }
+
+    /**
+     * Ledge's and Inset chamber's notifications and their buttons: on tinted surfaces, the
+     * selected tint Ledge's slider and Inset chamber's lit tiles wear, set for a card; on gray
+     * ones, their neutral body.
+     */
+    int notificationFill() {
+        if (!tintedSurfaces) return inset;
+        boolean night = ColorUtils.calculateLuminance(page) < .5;
+        return ColorUtils.blendARGB(
+                active, night ? Color.BLACK : Color.WHITE, NOTIFICATION_TINT_SHIFT);
+    }
+
+    private boolean tintedNotification() {
+        return notification && tintedSurfaces;
+    }
+
+    /** The light under a lit Inset chamber's top, {@link #CHAMBER_LIGHT} deep. */
+    int chamberLight() {
+        return ColorUtils.setAlphaComponent(boundary, 115);
     }
 
     /** Up to [amount] of [tint] over [base], as far as [ink] still reads on it at 4.5:1. */
@@ -274,6 +314,14 @@ final class AlphaQsDesigns {
             }
         }
         c.restoreToCount(save);
+        if (notification && enabled && !on) {
+            // The notification's card (AlphaVariationDesigns).
+            int light = ColorUtils.setAlphaComponent(Color.WHITE, d == 71 ? 107 : 92);
+            int rim = d == 71 ? glassMark
+                    : ColorUtils.setAlphaComponent(mark, Math.round(Color.alpha(mark) * .55f));
+            gradientRim(c, 0f, 0f, w, h, r, light, rim, 0, d == 71 ? 1.4f : 1f);
+            return;
+        }
         int edge = !enabled ? disabledControl : on ? glassMark : boundary;
         int topLight = !solid && enabled && glint > 0f
                 ? ColorUtils.setAlphaComponent(Color.WHITE, Math.round(255f * glint)) : 0;
@@ -311,7 +359,8 @@ final class AlphaQsDesigns {
     }
 
     // Signal plate: neutral metal in a satin light, its state on an accent edge. Lit, the plate
-    // takes the panel's tone and an accent bar runs along its lower edge.
+    // takes the panel's tone. The notification shade's buttons wear the lit edge on their own
+    // face, as the notifications do.
     private void plate(Canvas c, int part, float w, float h, float r, boolean on, boolean enabled,
             int base) {
         if (part == KEY) return;
@@ -319,28 +368,23 @@ final class AlphaQsDesigns {
             disabled(c, part, w, h, r);
             return;
         }
-        boolean lit = on || part == KNOB;
         boolean card = part == MEDIA || part == RIM;
         if (part != RIM) {
             gradient(c, w, h, r, h * .7f, readableBlend(base, Color.WHITE, .14f, text, page), base,
                     1f);
         }
-        int edge = card ? ColorUtils.setAlphaComponent(boundary, 128) : lit ? mark : boundary;
-        if (lit && !card) {
-            int save = c.save();
-            clip(c, 0f, 0f, w, h, r);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(mark);
-            c.drawRect(0f, h - 3f, w, h, paint);
-            c.restoreToCount(save);
-            gradientRim(c, 0f, 0f, w, h, r, 0x47FFFFFF, edge, 0, 1.5f);
+        if (card) {
+            gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF, ColorUtils.setAlphaComponent(boundary, 128),
+                    0x4D000000, 1f);
+        } else if (on || part == KNOB || notification) {
+            gradientRim(c, 0f, 0f, w, h, r, 0x47FFFFFF, mark, 0, 1.5f);
         } else {
-            gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF, edge, 0x4D000000, card ? 1f : 1.5f);
+            gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF, boundary, 0x4D000000, 1.5f);
         }
     }
 
     // Lumen: a smoked face with a fine rim. Lit, light gathers under the top of the face and the
-    // rim glows.
+    // rim glows. The notification shade's buttons take the notifications' look.
     private void lumen(Canvas c, int part, float w, float h, float r, boolean on, boolean enabled) {
         boolean lit = (on || part == KNOB) && part != MEDIA && part != RIM;
         lumen(c, part, w, h, r, on, enabled, lit ? active : face(31, part, false, true));
@@ -356,6 +400,20 @@ final class AlphaQsDesigns {
         boolean card = part == MEDIA || part == RIM;
         if (!(on || part == KNOB) || card) {
             if (part != RIM) fill(c, 0f, 0f, w, h, r, base);
+            if (notification) {
+                // The notification's card (AlphaVariationDesigns, Lumen).
+                float reach = (float) Math.hypot(w / 2f, h) * .68f;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.WHITE);
+                paint.setShader(new RadialGradient(w / 2f, 0f, reach,
+                        ColorUtils.setAlphaComponent(glassMark, 61), Color.TRANSPARENT,
+                        Shader.TileMode.CLAMP));
+                c.drawPath(outline(0f, 0f, w, h, r), paint);
+                paint.setShader(null);
+                gradientRim(c, 0f, 0f, w, h, r, 0x42FFFFFF,
+                        ColorUtils.setAlphaComponent(glassMark, 166), 0, 1.5f);
+                return;
+            }
             gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF,
                     ColorUtils.setAlphaComponent(boundary, card ? 128 : 115), 0,
                     card ? 1f : 1.5f);
@@ -490,10 +548,11 @@ final class AlphaQsDesigns {
             return;
         }
         boolean lit = on || part == KNOB;
-        fill(c, 0f, LEDGE, w, h, r,
-                lit ? ColorUtils.blendARGB(base, Color.BLACK, .45f) : boundary);
+        fill(c, 0f, LEDGE, w, h, r, lit ? ColorUtils.blendARGB(base, Color.BLACK, .45f)
+                : notification ? AlphaSliderDesigns.LEDGE_SHADE : boundary);
         fill(c, 0f, 0f, w, face, r, base);
-        stroke(c, 0f, 0f, w, face, r, part == MEDIA ? rim : lit ? mark : boundary, 1f);
+        stroke(c, 0f, 0f, w, face, r,
+                part == MEDIA ? rim : lit || notification ? mark : boundary, 1f);
     }
 
     // Inset chamber: a recessed tonal face. Lit, an accent frame holds it, shaded under its top.
@@ -515,25 +574,25 @@ final class AlphaQsDesigns {
             stroke(c, 0f, 0f, w, h, r, ColorUtils.setAlphaComponent(boundary, 128), 1f);
             return;
         }
-        boolean lit = on || part == KNOB;
+        // The notification shade's buttons wear the lit look, as its notifications do.
+        boolean lit = on || part == KNOB || notification;
         fill(c, 0f, 0f, w, h, r, base);
         if (lit) {
             int save = c.save();
             clip(c, 0f, 0f, w, h, r);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Color.WHITE);
-            paint.setShader(new LinearGradient(0f, 0f, 0f, 3f,
-                    ColorUtils.setAlphaComponent(boundary, 115), Color.TRANSPARENT,
-                    Shader.TileMode.CLAMP));
-            c.drawRect(0f, 0f, w, 3f, paint);
+            paint.setShader(new LinearGradient(0f, 0f, 0f, CHAMBER_LIGHT,
+                    chamberLight(), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            c.drawRect(0f, 0f, w, CHAMBER_LIGHT, paint);
             paint.setShader(null);
             c.restoreToCount(save);
         }
         stroke(c, 0f, 0f, w, h, r, lit ? mark : boundary, 1.5f);
     }
 
-    // Bar meter: a neutral key in a frame of its slider's track. Lit, an accent edge and a lit
-    // signal; the face stays neutral.
+    // Bar meter: a neutral key in a frame of its slider's track. Lit, an accent edge; the face
+    // stays neutral.
     private void meter(
             Canvas c, int part, float w, float h, float r, boolean on, boolean enabled) {
         if (part == KEY) return;
@@ -547,21 +606,9 @@ final class AlphaQsDesigns {
         float edge = card ? 1f : 1.5f;
         if (part != RIM) fill(c, 0f, 0f, w, h, r, face(61, part, on, true));
         stroke(c, edge, edge, w - edge, h - edge, Math.max(0f, r - edge), track, 2f);
-        stroke(c, 0f, 0f, w, h, r, lit ? mark
+        // The notification shade's buttons wear the lit edge, as its notifications do.
+        stroke(c, 0f, 0f, w, h, r, lit || notification ? mark
                 : ColorUtils.setAlphaComponent(boundary, card ? 128 : 166), edge);
-        if ((part == TILE || part == WIDE_TILE) && w >= 48f && h >= 40f) {
-            // The signal: four bars at the bottom end, below the labels. A round corner moves
-            // them inward, 5dp inside its edge. A RTL canvas arrives mirrored.
-            float corner = Math.min(r, Math.min(w, h) / 2f), end = w - 11f;
-            if (corner > 7f) {
-                end = Math.min(end, w - corner + (float) Math.sqrt(
-                        (corner - 5f) * (corner - 5f) - (corner - 7f) * (corner - 7f)));
-            }
-            int bar = lit ? mark : ColorUtils.setAlphaComponent(text, 64);
-            for (int i = 0; i < 4; i++) {
-                fill(c, end - 3f - i * 5f, h - 11f, end - i * 5f, h - 7f, 1f, bar);
-            }
-        }
     }
 
     // Dial: a quiet face, and the icon in a dial ringed in the accent when lit. The selected
@@ -610,7 +657,8 @@ final class AlphaQsDesigns {
             default:
                 break;
         }
-        float frame = part == BUTTON ? 2f : 3f;
+        // As the notification's card, whose track frames its body 3.5dp deep.
+        float frame = part != BUTTON ? 3f : notification && !on ? 3.5f : 2f;
         boolean key = on && part == BUTTON;
         float inner = Math.max(2f, r - frame);
         fill(c, 0f, 0f, w, h, r, track);
@@ -634,7 +682,7 @@ final class AlphaQsDesigns {
         } else if (part == MEDIA || part == RIM) {
             stroke(c, 0f, 0f, w, h, r, ColorUtils.setAlphaComponent(boundary, 128), 1f);
         } else {
-            stroke(c, 0f, 0f, w, h, r, boundary, 1.4f);
+            stroke(c, 0f, 0f, w, h, r, notification ? mark : boundary, 1.4f);
         }
     }
 

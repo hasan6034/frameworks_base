@@ -38,6 +38,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import com.android.app.animation.Interpolators;
+import com.android.internal.graphics.drawable.AlphaVariationSurfaces;
 import com.android.internal.widget.CachingIconView;
 import com.android.internal.widget.NotificationCloseButton;
 import com.android.internal.widget.NotificationExpandButton;
@@ -215,6 +216,7 @@ public class NotificationHeaderViewWrapper extends NotificationViewWrapper imple
         updateCropToPaddingForImageViews();
         Notification n = row.getEntryAdapter().getSbn().getNotification();
         mIcon.setTag(ImageTransformState.ICON_TAG, n.getSmallIcon());
+        updateExpandButtonColors(row, n);
 
         // We need to reset all views that are no longer transforming in case a view was previously
         // transformed, but now we decided to transform its container instead.
@@ -225,6 +227,23 @@ public class NotificationHeaderViewWrapper extends NotificationViewWrapper imple
                 mTransformationHelper.resetTransformedView(view);
             }
         }
+    }
+
+    /**
+     * Gives the expand button the variation's pill where it has one. A colorized notification is
+     * drawn in its own color, without the variation's card, so it keeps the template's.
+     */
+    private void updateExpandButtonColors(ExpandableNotificationRow row, Notification n) {
+        if (mExpandButton == null || n.isColorized()) return;
+        final Context context = row.getContext();
+        final AlphaVariationSurfaces surfaces =
+                AlphaVariationSurfaces.create(context.getResources(), context.getTheme());
+        if (surfaces == null || surfaces.expandPill() == 0) return;
+        // A group's count wears the same pill.
+        mExpandButton.setDefaultPillColor(surfaces.expandPill());
+        mExpandButton.setDefaultTextColor(surfaces.onExpandPill());
+        mExpandButton.setHighlightPillColor(surfaces.expandPill());
+        mExpandButton.setHighlightTextColor(surfaces.onExpandPill());
     }
 
     /**

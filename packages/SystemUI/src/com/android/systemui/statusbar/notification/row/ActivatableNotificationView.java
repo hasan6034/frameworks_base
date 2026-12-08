@@ -49,6 +49,7 @@ import com.android.internal.jank.InteractionJankMonitor.Configuration;
 import com.android.systemui.Flags;
 import com.android.systemui.Gefingerpoken;
 import com.android.systemui.common.shared.colors.SurfaceEffectColors;
+import com.android.systemui.common.ui.drawable.AlphaQsBackgroundKt;
 import com.android.systemui.res.R;
 import com.android.systemui.shade.TouchLogger;
 import com.android.systemui.statusbar.NotificationShelf;
@@ -165,15 +166,23 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
                     com.android.internal.R.color.materialColorSurfaceContainerHigh);
         }
         AlphaQsFaces qs = AlphaQsFaces.create(getResources(), mContext.getTheme());
-        mHasQsBackground = qs != null;
-        mHasOpaqueQsBackground = qs != null && (!qs.isGlass()
-                || !getResources().getBoolean(R.bool.alpha_dashboard_glass));
+        // Without a package, the card wears the style's own look, as its unlit tiles do.
+        AlphaQsFaces own = qs == null ? AlphaQsBackgroundKt.createAlphaOwnLook(mContext) : null;
+        mHasQsBackground = qs != null || own != null;
+        mHasOpaqueQsBackground = qs != null ? !qs.isGlass()
+                || !getResources().getBoolean(R.bool.alpha_dashboard_glass)
+                : own != null && Color.alpha(own.ownCardFace()) == 255;
         if (qs != null) {
+            qs.setNotificationButtons(true);
             if (qs.isGlass()) {
                 qs.setGlass(getResources().getFloat(R.dimen.alpha_glass_coat),
                         mHasOpaqueQsBackground, 0f, 0f);
             }
             mNormalColor = qs.face(AlphaQsFaces.TILE, false, true);
+        } else if (own != null) {
+            mNormalColor = own.ownCardFace();
+        }
+        if (mHasQsBackground) {
             mOpaqueColor = ColorUtils.setAlphaComponent(mNormalColor, 255);
             if (!notificationRowTransparency()) mNormalColor = mOpaqueColor;
         }

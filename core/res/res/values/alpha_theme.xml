@@ -165,6 +165,10 @@
          Dashboard glass 70 to 72), 0 under Stock. AlphaVariationSurfaces draws choices 1 and 2;
          choice 0 keeps the style's own surfaces. The theme coordinator sets it. -->
     <integer name="alpha_style_variation">0</integer>
+    <!-- Whether the selected background's surfaces are tinted rather than gray; Monet's always
+         are. Terrace's Ledge and Inset chamber tint their notifications only on tinted surfaces.
+         The theme coordinator sets it. -->
+    <bool name="alpha_background_tinted">true</bool>
     <!-- Native keeps each component’s own shape; other presets use the shared shape roles. -->
     <bool name="alpha_shape_native">true</bool>
     <!-- Whether the selected style blurs. Only a style with translucent faces sets it; under every

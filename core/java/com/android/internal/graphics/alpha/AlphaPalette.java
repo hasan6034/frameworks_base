@@ -703,6 +703,11 @@ public final class AlphaPalette {
         return tones;
     }
 
+    /** Whether {@code background}'s surfaces are the palette's tint rather than a gray. */
+    public static boolean tintedSurfaces(int background) {
+        return BACKGROUND_PAIRS[knownBackground(background)][1] == 2;
+    }
+
     /** {@code background}, or the first background when it is not one. */
     public static int knownBackground(int background) {
         return background >= 0 && background < BACKGROUNDS ? background : BACKGROUND_BLACK_SOFT;
