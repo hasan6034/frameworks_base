@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import com.android.systemui.res.R
@@ -49,7 +50,8 @@ fun alphaSurfaceColor(native: Color): Color =
 
 /**
  * The style's surface inside [shape]. In QS, under a QS package, the package's face for [part]
- * replaces it, and [face] and [foreground] are not used.
+ * replaces it, and [face] and [foreground] are not used; a split package cuts a large tile at
+ * [splitAt], in pixels from its start.
  */
 @Composable
 fun Modifier.alphaStyleSurface(
@@ -60,10 +62,11 @@ fun Modifier.alphaStyleSurface(
     enabled: Boolean = true,
     iconTile: Boolean = false,
     part: AlphaQsPart = AlphaQsPart.Tile,
+    splitAt: (DrawScope.() -> Float)? = null,
 ): Modifier {
     LocalAlphaQsPackage.current?.let {
         val facePart = if (part == AlphaQsPart.Tile && !iconTile) AlphaQsPart.WideTile else part
-        return alphaQsFace(it, shape, facePart, active, enabled)
+        return alphaQsFace(it, shape, facePart, active, enabled, splitAt)
     }
     val glass = alphaGlassMaterial()
     val own = alphaOwnLook() ?: return this

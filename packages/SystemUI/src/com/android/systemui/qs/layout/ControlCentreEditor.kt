@@ -791,6 +791,7 @@ private fun EditorTile(tile: EditTileViewModel, span: QsSpan, modifier: Modifier
                 colors.background,
                 colors.label,
                 iconTile = span.columns == 1,
+                splitAt = controlCentreSplitPosition(),
             ),
         contentAlignment = Alignment.Center,
     ) {

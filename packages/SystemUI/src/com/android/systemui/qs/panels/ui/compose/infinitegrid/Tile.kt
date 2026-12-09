@@ -105,6 +105,7 @@ import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.layout.ControlCentreWideTileContent
+import com.android.systemui.qs.layout.controlCentreSplitPosition
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
@@ -348,6 +349,12 @@ fun ContentScope.Tile(
                                 uiState.visualState == STATE_ACTIVE && (wholeFace || !isDualTarget),
                             enabled = TileDefaults.surfaceEnabled(uiState),
                             iconTile = iconOnly,
+                            splitAt =
+                                when {
+                                    iconOnly -> null
+                                    controlCentre -> controlCentreSplitPosition()
+                                    else -> CommonTileDefaults.splitPosition()
+                                },
                         ),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
@@ -533,6 +540,7 @@ fun LargeStaticTile(
                 colors.label,
                 active = uiState.visualState == STATE_ACTIVE,
                 enabled = TileDefaults.surfaceEnabled(uiState),
+                splitAt = CommonTileDefaults.splitPosition(),
             )
             .height(TileHeight)
             .clickable(onClick = onClick)

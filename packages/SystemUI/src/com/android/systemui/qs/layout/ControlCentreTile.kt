@@ -22,7 +22,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,9 +77,27 @@ internal fun controlCentreWideSpacing(width: Dp, scale: Float): Float {
     return (room / (WideTileSpacing * scale)).coerceIn(.5f, 1f)
 }
 
+/** Where a wide tile's icon starts: clear of the tile's edge by its key's margin where it has one. */
+private fun controlCentreIconStart(spacing: Float, keyed: Boolean): Dp =
+    (24.dp * spacing).let { if (keyed) maxOf(it, IconKeyMargin + 8.dp) else it }
+
+/**
+ * Where a split package cuts a wide tile: past the icon's key by as much as the key lies in from
+ * the start, so it sits centred in its piece.
+ */
+@Composable
+internal fun controlCentreSplitPosition(): DrawScope.() -> Float {
+    val scale = controlCentreTileScale()
+    return {
+        val spacing = scale * controlCentreWideSpacing(size.width.toDp(), scale)
+        (controlCentreIconStart(spacing, keyed = true) * 2 + 24.dp * scale).toPx()
+    }
+}
+
 /**
  * A16's wide tile: the icon, a divider when the icon toggles, then the labels. There is no chip, so
- * the tile's own face shows its state, as a small tile's does.
+ * the tile's own face shows its state, as a small tile's does. A split package's labels lie in from
+ * its cut as far as they end from the tile's end.
  */
 @Composable
 fun ControlCentreWideTileContent(
@@ -95,24 +115,29 @@ fun ControlCentreWideTileContent(
     onLongClick: (() -> Unit)? = null,
 ) {
     val scale = controlCentreTileScale()
-    val hasIconKey = colors.key != null && LocalAlphaQsPackage.current?.hasIconKey == true
+    val pack = LocalAlphaQsPackage.current
+    val hasIconKey = colors.key != null && pack?.hasIconKey == true
+    val split = pack?.hasSplitTile == true
+    val splitGap = with(LocalDensity.current) { (pack?.splitGap ?: 0f).toDp() }
     val iconKeyLabelGap = dimensionResource(R.dimen.qs_tile_icon_key_label_gap)
     val longPressLabel = CommonTileDefaults.longPressLabelSettings().takeIf { onLongClick != null }
     val focusColor = MaterialTheme.colorScheme.secondary
     BoxWithConstraints(modifier) {
         val spacing = scale * controlCentreWideSpacing(maxWidth, scale)
-        val iconStart =
-            (24.dp * spacing).let {
-                if (hasIconKey) maxOf(it, IconKeyMargin + 8.dp) else it
-            }
+        val iconStart = controlCentreIconStart(spacing, keyed = hasIconKey || split)
         val iconEnd =
             if (toggleClick != null) 12.dp * spacing else 0.dp
+        val endPadding = 16.dp * spacing
         val baseLabelGap = 16.dp * spacing
         val labelGap =
-            if (hasIconKey) maxOf(baseLabelGap, IconKeyMargin + iconKeyLabelGap - iconEnd)
-            else baseLabelGap
+            when {
+                // The cut lies as far past the icon as the icon lies in from the start.
+                split -> iconStart + splitGap + endPadding - iconEnd
+                hasIconKey -> maxOf(baseLabelGap, IconKeyMargin + iconKeyLabelGap - iconEnd)
+                else -> baseLabelGap
+            }
         Row(
-            Modifier.fillMaxSize().padding(end = 16.dp * spacing),
+            Modifier.fillMaxSize().padding(end = endPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // A16 only toggles on the icon itself. With the padding inside, the whole start does.

@@ -17,6 +17,8 @@ import com.android.internal.graphics.ColorUtils;
 final class AlphaSliderDesigns {
     /** The shade Ledge's QS slider stands on, which its notifications and their buttons share. */
     static final int LEDGE_SHADE = 0x66000000;
+    /** The corner a split track takes where it is cut, and its QS package's split tiles. */
+    static final float INNER_CORNER = 2f;
     int mark, control, onControl, panel, page, inset, active, onActive, track, boundary, sub;
     int disabledTrack, disabledControl;
     float coat = 1f;
@@ -418,7 +420,7 @@ final class AlphaSliderDesigns {
     private Path split(float l, float r, float h, float radius, boolean start) {
         return r - l < 4f
                 ? new Path()
-                : SplitTrackPath.create(l, 0f, r, h, radius, 2f, false, start, 0f);
+                : SplitTrackPath.create(l, 0f, r, h, radius, INNER_CORNER, false, start, 0f);
     }
 
     private void segment(

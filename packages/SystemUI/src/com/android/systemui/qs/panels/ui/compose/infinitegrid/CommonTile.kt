@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -595,16 +596,41 @@ object CommonTileDefaults {
         @ReadOnlyComposable
         get() = dimensionResource(id = R.dimen.common_tile_default_start_padding)
 
-    /** Extra start padding before a large tile's labels to clear an icon well. */
+    /**
+     * Extra start padding before a large tile's labels to clear an icon well, or a split: past the
+     * gap they lie in as far as they end from the tile's end.
+     */
     val LargeTileLabelPadding: Dp
         @Composable
         @ReadOnlyComposable
-        get() =
-            if (LocalAlphaQsPackage.current?.hasIconKey == true) {
-                dimensionResource(R.dimen.qs_tile_icon_key_label_padding)
-            } else {
-                0.dp
+        get() {
+            val pack = LocalAlphaQsPackage.current
+            return when {
+                pack?.hasSplitTile == true ->
+                    SplitIconPiece + with(LocalDensity.current) { pack.splitGap.toDp() } +
+                        TileEndPadding - StartPadding - ToggleTargetSize - TileArrangementPadding
+                pack?.hasIconKey == true ->
+                    dimensionResource(R.dimen.qs_tile_icon_key_label_padding)
+                else -> 0.dp
             }
+        }
+
+    /**
+     * A split large tile's icon piece: past the icon's toggle target by as much as the target lies
+     * in from the start, so its key sits centred in the piece.
+     */
+    private val SplitIconPiece: Dp
+        @Composable
+        @ReadOnlyComposable
+        get() = StartPadding * 2 + ToggleTargetSize
+
+    /** Where a split package cuts a large tile, for its face. */
+    @Composable
+    @ReadOnlyComposable
+    fun splitPosition(): DrawScope.() -> Float {
+        val piece = SplitIconPiece
+        return { piece.toPx() }
+    }
 
     val TileHeight: Dp
         @Composable

@@ -1342,6 +1342,7 @@ private fun LazyGridItemScope.TileGridCell(
                             colors.background,
                             colors.label,
                             iconTile = cell.isIcon,
+                            splitAt = CommonTileDefaults.splitPosition(),
                         )
                 )
             }

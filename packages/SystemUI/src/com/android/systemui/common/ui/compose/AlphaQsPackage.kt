@@ -53,6 +53,14 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
     val hasIconKey: Boolean
         get() = faces.hasIconKey()
 
+    /** Whether a large tile is cut in two, its icon's piece and its labels', [splitGap] apart. */
+    val hasSplitTile: Boolean
+        get() = faces.hasSplitTile()
+
+    /** The gap between a split tile's pieces, in pixels. */
+    val splitGap: Float
+        get() = faces.splitGap()
+
     /** The color of a face, for a transition that starts from it. */
     fun face(part: AlphaQsPart, on: Boolean, enabled: Boolean = true): Color =
         Color(faces.face(part.id, on, enabled))
@@ -61,7 +69,10 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
     fun ink(part: AlphaQsPart, on: Boolean, enabled: Boolean = true): Color =
         Color(faces.ink(part.id, on, enabled))
 
-    /** Draws a face [width] by [height] at the scope's origin. */
+    /**
+     * Draws a face [width] by [height] at the scope's origin. A split package cuts a
+     * [AlphaQsPart.WideTile] [splitAt] pixels from its start; 0 draws it whole.
+     */
     fun draw(
         scope: DrawScope,
         part: AlphaQsPart,
@@ -70,6 +81,7 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
         radius: Float,
         on: Boolean,
         enabled: Boolean,
+        splitAt: Float = 0f,
     ) {
         scope.drawIntoCanvas {
             val canvas = it.nativeCanvas
@@ -78,7 +90,7 @@ class AlphaQsPackage internal constructor(private val faces: AlphaQsFaces) {
                 canvas.translate(width, 0f)
                 canvas.scale(-1f, 1f)
             }
-            faces.draw(canvas, part.id, width, height, radius, on, enabled)
+            faces.draw(canvas, part.id, width, height, radius, on, enabled, splitAt)
             canvas.restoreToCount(save)
         }
     }
@@ -116,13 +128,17 @@ fun alphaQsInk(
     part: AlphaQsPart = AlphaQsPart.Button,
 ): Color = LocalAlphaQsPackage.current?.ink(part, active, enabled) ?: native
 
-/** The package's face inside [shape], which replaces the style's surface. */
+/**
+ * The package's face inside [shape], which replaces the style's surface. [splitAt] places a split
+ * package's cut, in pixels from the face's start.
+ */
 internal fun Modifier.alphaQsFace(
     pack: AlphaQsPackage,
     shape: Shape,
     part: AlphaQsPart,
     on: Boolean,
     enabled: Boolean,
+    splitAt: (DrawScope.() -> Float)? = null,
 ): Modifier = drawWithCache {
     val radius = shape.createOutline(size, layoutDirection, this).cornerRadius()
     if (part == AlphaQsPart.Rim) {
@@ -131,7 +147,10 @@ internal fun Modifier.alphaQsFace(
             pack.draw(this, part, size.width, size.height, radius, on, enabled)
         }
     } else {
-        onDrawBehind { pack.draw(this, part, size.width, size.height, radius, on, enabled) }
+        onDrawBehind {
+            val cut = splitAt?.takeIf { pack.hasSplitTile }?.invoke(this) ?: 0f
+            pack.draw(this, part, size.width, size.height, radius, on, enabled, cut)
+        }
     }
 }
 

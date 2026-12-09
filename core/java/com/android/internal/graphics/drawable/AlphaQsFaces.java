@@ -183,6 +183,16 @@ public final class AlphaQsFaces {
         return AlphaQsDesigns.iconKey(mDesign);
     }
 
+    /** Whether a large tile is cut in two, its icon's piece and its labels'. */
+    public boolean hasSplitTile() {
+        return AlphaQsDesigns.splitTile(mDesign);
+    }
+
+    /** The gap between a split tile's pieces, in pixels. */
+    public float splitGap() {
+        return AlphaQsDesigns.splitGap(mDesign) * mDensity;
+    }
+
     public boolean isGlass() {
         return AlphaQsDesigns.glass(mDesign);
     }
@@ -227,6 +237,16 @@ public final class AlphaQsFaces {
             float radius,
             boolean on,
             boolean enabled) {
+        draw(c, part, width, height, radius, on, enabled, 0f);
+    }
+
+    /**
+     * As {@link #draw(Canvas, int, float, float, float, boolean, boolean)}; a {@link #WIDE_TILE}
+     * of a {@link #hasSplitTile} package is cut {@code splitAt} pixels from its start, or drawn
+     * whole where it is 0.
+     */
+    public void draw(Canvas c, int part, float width, float height, float radius, boolean on,
+            boolean enabled, float splitAt) {
         int save = c.save();
         c.scale(mDensity, mDensity);
         mFaces.draw(
@@ -237,7 +257,8 @@ public final class AlphaQsFaces {
                 height / mDensity,
                 radius / mDensity,
                 on,
-                enabled);
+                enabled,
+                splitAt / mDensity);
         c.restoreToCount(save);
     }
 

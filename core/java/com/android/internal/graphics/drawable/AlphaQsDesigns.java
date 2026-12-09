@@ -60,6 +60,15 @@ final class AlphaQsDesigns {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
+    private final RectF pieceRect = new RectF();
+    private final float[] pieceRadii = new float[8];
+    /** The whole split tile's corner, which both its pieces keep away from the cut. */
+    private float splitCorner;
+    /** A split tile's pieces: the start one, and the end one. */
+    private final AlphaOutline splitStart = (p, l, t, r, b, corner) -> piece(p, l, t, r, b, corner,
+            true);
+    private final AlphaOutline splitEnd = (p, l, t, r, b, corner) -> piece(p, l, t, r, b, corner,
+            false);
 
     /** Each style's QS choices 1 and 2 have a package; choice 0 keeps the style's own faces. */
     static boolean has(int d) {
@@ -73,6 +82,19 @@ final class AlphaQsDesigns {
 
     static boolean glass(int d) {
         return d == 71 || d == 72;
+    }
+
+    /**
+     * Machined key cuts a large tile in two at its icon's key: a key that holds the icon, and one
+     * that holds the labels, its slider's gap apart.
+     */
+    static boolean splitTile(int d) {
+        return d == 21;
+    }
+
+    /** The gap between a split tile's pieces. */
+    static float splitGap(int d) {
+        return splitTile(d) ? 2f : 0f;
     }
 
     static int glassNeutral(int page, int inset) {
@@ -89,6 +111,49 @@ final class AlphaQsDesigns {
 
     static int wireframeWash(int page, int mark) {
         return ColorUtils.blendARGB(page, mark, .2f);
+    }
+
+    /**
+     * As {@link #draw}, a {@link #WIDE_TILE} of a {@link #splitTile} package cut at {@code
+     * splitAt}: two faces, {@link #splitGap} apart, their outer corners the tile's and those at the
+     * cut tight. A RTL canvas arrives mirrored, so the icon's piece leads.
+     */
+    void draw(Canvas c, int d, int part, float w, float h, float radius, boolean on,
+            boolean enabled, float splitAt) {
+        float gap = splitGap(d);
+        if (part != WIDE_TILE || !splitTile(d) || contour != null || splitAt <= 0f
+                || splitAt + gap >= w) {
+            draw(c, d, part, w, h, radius, on, enabled);
+            return;
+        }
+        int save = c.save();
+        splitCorner = Math.min(radius, Math.min(w, h) / 2f);
+        contour = splitStart;
+        draw(c, d, part, splitAt, h, radius, on, enabled);
+        c.translate(splitAt + gap, 0f);
+        contour = splitEnd;
+        draw(c, d, part, w - splitAt - gap, h, radius, on, enabled);
+        contour = null;
+        c.restoreToCount(save);
+    }
+
+    /**
+     * One piece of a split tile in {@code path}: rounded to the whole tile's corner away from the
+     * cut, and to {@link AlphaSliderDesigns#INNER_CORNER} at it, both drawn in by the box's inset.
+     * A piece narrower than the tile is tall still meets the tile's outline: the {@code corner} it
+     * is given, held to half its own width, is not used.
+     */
+    private void piece(Path path, float l, float t, float r, float b, float corner,
+            boolean start) {
+        float outer = Math.max(0f, splitCorner - t);
+        float tight = Math.max(0f, AlphaSliderDesigns.INNER_CORNER - t);
+        float lead = start ? outer : tight;
+        float trail = start ? tight : outer;
+        pieceRadii[0] = pieceRadii[1] = pieceRadii[6] = pieceRadii[7] = lead;
+        pieceRadii[2] = pieceRadii[3] = pieceRadii[4] = pieceRadii[5] = trail;
+        pieceRect.set(l, t, r, b);
+        path.reset();
+        path.addRoundRect(pieceRect, pieceRadii, Path.Direction.CW);
     }
 
     void draw(
