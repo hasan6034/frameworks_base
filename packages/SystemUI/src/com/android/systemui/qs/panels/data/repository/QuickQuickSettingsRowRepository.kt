@@ -16,14 +16,17 @@
 
 package com.android.systemui.qs.panels.data.repository
 
+import android.content.res.Configuration
 import android.content.res.Resources
 import com.android.systemui.common.ui.data.repository.ConfigurationRepository
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.qs.layout.QsDefaultGrid
+import com.android.systemui.qs.layout.QsLayoutRepository
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.util.kotlin.emitOnStart
 import javax.inject.Inject
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 @SysUISingleton
 class QuickQuickSettingsRowRepository
@@ -31,9 +34,18 @@ class QuickQuickSettingsRowRepository
 constructor(
     @ShadeDisplayAware private val resources: Resources,
     @ShadeDisplayAware configurationRepository: ConfigurationRepository,
+    layoutRepository: QsLayoutRepository,
 ) {
     val rows =
-        configurationRepository.onConfigurationChange.emitOnStart().map {
-            resources.getInteger(R.integer.quick_qs_paginated_grid_num_rows)
+        combine(
+            configurationRepository.onConfigurationChange.emitOnStart(),
+            layoutRepository.defaultGrid,
+        ) { _, saved ->
+            QsDefaultGrid.rows(
+                saved,
+                QsDefaultGrid.QUICK,
+                resources.getInteger(R.integer.quick_qs_paginated_grid_num_rows),
+                resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
+            )
         }
 }

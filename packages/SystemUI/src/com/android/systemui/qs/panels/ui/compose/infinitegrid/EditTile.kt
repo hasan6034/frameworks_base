@@ -98,6 +98,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -262,11 +263,10 @@ sealed interface EditAction {
 }
 
 /**
- * Set by the shade's Quick Settings, whose layouts share one way of editing: a top row of this
- * layout picker, Reset and Done; a tap selects a tile, its badge removes it and a sheet sizes it.
+ * Set when [DefaultEditTileGrid] runs inside Default's Arrange tab: its host owns the top row,
+ * tabs and Reset; a tap selects a tile, its badge removes it and a sheet sizes it.
  */
-val LocalEditModeLayoutSelector =
-    staticCompositionLocalOf<(@Composable (Modifier) -> Unit)?> { null }
+val LocalEditModeEmbedded = staticCompositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -281,9 +281,9 @@ fun DefaultEditTileGrid(
     onEditAction: (EditAction) -> Unit = {},
 ) {
     val selectionState = rememberSelectionState()
-    val layoutSelector = LocalEditModeLayoutSelector.current
+    val embedded = LocalEditModeEmbedded.current
 
-    if (layoutSelector == null) {
+    if (!embedded) {
         AutoSelectTiles(listState, selectionState)
     } else {
         DropRemovedSelection(listState, selectionState)
@@ -341,19 +341,15 @@ fun DefaultEditTileGrid(
             modifier
                 .consumeWindowInsets(WindowInsets.displayCutout)
                 // Without its top bar, the behavior's collapse has no limit and takes every scroll.
-                .thenIf(layoutSelector == null) {
+                .thenIf(!embedded) {
                     Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                 }
                 .sysuiResTag(EDIT_MODE_ROOT_TEST_TAG),
         containerColor = Color.Transparent,
+        contentWindowInsets =
+            if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
-            if (layoutSelector != null) {
-                EditorTopRow(
-                    layoutSelector,
-                    onReset = { onEditAction(EditAction.ResetGrid) },
-                    onDone = onStopEditing,
-                )
-            } else {
+            if (!embedded) {
                 EditModeExpandableTopBar(
                     onStopEditing = onStopEditing,
                     subtitle = { expanded: Boolean ->
@@ -410,7 +406,7 @@ fun DefaultEditTileGrid(
                         onEditAction = onEditAction,
                         modifier = Modifier.weight(1f),
                     ) {
-                        if (layoutSelector != null) {
+                        if (embedded) {
                             EditorHeader(selectionState)
                         } else {
                             Spacer(Modifier.height(16.dp))
@@ -435,7 +431,7 @@ fun DefaultEditTileGrid(
                                     listState.dragType == DragType.Move,
                         )
                     }
-                    if (layoutSelector != null) {
+                    if (embedded) {
                         TileSheet(listState, selectionState, allTiles, onEditAction)
                     }
                 }
@@ -444,25 +440,7 @@ fun DefaultEditTileGrid(
     }
 }
 
-/** The top row of the shade's other editors: the layout picker, Reset and Done. */
-@Composable
-private fun EditorTopRow(
-    layoutSelector: @Composable (Modifier) -> Unit,
-    onReset: () -> Unit,
-    onDone: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = spacedBy(8.dp, Alignment.End),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        layoutSelector(Modifier.weight(1f))
-        EditorButton(stringResource(InternalR.string.reset), active = false, onClick = onReset)
-        EditorButton(stringResource(R.string.quick_settings_done), active = true, onClick = onDone)
-    }
-}
-
-/** The other editors' hint, AOSP's while a tile waits to be placed, and the grid's title. */
+/** The other editors' hint (or AOSP's while a tile waits to be placed) and the grid's title. */
 @Composable
 private fun EditorHeader(selectionState: MutableSelectionState) {
     Text(
@@ -536,7 +514,7 @@ private fun EditModeScrollableColumn(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val clearOnTap = LocalEditModeLayoutSelector.current != null
+    val clearOnTap = LocalEditModeEmbedded.current
     Column(
         verticalArrangement = spacedBy(dimensionResource(id = R.dimen.qs_label_container_margin)),
         modifier =
@@ -933,7 +911,7 @@ private fun AnimatedAvailableTilesGrid(
                     listState,
                 )
 
-                if (LocalEditModeLayoutSelector.current != null) {
+                if (LocalEditModeEmbedded.current) {
                     // Reset is in the top row.
                 } else if (hasAlphaSurface()) {
                     EditorButton(
@@ -1106,7 +1084,7 @@ fun LazyGridScope.EditTiles(
                     )
                 }
             is SpacerGridCell -> {
-                val clearOnTap = LocalEditModeLayoutSelector.current != null
+                val clearOnTap = LocalEditModeEmbedded.current
                 SpacerGridCell(
                     Modifier.pointerInput(clearOnTap) {
                         detectTapGestures(
@@ -1156,8 +1134,7 @@ private fun LazyGridItemScope.TileGridCell(
     val stateDescription = stringResource(id = R.string.accessibility_qs_edit_position, index + 1)
     val tileState by rememberTileState(cell.tile, selectionState)
     val resizingState = rememberResizingState(cell.tile.tileSpec, cell.isIcon)
-    val badgedSelection =
-        LocalEditModeLayoutSelector.current != null && tileState == TileState.Selected
+    val badgedSelection = LocalEditModeEmbedded.current && tileState == TileState.Selected
     val bringIntoView = remember { BringIntoViewRequester() }
     LaunchedEffect(badgedSelection) {
         // Once the tile's sheet has taken its space. A drag scrolls for itself.
@@ -1391,7 +1368,7 @@ private fun AvailableTileGridCell(
     val alpha by animateFloatAsState(if (cell.isCurrent) .38f else 1f)
     val colors = EditModeTileDefaults.editTileColors()
     val face = alphaSurfaceColor(colors.background)
-    val shadeEditor = LocalEditModeLayoutSelector.current != null
+    val shadeEditor = LocalEditModeEmbedded.current
     val onClick: () -> Unit = {
         onAddTile(cell.tileSpec)
         if (shadeEditor) {

@@ -17,8 +17,10 @@ env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk / "bin") + ":" + os.envi
 with tempfile.TemporaryDirectory(prefix="alpha-qs-layout-", dir="/tmp") as scratch:
     out = Path(scratch)
     copies = []
+    android_only = {"QsLayoutRepository.kt", "DefaultQsEditor.kt"}
     for path in sorted(source.glob("*.kt")) + [tests / "QsLayoutHostTest.kt"]:
-        if path.name == "QsLayoutRepository.kt" or path.name.startswith("ControlCentre"):
+        # Android and Compose code: the policy it runs is in the files kept.
+        if path.name in android_only or path.name.startswith("ControlCentre"):
             continue
         target = out / path.name
         shutil.copy2(path, target)

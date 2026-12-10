@@ -17,8 +17,13 @@
 package com.android.systemui.qs.panels.ui.compose
 
 import com.android.systemui.kosmos.Kosmos
+import com.android.systemui.qs.layout.qsLayoutRepositoryForGrid
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.infiniteGridLayout
 import com.android.systemui.qs.panels.ui.viewmodel.paginatedGridViewModelFactory
 
 val Kosmos.paginatedGridLayout by
-    Kosmos.Fixture { PaginatedGridLayout(paginatedGridViewModelFactory, infiniteGridLayout) }
+    Kosmos.Fixture { PaginatedGridLayout(
+            paginatedGridViewModelFactory,
+            infiniteGridLayout,
+            qsLayoutRepositoryForGrid,
+        ) }

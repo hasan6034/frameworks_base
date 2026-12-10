@@ -40,6 +40,7 @@ import com.android.systemui.media.controls.ui.controller.mediaHostStatesManager
 import com.android.systemui.media.controls.ui.view.MediaHost
 import com.android.systemui.media.remedia.data.repository.setHasMedia
 import com.android.systemui.qs.composefragment.dagger.usingMediaInComposeFragment
+import com.android.systemui.qs.layout.qsLayoutRepositoryForGrid
 import com.android.systemui.qs.panels.data.repository.QSColumnsRepository
 import com.android.systemui.qs.panels.data.repository.qsColumnsRepository
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsContainerViewModel
@@ -74,7 +75,12 @@ class QSColumnsViewModelTest : SysuiTestCase() {
                 R.integer.quick_settings_infinite_grid_tile_max_width,
                 4,
             )
-            qsColumnsRepository = QSColumnsRepository(mainResources, configurationRepository)
+            qsColumnsRepository =
+                QSColumnsRepository(
+                    mainResources,
+                    configurationRepository,
+                    qsLayoutRepositoryForGrid,
+                )
         }
 
     @Test

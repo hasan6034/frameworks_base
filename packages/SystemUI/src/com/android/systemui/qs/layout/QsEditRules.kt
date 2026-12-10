@@ -33,6 +33,10 @@ internal class QsEditRules(
     val tileColumns: Int,
     val mode: QsLayoutMode = QsLayoutMode.CONTROL_CENTRE,
 ) {
+    /** The grid whose order this host's tiles follow. */
+    private val tileOrder =
+        QsLayoutPolicy.tileOrder(mode, QsGridLayout.from(host, QsGridSection.TILES))
+
     fun columns(section: QsGridSection): Int =
         if (section == QsGridSection.CONTROLS) controlColumns else tileColumns
 
@@ -40,7 +44,12 @@ internal class QsEditRules(
         qsControlRows(host, items.any { it.section == QsGridSection.TILES })
 
     fun tileRows(items: List<QsEditItem>): Int =
-        qsTileRowLimit(host, items.section(QsGridSection.CONTROLS), controlColumns)
+        qsTileRowLimit(
+            host,
+            items.section(QsGridSection.CONTROLS),
+            controlColumns,
+            QsLayoutPolicy.maxTileRows(mode, QsGridLayout.from(host, QsGridSection.TILES)),
+        )
 
     /** The list as the panel shows it, of what can be shown now. */
     fun items(presentation: QsPresentation, tiles: List<String>): List<QsEditItem> {
@@ -58,8 +67,7 @@ internal class QsEditRules(
             QsLayoutPolicy.items(
                     mode,
                     QsGridSection.TILES,
-                    presentation.grids[QsGridLayout.from(host, QsGridSection.TILES)]
-                        ?: QsSavedGrid(),
+                    presentation.grids[tileOrder] ?: QsSavedGrid(),
                     tiles,
                     tileColumns,
                 )
@@ -69,8 +77,8 @@ internal class QsEditRules(
     }
 
     /**
-     * This host's grids with the list in them. A tile the editor does not know right now, such as
-     * one whose app is being updated, keeps its saved entry.
+     * The grids that hold this host's list, with the list in them. A tile the editor does not know
+     * right now, such as one whose app is being updated, keeps its saved entry.
      */
     fun grids(
         presentation: QsPresentation,
@@ -78,9 +86,8 @@ internal class QsEditRules(
         known: Set<String>,
     ): Map<QsGridLayout, QsSavedGrid> {
         val controlGrid = QsGridLayout.from(host, QsGridSection.CONTROLS)
-        val tileGrid = QsGridLayout.from(host, QsGridSection.TILES)
         val savedControls = presentation.grids[controlGrid] ?: QsSavedGrid()
-        val savedTiles = presentation.grids[tileGrid] ?: QsSavedGrid()
+        val savedTiles = presentation.grids[tileOrder] ?: QsSavedGrid()
         fun unknown(grid: QsSavedGrid) =
             grid.order.orEmpty().filter { QsLayoutPolicy.control(it) == null && it !in known }
         val pinned = pinned(items)
@@ -95,7 +102,7 @@ internal class QsEditRules(
                             .mapNotNull { item -> item.position?.let { item.id to it } }
                             .toMap(),
                 ),
-            tileGrid to
+            tileOrder to
                 savedTiles.copy(
                     order = pinned.section(QsGridSection.TILES).map { it.id } + unknown(savedTiles)
                 ),

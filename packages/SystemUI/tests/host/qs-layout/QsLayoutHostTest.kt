@@ -25,6 +25,8 @@ fun main() {
     editorSizes()
     editorRandom()
     classicEditing()
+    oneListAndDefaultSize()
+    compactFullRows()
     persistence()
     editorWrites()
     println("QS layouts: $checks policy, packing, editing, migration and persistence checks passed")
@@ -331,17 +333,25 @@ private fun List<QsEditItem>.at(id: String) = first { it.id == id }.item
 private fun classicEditing() {
     QsHost.entries.forEach { host ->
         val rules = QsEditRules(host, 4, 4, QsLayoutMode.CLASSIC)
+        val own = QsGridLayout.from(host, QsGridSection.TILES)
         val saved =
             QsPresentation(
-                mapOf(
-                    QsGridLayout.from(host, QsGridSection.CONTROLS) to
+                buildMap {
+                    put(
+                        QsGridLayout.from(host, QsGridSection.CONTROLS),
                         QsSavedGrid(order = listOf("wifi", MEDIA)),
-                    QsGridLayout.from(host, QsGridSection.TILES) to
+                    )
+                    // An order of its own, from before Classic's panels shared one list.
+                    put(own, QsSavedGrid(order = listOf("cast"), columns = 3))
+                    put(
+                        QsGridLayout.PORTRAIT_QS_TILES,
                         QsSavedGrid(
                             order = listOf("wifi", "bt", MEDIA, "cast"),
                             spans = mapOf("wifi" to QsSpan(2, 1)),
+                            columns = 5,
                         ),
-                )
+                    )
+                }
             )
         val items = rules.items(saved, listOf("wifi", "bt", "cast"))
         expect(items.ids(QsGridSection.CONTROLS).isEmpty(), "Classic has no controls on $host")
@@ -363,12 +373,206 @@ private fun classicEditing() {
         )
         val added = rules.add(items, "flashlight")?.last()
         expect(added == tile("flashlight"), "a tile joins Classic at 1x1, last, on $host")
+        val moved = rules.moveBy(items, "cast", -2)
+        expect(moved?.ids(QsGridSection.TILES) == listOf("cast", "wifi", "bt"), "reorder on $host")
+        val written = rules.grids(saved, moved!!, setOf("wifi", "bt", "cast"))
         expect(
-            rules.moveBy(items, "cast", -2)?.ids(QsGridSection.TILES) ==
-                listOf("cast", "wifi", "bt"),
-            "reorder on $host",
+            written[QsGridLayout.PORTRAIT_QS_TILES] ==
+                QsSavedGrid(
+                    order = listOf("cast", "wifi", "bt"),
+                    spans = mapOf("wifi" to QsSpan(2, 1)),
+                    columns = 5,
+                ),
+            "the one list is written from $host, its size kept",
+        )
+        expect(
+            own == QsGridLayout.PORTRAIT_QS_TILES || own !in written,
+            "$host's own grid keeps its size and gets no list",
         )
     }
+}
+
+private fun compactFullRows() {
+    val classic = QsLayoutMode.CLASSIC
+    val cc = QsLayoutMode.CONTROL_CENTRE
+    val qs = QsGridLayout.PORTRAIT_QS_TILES
+    val five = QsPresentation(QsGridLayout.entries.associateWith { QsSavedGrid(rows = 5) })
+    QsGridLayout.entries
+        .filter { it.section == QsGridSection.TILES }
+        .forEach { grid ->
+            val most = if (grid == qs) 5 else 3
+            expect(QsLayoutPolicy.maxTileRows(classic, grid) == most, "Classic's $grid rows")
+            expect(QsLayoutPolicy.tileRows(five, grid, classic) == most, "Classic shows $most")
+            expect(QsLayoutPolicy.maxTileRows(cc, grid) == 3, "Dashboard's $grid keeps three")
+            expect(QsLayoutPolicy.tileRows(five, grid, cc) == 3, "and shows three")
+        }
+    expect(QsLayoutPolicy.tileRows(QsPresentation(), qs, classic) == 3, "Classic still starts at 3")
+    val items = (1..30).map { tile("t$it") }
+    expect(QsEditRules(QsHost.QS, 4, 5, classic).tileRows(items) == 5, "the editor offers five")
+    expect(QsEditRules(QsHost.QQS, 4, 5, classic).tileRows(items) == 3, "three on top")
+    expect(QsEditRules(QsHost.SPLIT_SHADE, 4, 5, classic).tileRows(items) == 3, "and split")
+    expect(QsEditRules(QsHost.QS, 4, 5, cc).tileRows(items) == 3, "Dashboard three")
+    val pages =
+        qsViewportPages(
+            emptyList(),
+            4,
+            items.map { it.item },
+            5,
+            6,
+            QsLayoutPolicy.tileRows(five, qs, classic),
+            242,
+            309,
+            45,
+            17,
+            Int.MAX_VALUE,
+        )
+    expect(pages.tileRows == 5 && pages.tiles.first().size == 25, "five rows to a page")
+    val tight =
+        qsViewportPages(
+            emptyList(),
+            4,
+            items.map { it.item },
+            5,
+            6,
+            5,
+            242,
+            309,
+            45,
+            17,
+            qsGridHeight(4, 309, 45) + 45 + 17,
+        )
+    expect(tight.tileRows == 4, "a panel too short for five shows what fits")
+
+    val db = mutableMapOf<Pair<Int, String>, String>()
+    val store =
+        QsLayoutStore(
+            { user, key -> db[user to key] },
+            { user, key, value ->
+                db[user to key] = value
+                true
+            },
+        )
+    val grids = five.grids.filterKeys { it.section == QsGridSection.TILES }
+    expect(store.update(0, classic, grids), "Classic write")
+    val classicRows = store.load(0, classic).presentation.grids.mapValues { it.value.rows }
+    expect(classicRows[qs] == 5, "Classic's full panel keeps five rows")
+    expect(classicRows.filterKeys { it != qs }.values.all { it == null }, "the others do not")
+    expect(store.update(0, cc, grids), "Dashboard write")
+    expect(
+        store.load(0, cc).presentation.grids.values.all { it.rows == null },
+        "Dashboard keeps no five",
+    )
+    expect(QsLayoutCodec.decode(db.getValue(0 to QsLayoutStore.key(classic))) != null, "decodes")
+}
+
+private fun oneListAndDefaultSize() {
+    val classic = QsLayoutMode.CLASSIC
+    val cc = QsLayoutMode.CONTROL_CENTRE
+    val qs = QsGridLayout.PORTRAIT_QS_TILES
+    val qqs = QsGridLayout.PORTRAIT_QQS_TILES
+    val split = QsGridLayout.SPLIT_SHADE_TILES
+    QsGridLayout.entries.forEach { grid ->
+        expect(
+            QsLayoutPolicy.tileOrder(classic, grid) ==
+                if (grid.section == QsGridSection.TILES) qs else grid,
+            "Classic's $grid follows the full panel's list",
+        )
+        expect(QsLayoutPolicy.tileOrder(cc, grid) == grid, "Dashboard's $grid keeps its own")
+        expect(
+            QsLayoutPolicy.tileOrder(QsLayoutMode.CURRENT, grid) == grid,
+            "Current has no list here",
+        )
+    }
+
+    val db = mutableMapOf<Pair<Int, String>, String>()
+    val store =
+        QsLayoutStore(
+            { user, key -> db[user to key] },
+            { user, key, value ->
+                db[user to key] = value
+                true
+            },
+        )
+    expect(
+        store.update(
+            0,
+            classic,
+            mapOf(
+                qs to QsSavedGrid(order = listOf("wifi", "bt")),
+                qqs to QsSavedGrid(order = listOf("bt"), columns = 4, rows = 2),
+                split to QsSavedGrid(order = listOf("bt"), showLabels = false),
+            ),
+        ),
+        "Classic write",
+    )
+    val grids = store.load(0, classic).presentation.grids
+    expect(grids[qs]?.order == listOf("wifi", "bt"), "Classic keeps its one list")
+    expect(
+        grids[qqs] == QsSavedGrid(columns = 4, rows = 2),
+        "Classic's top panel keeps its size, not a list",
+    )
+    expect(grids[split] == QsSavedGrid(showLabels = false), "and so does its split shade")
+    expect(store.reset(store.load(0, classic), listOf("wifi", "bt"), emptyList()), "reset")
+    expect(
+        store.load(0, classic).presentation.grids.let { reset ->
+            reset[qs]?.order == listOf("wifi", "bt") &&
+                reset[qqs]?.order == null &&
+                reset[split]?.order == null
+        },
+        "reset seeds only the one list",
+    )
+
+    val current = QsLayoutMode.CURRENT
+    expect(QsLayoutStore.key(current) == "alpha_qs_current_v1", "Current's size record")
+    expect(
+        store.update(
+            0,
+            current,
+            mapOf(
+                qs to
+                    QsSavedGrid(
+                        order = listOf("wifi"),
+                        spans = mapOf("wifi" to QsSpan(2, 1)),
+                        columns = 6,
+                        rows = 4,
+                        showLabels = false,
+                    ),
+                qqs to QsSavedGrid(order = listOf("bt"), columns = 3, rows = 2),
+                split to QsSavedGrid(columns = 4, rows = 2),
+            ),
+        ),
+        "Current write",
+    )
+    val sized = store.load(0, current).presentation
+    expect(sized.grids[qs] == QsSavedGrid(columns = 6, rows = 4), "Current keeps only its size")
+    expect(sized.grids[qqs] == QsSavedGrid(rows = 2), "both panels share the full one's columns")
+    expect(sized.grids[split] == null, "the split shade keeps AOSP's size")
+    expect(store.update(0, current, mapOf(qs to QsSavedGrid(rows = 6))), "rows past the range")
+    expect(store.load(0, current).presentation.grids[qs]?.rows == null, "are not kept")
+    expect(store.update(0, current, mapOf(qqs to QsSavedGrid(rows = 4))), "top rows past it")
+    expect(store.load(0, current).presentation.grids[qqs]?.rows == null, "neither")
+    expect(store.load(0, cc).revision == null, "Current's record is its own")
+
+    expect(QsDefaultGrid.rows(sized, QsDefaultGrid.QUICK, 2, portrait = true) == 2, "top rows")
+    expect(QsDefaultGrid.rows(sized, QsDefaultGrid.PAGE, 3, portrait = true) == 4, "page rows")
+    expect(QsDefaultGrid.rows(sized, QsDefaultGrid.PAGE, 3, portrait = false) == 3, "landscape")
+    expect(QsDefaultGrid.rows(null, QsDefaultGrid.PAGE, 3, portrait = true) == 3, "unsaved")
+    expect(
+        QsDefaultGrid.rows(
+            QsPresentation(mapOf(qs to QsSavedGrid(rows = 9))),
+            QsDefaultGrid.PAGE,
+            3,
+            portrait = true,
+        ) == 5,
+        "rows held to the range",
+    )
+    expect(QsDefaultGrid.columns(sized, 4, portrait = false, 411) == 4, "landscape columns")
+    expect(QsDefaultGrid.columns(QsPresentation(), 4, portrait = true, 411) == 4, "unsaved")
+    expect(
+        QsDefaultGrid.columns(sized, 4, portrait = true, 411) ==
+            QsLayoutPolicy.columns(sized, qs, 4, 411, current),
+        "saved columns, held to what fits",
+    )
 }
 
 private fun editorItems() {
@@ -811,6 +1015,12 @@ private fun persistence() {
     expect(
         savedClassic.presentation.grids[QsGridLayout.PORTRAIT_QS_TILES]?.order == tiles,
         "Classic seeds native order",
+    )
+    expect(
+        listOf(QsGridLayout.PORTRAIT_QQS_TILES, QsGridLayout.SPLIT_SHADE_TILES).all {
+            savedClassic.presentation.grids[it]?.order == null
+        },
+        "Classic's other panels follow its one list",
     )
     expect(store().load(0, cc) == initialized, "Classic does not rewrite wide spans")
     val savedGrid = initialized.presentation.grids.getValue(qs)

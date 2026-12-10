@@ -159,17 +159,15 @@ import com.android.systemui.qs.footer.ui.compose.FooterActions
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
 import com.android.systemui.qs.layout.ControlCentre
 import com.android.systemui.qs.layout.ControlCentreEditor
+import com.android.systemui.qs.layout.DefaultQsEditor
 import com.android.systemui.qs.layout.QsLayoutPolicy
-import com.android.systemui.qs.layout.QsLayoutSelector
 import com.android.systemui.qs.layout.controlCentreCompactMotion
 import com.android.systemui.qs.layout.controlCentreSceneMotion
 import com.android.systemui.qs.layout.controlCentreToQuickSettings
 import com.android.systemui.qs.layout.qsShortPanelHeight
 import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
-import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileGrid
-import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalEditModeLayoutSelector
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
@@ -945,22 +943,26 @@ constructor(
                                     .coerceAtLeast(0)
                                     .toDp()
                             }
-                        if (!alphaLayout && viewModel.controlCentreViewport == IntSize.Zero) {
-                            // Default's editor can switch to Dashboard or Compact before either
-                            // has measured its panel (since boot or a theme change): until one
-                            // does, their preview takes the room the panel would have here.
+                        if (!alphaLayout) {
+                            // Keep the editor preview's viewport current under Default (including
+                            // across orientation changes and before switching to another layout).
                             val width = constraints.maxWidth
                             val height =
                                 with(LocalDensity.current) {
-                                    if (viewModel.isInSplitShade) {
-                                        constraints.maxHeight - 12.dp.roundToPx()
-                                    } else {
-                                        controlCentreHeight.roundToPx()
+                                        if (viewModel.isInSplitShade) {
+                                            constraints.maxHeight - 12.dp.roundToPx()
+                                        } else {
+                                            controlCentreHeight.roundToPx()
+                                        }
                                     }
-                                }
-                            SideEffect {
-                                viewModel.controlCentreViewport =
-                                    IntSize(width, height.coerceAtLeast(0))
+                                    .coerceAtLeast(0)
+                            val viewport = IntSize(width, height)
+                            if (
+                                width > 0 &&
+                                    height > 0 &&
+                                    viewModel.controlCentreViewport != viewport
+                            ) {
+                                SideEffect { viewModel.controlCentreViewport = viewport }
                             }
                         }
                         Column(
@@ -1216,19 +1218,11 @@ constructor(
         val editMode = viewModel.containerViewModel.editModeViewModel
         androidx.activity.compose.BackHandler { editMode.stopEditing() }
         DisposableEffect(Unit) { onDispose { editMode.stopEditing() } }
-        val layoutSelector: @Composable (Modifier) -> Unit =
-            remember(viewModel) { { QsLayoutSelector(viewModel, it) } }
         Column(padded.fillMaxSize()) {
             if (viewModel.isAlphaLayout) {
                 ControlCentreEditor(viewModel, animateItemBounds, Modifier.weight(1f))
             } else {
-                CompositionLocalProvider(LocalEditModeLayoutSelector provides layoutSelector) {
-                    EditMode(
-                        viewModel = editMode,
-                        modifier = Modifier.weight(1f),
-                        stopOnDispose = false,
-                    )
-                }
+                DefaultQsEditor(viewModel, Modifier.weight(1f))
             }
         }
     }

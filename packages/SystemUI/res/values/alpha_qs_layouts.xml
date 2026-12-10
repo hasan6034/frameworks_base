@@ -35,6 +35,8 @@
     <string name="alpha_qs_move_later">Move later</string>
     <string name="alpha_qs_reset_title">Reset Dashboard?</string>
     <string name="alpha_qs_reset_message">Its controls, tiles and grid sizes go back to their defaults. Other layouts keep theirs.</string>
+    <string name="alpha_qs_reset_title_compact">Reset Compact?</string>
+    <string name="alpha_qs_reset_message_compact">Its tiles and grid sizes go back to their defaults. Other layouts keep theirs.</string>
     <item type="id" name="alpha_qs_edit_button" />
     <string name="alpha_qs_edit_size">Size</string>
     <string name="alpha_qs_edit_span">%1$d × %2$d</string>

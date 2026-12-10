@@ -17,6 +17,7 @@
 
 package com.android.systemui.qs.layout
 
+import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -429,7 +431,7 @@ internal fun ControlCentreGridSettings(
         if (tileRowLimit > 1) {
             SizeSetting(
                 stringResource(R.string.alpha_qs_tile_grid_rows),
-                QsLayoutPolicy.tileRows(presentation, tileGrid).coerceAtMost(tileRowLimit),
+                QsLayoutPolicy.tileRows(presentation, tileGrid, mode).coerceAtMost(tileRowLimit),
                 1..tileRowLimit,
                 R.plurals.alpha_qs_row_count,
             ) {
@@ -437,6 +439,68 @@ internal fun ControlCentreGridSettings(
             }
         }
     }
+}
+
+/**
+ * Default's settings card on its Layout tab: the shared columns slider and the active panel's rows
+ * slider. Only in portrait outside split shade, where the saved size applies.
+ */
+@Composable
+internal fun DefaultGridSettings(
+    presentation: QsPresentation,
+    editQqs: Boolean,
+    split: Boolean,
+    onWrite: (Map<QsGridLayout, QsSavedGrid>) -> Unit,
+) {
+    val configuration = LocalConfiguration.current
+    val portrait = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    if (split || !portrait) return
+    fun write(grid: QsGridLayout, change: QsSavedGrid.() -> QsSavedGrid) {
+        onWrite(mapOf(grid to (presentation.grids[grid] ?: QsSavedGrid()).change()))
+    }
+    val defaultColumns = integerResource(R.integer.quick_settings_infinite_grid_num_columns)
+    val rowGrid = if (editQqs) QsDefaultGrid.QUICK else QsDefaultGrid.PAGE
+    val defaultRows =
+        integerResource(
+            if (editQqs) R.integer.quick_qs_paginated_grid_num_rows
+            else R.integer.quick_settings_paginated_grid_num_rows
+        )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SizeSetting(
+            stringResource(R.string.alpha_qs_tile_grid_columns),
+            QsDefaultGrid.columns(
+                presentation,
+                defaultColumns,
+                portrait = true,
+                configuration.screenWidthDp,
+            ),
+            QsLayoutPolicy.columnRange(
+                QsDefaultGrid.COLUMNS,
+                defaultColumns,
+                configuration.screenWidthDp,
+            ),
+            R.plurals.alpha_qs_column_count,
+        ) {
+            write(QsDefaultGrid.COLUMNS) { copy(columns = it) }
+        }
+        SizeSetting(
+            stringResource(R.string.alpha_qs_tile_grid_rows),
+            QsDefaultGrid.rows(presentation, rowGrid, defaultRows, portrait = true),
+            QsDefaultGrid.rowRange(rowGrid),
+            R.plurals.alpha_qs_row_count,
+        ) {
+            write(rowGrid) { copy(rows = it) }
+        }
+    }
+}
+
+/** Reset's part in Default: AOSP's grid size back. */
+internal fun resetDefaultGrid(selection: QsLayoutSelection, repository: QsLayoutRepository) {
+    if (selection.mode != QsLayoutMode.CURRENT) return
+    repository.update(
+        selection,
+        mapOf(QsDefaultGrid.COLUMNS to QsSavedGrid(), QsDefaultGrid.QUICK to QsSavedGrid()),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

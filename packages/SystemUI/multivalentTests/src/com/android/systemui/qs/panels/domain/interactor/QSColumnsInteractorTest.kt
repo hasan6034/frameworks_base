@@ -29,6 +29,7 @@ import com.android.systemui.kosmos.collectLastValue
 import com.android.systemui.kosmos.runTest
 import com.android.systemui.kosmos.testCase
 import com.android.systemui.kosmos.useUnconfinedTestDispatcher
+import com.android.systemui.qs.layout.qsLayoutRepositoryForGrid
 import com.android.systemui.qs.panels.data.repository.QSColumnsRepository
 import com.android.systemui.qs.panels.data.repository.qsColumnsRepository
 import com.android.systemui.res.R
@@ -59,7 +60,12 @@ class QSColumnsInteractorTest : SysuiTestCase() {
                 R.integer.quick_settings_split_shade_num_columns,
                 3,
             )
-            qsColumnsRepository = QSColumnsRepository(mainResources, configurationRepository)
+            qsColumnsRepository =
+                QSColumnsRepository(
+                    mainResources,
+                    configurationRepository,
+                    qsLayoutRepositoryForGrid,
+                )
         }
     private lateinit var underTest: QSColumnsInteractor
 

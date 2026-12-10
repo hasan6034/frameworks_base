@@ -16,15 +16,19 @@
 
 package com.android.systemui.qs.panels.data.repository
 
+import android.content.res.Configuration
 import android.content.res.Resources
 import com.android.systemui.common.ui.data.repository.ConfigurationRepository
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.qs.layout.QsDefaultGrid
+import com.android.systemui.qs.layout.QsLayoutRepository
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.util.kotlin.emitOnStart
 import com.android.systemui.util.kotlin.mapDirect
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 @SysUISingleton
 class QSColumnsRepository
@@ -32,6 +36,7 @@ class QSColumnsRepository
 constructor(
     @ShadeDisplayAware private val resources: Resources,
     @ShadeDisplayAware configurationRepository: ConfigurationRepository,
+    layoutRepository: QsLayoutRepository,
 ) {
     val splitShadeColumns: Flow<Int> =
         configurationRepository.onConfigurationChange.emitOnStart().mapDirect {
@@ -42,8 +47,17 @@ constructor(
             resources.getInteger(R.integer.quick_settings_dual_shade_num_columns)
         }
     val columns: Flow<Int> =
-        configurationRepository.onConfigurationChange.emitOnStart().mapDirect {
-            resources.getInteger(R.integer.quick_settings_infinite_grid_num_columns)
+        combine(
+            configurationRepository.onConfigurationChange.emitOnStart(),
+            layoutRepository.defaultGrid,
+        ) { _, saved ->
+            val configuration = resources.configuration
+            QsDefaultGrid.columns(
+                saved,
+                resources.getInteger(R.integer.quick_settings_infinite_grid_num_columns),
+                configuration.orientation == Configuration.ORIENTATION_PORTRAIT,
+                configuration.screenWidthDp,
+            )
         }
     val defaultColumns: Int =
         resources.getInteger(R.integer.quick_settings_infinite_grid_num_columns)

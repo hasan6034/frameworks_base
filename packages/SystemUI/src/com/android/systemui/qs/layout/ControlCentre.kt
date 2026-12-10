@@ -157,7 +157,7 @@ private fun ContentScope.ControlCentreContent(
         QsLayoutPolicy.items(
                 mode,
                 QsGridSection.TILES,
-                presentation.grids[tileGrid] ?: QsSavedGrid(),
+                presentation.grids[QsLayoutPolicy.tileOrder(mode, tileGrid)] ?: QsSavedGrid(),
                 specs,
                 tileColumns,
             )
@@ -246,7 +246,7 @@ private fun ContentScope.ControlCentreContent(
                 tiles = tileItems,
                 tileColumns = tileColumns,
                 maxControlRows = qsControlRows(host, tileItems.isNotEmpty()),
-                maxTileRows = QsLayoutPolicy.tileRows(presentation, tileGrid),
+                maxTileRows = QsLayoutPolicy.tileRows(presentation, tileGrid, mode),
                 controlRowPx = with(density) { controlHeight.roundToPx() },
                 tileRowPx = with(density) { (tileHeight + labelHeight).roundToPx() },
                 gapPx = with(density) { spacing.roundToPx() },
@@ -345,6 +345,7 @@ private fun ContentScope.ControlCentreContent(
                 Row(
                     Modifier.fillMaxWidth().height(ClassicBrightnessHeight),
                     horizontalArrangement = Arrangement.spacedBy(spacing),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     listOfNotNull(
                             QsControl.BRIGHTNESS_HORIZONTAL,
@@ -357,7 +358,7 @@ private fun ContentScope.ControlCentreContent(
                                 viewModel.controlCentreVolume(),
                                 controller,
                                 if (control.isSlider) Modifier.weight(1f).fillMaxHeight()
-                                else Modifier.size(ClassicBrightnessHeight),
+                                else Modifier.size(ClassicAutoBrightnessSize),
                                 selection.userId,
                             )
                         }
@@ -455,8 +456,12 @@ private fun ContentScope.ControlCentreContent(
     }
 }
 
-/** Classic's brightness row: the slider, and the automatic brightness button beside it. */
-private val ClassicBrightnessHeight = 48.dp
+/**
+ * Classic's brightness row: the slider, and the automatic brightness button beside it. As tall as
+ * the slider's handle, which stands past its track and is cut by whatever clips the row's top.
+ */
+private val ClassicBrightnessHeight = 52.dp
+private val ClassicAutoBrightnessSize = 48.dp
 
 @Composable
 private fun ControlPages(

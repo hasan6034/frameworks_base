@@ -53,8 +53,8 @@ internal fun ControlCentrePreviewItem(
     modifier: Modifier = Modifier.fillMaxSize(),
     content: @Composable () -> Unit,
 ) {
-    Box(modifier.semantics { contentDescription = label }) {
-        Box(Modifier.fillMaxSize().controlCentrePreview()) { content() }
+    Box(modifier.semantics { contentDescription = label }, propagateMinConstraints = true) {
+        Box(Modifier.controlCentrePreview(), propagateMinConstraints = true) { content() }
         Spacer(Modifier.matchParentSize().controlCentreInertInput())
     }
 }
@@ -69,22 +69,39 @@ internal fun ContentScope.ControlCentrePreviewPage(
 ) {
     val viewport = viewModel.controlCentreViewport
     val density = LocalDensity.current
-    val panel: @Composable (Modifier) -> Unit = { frameModifier ->
-        if (viewport.width > 0 && viewport.height > 0) {
-            ControlCentrePreviewFrame(viewport, frameModifier) {
-                CompositionLocalProvider(LocalControlCentrePreview provides true) {
-                    Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        ControlCentre(
-                            viewModel,
-                            qqs,
-                            listening = { true },
-                            availableHeight =
-                                if (qqs) Dp.Infinity else with(density) { viewport.height.toDp() },
-                            preview = preview,
-                        )
-                    }
+    QsPreviewPage(
+        viewport = viewport,
+        modifier = modifier,
+        panel = {
+            CompositionLocalProvider(LocalControlCentrePreview provides true) {
+                Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    ControlCentre(
+                        viewModel,
+                        qqs,
+                        listening = { true },
+                        availableHeight =
+                            if (qqs) Dp.Infinity else with(density) { viewport.height.toDp() },
+                        preview = preview,
+                    )
                 }
             }
+        },
+        settings = settings,
+    )
+}
+
+/** Shared preview-and-settings page used by Dashboard, Compact and Default editors. */
+@Composable
+internal fun QsPreviewPage(
+    viewport: IntSize,
+    modifier: Modifier,
+    panel: @Composable () -> Unit,
+    settings: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val previewFrame: @Composable (Modifier) -> Unit = { frameModifier ->
+        if (viewport.width > 0 && viewport.height > 0) {
+            ControlCentrePreviewFrame(viewport, frameModifier, panel)
         }
     }
     val controls: @Composable (Modifier) -> Unit = { settingsModifier ->
@@ -99,7 +116,7 @@ internal fun ContentScope.ControlCentrePreviewPage(
     }
     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            panel(Modifier.weight(1f).fillMaxSize())
+            previewFrame(Modifier.weight(1f).fillMaxSize())
             controls(Modifier.weight(1f).fillMaxSize().verticalScroll(rememberScrollState()))
         }
     } else {
@@ -111,19 +128,21 @@ internal fun ContentScope.ControlCentrePreviewPage(
             // settings and a usable miniature cannot fit, e.g. with enlarged fonts.
             Layout(
                 content = {
-                    Box { panel(Modifier.fillMaxSize()) }
+                    Box { previewFrame(Modifier.fillMaxSize()) }
                     controls(Modifier.fillMaxWidth())
                 },
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             ) { measurables, limits ->
-                val settings = measurables[1].measure(Constraints(maxWidth = limits.maxWidth))
+                val measuredSettings =
+                    measurables[1].measure(Constraints(maxWidth = limits.maxWidth))
                 val previewHeight =
-                    (availableHeight - settings.height - gap).coerceAtLeast(minimumPreview)
+                    (availableHeight - measuredSettings.height - gap)
+                        .coerceAtLeast(minimumPreview)
                 val miniature =
                     measurables[0].measure(Constraints.fixed(limits.maxWidth, previewHeight))
-                layout(limits.maxWidth, miniature.height + gap + settings.height) {
+                layout(limits.maxWidth, miniature.height + gap + measuredSettings.height) {
                     miniature.placeRelative(0, 0)
-                    settings.placeRelative(0, miniature.height + gap)
+                    measuredSettings.placeRelative(0, miniature.height + gap)
                 }
             }
         }

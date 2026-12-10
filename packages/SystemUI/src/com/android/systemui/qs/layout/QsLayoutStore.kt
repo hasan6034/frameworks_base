@@ -23,7 +23,10 @@ data class QsLayoutSnapshot(
     val revision: String?,
 )
 
-/** Current remains owned by TileSpecRepository and QSPreferencesRepository. */
+/**
+ * Current's tiles remain owned by TileSpecRepository and QSPreferencesRepository; its record keeps
+ * only [QsDefaultGrid]'s size.
+ */
 class QsLayoutStore(
     private val read: (Int, String) -> String?,
     private val write: (Int, String, String) -> Boolean,
@@ -93,6 +96,8 @@ class QsLayoutStore(
                 val saved = grids[controlGrid] ?: QsSavedGrid()
                 grids[controlGrid] = saved.copy(order = saved.order ?: controls)
             }
+            // A panel whose tiles follow another's list has none of its own.
+            if (QsLayoutPolicy.tileOrder(mode, tileGrid) != tileGrid) return@forEach
             val saved = grids[tileGrid] ?: QsSavedGrid()
             val controlIds = grids[controlGrid]?.order.orEmpty().toSet()
             val tileOrder = if (mode == QsLayoutMode.CLASSIC) tiles else defaults + tiles
@@ -143,10 +148,30 @@ class QsLayoutStore(
                         )
                             return@section
                         val saved = presentation.grids[layout] ?: return@section
-                        val ids =
-                            saved.order?.filter {
-                                QsLayoutPolicy.eligible(mode, section, it) && seen.add(it)
+                        if (mode == QsLayoutMode.CURRENT) {
+                            if (host != QsHost.SPLIT_SHADE) {
+                                put(
+                                    layout,
+                                    QsSavedGrid(
+                                        columns =
+                                            saved.columns?.takeIf {
+                                                layout == QsDefaultGrid.COLUMNS && it in 2..16
+                                            },
+                                        rows =
+                                            saved.rows?.takeIf {
+                                                it in QsDefaultGrid.rowRange(layout)
+                                            },
+                                    ),
+                                )
                             }
+                            return@section
+                        }
+                        val ids =
+                            saved.order
+                                ?.takeIf { QsLayoutPolicy.tileOrder(mode, layout) == layout }
+                                ?.filter {
+                                    QsLayoutPolicy.eligible(mode, section, it) && seen.add(it)
+                                }
                         val spans =
                             saved.spans
                                 .mapNotNull { (id, span) ->
@@ -168,7 +193,8 @@ class QsLayoutStore(
                                 columns = saved.columns?.takeIf { it in 2..16 },
                                 rows =
                                     saved.rows?.takeIf {
-                                        section == QsGridSection.TILES && it in 1..3
+                                        section == QsGridSection.TILES &&
+                                            it in 1..QsLayoutPolicy.maxTileRows(mode, layout)
                                     },
                                 showLabels = saved.showLabels.takeIf { layout.supportsTileLabels },
                             ),
@@ -190,7 +216,7 @@ class QsLayoutStore(
             when (mode) {
                 QsLayoutMode.CONTROL_CENTRE -> "alpha_qs_control_centre_v1"
                 QsLayoutMode.CLASSIC -> "alpha_qs_classic_v1"
-                QsLayoutMode.CURRENT -> error("Current uses the native QS repositories")
+                QsLayoutMode.CURRENT -> "alpha_qs_current_v1"
             }
     }
 }

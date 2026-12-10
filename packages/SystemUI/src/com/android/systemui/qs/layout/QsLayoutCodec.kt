@@ -86,7 +86,7 @@ object QsLayoutCodec {
                                 positions =
                                     readMap(grid.optJSONObject("positions"), QsGridPosition::parse),
                                 columns = (grid.opt("columns") as? Int)?.takeIf { it in 2..16 },
-                                rows = (grid.opt("rows") as? Int)?.takeIf { it in 1..3 },
+                                rows = (grid.opt("rows") as? Int)?.takeIf { it in 1..5 },
                                 showLabels = grid.opt("labels") as? Boolean,
                             ),
                         )

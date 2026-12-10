@@ -19,6 +19,7 @@ package com.android.systemui.qs.layout
 
 import android.content.res.Configuration
 import android.service.quicksettings.Tile.STATE_INACTIVE
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -227,10 +228,11 @@ private fun ContentScope.EditorContent(
     var showPreview by remember { mutableStateOf(true) }
     var editQqs by remember { mutableStateOf(false) }
     LaunchedEffect(showTabs) { if (!showTabs) editQqs = false }
+    // Compact's panels share one list, which its Arrange lays out as its full panel does.
     val host =
         when {
             split -> QsHost.SPLIT_SHADE
-            editQqs -> QsHost.QQS
+            editQqs && (showPreview || mode == QsLayoutMode.CONTROL_CENTRE) -> QsHost.QQS
             else -> QsHost.QS
         }
     val controlGrid = QsGridLayout.from(host, QsGridSection.CONTROLS)
@@ -311,7 +313,14 @@ private fun ContentScope.EditorContent(
                     resetDialog?.dismiss()
                     resetDialog =
                         controller
-                            .resetDialog {
+                            .resetDialog(
+                                if (mode == QsLayoutMode.CLASSIC) {
+                                    R.string.alpha_qs_reset_title_compact
+                                } else R.string.alpha_qs_reset_title,
+                                if (mode == QsLayoutMode.CLASSIC) {
+                                    R.string.alpha_qs_reset_message_compact
+                                } else R.string.alpha_qs_reset_message,
+                            ) {
                                 presentation =
                                     repository.resolve(
                                         saved.copy(presentation = QsPresentation()),
@@ -329,9 +338,13 @@ private fun ContentScope.EditorContent(
                 editMode::stopEditing,
             )
         }
-        if (showTabs) {
+        // Dashboard's panels each have their own items, so its panel tabs head both pages.
+        // Compact's share one list, so as in Default they only pick what Layout previews and sizes.
+        val dashboard = mode == QsLayoutMode.CONTROL_CENTRE
+        @Composable
+        fun PanelTabs(modifier: Modifier) {
             Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 EditorButton(
@@ -350,8 +363,13 @@ private fun ContentScope.EditorContent(
                 )
             }
         }
+        if (dashboard && showTabs) PanelTabs(Modifier.padding(top = 8.dp))
         Row(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            Modifier.fillMaxWidth()
+                .padding(
+                    top = 8.dp,
+                    bottom = if (!dashboard && showPreview && showTabs) 0.dp else 8.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             EditorButton(
@@ -369,6 +387,7 @@ private fun ContentScope.EditorContent(
                 Role.Tab,
             )
         }
+        if (!dashboard && showPreview && showTabs) PanelTabs(Modifier.padding(vertical = 8.dp))
         key(host, controlColumns, tileColumns) {
             val rules = remember { QsEditRules(host, controlColumns, tileColumns, mode) }
             val current = allTiles.filter { it.isCurrent }.map { it.tileSpec.spec }
@@ -874,11 +893,16 @@ internal fun controlCentreEditorShape(control: QsControl?, cellWidth: Dp): Shape
         else -> controlCentreCellShape()
     }
 
-private fun ControlCentreController.resetDialog(onReset: () -> Unit): SystemUIDialog =
+/** Each layout's Reset asks first, in its own words. */
+internal fun ControlCentreController.resetDialog(
+    @StringRes title: Int,
+    @StringRes message: Int,
+    onReset: () -> Unit,
+): SystemUIDialog =
     dialogs.create(context = dialogContext.context) { dialog ->
         AlertDialogContent(
-            title = { Text(stringResource(R.string.alpha_qs_reset_title)) },
-            content = { Text(stringResource(R.string.alpha_qs_reset_message)) },
+            title = { Text(stringResource(title)) },
+            content = { Text(stringResource(message)) },
             positiveButton = {
                 PlatformButton(
                     onClick = {

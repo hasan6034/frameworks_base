@@ -10,6 +10,9 @@ import android.os.Vibrator
 import android.provider.Settings
 import android.service.notification.ZenModeConfig
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.qs.panels.domain.interactor.EditTilesResetInteractor
+import com.android.systemui.qs.panels.domain.interactor.LargeTileSpanInteractor
+import com.android.systemui.qs.panels.ui.viewmodel.IconTilesViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel
 import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
 import com.android.systemui.shade.domain.interactor.ShadeDialogContextInteractor
@@ -35,6 +38,9 @@ constructor(
     val dialogs: SystemUIDialogFactory,
     val dialogContext: ShadeDialogContextInteractor,
     val mediaHistory: ControlCentreMediaHistory,
+    val iconTiles: IconTilesViewModel,
+    val largeTileSpan: LargeTileSpanInteractor,
+    val defaultReset: EditTilesResetInteractor,
 ) {
     val ringerModes: List<Int>
         get() = buildList {

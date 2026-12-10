@@ -27,11 +27,16 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -73,6 +78,18 @@ constructor(
             }
             .distinctUntilChanged()
             .flowOn(backgroundDispatcher)
+
+    /** Default's record while Default is shown, for AOSP's grid; null under the other layouts. */
+    val defaultGrid: StateFlow<QsPresentation?> =
+        selection
+            .flatMapLatest { selected ->
+                if (selected.mode != QsLayoutMode.CURRENT) flowOf(null)
+                else
+                    presentation(QsLayoutMode.CURRENT)
+                        .filter { it.userId == selected.userId }
+                        .map { it.presentation }
+            }
+            .stateIn(applicationScope, SharingStarted.Eagerly, null)
 
     /** Preserve each layout's record, including any edits queued before this selection. */
     fun select(selection: QsLayoutSelection, mode: QsLayoutMode) {

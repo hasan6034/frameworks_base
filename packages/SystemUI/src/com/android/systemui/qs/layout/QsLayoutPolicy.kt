@@ -63,6 +63,15 @@ object QsLayoutPolicy {
             }
 
     /** Resolve a view without rewriting saved spans or temporarily unavailable tile IDs. */
+    /**
+     * The grid whose order [grid]'s tiles follow. Compact's panels all show its full panel's list,
+     * as Default's show AOSP's one list; Dashboard's each keep their own.
+     */
+    fun tileOrder(mode: QsLayoutMode, grid: QsGridLayout): QsGridLayout =
+        if (mode == QsLayoutMode.CLASSIC && grid.section == QsGridSection.TILES) {
+            QsGridLayout.PORTRAIT_QS_TILES
+        } else grid
+
     fun items(
         mode: QsLayoutMode,
         section: QsGridSection,
@@ -163,10 +172,20 @@ object QsLayoutPolicy {
         return (presentation.grids[grid]?.columns ?: preferred).coerceIn(range)
     }
 
-    fun tileRows(presentation: QsPresentation, grid: QsGridLayout): Int =
+    /** The most tile rows [grid] shows on a page: Compact's full panel as many as Default's. */
+    fun maxTileRows(mode: QsLayoutMode, grid: QsGridLayout): Int =
+        if (mode == QsLayoutMode.CLASSIC && grid == QsGridLayout.PORTRAIT_QS_TILES) {
+            QsDefaultGrid.rowRange(QsDefaultGrid.PAGE).last
+        } else QS_TILE_MAX_ROWS
+
+    fun tileRows(
+        presentation: QsPresentation,
+        grid: QsGridLayout,
+        mode: QsLayoutMode = QsLayoutMode.CONTROL_CENTRE,
+    ): Int =
         (presentation.grids[grid]?.rows ?: if (grid.layout == QsHost.QQS) 2 else 3).coerceIn(
             1,
-            QS_TILE_MAX_ROWS,
+            maxTileRows(mode, grid),
         )
 
     fun showLabels(presentation: QsPresentation, grid: QsGridLayout): Boolean =
