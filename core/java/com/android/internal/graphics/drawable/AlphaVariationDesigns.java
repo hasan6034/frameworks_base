@@ -60,6 +60,10 @@ final class AlphaVariationDesigns {
         return mVariation;
     }
 
+    float density() {
+        return mDensity;
+    }
+
     /** Whether this variation draws {@code surface}; where it does not, the style's own stays. */
     boolean has(int surface) {
         if (surface == DIVIDER) return mVariation / 10 == 5 || mVariation / 10 == 6;
@@ -100,17 +104,59 @@ final class AlphaVariationDesigns {
     }
 
     /**
-     * The pill behind a notification's expand chevron: Ledge's, Inset chamber's, Wireframe's, Bar
-     * meter's and Glass lens's are the accent, or 0.
+     * The pill behind a notification's expand chevron: the accent wherever {@link #card} edges the
+     * notification in the accent ({@code mark} or {@code glassMark}), or 0.
      */
     int expandPill() {
+        return accentEdge() != 0 ? mRoles.control : 0;
+    }
+
+    /** A notification's edge where {@link #card} draws it in the accent, or 0. */
+    int accentEdge() {
+        final AlphaQsDesigns t = mRoles;
         switch (mVariation) {
             case 11:
             case 12:
+            case 22:
             case 52:
             case 61:
+                return t.mark;
+            case 31:
+                return alpha(t.glassMark, .65f);
             case 71:
-                return mRoles.control;
+                return t.glassMark;
+            case 72:
+                return alpha(t.mark, .55f);
+            default:
+                return 0;
+        }
+    }
+
+    /** The width of {@link #accentEdge()}, in dp. */
+    float accentEdgeWidth() {
+        switch (mVariation) {
+            case 11:
+            case 72:
+                return 1f;
+            case 52:
+            case 71:
+                return 1.4f;
+            default:
+                return 1.5f;
+        }
+    }
+
+    /** The light over the top of {@link #accentEdge()}, or 0. */
+    int accentEdgeLight() {
+        switch (mVariation) {
+            case 22:
+                return 0x47FFFFFF;
+            case 31:
+                return alpha(WHITE, .26f);
+            case 71:
+                return alpha(WHITE, .42f);
+            case 72:
+                return alpha(WHITE, .36f);
             default:
                 return 0;
         }
@@ -220,14 +266,15 @@ final class AlphaVariationDesigns {
                 float ledge = notif && bottom ? AlphaQsDesigns.LEDGE : 0f;
                 if (ledge > 0f) fill(c, 0f, ledge, w, h, rad, AlphaSliderDesigns.LEDGE_SHADE);
                 fill(c, 0f, 0f, w, h - ledge, rad, notif ? t.notificationFill() : n);
-                ring(c, 0f, 0f, w, h - ledge, rad, edges, 0f, 1f, notif ? t.mark : t.boundary);
+                ring(c, 0f, 0f, w, h - ledge, rad, edges, 0f, accentEdgeWidth(),
+                        notif ? accentEdge() : t.boundary);
                 break;
             case 12:
                 if (surface == NOTIFICATION) {
                     // A notification is a lit tile, tinted only on tinted surfaces.
                     fill(c, w, h, rad, t.notificationFill());
                     if (top) topShade(c, w, AlphaQsDesigns.CHAMBER_LIGHT, t.chamberLight());
-                    ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, t.mark);
+                    ring(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(), accentEdge());
                     break;
                 }
                 fill(c, w, h, rad, n);
@@ -253,7 +300,8 @@ final class AlphaVariationDesigns {
                 }
                 if (surface == NOTIFICATION) {
                     // The QS tile's lit edge (AlphaQsDesigns, Signal plate).
-                    gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f, 0x47FFFFFF, t.mark, 0);
+                    gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(),
+                            accentEdgeLight(), accentEdge(), 0);
                 } else {
                     gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1f, alpha(WHITE, .24f),
                             t.boundary, 0);
@@ -262,8 +310,8 @@ final class AlphaVariationDesigns {
             case 31:
                 fill(c, w, h, rad, n);
                 if (top) glow(c, w, h, alpha(t.glassMark, .24f), .68f);
-                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f,
-                        alpha(WHITE, .26f), alpha(t.glassMark, .65f), 0);
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(),
+                        accentEdgeLight(), accentEdge(), 0);
                 break;
             case 32:
                 fill(c, w, h, rad, n);
@@ -286,14 +334,14 @@ final class AlphaVariationDesigns {
                     band(c, 0f, 1.5f, 0f, h, t.mark);
                 } else {
                     fill(c, w, h, rad, n);
-                    ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f,
-                            surface == NOTIFICATION ? t.mark : t.boundary);
+                    ring(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(),
+                            surface == NOTIFICATION ? accentEdge() : t.boundary);
                 }
                 break;
             case 61:
                 fill(c, w, h, rad, n);
-                ring(c, 0f, 0f, w, h, rad, edges, 0f, 1.5f,
-                        surface == NOTIFICATION ? t.mark : t.boundary);
+                ring(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(),
+                        surface == NOTIFICATION ? accentEdge() : t.boundary);
                 ring(c, 0f, 0f, w, h, rad, edges, 1.5f, 2f, t.track);
                 break;
             case 62:
@@ -303,13 +351,13 @@ final class AlphaVariationDesigns {
             case 71:
                 if (top) sheen(c, w, h, alpha(WHITE, .14f), Color.TRANSPARENT, 1f);
                 // A notification's rim is its lit tile's accent.
-                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1.4f, alpha(WHITE, .42f),
-                        surface == NOTIFICATION ? t.glassMark : rim(), 0);
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(),
+                        accentEdgeLight(), surface == NOTIFICATION ? accentEdge() : rim(), 0);
                 break;
             case 72:
                 if (top) sheen(c, w, h, alpha(WHITE, .08f), Color.TRANSPARENT, 1f);
-                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, 1f,
-                        alpha(WHITE, .36f), alpha(t.mark, .55f), 0);
+                gradientRing(c, 0f, 0f, w, h, rad, edges, 0f, accentEdgeWidth(),
+                        accentEdgeLight(), accentEdge(), 0);
                 break;
             default:
                 break;

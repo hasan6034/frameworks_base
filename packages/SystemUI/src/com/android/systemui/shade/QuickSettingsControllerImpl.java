@@ -523,7 +523,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         // Where the notifications stop when scrolled over the compact tiles: the stack scrolls
         // its top up to the quick settings offset, a few pixels below the status bar.
         mDeckClosedTop = SystemBarUtils.getQuickQsOffsetHeight(mPanelView.getContext());
-        mDeckFinish = ScrimDrawable.DeckFinish.forStyle(mPanelView.getContext());
+        mDeckFinish = ScrimDrawable.DeckFinish.forShade(mPanelView.getContext());
         if (mQs != null) {
             mQs.setInSplitShade(mSplitShadeEnabled);
         }
@@ -1561,6 +1561,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         mScrimController.setControlDeck(deck, topCanopy, deckTop,
                 topCanopy ? 0 : mDeckInset, mDeckRadius, deckAmount,
                 topCanopy ? 0 : mDeckMarginBottom, mDeckFinish);
+        mScrimController.setNotificationsSheetEdge(inShadeSurface
+                && mQsLayoutMode == QsLayoutMode.CURRENT
+                && mDeckFinish != null && mDeckFinish.isAccent()
+                ? mDeckFinish : null);
 
         // Increase the height of the notifications scrim when not in split shade
         // (e.g. portrait tablet) so the rounded corners are not visible at the bottom,

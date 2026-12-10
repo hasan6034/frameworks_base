@@ -41,6 +41,7 @@ import android.view.animation.DecelerateInterpolator;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.graphics.ColorUtils;
+import com.android.internal.graphics.drawable.AlphaVariationSurfaces;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.notification.stack.StackStateAnimator;
 
@@ -97,6 +98,11 @@ public class ScrimDrawable extends Drawable {
     private float mDeckShaderTop;
     private float mDeckShaderBottom;
     @Nullable private DashPathEffect mDeckDash;
+    @Nullable private DeckFinish mSheetEdge;
+    private float mOpacity = 1f;
+    @Nullable private LinearGradient mSheetEdgeShader;
+    private float mSheetShaderTop;
+    private float mSheetShaderBottom;
 
     /**
      * What a style draws around the deck: an outline along its edge, shaded top to bottom; a ledge
@@ -111,9 +117,17 @@ public class ScrimDrawable extends Drawable {
         final float mDashOff;
         final int mLedgeColor;
         final float mLedgeOffset;
+        final boolean mAccent;
 
         public DeckFinish(int outlineTop, int outlineMiddle, int outlineBottom, float outlineWidth,
                 float dashOn, float dashOff, int ledgeColor, float ledgeOffset) {
+            this(outlineTop, outlineMiddle, outlineBottom, outlineWidth, dashOn, dashOff,
+                    ledgeColor, ledgeOffset, false);
+        }
+
+        private DeckFinish(int outlineTop, int outlineMiddle, int outlineBottom,
+                float outlineWidth, float dashOn, float dashOff, int ledgeColor, float ledgeOffset,
+                boolean accent) {
             mOutlineTop = outlineTop;
             mOutlineMiddle = outlineMiddle;
             mOutlineBottom = outlineBottom;
@@ -122,6 +136,28 @@ public class ScrimDrawable extends Drawable {
             mDashOff = dashOff;
             mLedgeColor = ledgeColor;
             mLedgeOffset = ledgeOffset;
+            mAccent = accent;
+        }
+
+        /**
+         * The shade's finish: {@link #forStyle}, but where the variation edges its notifications in
+         * the accent, the outline is their edge, solid, as wide and as lit as theirs.
+         */
+        public static DeckFinish forShade(Context context) {
+            final DeckFinish style = forStyle(context);
+            final AlphaVariationSurfaces surfaces =
+                    AlphaVariationSurfaces.create(context.getResources(), context.getTheme());
+            final int edge = surfaces != null ? surfaces.notificationAccentEdge() : 0;
+            if (edge == 0) return style;
+            final int light = surfaces.notificationAccentEdgeLight();
+            final int top = light != 0 ? ColorUtils.compositeColors(light, edge) : edge;
+            return new DeckFinish(top, edge, edge, surfaces.notificationAccentEdgeWidth(), 0f, 0f,
+                    style.mLedgeColor, style.mLedgeOffset, true);
+        }
+
+        /** Whether the outline is the notifications' accent edge ({@link #forShade}). */
+        public boolean isAccent() {
+            return mAccent;
         }
 
         /**
@@ -221,13 +257,13 @@ public class ScrimDrawable extends Drawable {
                     && mOutlineMiddle == f.mOutlineMiddle && mOutlineBottom == f.mOutlineBottom
                     && mOutlineWidth == f.mOutlineWidth && mDashOn == f.mDashOn
                     && mDashOff == f.mDashOff && mLedgeColor == f.mLedgeColor
-                    && mLedgeOffset == f.mLedgeOffset;
+                    && mLedgeOffset == f.mLedgeOffset && mAccent == f.mAccent;
         }
 
         @Override
         public int hashCode() {
             return Objects.hash(mOutlineTop, mOutlineMiddle, mOutlineBottom, mOutlineWidth,
-                    mDashOn, mDashOff, mLedgeColor, mLedgeOffset);
+                    mDashOn, mDashOff, mLedgeColor, mLedgeOffset, mAccent);
         }
     }
 
@@ -495,6 +531,39 @@ public class ScrimDrawable extends Drawable {
         invalidateSelf();
     }
 
+    /**
+     * An accent {@link DeckFinish} drawn as the divider along this sheet's top edge and its
+     * corners, or null for none.
+     */
+    public void setSheetEdge(@Nullable DeckFinish edge) {
+        if (Objects.equals(mSheetEdge, edge)) {
+            return;
+        }
+        mSheetEdge = edge;
+        mSheetEdgeShader = null;
+        invalidateSelf();
+    }
+
+    /**
+     * The part of this scrim's alpha that is the user's shade opacity. The notifications' accent
+     * edge is opaque on their cards, so the accent edges drawn here leave it out.
+     */
+    public void setOpacity(float opacity) {
+        final float o = opacity > 0f ? Math.min(1f, opacity) : 1f;
+        if (mOpacity == o) {
+            return;
+        }
+        mOpacity = o;
+        if (mSheetEdge != null || mDeckFinish != null && mDeckFinish.mAccent) {
+            invalidateSelf();
+        }
+    }
+
+    /** This scrim's alpha without the user's opacity, for an accent edge. */
+    private int edgeAlpha() {
+        return Math.min(255, Math.round(mAlpha / mOpacity));
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         mPaint.setColor(mMainColor);
@@ -527,6 +596,9 @@ public class ScrimDrawable extends Drawable {
                 mPath.reset();
                 addRoundedRectPath(mPath, mBoundsRectF, topEdgeRadius, bottomEdgeRadius);
                 canvas.drawPath(mPath, mPaint);
+                if (mSheetEdge != null) {
+                    drawSheetEdge(canvas, mSheetEdge, topEdgeRadius);
+                }
             }
         } else if (mHasCutout) {
             Rect bounds = getBounds();
@@ -579,7 +651,55 @@ public class ScrimDrawable extends Drawable {
         } else {
             canvas.drawRect(getBounds().left, getBounds().top, getBounds().right,
                     getBounds().bottom, mPaint);
+            if (mSheetEdge != null) {
+                mBoundsRectF.set(getBounds());
+                drawSheetEdge(canvas, mSheetEdge, 0f);
+            }
         }
+    }
+
+    /**
+     * {@code edge}'s outline inside {@link #mBoundsRectF}'s top edge and its {@code radius}
+     * corners, down to where the sides run straight, at this scrim's alpha.
+     */
+    private void drawSheetEdge(Canvas canvas, DeckFinish edge, float radius) {
+        final float half = edge.mOutlineWidth / 2f;
+        final float t = mBoundsRectF.top + half;
+        final float cr = Math.max(0f, radius - half);
+        mDeckPaint.setStyle(Paint.Style.STROKE);
+        mDeckPaint.setStrokeWidth(edge.mOutlineWidth);
+        mDeckPaint.setPathEffect(null);
+        final int alpha = edgeAlpha();
+        if (edge.mOutlineTop == edge.mOutlineMiddle && edge.mOutlineMiddle == edge.mOutlineBottom) {
+            mDeckPaint.setShader(null);
+            mDeckPaint.setColor(ColorUtils.setAlphaComponent(edge.mOutlineTop,
+                    Math.round(Color.alpha(edge.mOutlineTop) * alpha / 255f)));
+        } else {
+            // Lit as a notification's edge: from its light at the top to the edge halfway down.
+            if (mSheetEdgeShader == null || mSheetShaderTop != mBoundsRectF.top
+                    || mSheetShaderBottom != mBoundsRectF.bottom) {
+                mSheetShaderTop = mBoundsRectF.top;
+                mSheetShaderBottom = mBoundsRectF.bottom;
+                mSheetEdgeShader = new LinearGradient(0f, mSheetShaderTop, 0f,
+                        mSheetShaderBottom,
+                        new int[] {edge.mOutlineTop, edge.mOutlineMiddle, edge.mOutlineBottom},
+                        null, Shader.TileMode.CLAMP);
+            }
+            mDeckPaint.setColor(Color.WHITE);
+            mDeckPaint.setAlpha(alpha);
+            mDeckPaint.setShader(mSheetEdgeShader);
+        }
+        if (cr <= 0f) {
+            canvas.drawLine(mBoundsRectF.left, t, mBoundsRectF.right, t, mDeckPaint);
+        } else {
+            canvas.save();
+            canvas.clipRect(mBoundsRectF.left, mBoundsRectF.top, mBoundsRectF.right, t + cr);
+            mDeckRect.set(mBoundsRectF.left + half, t, mBoundsRectF.right - half,
+                    t + 2f * cr + edge.mOutlineWidth);
+            canvas.drawRoundRect(mDeckRect, cr, cr, mDeckPaint);
+            canvas.restore();
+        }
+        mDeckPaint.setShader(null);
     }
 
     private void drawDeck(Canvas canvas) {
@@ -671,12 +791,14 @@ public class ScrimDrawable extends Drawable {
             mDeckPaint.setStrokeWidth(finish.mOutlineWidth);
             final boolean uniformColor = finish.mOutlineTop == finish.mOutlineMiddle
                     && finish.mOutlineMiddle == finish.mOutlineBottom;
+            final int alpha = finish.mAccent ? edgeAlpha() : mAlpha;
             if (uniformColor) {
                 mDeckPaint.setShader(null);
-                mDeckPaint.setColor(withAlpha(finish.mOutlineTop));
+                mDeckPaint.setColor(ColorUtils.setAlphaComponent(finish.mOutlineTop,
+                        Math.round(Color.alpha(finish.mOutlineTop) * alpha * mDeckAmount / 255f)));
             } else {
                 mDeckPaint.setColor(Color.WHITE);
-                mDeckPaint.setAlpha(Math.round(mAlpha * mDeckAmount));
+                mDeckPaint.setAlpha(Math.round(alpha * mDeckAmount));
                 if (mDeckOutlineShader == null || mDeckShaderTop != mDeckBounds.top
                         || mDeckShaderBottom != mDeckBounds.bottom) {
                     mDeckShaderTop = mDeckBounds.top;

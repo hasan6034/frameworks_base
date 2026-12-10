@@ -406,6 +406,20 @@ public class ScrimView extends View {
         }
     }
 
+    /** See {@link ScrimDrawable#setOpacity}. */
+    public void setOpacity(float opacity) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setOpacity(opacity);
+        }
+    }
+
+    /** See {@link ScrimDrawable#setSheetEdge}. */
+    public void setSheetEdge(@Nullable ScrimDrawable.DeckFinish edge) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setSheetEdge(edge);
+        }
+    }
+
     /** See {@link ScrimDrawable#setDeck}. */
     public void setDeck(int mode, float left, float top, float right, float bottom, float radius,
             float amount, boolean topAttached) {

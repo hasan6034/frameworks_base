@@ -158,6 +158,25 @@ public final class AlphaVariationSurfaces {
         return mDesigns.onExpandPill();
     }
 
+    /**
+     * A notification's edge where the variation draws it in the accent, or 0. Shade edges that
+     * follow the notifications take it, with {@link #notificationAccentEdgeWidth()} and
+     * {@link #notificationAccentEdgeLight()}.
+     */
+    public int notificationAccentEdge() {
+        return mDesigns.accentEdge();
+    }
+
+    /** The width of {@link #notificationAccentEdge()}, in pixels. */
+    public float notificationAccentEdgeWidth() {
+        return mDesigns.accentEdgeWidth() * mDesigns.density();
+    }
+
+    /** The light over the top of {@link #notificationAccentEdge()}, or 0. */
+    public int notificationAccentEdgeLight() {
+        return mDesigns.accentEdgeLight();
+    }
+
     /** The colour text and icons take on {@code surface}. */
     public int ink(int surface, boolean enabled) {
         return mDesigns.ink(surface, enabled);

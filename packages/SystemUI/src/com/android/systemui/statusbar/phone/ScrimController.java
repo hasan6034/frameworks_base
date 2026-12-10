@@ -283,6 +283,8 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private float mInFrontAlpha = NOT_INITIALIZED;
     private float mBehindAlpha = NOT_INITIALIZED;
     private float mNotificationsAlpha = NOT_INITIALIZED;
+    /** The part of {@link #mNotificationsAlpha} that is the user's shade opacity. */
+    private float mNotificationsOpacity = 1f;
 
     private int mInFrontTint;
     private int mBehindTint;
@@ -300,6 +302,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     private float mDeckAmount;
     private int mDeckMarginBottom;
     private ScrimDrawable.DeckFinish mDeckFinish;
+    @Nullable private ScrimDrawable.DeckFinish mSheetEdge;
     private boolean mDeckShown;
     /** The shade's two scrim colours, behind and notifications, and the deck's in their place. */
     @Nullable private int[] mShadeColors;
@@ -505,6 +508,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
 
         behindScrim.enableBottomEdgeConcave(mClipsQsScrim);
         mNotificationsScrim.enableRoundedCorners(true);
+        mNotificationsScrim.setSheetEdge(mSheetEdge);
 
         final ScrimState[] states = ScrimState.values();
         for (ScrimState scrimState : states) {
@@ -691,6 +695,20 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
             }
         }
         updateBehindScrimCutout();
+    }
+
+    /**
+     * The accent edge the Default layout's notification sheet draws along its top, as the divider
+     * below Quick Settings, or null for none.
+     */
+    public void setNotificationsSheetEdge(@Nullable ScrimDrawable.DeckFinish edge) {
+        if (Objects.equals(mSheetEdge, edge)) {
+            return;
+        }
+        mSheetEdge = edge;
+        if (mNotificationsScrim != null) {
+            mNotificationsScrim.setSheetEdge(edge);
+        }
     }
 
     /** The shade's scrim colours in every state, and the deck's in the unlocked shade under it. */
@@ -1206,6 +1224,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         mInFrontAlpha = mState.getFrontAlpha();
         mBehindAlpha = mState.getBehindAlpha();
         mNotificationsAlpha = mState.getNotifAlpha();
+        mNotificationsOpacity = 1f;
 
         assertAlphasValid();
 
@@ -1242,6 +1261,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                         mBehindAlpha = mState.getBehindAlpha() * mPanelExpansionFraction;
                         mBehindTint = mState.getBehindTint();
                         mNotificationsAlpha = mState.getNotifAlpha() * mPanelExpansionFraction;
+                        mNotificationsOpacity = mState.getNotifAlpha();
                         mNotificationsTint = mState.getNotifTint();
                     } else {
                         mBehindAlpha = mLargeScreenShadeInterpolator.getBehindScrimAlpha(
@@ -1252,6 +1272,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                         if (mFollowsUserOpacity) {
                             mBehindAlpha *= mState.getBehindAlpha();
                             mNotificationsAlpha *= mState.getNotifAlpha();
+                            mNotificationsOpacity = mState.getNotifAlpha();
                         }
                     }
                 }
@@ -1304,6 +1325,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                     // going from KEYGUARD to SHADE_LOCKED state
                     if (Flags.notificationShadeBlur()) {
                         mNotificationsAlpha = mState.getNotifAlpha() * getInterpolatedFraction();
+                        mNotificationsOpacity = mState.getNotifAlpha();
                     } else {
                         mNotificationsAlpha = getInterpolatedFraction();
                     }
@@ -1519,6 +1541,7 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         setScrimAlpha(mScrimInFront, mInFrontAlpha);
         setScrimAlpha(mScrimBehind, mBehindAlpha);
         setScrimAlpha(mNotificationsScrim, mNotificationsAlpha);
+        mNotificationsScrim.setOpacity(mNotificationsOpacity);
         updateBehindScrimCutout();
 
         // The animation could have all already finished, let's call onFinished just in case
