@@ -45,6 +45,7 @@ public final class AlphaVariationSurfaces {
     public static final int EDGES = EDGE_TOP | EDGE_BOTTOM;
 
     private final AlphaVariationDesigns mDesigns;
+    private final float[] mUniformRadii = new float[4];
 
     private AlphaVariationSurfaces(Resources r, Theme theme, int variation) {
         final AlphaQsDesigns roles = new AlphaQsDesigns();
@@ -180,7 +181,7 @@ public final class AlphaVariationSurfaces {
     /** Draws {@code surface} with every corner {@code radius}, as one whole piece. */
     public void draw(Canvas c, int surface, float width, float height, float radius,
             boolean enabled, boolean rtl) {
-        mDesigns.draw(c, surface, width, height,
-                new float[] {radius, radius, radius, radius}, EDGES, enabled, rtl);
+        mUniformRadii[0] = mUniformRadii[1] = mUniformRadii[2] = mUniformRadii[3] = radius;
+        mDesigns.draw(c, surface, width, height, mUniformRadii, EDGES, enabled, rtl);
     }
 }

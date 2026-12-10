@@ -61,6 +61,7 @@ public class ScrimDrawable extends Drawable {
     private final Paint mPaint;
     private final Path mPath = new Path();
     private final RectF mBoundsRectF = new RectF();
+    private final float[] mCornerRadii = new float[8];
 
     private int mAlpha = 255;
     private int mMainColor;
@@ -86,7 +87,6 @@ public class ScrimDrawable extends Drawable {
     private final Path mDeckLedgePath = new Path();
     private final Path mDeckOutlinePath = new Path();
     private final RectF mDeckRect = new RectF();
-    private final float[] mDeckRadii = new float[8];
     private final Paint mDeckPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @Nullable private DeckFinish mDeckFinish;
     @Nullable private LinearGradient mDeckOutlineShader;
@@ -539,7 +539,7 @@ public class ScrimDrawable extends Drawable {
         final float topRadius = mDeckTopAttached ? 0f : radius;
         if (hasDeck) {
             mDeckPath.reset();
-            addDeckPath(mDeckPath, mDeckBounds, topRadius, radius);
+            addRoundedRectPath(mDeckPath, mDeckBounds, topRadius, radius);
         }
         if (mDeckMode == DECK_ONLY) {
             if (mDeckSurround > 0f) {
@@ -577,7 +577,8 @@ public class ScrimDrawable extends Drawable {
                     ? Math.min(mDeckRect.width() / 2f, mDeckRect.height())
                     : Math.min(mDeckRect.width(), mDeckRect.height()) / 2f;
             final float holeRadius = Math.min(Math.max(0f, radius - 1f), holeMaxRadius);
-            addDeckPath(mDeckHolePath, mDeckRect, mDeckTopAttached ? 0f : holeRadius, holeRadius);
+            addRoundedRectPath(mDeckHolePath, mDeckRect, mDeckTopAttached ? 0f : holeRadius,
+                    holeRadius);
         }
         canvas.save();
         canvas.clipOutPath(mDeckHolePath);
@@ -605,7 +606,7 @@ public class ScrimDrawable extends Drawable {
             mDeckRect.set(mDeckBounds);
             mDeckRect.offset(0f, finish.mLedgeOffset);
             mDeckLedgePath.reset();
-            addDeckPath(mDeckLedgePath, mDeckRect, mDeckTopAttached ? 0f : radius, radius);
+            addRoundedRectPath(mDeckLedgePath, mDeckRect, mDeckTopAttached ? 0f : radius, radius);
             mDeckPaint.setColor(withAlpha(finish.mLedgeColor));
             canvas.save();
             canvas.clipOutPath(mDeckPath);
@@ -615,34 +616,63 @@ public class ScrimDrawable extends Drawable {
         if (finish.mOutlineWidth > 0f) {
             mDeckPaint.setStyle(Paint.Style.STROKE);
             mDeckPaint.setStrokeWidth(finish.mOutlineWidth);
-            mDeckPaint.setColor(Color.WHITE);
-            mDeckPaint.setAlpha(Math.round(mAlpha * mDeckAmount));
-            if (mDeckOutlineShader == null || mDeckShaderTop != mDeckBounds.top
-                    || mDeckShaderBottom != mDeckBounds.bottom) {
-                mDeckShaderTop = mDeckBounds.top;
-                mDeckShaderBottom = mDeckBounds.bottom;
-                mDeckOutlineShader = new LinearGradient(0f, mDeckShaderTop, 0f, mDeckShaderBottom,
-                        new int[] {finish.mOutlineTop, finish.mOutlineMiddle,
-                                finish.mOutlineBottom},
-                        null, Shader.TileMode.CLAMP);
+            final boolean uniformColor = finish.mOutlineTop == finish.mOutlineMiddle
+                    && finish.mOutlineMiddle == finish.mOutlineBottom;
+            if (uniformColor) {
+                mDeckPaint.setShader(null);
+                mDeckPaint.setColor(withAlpha(finish.mOutlineTop));
+            } else {
+                mDeckPaint.setColor(Color.WHITE);
+                mDeckPaint.setAlpha(Math.round(mAlpha * mDeckAmount));
+                if (mDeckOutlineShader == null || mDeckShaderTop != mDeckBounds.top
+                        || mDeckShaderBottom != mDeckBounds.bottom) {
+                    mDeckShaderTop = mDeckBounds.top;
+                    mDeckShaderBottom = mDeckBounds.bottom;
+                    mDeckOutlineShader = new LinearGradient(0f, mDeckShaderTop, 0f,
+                            mDeckShaderBottom,
+                            new int[] {finish.mOutlineTop, finish.mOutlineMiddle,
+                                    finish.mOutlineBottom},
+                            null, Shader.TileMode.CLAMP);
+                }
+                mDeckPaint.setShader(mDeckOutlineShader);
             }
+            mDeckPaint.setPathEffect(mDeckDash);
             // The outline lies inside the deck's exposed edges.
             final float half = finish.mOutlineWidth / 2f;
             if (mDeckTopAttached) {
-                buildBottomCurvePath(mDeckOutlinePath, mDeckBounds, half, radius);
+                final float b = mDeckBounds.bottom - half;
+                final float cr = Math.max(0f, radius - half);
+                if (cr <= 0f) {
+                    canvas.drawLine(mDeckBounds.left, b, mDeckBounds.right, b, mDeckPaint);
+                } else if (mDeckDash == null) {
+                    // A closed uniform round-rect clipped to the bottom band stays on Skia's GPU
+                    // stroke path instead of rasterizing a per-frame CPU mask for the open curve.
+                    canvas.save();
+                    canvas.clipRect(mDeckBounds.left, b - cr, mDeckBounds.right,
+                            mDeckBounds.bottom);
+                    mDeckRect.set(mDeckBounds.left + half, b - 2f * cr - finish.mOutlineWidth,
+                            mDeckBounds.right - half, b);
+                    canvas.drawRoundRect(mDeckRect, cr, cr, mDeckPaint);
+                    canvas.restore();
+                } else {
+                    buildBottomCurvePath(mDeckOutlinePath, mDeckBounds, half, radius);
+                    canvas.drawPath(mDeckOutlinePath, mDeckPaint);
+                }
             } else {
                 mDeckRect.set(mDeckBounds);
                 mDeckRect.inset(half, half);
-                mDeckOutlinePath.reset();
                 if (!mDeckRect.isEmpty()) {
                     final float outlineRadius = Math.max(0f, radius - half);
-                    mDeckOutlinePath.addRoundRect(mDeckRect, outlineRadius, outlineRadius,
-                            Path.Direction.CW);
+                    if (mDeckDash == null) {
+                        canvas.drawRoundRect(mDeckRect, outlineRadius, outlineRadius, mDeckPaint);
+                    } else {
+                        mDeckOutlinePath.reset();
+                        mDeckOutlinePath.addRoundRect(mDeckRect, outlineRadius, outlineRadius,
+                                Path.Direction.CW);
+                        canvas.drawPath(mDeckOutlinePath, mDeckPaint);
+                    }
                 }
             }
-            mDeckPaint.setShader(mDeckOutlineShader);
-            mDeckPaint.setPathEffect(mDeckDash);
-            canvas.drawPath(mDeckOutlinePath, mDeckPaint);
             mDeckPaint.setShader(null);
             mDeckPaint.setPathEffect(null);
         }
@@ -665,45 +695,26 @@ public class ScrimDrawable extends Drawable {
         }
     }
 
-    /**
-     * Adds a rectangle with circular corners, as the deck's outline and the shape's other corners
-     * are drawn, rather than {@link #addRoundedRectPath}'s curves.
-     */
-    private void addDeckPath(Path path, RectF rect, float topRadius, float bottomRadius) {
-        mDeckRadii[0] = mDeckRadii[1] = mDeckRadii[2] = mDeckRadii[3] = topRadius;
-        mDeckRadii[4] = mDeckRadii[5] = mDeckRadii[6] = mDeckRadii[7] = bottomRadius;
-        path.addRoundRect(rect, mDeckRadii, Path.Direction.CW);
-    }
-
     /** {@code color} at its own alpha times the scrim's and the deck's amount. */
     private int withAlpha(int color) {
         return ColorUtils.setAlphaComponent(color,
                 Math.round(Color.alpha(color) * mAlpha * mDeckAmount / 255f));
     }
 
-    private static void addRoundedRectPath(
+    /** Adds {@code rect} with circular corners, {@code topEdgeRadius} above and the other below. */
+    private void addRoundedRectPath(
             Path path, RectF rect, float topEdgeRadius, float bottomEdgeRadius) {
-        if (topEdgeRadius <= 0f && bottomEdgeRadius <= 0f) {
+        final float top = Math.max(0f, topEdgeRadius);
+        final float bottom = Math.max(0f, bottomEdgeRadius);
+        if (top <= 0f && bottom <= 0f) {
             path.addRect(rect, Path.Direction.CW);
             return;
         }
-        path.moveTo(rect.right, rect.top + topEdgeRadius);
-        path.cubicTo(rect.right, rect.top + topEdgeRadius,
-                rect.right, rect.top,
-                rect.right - topEdgeRadius, rect.top);
-        path.lineTo(rect.left + topEdgeRadius, rect.top);
-        path.cubicTo(rect.left + topEdgeRadius, rect.top,
-                rect.left, rect.top,
-                rect.left, rect.top + topEdgeRadius);
-        path.lineTo(rect.left, rect.bottom - bottomEdgeRadius);
-        path.cubicTo(rect.left, rect.bottom - bottomEdgeRadius,
-                rect.left, rect.bottom,
-                rect.left + bottomEdgeRadius, rect.bottom);
-        path.lineTo(rect.right - bottomEdgeRadius, rect.bottom);
-        path.cubicTo(rect.right - bottomEdgeRadius, rect.bottom,
-                rect.right, rect.bottom,
-                rect.right, rect.bottom - bottomEdgeRadius);
-        path.close();
+        // addRoundRect lets Skia classify the path as an RRect and stay on GPU analytic clips/fills
+        // instead of rasterizing and uploading a full-screen CPU alpha mask every frame.
+        mCornerRadii[0] = mCornerRadii[1] = mCornerRadii[2] = mCornerRadii[3] = top;
+        mCornerRadii[4] = mCornerRadii[5] = mCornerRadii[6] = mCornerRadii[7] = bottom;
+        path.addRoundRect(rect, mCornerRadii, Path.Direction.CW);
     }
 
     @Override

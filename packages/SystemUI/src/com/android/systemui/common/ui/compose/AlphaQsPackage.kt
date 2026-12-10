@@ -24,6 +24,7 @@ import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.LayoutDirection
 import com.android.internal.R as InternalR
 import com.android.internal.graphics.drawable.AlphaQsFaces
+import com.android.systemui.common.ui.drawable.createAlphaOwnLook
 import kotlin.math.min
 
 /** A face of a QS package. A package lights a button its own way, and a tile another. */
@@ -102,6 +103,7 @@ fun AlphaQsScope(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val design = integerResource(InternalR.integer.alpha_style_qs)
+    val family = integerResource(InternalR.integer.alpha_style_variation) / 10
     val glass = alphaGlassMaterial()
     val pack =
         remember(context, configuration, design, glass) {
@@ -115,7 +117,15 @@ fun AlphaQsScope(content: @Composable () -> Unit) {
                 AlphaQsPackage(faces)
             }
         }
-    CompositionLocalProvider(LocalAlphaQsPackage provides pack, content = content)
+    val ownHolder =
+        remember(context, configuration, family, pack) {
+            if (pack != null) null else AlphaOwnLookHolder(context.createAlphaOwnLook())
+        }
+    CompositionLocalProvider(
+        LocalAlphaQsPackage provides pack,
+        LocalAlphaOwnLookHolder provides ownHolder,
+        content = content,
+    )
 }
 
 /** [native] on a button that a QS package lights with an ink of its own. */

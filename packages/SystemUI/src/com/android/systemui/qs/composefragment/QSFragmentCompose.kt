@@ -780,7 +780,7 @@ constructor(
 
             onDispose { qqsVisible.value = false }
         }
-        val squishiness by
+        val squishinessState =
             viewModel.quickQuickSettingsViewModel.squishinessViewModel.squishiness
                 .collectAsStateWithLifecycle()
 
@@ -796,16 +796,16 @@ constructor(
                                 leftFromRoot + coordinates.size.width,
                                 topFromRoot + coordinates.size.height,
                             )
-                            if (squishiness == 1f) {
+                            if (squishinessState.value == 1f) {
                                 viewModel.qqsHeight = coordinates.size.height
                             }
                         }
                         // Use an approach layout to determien the height without squishiness, as
                         // that's the value that NPVC and QuickSettingsController care about
                         // (measured height).
-                        .approachLayout(isMeasurementApproachInProgress = { squishiness < 1f }) {
-                            measurable,
-                            constraints ->
+                        .approachLayout(
+                            isMeasurementApproachInProgress = { squishinessState.value < 1f }
+                        ) { measurable, constraints ->
                             viewModel.qqsHeight = lookaheadSize.height
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
@@ -1487,6 +1487,9 @@ private class FrameLayoutTouchPassthrough(
     }
 
     private val currentClippingPath = Path()
+    private val notifClipRect = android.graphics.RectF()
+    private var hasNotifClip = false
+    private var notifClipIsRect = false
 
     private val _clipData = MutableStateFlow(false to NotificationScrimClipParams())
 
@@ -1529,9 +1532,12 @@ private class FrameLayoutTouchPassthrough(
             }
         }
 
-    private val deckCornersPath = Path()
     private val deckShapePath = Path()
+    private val deckBottomLeftCorner = Path()
+    private val deckBottomRightCorner = Path()
     private val deckRadii = FloatArray(8)
+    private var hasDeckClip = false
+    private var hasDeckBottomCorners = false
 
     private var dirtyClipData = false
 
@@ -1542,43 +1548,107 @@ private class FrameLayoutTouchPassthrough(
         get() = clipData.second
 
     private fun updateClippingPath() {
-        currentClippingPath.rewind()
+        hasNotifClip = false
+        notifClipIsRect = false
+        hasDeckClip = false
+        hasDeckBottomCorners = false
         val (clipEnabled, clipParams) = clipData
         if (clipEnabled) {
-            val right = width + clipParams.rightInset
-            val left = -clipParams.leftInset
-            val top = clipParams.top
-            val bottom = clipParams.bottom
-            currentClippingPath.addRoundRect(
-                left.toFloat(),
-                top.toFloat(),
-                right.toFloat(),
-                bottom.toFloat(),
-                clipParams.radius.toFloat(),
-                clipParams.radius.toFloat(),
-                Path.Direction.CW,
-            )
+            val right = (width + clipParams.rightInset).toFloat()
+            val left = -clipParams.leftInset.toFloat()
+            val top = clipParams.top.toFloat()
+            val bottom = clipParams.bottom.toFloat()
+            if (right > left && bottom > top) {
+                hasNotifClip = true
+                if (clipParams.radius <= 0) {
+                    notifClipIsRect = true
+                    notifClipRect.set(left, top, right, bottom)
+                } else {
+                    currentClippingPath.rewind()
+                    currentClippingPath.addRoundRect(
+                        left,
+                        top,
+                        right,
+                        bottom,
+                        clipParams.radius.toFloat(),
+                        clipParams.radius.toFloat(),
+                        Path.Direction.CW,
+                    )
+                }
+            }
             val deck = deckClip?.takeIf { deckClipEnabled }
             if (deck != null && deck.right > deck.left && deck.bottom > deck.top) {
                 val deckLeft = deck.left.toFloat()
                 val deckTop = deck.top.toFloat()
                 val deckRight = deck.right.toFloat()
                 val deckBottom = deck.bottom.toFloat()
-                deckRadii.fill(deck.topRadius.toFloat(), 0, 4)
-                deckRadii.fill(deck.bottomRadius.toFloat(), 4, 8)
-                deckShapePath.rewind()
-                deckShapePath.addRoundRect(
-                    deckLeft,
-                    deckTop,
-                    deckRight,
-                    deckBottom,
-                    deckRadii,
-                    Path.Direction.CW,
-                )
-                deckCornersPath.rewind()
-                deckCornersPath.addRect(deckLeft, deckTop, deckRight, deckBottom, Path.Direction.CW)
-                deckCornersPath.op(deckShapePath, Path.Op.DIFFERENCE)
-                currentClippingPath.op(deckCornersPath, Path.Op.UNION)
+                val topRadius = deck.topRadius.toFloat()
+                val bottomRadius = deck.bottomRadius.toFloat()
+                // Keep each clip as a pure rect or RRect so Skia applies it analytically on the
+                // GPU instead of building a combined Path.Op mask uploaded to the GPU per draw.
+                if (clipParams.top <= deck.bottom) {
+                    deckRadii.fill(topRadius, 0, 4)
+                    deckRadii.fill(bottomRadius, 4, 8)
+                    deckShapePath.rewind()
+                    deckShapePath.addRoundRect(
+                        deckLeft,
+                        deckTop,
+                        deckRight,
+                        deckBottom,
+                        deckRadii,
+                        Path.Direction.CW,
+                    )
+                    hasDeckClip = true
+                } else {
+                    // When the page-dots cradle extends below deck.bottom into clipParams.top, keep
+                    // the top corners as an analytic RRect clip and clip out only the two small
+                    // bottom corner spandrels so unrelated tiles stay unmasked.
+                    if (topRadius > 0f) {
+                        deckRadii.fill(topRadius, 0, 4)
+                        deckRadii.fill(0f, 4, 8)
+                        deckShapePath.rewind()
+                        deckShapePath.addRoundRect(
+                            deckLeft,
+                            deckTop,
+                            deckRight,
+                            top,
+                            deckRadii,
+                            Path.Direction.CW,
+                        )
+                        hasDeckClip = true
+                    }
+                    val r = minOf(bottomRadius, (deckRight - deckLeft) / 2f, deckBottom - deckTop)
+                    if (r > 0f) {
+                        deckBottomLeftCorner.rewind()
+                        deckBottomLeftCorner.moveTo(deckLeft, deckBottom)
+                        deckBottomLeftCorner.lineTo(deckLeft, deckBottom - r)
+                        deckBottomLeftCorner.arcTo(
+                            deckLeft,
+                            deckBottom - 2f * r,
+                            deckLeft + 2f * r,
+                            deckBottom,
+                            180f,
+                            -90f,
+                            false,
+                        )
+                        deckBottomLeftCorner.close()
+
+                        deckBottomRightCorner.rewind()
+                        deckBottomRightCorner.moveTo(deckRight, deckBottom)
+                        deckBottomRightCorner.lineTo(deckRight - r, deckBottom)
+                        deckBottomRightCorner.arcTo(
+                            deckRight - 2f * r,
+                            deckBottom - 2f * r,
+                            deckRight,
+                            deckBottom,
+                            90f,
+                            -90f,
+                            false,
+                        )
+                        deckBottomRightCorner.close()
+                        hasDeckBottomCorners = true
+                    }
+                }
             }
         }
     }
@@ -1588,9 +1658,22 @@ private class FrameLayoutTouchPassthrough(
             dirtyClipData = false
             updateClippingPath()
         }
-        if (!currentClippingPath.isEmpty) {
+        if (hasNotifClip || hasDeckClip || hasDeckBottomCorners) {
             canvas.translate(0f, -translationY)
-            canvas.clipOutPath(currentClippingPath)
+            if (hasNotifClip) {
+                if (notifClipIsRect) {
+                    canvas.clipOutRect(notifClipRect)
+                } else {
+                    canvas.clipOutPath(currentClippingPath)
+                }
+            }
+            if (hasDeckClip) {
+                canvas.clipPath(deckShapePath)
+            }
+            if (hasDeckBottomCorners) {
+                canvas.clipOutPath(deckBottomLeftCorner)
+                canvas.clipOutPath(deckBottomRightCorner)
+            }
             canvas.translate(0f, translationY)
         }
         if (qsVisible) {

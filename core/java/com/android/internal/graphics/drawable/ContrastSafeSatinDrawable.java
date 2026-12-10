@@ -67,8 +67,11 @@ public class ContrastSafeSatinDrawable extends GradientDrawable {
         return face;
     }
 
+    private static final double[] LABEL_TIERS = {75.0, 67.5, 54.0};
+    private static final double[] CONTRAST_TIERS = {7.0, 5.5, 4.5, 3.5, 3.0};
+
     private static double labelFloor(double actual) {
-        for (double tier : new double[] {75.0, 67.5, 54.0}) {
+        for (double tier : LABEL_TIERS) {
             if (actual >= tier) return tier;
         }
         return actual;
@@ -76,7 +79,7 @@ public class ContrastSafeSatinDrawable extends GradientDrawable {
 
     /** Keep the palette's standard, medium or high contrast tier, not its exact excess. */
     private static double contrastFloor(double actual) {
-        for (double tier : new double[] {7.0, 5.5, 4.5, 3.5, 3.0}) {
+        for (double tier : CONTRAST_TIERS) {
             // Palette integer rounding can land just below a requested tier.
             if (actual >= tier - 0.1) return Math.min(actual, tier);
         }

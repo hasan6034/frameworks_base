@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -108,9 +109,9 @@ private fun ContentScope.ControlCentreContent(
     val lastMediaApp by controller.mediaHistory.lastPackage.collectAsStateWithLifecycle()
     // The native tile inventory and selected user switch asynchronously.
     if (tileUser != selection.userId || inventory?.userId != selection.userId) return
-    val validSpecs = inventory!!.tiles.map { it.spec }.toSet()
-    val rawSpecs = tiles.map { it.spec.spec }
-    val specs = rawSpecs.filter(validSpecs::contains)
+    val validSpecs = remember(inventory) { inventory!!.tiles.map { it.spec }.toSet() }
+    val rawSpecs = remember(tiles) { tiles.map { it.spec.spec } }
+    val specs = remember(rawSpecs, validSpecs) { rawSpecs.filter(validSpecs::contains) }
     if (rawSpecs.isNotEmpty() && specs.isEmpty()) return
     val context = LocalContext.current
     val defaults = remember(context) { QSHost.getDefaultSpecs(context.resources) }
@@ -125,7 +126,11 @@ private fun ContentScope.ControlCentreContent(
         }
     }
     val saved = snapshot?.takeIf { it.userId == selection.userId } ?: return
-    val presentation = preview?.presentation ?: repository.resolve(saved, specs, defaults)
+    val presentation =
+        preview?.presentation
+            ?: remember(repository, saved, specs, defaults) {
+                repository.resolve(saved, specs, defaults)
+            }
     val host =
         when {
             viewModel.isInSplitShade -> QsHost.SPLIT_SHADE
@@ -144,24 +149,30 @@ private fun ContentScope.ControlCentreContent(
         QsLayoutPolicy.columns(presentation, controlGrid, defaultColumns, screenWidth, mode)
     val tileColumns =
         QsLayoutPolicy.columns(presentation, tileGrid, defaultColumns, screenWidth, mode)
+    val controlsGrid = presentation.grids[controlGrid] ?: QsSavedGrid()
     val controls =
-        QsLayoutPolicy.items(
-            mode,
-            QsGridSection.CONTROLS,
-            presentation.grids[controlGrid] ?: QsSavedGrid(),
-            specs,
-            controlColumns,
-        )
-    val controlIds = controls.map { it.id }.toSet()
-    val tileItems =
-        QsLayoutPolicy.items(
+        remember(mode, controlsGrid, specs, controlColumns) {
+            QsLayoutPolicy.items(
                 mode,
-                QsGridSection.TILES,
-                presentation.grids[QsLayoutPolicy.tileOrder(mode, tileGrid)] ?: QsSavedGrid(),
+                QsGridSection.CONTROLS,
+                controlsGrid,
                 specs,
-                tileColumns,
+                controlColumns,
             )
-            .filterNot { it.id in controlIds }
+        }
+    val tileOrderGrid = presentation.grids[QsLayoutPolicy.tileOrder(mode, tileGrid)] ?: QsSavedGrid()
+    val tileItems =
+        remember(mode, tileOrderGrid, specs, tileColumns, controls) {
+            val controlIds = controls.mapTo(HashSet(controls.size)) { it.id }
+            QsLayoutPolicy.items(
+                    mode,
+                    QsGridSection.TILES,
+                    tileOrderGrid,
+                    specs,
+                    tileColumns,
+                )
+                .filterNot { it.id in controlIds }
+        }
     val mediaViewModel: MediaViewModel? =
         if (preview != null) preview.media
         else if (classic || controls.any { it.id == QsControl.MEDIA.id }) {
@@ -175,9 +186,14 @@ private fun ContentScope.ControlCentreContent(
     LaunchedEffect(mediaViewModel, listening) { mediaViewModel?.setVisibility(listening) }
     var expandedMedia by remember(host) { mutableStateOf(false) }
     var expandedMediaPx by remember(host) { mutableStateOf(0) }
-    BackHandler(enabled = expandedMedia && listening()) { expandedMedia = false }
-    LaunchedEffect(listening(), mediaViewModel?.cards?.isEmpty()) {
-        if (!listening() || mediaViewModel?.cards?.isEmpty() != false) expandedMedia = false
+    // Keep listening() out of ControlCentreContent's composition scope when media isn't expanded
+    // so shade open/close and QQS<->QS transitions don't recompose the entire control centre.
+    if (expandedMedia) {
+        BackHandler(enabled = listening()) { expandedMedia = false }
+        LaunchedEffect(mediaViewModel, listening) {
+            snapshotFlow { !listening() || mediaViewModel?.cards?.isEmpty() != false }
+                .collect { shouldCollapse -> if (shouldCollapse) expandedMedia = false }
+        }
     }
     // Classic has no controls area: brightness where Current's settings put it, and the player as
     // a strip below the tiles while there is media.
@@ -187,7 +203,9 @@ private fun ContentScope.ControlCentreContent(
             if (host == QsHost.QQS) brightness.showSlider == 2 else brightness.showSlider != 0
     val mediaShown = classic && mediaViewModel?.cards?.isNotEmpty() == true
     val scope = rememberCoroutineScope()
-    val tileById = tiles.associateBy { it.spec.spec }
+    val tileById = remember(tiles) { tiles.associateBy { it.spec.spec } }
+    val activeTileCorner = CommonTileDefaults.ActiveTileCornerRadius
+    val activeTileShape = remember(activeTileCorner) { RoundedCornerShape(activeTileCorner) }
     val spacing = ControlCentreSpacing
     val splitShade = viewModel.isInSplitShade
     // Dedicated gap above the page dots, halved in the split shade.
@@ -239,69 +257,90 @@ private fun ContentScope.ControlCentreContent(
                         else -> 0
                     }
             }
+        val maxControlRows = qsControlRows(host, tileItems.isNotEmpty())
+        val maxTileRows = QsLayoutPolicy.tileRows(presentation, tileGrid, mode)
+        val controlRowPx = with(density) { controlHeight.roundToPx() }
+        val tileRowPx = with(density) { (tileHeight + labelHeight).roundToPx() }
+        val gapPx = with(density) { spacing.roundToPx() }
+        val dotsPx = with(density) { (if (deckDots) deckDotsHeight else 6.dp).roundToPx() }
+        val availableHeightPx =
+            if (availableHeight == Dp.Infinity) Int.MAX_VALUE
+            else
+                qsViewportHeight(
+                    host,
+                    with(density) { (availableHeight.roundToPx() - extraPx).coerceAtLeast(0) },
+                )
+        val sharedRowLimit =
+            when {
+                host == QsHost.QS -> null
+                expandedMedia -> 3
+                else -> QS_SHARED_MAX_ROWS
+            }
+        val dotsGapPx = with(density) { dotsGap.roundToPx() }
         val pages =
-            qsViewportPages(
-                controls = controls,
-                controlColumns = controlColumns,
-                tiles = tileItems,
-                tileColumns = tileColumns,
-                maxControlRows = qsControlRows(host, tileItems.isNotEmpty()),
-                maxTileRows = QsLayoutPolicy.tileRows(presentation, tileGrid, mode),
-                controlRowPx = with(density) { controlHeight.roundToPx() },
-                tileRowPx = with(density) { (tileHeight + labelHeight).roundToPx() },
-                gapPx = with(density) { spacing.roundToPx() },
-                dotsPx = with(density) { (if (deckDots) deckDotsHeight else 6.dp).roundToPx() },
-                availableHeightPx =
-                    if (availableHeight == Dp.Infinity) Int.MAX_VALUE
-                    else
-                        qsViewportHeight(
-                            host,
-                            with(density) {
-                                (availableHeight.roundToPx() - extraPx).coerceAtLeast(0)
-                            },
-                        ),
-                sharedRowLimit =
-                    when {
-                        host == QsHost.QS -> null
-                        expandedMedia -> 3
-                        else -> QS_SHARED_MAX_ROWS
-                    },
-                dotsGapPx = with(density) { dotsGap.roundToPx() },
-            )
+            remember(
+                controls,
+                controlColumns,
+                tileItems,
+                tileColumns,
+                maxControlRows,
+                maxTileRows,
+                controlRowPx,
+                tileRowPx,
+                gapPx,
+                dotsPx,
+                availableHeightPx,
+                sharedRowLimit,
+                dotsGapPx,
+            ) {
+                qsViewportPages(
+                    controls = controls,
+                    controlColumns = controlColumns,
+                    tiles = tileItems,
+                    tileColumns = tileColumns,
+                    maxControlRows = maxControlRows,
+                    maxTileRows = maxTileRows,
+                    controlRowPx = controlRowPx,
+                    tileRowPx = tileRowPx,
+                    gapPx = gapPx,
+                    dotsPx = dotsPx,
+                    availableHeightPx = availableHeightPx,
+                    sharedRowLimit = sharedRowLimit,
+                    dotsGapPx = dotsGapPx,
+                )
+            }
         Column(
             verticalArrangement = Arrangement.spacedBy(spacing),
             modifier = Modifier.fillMaxWidth().padding(horizontal = side),
         ) {
             @Composable
-            fun ContentScope.LiveItem(item: QsLayoutItem) {
+            fun ContentScope.LiveItem(item: QsLayoutItem, cellWidth: Dp, cellHeight: Dp) {
                 val tile = tileById[item.id]
                 if (tile != null) {
                     val bounce =
                         remember(tile.spec) {
                             BounceableInfo(BounceableTileViewModel(), null, null, false)
                         }
-                    BoxWithConstraints(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Tile(
-                            tile = tile,
-                            iconOnly = item.span.columns == 1,
-                            squishiness = { 1f },
-                            coroutineScope = scope,
-                            bounceableInfo = bounce,
-                            tileHapticsViewModelFactory =
-                                viewModel.quickQuickSettingsViewModel.tileHapticsViewModelFactory,
-                            detailsViewModel = null,
-                            isVisible = listening,
-                            modifier = Modifier.fillMaxSize(),
-                            fillHeight = true,
-                            compactIconSize = controlCentreIconSize(minOf(maxWidth, maxHeight)),
-                            tileShapeOverride =
-                                RoundedCornerShape(CommonTileDefaults.ActiveTileCornerRadius),
-                            controlCentre = true,
-                        )
-                    }
+                    val itemWidth =
+                        cellWidth * item.span.columns + spacing * (item.span.columns - 1)
+                    val itemHeight =
+                        cellHeight * item.span.rows + spacing * (item.span.rows - 1)
+                    Tile(
+                        tile = tile,
+                        iconOnly = item.span.columns == 1,
+                        squishiness = { 1f },
+                        coroutineScope = scope,
+                        bounceableInfo = bounce,
+                        tileHapticsViewModelFactory =
+                            viewModel.quickQuickSettingsViewModel.tileHapticsViewModelFactory,
+                        detailsViewModel = null,
+                        isVisible = listening,
+                        modifier = Modifier.fillMaxSize(),
+                        fillHeight = true,
+                        compactIconSize = controlCentreIconSize(minOf(itemWidth, itemHeight)),
+                        tileShapeOverride = activeTileShape,
+                        controlCentre = true,
+                    )
                 } else {
                     val control = QsLayoutPolicy.control(item.id) ?: return
                     val options = presentation.options[item.id] ?: QsControlOptions()
@@ -330,14 +369,14 @@ private fun ContentScope.ControlCentreContent(
                 }
             }
             @Composable
-            fun ContentScope.Item(item: QsLayoutItem) {
-                if (preview == null) LiveItem(item)
+            fun ContentScope.Item(item: QsLayoutItem, cellWidth: Dp, cellHeight: Dp) {
+                if (preview == null) LiveItem(item, cellWidth, cellHeight)
                 else {
                     val control = QsLayoutPolicy.control(item.id)
                     val label =
                         control?.let { controlCentreControlLabel(it) }
                             ?: tileById[item.id]?.currentState?.label?.toString().orEmpty()
-                    ControlCentrePreviewItem(label) { LiveItem(item) }
+                    ControlCentrePreviewItem(label) { LiveItem(item, cellWidth, cellHeight) }
                 }
             }
             @Composable
@@ -405,11 +444,13 @@ private fun ContentScope.ControlCentreContent(
                     if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
                     dotsGap,
-                    squareCells,
+                    controlHeight,
+                    labelTopGap,
+                    0.dp,
                     deckDots = deckDots,
                     dotsEdgePx = controlsEdgePx,
                 ) { item ->
-                    Item(item)
+                    Item(item, controlCell, controlHeight)
                 }
             }
             if (expandedMedia && !classic) ExpandedMedia()
@@ -423,12 +464,14 @@ private fun ContentScope.ControlCentreContent(
                     if (preview == null) viewModel::emitMotionEventForFalsingSwipeNested else ({}),
                     spacing,
                     dotsGap,
-                    squareCells,
+                    tileHeight,
+                    labelTopGap,
+                    labelHeight,
                     labels = labels,
                     deckDots = deckDots,
                     dotsEdgePx = tilesEdgePx,
                 ) { item ->
-                    Item(item)
+                    Item(item, tileCell, tileHeight)
                 }
             }
             if (brightnessShown && !brightness.sliderAtTop) PreviewBrightness()
@@ -473,7 +516,9 @@ private fun ControlPages(
     onSwipe: () -> Unit,
     spacing: Dp,
     dotsGap: Dp,
-    squareCells: Boolean,
+    cellHeight: Dp,
+    labelTopGap: Dp,
+    labelHeight: Dp,
     labels: Boolean = false,
     deckDots: Boolean = false,
     dotsEdgePx: Int? = null,
@@ -483,7 +528,10 @@ private fun ControlPages(
     LaunchedEffect(pages.size) {
         if (pager.currentPage >= pages.size) pager.scrollToPage(pages.lastIndex)
     }
-    val currentTiles = pages.getOrNull(pager.currentPage).orEmpty().mapNotNull { tiles[it.id] }
+    val currentTiles =
+        remember(pages, pager.currentPage, tiles) {
+            pages.getOrNull(pager.currentPage).orEmpty().mapNotNull { tiles[it.id] }
+        }
     TileListener(currentTiles, listening)
     val falsing =
         remember(onSwipe) {
@@ -494,105 +542,97 @@ private fun ControlPages(
                 }
             }
         }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cellWidth = (maxWidth - spacing * (columns - 1)) / columns
-        val cellHeight = controlCentreCellHeight(cellWidth, squareCells)
-        val labelTopGap = dimensionResource(R.dimen.qs_tile_label_margin_top)
-        val labelHeight =
-            if (labels) labelTopGap + with(androidx.compose.ui.platform.LocalDensity.current) { 24.sp.toDp() }
-            else 0.dp
-        val rows = pages.maxOf { qsGridRowCount(it, columns, maxRows) }
-        // A16's pager reaches one gap past the grid, so a page slides out past its edge.
-        val pagerPadding = if (pages.size > 1) spacing else 0.dp
-        Column {
-            HorizontalPager(
-                state = pager,
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .height(
-                            with(LocalDensity.current) {
-                                qsGridHeight(
-                                        rows,
-                                        (cellHeight + labelHeight).roundToPx(),
-                                        spacing.roundToPx(),
-                                    )
-                                    .toDp()
-                            }
-                        )
-                        .nestedScroll(falsing)
-                        .padding(horizontal = { -pagerPadding.roundToPx() }),
-                contentPadding = PaddingValues(horizontal = pagerPadding),
-                pageSpacing = pagerPadding,
-                verticalAlignment = Alignment.Top,
-                overscrollEffect = null,
-            ) { page ->
-                // A page it composed before the count fell is recomposed before the pager drops it.
-                val items = pages.getOrNull(page) ?: return@HorizontalPager
-                ControlGrid(items, columns, maxRows, cellHeight + labelHeight, spacing) { item ->
-                    Column {
-                        Box(Modifier.fillMaxWidth().weight(1f), propagateMinConstraints = true) {
-                            content(item)
-                        }
-                        if (labels) {
-                            val tile = tiles[item.id]
-                            val state =
-                                tile
-                                    ?.state
-                                    ?.collectAsStateWithLifecycle(initialValue = tile.currentState)
-                                    ?.value
-                            val label =
-                                state?.label?.toString()
-                                    ?: when (QsLayoutPolicy.control(item.id)) {
-                                        QsControl.AUTO_BRIGHTNESS ->
-                                            stringResource(R.string.alpha_qs_auto_brightness)
-                                        QsControl.VOLUME_MUTE ->
-                                            stringResource(R.string.alpha_qs_volume_mute)
-                                        else -> ""
-                                    }
-                            Box(
-                                Modifier.fillMaxWidth()
-                                    .height(labelHeight)
-                                    .padding(top = labelTopGap),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    label,
-                                    color = colorResource(InternalR.color.alpha_role_text),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.labelSmall,
+    val rows = remember(pages, columns, maxRows) { pages.maxOf { qsGridRowCount(it, columns, maxRows) } }
+    // A16's pager reaches one gap past the grid, so a page slides out past its edge.
+    val pagerPadding = if (pages.size > 1) spacing else 0.dp
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = pager,
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(
+                        with(LocalDensity.current) {
+                            qsGridHeight(
+                                    rows,
+                                    (cellHeight + labelHeight).roundToPx(),
+                                    spacing.roundToPx(),
                                 )
-                            }
+                                .toDp()
+                        }
+                    )
+                    .nestedScroll(falsing)
+                    .padding(horizontal = { -pagerPadding.roundToPx() }),
+            contentPadding = PaddingValues(horizontal = pagerPadding),
+            pageSpacing = pagerPadding,
+            verticalAlignment = Alignment.Top,
+            overscrollEffect = null,
+        ) { page ->
+            // A page it composed before the count fell is recomposed before the pager drops it.
+            val items = pages.getOrNull(page) ?: return@HorizontalPager
+            ControlGrid(items, columns, maxRows, cellHeight + labelHeight, spacing) { item ->
+                Column {
+                    Box(Modifier.fillMaxWidth().weight(1f), propagateMinConstraints = true) {
+                        content(item)
+                    }
+                    if (labels) {
+                        val tile = tiles[item.id]
+                        val state =
+                            tile
+                                ?.state
+                                ?.collectAsStateWithLifecycle(initialValue = tile.currentState)
+                                ?.value
+                        val label =
+                            state?.label?.toString()
+                                ?: when (QsLayoutPolicy.control(item.id)) {
+                                    QsControl.AUTO_BRIGHTNESS ->
+                                        stringResource(R.string.alpha_qs_auto_brightness)
+                                    QsControl.VOLUME_MUTE ->
+                                        stringResource(R.string.alpha_qs_volume_mute)
+                                    else -> ""
+                                }
+                        Box(
+                            Modifier.fillMaxWidth()
+                                .height(labelHeight)
+                                .padding(top = labelTopGap),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                color = colorResource(InternalR.color.alpha_role_text),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                     }
                 }
             }
-            if (pages.size > 1) {
-                val dotsModifier =
-                    Modifier.align(Alignment.CenterHorizontally).padding(top = dotsGap)
-                if (deckDots && dotsEdgePx != null) {
-                    // Across the deck's edge, dotsEdgePx below the pager; it takes no room.
-                    DeckPagerDots(
-                        pager,
-                        Modifier.align(Alignment.CenterHorizontally).layout { measurable, c ->
-                            val cradle = measurable.measure(c.copy(minHeight = 0))
-                            layout(cradle.width, 0) {
-                                cradle.place(0, dotsEdgePx - cradle.height / 2)
-                            }
-                        },
-                    )
-                } else if (deckDots) {
-                    DeckPagerDots(pager, dotsModifier)
-                } else {
-                    PagerDots(
-                        pagerState = pager,
-                        activeColor = colorResource(InternalR.color.alpha_role_text),
-                        nonActiveColor = colorResource(InternalR.color.alpha_role_sub),
-                        modifier = dotsModifier,
-                        clickToCyclePages = true,
-                    )
-                }
+        }
+        if (pages.size > 1) {
+            val dotsModifier =
+                Modifier.align(Alignment.CenterHorizontally).padding(top = dotsGap)
+            if (deckDots && dotsEdgePx != null) {
+                // Across the deck's edge, dotsEdgePx below the pager; it takes no room.
+                DeckPagerDots(
+                    pager,
+                    Modifier.align(Alignment.CenterHorizontally).layout { measurable, c ->
+                        val cradle = measurable.measure(c.copy(minHeight = 0))
+                        layout(cradle.width, 0) {
+                            cradle.place(0, dotsEdgePx - cradle.height / 2)
+                        }
+                    },
+                )
+            } else if (deckDots) {
+                DeckPagerDots(pager, dotsModifier)
+            } else {
+                PagerDots(
+                    pagerState = pager,
+                    activeColor = colorResource(InternalR.color.alpha_role_text),
+                    nonActiveColor = colorResource(InternalR.color.alpha_role_sub),
+                    modifier = dotsModifier,
+                    clickToCyclePages = true,
+                )
             }
         }
     }

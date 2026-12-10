@@ -57,11 +57,44 @@ final class AlphaQsDesigns {
     private static final float NOTIFICATION_TINT_SHIFT = .1f;
     /** How deep the light under a lit Inset chamber's top reaches. */
     static final float CHAMBER_LIGHT = 3f;
+    private static final float[] STOPS_GLASS_BODY = {0f, .46f, 1f};
+    private static final float[] STOPS_HALF = {0f, .5f, 1f};
+    private static final int CACHE_SIZE = 16;
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path path = new Path();
+    private final Path clipPath = new Path();
     private final RectF pieceRect = new RectF();
     private final float[] pieceRadii = new float[8];
+    // Flat ring caches avoid repeating contrast-solving loops and allocating identical immutable
+    // LinearGradients across 20+ tiles every frame.
+    private final int[] blendBase = new int[CACHE_SIZE];
+    private final int[] blendTint = new int[CACHE_SIZE];
+    private final int[] blendAmt = new int[CACHE_SIZE];
+    private final int[] blendInk = new int[CACHE_SIZE];
+    private final int[] blendPage = new int[CACHE_SIZE];
+    private final int[] blendVal = new int[CACHE_SIZE];
+    private int blendCount;
+    private int blendNext;
+
+    private final int[] gradX1 = new int[CACHE_SIZE];
+    private final int[] gradY1 = new int[CACHE_SIZE];
+    private final int[] gradFrom = new int[CACHE_SIZE];
+    private final int[] gradTo = new int[CACHE_SIZE];
+    private final LinearGradient[] gradVal = new LinearGradient[CACHE_SIZE];
+    private int gradCount;
+    private int gradNext;
+
+    private final int[] rimT = new int[CACHE_SIZE];
+    private final int[] rimB = new int[CACHE_SIZE];
+    private final int[] rimTop = new int[CACHE_SIZE];
+    private final int[] rimBase = new int[CACHE_SIZE];
+    private final int[] rimBot = new int[CACHE_SIZE];
+    private final int[] rimMode = new int[CACHE_SIZE];
+    private final LinearGradient[] rimVal = new LinearGradient[CACHE_SIZE];
+    private int rimCount;
+    private int rimNext;
     /** The whole split tile's corner, which both its pieces keep away from the cut. */
     private float splitCorner;
     /** A split tile's pieces: the start one, and the end one. */
@@ -219,7 +252,7 @@ final class AlphaQsDesigns {
             // The chamber is the face's colour, recessed: lit, the mark is the accent itself.
             if (part == KEY) {
                 return on ? recess(mark, onMark, .16f)
-                        : readableBlend(neutral, Color.BLACK, .12f, text, page);
+                        : cachedReadableBlend(neutral, Color.BLACK, .12f, text, page);
             }
             return lit ? control : neutral;
         }
@@ -228,10 +261,10 @@ final class AlphaQsDesigns {
         if (d == 31) return lit ? active : neutral;
         if (d == 32) {
             if (part == KEY || part == KNOB) {
-                return lit ? readableBlend(neutral, glassMark, .2f, text, page)
+                return lit ? cachedReadableBlend(neutral, glassMark, .2f, text, page)
                         : ColorUtils.blendARGB(neutral, glassMark, .03f);
             }
-            return lit ? readableBlend(neutral, glassMark, .12f, text, page) : neutral;
+            return lit ? cachedReadableBlend(neutral, glassMark, .12f, text, page) : neutral;
         }
         // Bar meter's lit key stays neutral: its edge lights instead.
         if (d == 61) return lit ? panel : neutral;
@@ -297,6 +330,84 @@ final class AlphaQsDesigns {
         return ColorUtils.setAlphaComponent(boundary, 115);
     }
 
+    private int cachedReadableBlend(int base, int tint, float amount, int ink, int page) {
+        final int amtBits = Float.floatToRawIntBits(amount);
+        for (int i = 0; i < blendCount; i++) {
+            if (blendBase[i] == base && blendTint[i] == tint && blendAmt[i] == amtBits
+                    && blendInk[i] == ink && blendPage[i] == page) {
+                return blendVal[i];
+            }
+        }
+        final int result = readableBlend(base, tint, amount, ink, page);
+        final int slot = blendCount < CACHE_SIZE ? blendCount++ : (blendNext++ & (CACHE_SIZE - 1));
+        blendBase[slot] = base;
+        blendTint[slot] = tint;
+        blendAmt[slot] = amtBits;
+        blendInk[slot] = ink;
+        blendPage[slot] = page;
+        blendVal[slot] = result;
+        return result;
+    }
+
+    private LinearGradient cachedTwoStop(float x1, float y1, int from, int to) {
+        final int x1Bits = Float.floatToRawIntBits(x1);
+        final int y1Bits = Float.floatToRawIntBits(y1);
+        for (int i = 0; i < gradCount; i++) {
+            if (gradX1[i] == x1Bits && gradY1[i] == y1Bits && gradFrom[i] == from
+                    && gradTo[i] == to) {
+                return gradVal[i];
+            }
+        }
+        final LinearGradient shader = new LinearGradient(0f, 0f, x1, y1, from, to,
+                Shader.TileMode.CLAMP);
+        final int slot = gradCount < CACHE_SIZE ? gradCount++ : (gradNext++ & (CACHE_SIZE - 1));
+        gradX1[slot] = x1Bits;
+        gradY1[slot] = y1Bits;
+        gradFrom[slot] = from;
+        gradTo[slot] = to;
+        gradVal[slot] = shader;
+        return shader;
+    }
+
+    private LinearGradient cachedRimShader(float t, float b, int topColor, int baseEdge,
+            int botColor, float reachMode) {
+        final int tBits = Float.floatToRawIntBits(t);
+        final int bBits = Float.floatToRawIntBits(b);
+        final int modeBits = Float.floatToRawIntBits(reachMode);
+        for (int i = 0; i < rimCount; i++) {
+            if (rimT[i] == tBits && rimB[i] == bBits && rimTop[i] == topColor
+                    && rimBase[i] == baseEdge && rimBot[i] == botColor && rimMode[i] == modeBits) {
+                return rimVal[i];
+            }
+        }
+        final LinearGradient shader;
+        if (reachMode >= 0f) {
+            shader = new LinearGradient(0f, t, 0f, b,
+                    new int[] {topColor, baseEdge, baseEdge, botColor},
+                    new float[] {0f, reachMode, 1f - reachMode, 1f},
+                    Shader.TileMode.CLAMP);
+        } else if (reachMode == -1f) {
+            shader = new LinearGradient(0f, t, 0f, b,
+                    new int[] {topColor, baseEdge, baseEdge},
+                    STOPS_HALF,
+                    Shader.TileMode.CLAMP);
+        } else {
+            shader = new LinearGradient(0f, t, 0f, b,
+                    new int[] {baseEdge, baseEdge, botColor},
+                    STOPS_HALF,
+                    Shader.TileMode.CLAMP);
+        }
+        final int slot = rimCount < CACHE_SIZE ? rimCount++ : (rimNext++ & (CACHE_SIZE - 1));
+        rimT[slot] = tBits;
+        rimB[slot] = bBits;
+        rimTop[slot] = topColor;
+        rimBase[slot] = baseEdge;
+        rimBot[slot] = botColor;
+        rimMode[slot] = modeBits;
+        rimVal[slot] = shader;
+        return shader;
+    }
+
     /** Up to [amount] of [tint] over [base], as far as [ink] still reads on it at 4.5:1. */
     static int readableBlend(int base, int tint, float amount, int ink, int page) {
         for (int step = Math.round(amount * 100f); step > 0; step--) {
@@ -355,7 +466,7 @@ final class AlphaQsDesigns {
             return;
         }
         int save = c.save();
-        Path outline = new Path(outline(0f, 0f, w, h, r));
+        Path outline = outlineInto(clipPath, 0f, 0f, w, h, r);
         c.clipPath(outline);
         if (part != RIM) {
             // The gradient replaces the coat's RGB; it does not add another translucent surface.
@@ -372,7 +483,7 @@ final class AlphaQsDesigns {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(Color.WHITE);
                 paint.setShader(new LinearGradient(0f, 0f, 0f, h,
-                        new int[] {top, body, bottom}, new float[] {0f, .46f, 1f},
+                        new int[] {top, body, bottom}, STOPS_GLASS_BODY,
                         Shader.TileMode.CLAMP));
                 c.drawPath(outline, paint);
                 paint.setShader(null);
@@ -416,8 +527,8 @@ final class AlphaQsDesigns {
         boolean card = part == MEDIA || part == RIM;
         if (part != RIM) {
             gradient(c, w, h, r, h * .36f, base, lit
-                    ? readableBlend(base, Color.BLACK, .22f, onControl, page)
-                    : readableBlend(base, Color.BLACK, .1f, text, page), 1f);
+                    ? cachedReadableBlend(base, Color.BLACK, .22f, onControl, page)
+                    : cachedReadableBlend(base, Color.BLACK, .1f, text, page), 1f);
         }
         int edge = card ? ColorUtils.setAlphaComponent(boundary, 128) : lit ? mark : boundary;
         gradientRim(c, 0f, 0f, w, h, r, 0x47FFFFFF, edge, 0x61000000, card ? 1f : 1.5f);
@@ -435,8 +546,8 @@ final class AlphaQsDesigns {
         }
         boolean card = part == MEDIA || part == RIM;
         if (part != RIM) {
-            gradient(c, w, h, r, h * .7f, readableBlend(base, Color.WHITE, .14f, text, page), base,
-                    1f);
+            gradient(c, w, h, r, h * .7f, cachedReadableBlend(base, Color.WHITE, .14f, text, page),
+                    base, 1f);
         }
         if (card) {
             gradientRim(c, 0f, 0f, w, h, r, 0x2EFFFFFF, ColorUtils.setAlphaComponent(boundary, 128),
@@ -473,7 +584,7 @@ final class AlphaQsDesigns {
                 paint.setShader(new RadialGradient(w / 2f, 0f, reach,
                         ColorUtils.setAlphaComponent(glassMark, 61), Color.TRANSPARENT,
                         Shader.TileMode.CLAMP));
-                c.drawPath(outline(0f, 0f, w, h, r), paint);
+                drawFilledOutline(c, w, h, r);
                 paint.setShader(null);
                 gradientRim(c, 0f, 0f, w, h, r, 0x42FFFFFF,
                         ColorUtils.setAlphaComponent(glassMark, 166), 0, 1.5f);
@@ -487,9 +598,9 @@ final class AlphaQsDesigns {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.WHITE);
         paint.setShader(new RadialGradient(w / 2f, h * .15f, Math.max(h, w * .6f),
-                readableBlend(active, glassMark, .38f, onActive, page), base,
+                cachedReadableBlend(active, glassMark, .38f, onActive, page), base,
                 Shader.TileMode.CLAMP));
-        c.drawPath(outline(0f, 0f, w, h, r), paint);
+        drawFilledOutline(c, w, h, r);
         paint.setShader(null);
         stroke(c, 1.5f, 1.5f, w - 1.5f, h - 1.5f, Math.max(0f, r - 1.5f),
                 ColorUtils.setAlphaComponent(glassMark, 36), 4f);
@@ -515,8 +626,10 @@ final class AlphaQsDesigns {
         boolean lit = on && !card;
         int neutral = inactiveColor(32, page, inset);
         if (part != RIM) {
-            gradient(c, w, h, r, 0f, lit ? readableBlend(neutral, glassMark, .36f, text, page)
-                    : readableBlend(base, Color.WHITE, .14f, text, page), base, lit ? .54f : .46f);
+            gradient(c, w, h, r, 0f,
+                    lit ? cachedReadableBlend(neutral, glassMark, .36f, text, page)
+                            : cachedReadableBlend(base, Color.WHITE, .14f, text, page),
+                    base, lit ? .54f : .46f);
         }
         int edge = lit ? glassMark : night && !card ? ColorUtils.setAlphaComponent(Color.WHITE, 71)
                 : ColorUtils.setAlphaComponent(boundary, 128);
@@ -535,10 +648,18 @@ final class AlphaQsDesigns {
             float end) {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(Color.WHITE);
-        paint.setShader(new LinearGradient(0f, 0f, dx * end, h * end, from, to,
-                Shader.TileMode.CLAMP));
-        c.drawPath(outline(0f, 0f, w, h, r), paint);
+        paint.setShader(cachedTwoStop(dx * end, h * end, from, to));
+        drawFilledOutline(c, w, h, r);
         paint.setShader(null);
+    }
+
+    private void drawFilledOutline(Canvas c, float w, float h, float r) {
+        if (contour != null) {
+            c.drawPath(outline(0f, 0f, w, h, r), paint);
+        } else {
+            float corner = Math.min(r, Math.min(w, h) / 2f);
+            c.drawRoundRect(0f, 0f, w, h, corner, corner, paint);
+        }
     }
 
     /**
@@ -559,28 +680,18 @@ final class AlphaQsDesigns {
         int botColor = bottomShade != 0
                 ? ColorUtils.compositeColors(bottomShade, baseEdge) : baseEdge;
         float span = Math.max(1f, b - t);
-        Shader shader;
+        float reachMode;
         if (topLight != 0 && bottomShade != 0) {
-            float reach = Math.min(.45f, Math.max(8f, radius) / span);
-            shader = new LinearGradient(0f, t, 0f, b,
-                    new int[] {topColor, baseEdge, baseEdge, botColor},
-                    new float[] {0f, reach, 1f - reach, 1f},
-                    Shader.TileMode.CLAMP);
+            reachMode = Math.min(.45f, Math.max(8f, radius) / span);
         } else if (topLight != 0) {
-            shader = new LinearGradient(0f, t, 0f, b,
-                    new int[] {topColor, baseEdge, baseEdge},
-                    new float[] {0f, .5f, 1f},
-                    Shader.TileMode.CLAMP);
+            reachMode = -1f;
         } else {
-            shader = new LinearGradient(0f, t, 0f, b,
-                    new int[] {baseEdge, baseEdge, botColor},
-                    new float[] {0f, .5f, 1f},
-                    Shader.TileMode.CLAMP);
+            reachMode = -2f;
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setColor(Color.WHITE);
         paint.setStrokeWidth(width);
-        paint.setShader(shader);
+        paint.setShader(cachedRimShader(t, b, topColor, baseEdge, botColor, reachMode));
         shape(c, corner);
         paint.setShader(null);
     }
@@ -760,15 +871,19 @@ final class AlphaQsDesigns {
     }
 
     private Path outline(float l, float t, float r, float b, float radius) {
+        return outlineInto(path, l, t, r, b, radius);
+    }
+
+    private Path outlineInto(Path target, float l, float t, float r, float b, float radius) {
         float corner = Math.min(radius, Math.min(r - l, b - t) / 2f);
         if (contour != null) {
-            contour.inscribe(path, l, t, r, b, corner);
-            return path;
+            contour.inscribe(target, l, t, r, b, corner);
+            return target;
         }
-        path.reset();
+        target.reset();
         rect.set(l, t, r, b);
-        path.addRoundRect(rect, corner, corner, Path.Direction.CW);
-        return path;
+        target.addRoundRect(rect, corner, corner, Path.Direction.CW);
+        return target;
     }
 
     /**

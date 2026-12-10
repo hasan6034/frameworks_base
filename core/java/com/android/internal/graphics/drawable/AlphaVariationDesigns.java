@@ -31,13 +31,23 @@ final class AlphaVariationDesigns {
     private static final int WHITE = Color.WHITE;
     private static final int BLACK = Color.BLACK;
 
+    private static final float[] STOPS_HALF = {0f, .5f, 1f};
+
     private final AlphaQsDesigns mRoles;
     private final int mVariation;
     private final float mDensity;
     private final boolean mNight;
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF mRect = new RectF();
+    private final RectF mOuterRect = new RectF();
+    private final RectF mInnerRect = new RectF();
     private final float[] mRadii = new float[8];
+    private final float[] mOuterRadii = new float[8];
+    private final float[] mInnerRadii = new float[8];
+    private final float[] mRad = new float[4];
+    private final float[] mInsetRad = new float[4];
+    private final Path mClipPath = new Path();
+    private final Path mDrawPath = new Path();
 
     AlphaVariationDesigns(AlphaQsDesigns roles, int variation, float density, boolean night) {
         mRoles = roles;
@@ -162,12 +172,12 @@ final class AlphaVariationDesigns {
         c.scale(mDensity, mDensity);
         final float w = width / mDensity;
         final float h = height / mDensity;
-        final float[] rad = new float[4];
+        final float[] rad = mRad;
         for (int i = 0; i < 4; i++) {
             rad[i] = Math.min(radii[i] / mDensity, Math.min(w, h) / 2f);
         }
         if (isOpen(surface)) c.clipRect(0f, 0f, w, h);
-        else c.clipPath(shape(0f, 0f, w, h, rad, 0f));
+        else c.clipPath(shape(mClipPath, 0f, 0f, w, h, rad, 0f));
         switch (surface) {
             case CARD:
             case NOTIFICATION:
@@ -338,8 +348,8 @@ final class AlphaVariationDesigns {
                 break;
             case 51:
                 fill(c, w, h, rad, t.mark);
-                fill(c, 1f, 1f, w - 1f, h - 1f, inset(rad, 1f), t.track);
-                fill(c, 3f, 3f, w - 3f, h - 3f, inset(rad, 3f), t.control);
+                fillInset(c, w, h, rad, 1f, t.track);
+                fillInset(c, w, h, rad, 3f, t.control);
                 break;
             case 52:
                 ring(c, 0f, 0f, w, h, rad, EDGES, 0f, 1.4f, t.mark);
@@ -429,12 +439,9 @@ final class AlphaVariationDesigns {
                 break;
             case 51:
                 fill(c, w, h, rad, filled ? t.mark : t.boundary);
-                fill(c, 1f, 1f, w - 1f, h - 1f, inset(rad, 1f), t.track);
-                fill(c, 3.5f, 3.5f, w - 3.5f, h - 3.5f, inset(rad, 3.5f), face);
-                if (filled) {
-                    ring(c, 3.5f, 3.5f, w - 3.5f, h - 3.5f, inset(rad, 3.5f), EDGES, 0f, 1.2f,
-                            t.mark);
-                }
+                fillInset(c, w, h, rad, 1f, t.track);
+                fillInset(c, w, h, rad, 3.5f, face);
+                if (filled) ring(c, 0f, 0f, w, h, rad, EDGES, 3.5f, 1.2f, t.mark);
                 break;
             case 52:
                 fill(c, w, h, rad, filled ? face : t.page);
@@ -533,28 +540,44 @@ final class AlphaVariationDesigns {
 
     // Drawing, in dp. Every surface is already clipped to its outline.
 
-    private Path shape(float l, float t, float r, float b, float[] rad, float in) {
-        final Path path = new Path();
-        mRect.set(l + in, t + in, r - in, b - in);
-        if (mRect.isEmpty()) return path;
-        final float max = Math.min(mRect.width(), mRect.height()) / 2f;
+    private boolean fillRectAndRadii(RectF rect, float[] dstRadii, float l, float t, float r,
+            float b, float[] rad, float in) {
+        rect.set(l + in, t + in, r - in, b - in);
+        if (rect.isEmpty()) return false;
+        final float max = Math.min(rect.width(), rect.height()) / 2f;
         for (int i = 0; i < 4; i++) {
             float corner = Math.max(0f, Math.min(rad[i] - in, max));
-            mRadii[2 * i] = corner;
-            mRadii[2 * i + 1] = corner;
+            dstRadii[2 * i] = corner;
+            dstRadii[2 * i + 1] = corner;
         }
-        path.addRoundRect(mRect, mRadii, Path.Direction.CW);
+        return true;
+    }
+
+    private Path shape(Path path, float l, float t, float r, float b, float[] rad, float in) {
+        path.reset();
+        if (fillRectAndRadii(mRect, mRadii, l, t, r, b, rad, in)) {
+            path.addRoundRect(mRect, mRadii, Path.Direction.CW);
+        }
         return path;
     }
 
-    private static float[] inset(float[] rad, float by) {
-        float[] out = new float[4];
-        for (int i = 0; i < 4; i++) out[i] = Math.max(0f, rad[i] - by);
-        return out;
+    private void drawRoundedBox(Canvas c, float l, float t, float r, float b, float[] rad) {
+        if (rad[0] == rad[1] && rad[0] == rad[2] && rad[0] == rad[3]) {
+            final float corner = Math.max(0f, Math.min(rad[0], Math.min(r - l, b - t) / 2f));
+            c.drawRoundRect(l, t, r, b, corner, corner, mPaint);
+        } else {
+            c.drawPath(shape(mDrawPath, l, t, r, b, rad, 0f), mPaint);
+        }
     }
 
     private void fill(Canvas c, float w, float h, float[] rad, int color) {
         fill(c, 0f, 0f, w, h, rad, color);
+    }
+
+    /** The outline's box {@code by} inside it, its corners {@code by} smaller. */
+    private void fillInset(Canvas c, float w, float h, float[] rad, float by, int color) {
+        for (int i = 0; i < 4; i++) mInsetRad[i] = Math.max(0f, rad[i] - by);
+        fill(c, by, by, w - by, h - by, mInsetRad, color);
     }
 
     private void fill(Canvas c, float l, float t, float r, float b, float[] rad, int color) {
@@ -562,7 +585,7 @@ final class AlphaVariationDesigns {
         mPaint.setShader(null);
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(color);
-        c.drawPath(shape(l, t, r, b, rad, 0f), mPaint);
+        drawRoundedBox(c, l, t, r, b, rad);
     }
 
     /**
@@ -586,9 +609,9 @@ final class AlphaVariationDesigns {
         final boolean hasBottom = (edges & EDGE_BOTTOM) != 0;
         final float top = hasTop ? t : t - open;
         final float bottom = hasBottom ? b : b + open;
-        final Path ring = shape(l, top, r, bottom, rad, from);
-        ring.addPath(shape(l, top, r, bottom, rad, from + width));
-        ring.setFillType(Path.FillType.EVEN_ODD);
+        if (!fillRectAndRadii(mOuterRect, mOuterRadii, l, top, r, bottom, rad, from)) return;
+        final boolean hasInner =
+                fillRectAndRadii(mInnerRect, mInnerRadii, l, top, r, bottom, rad, from + width);
         final int litTop = hasTop && topLight != 0
                 ? ColorUtils.compositeColors(topLight, color) : color;
         final int litBottom = hasBottom && bottomShade != 0
@@ -607,12 +630,12 @@ final class AlphaVariationDesigns {
             } else if (litTop != color) {
                 shader = new LinearGradient(0f, t, 0f, b,
                         new int[] {litTop, color, color},
-                        new float[] {0f, .5f, 1f},
+                        STOPS_HALF,
                         Shader.TileMode.CLAMP);
             } else {
                 shader = new LinearGradient(0f, t, 0f, b,
                         new int[] {color, color, litBottom},
-                        new float[] {0f, .5f, 1f},
+                        STOPS_HALF,
                         Shader.TileMode.CLAMP);
             }
             mPaint.setColor(WHITE);
@@ -621,7 +644,15 @@ final class AlphaVariationDesigns {
             mPaint.setShader(null);
             mPaint.setColor(color);
         }
-        c.drawPath(ring, mPaint);
+        // drawDoubleRoundRect keeps Skia on its hardware DRRect path instead of rasterizing and
+        // uploading an EVEN_ODD software mask whenever a notification card resizes.
+        if (hasInner) {
+            c.drawDoubleRoundRect(mOuterRect, mOuterRadii, mInnerRect, mInnerRadii, mPaint);
+        } else {
+            mDrawPath.reset();
+            mDrawPath.addRoundRect(mOuterRect, mOuterRadii, Path.Direction.CW);
+            c.drawPath(mDrawPath, mPaint);
+        }
         mPaint.setShader(null);
     }
 
@@ -684,7 +715,7 @@ final class AlphaVariationDesigns {
         mPaint.setShader(new LinearGradient(cx - dx * length / 2f, cy - dy * length / 2f,
                 cx + dx * length / 2f, cy + dy * length / 2f, colors, stops,
                 Shader.TileMode.CLAMP));
-        c.drawPath(shape(0f, 0f, w, h, rad, 0f), mPaint);
+        drawRoundedBox(c, 0f, 0f, w, h, rad);
         mPaint.setShader(null);
     }
 

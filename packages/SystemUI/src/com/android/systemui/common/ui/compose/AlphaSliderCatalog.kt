@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -63,9 +64,10 @@ class AlphaSliderCatalog(
     fun thumb(modifier: Modifier, size: DpSize, enabled: Boolean, vertical: Boolean): Modifier =
         modifier.requiredSize(size).drawBehind {
             handle.setVertical(vertical)
-            handle.state =
-                if (enabled) intArrayOf(android.R.attr.state_enabled)
-                else intArrayOf(-android.R.attr.state_enabled)
+            val targetState = if (enabled) STATE_ENABLED else STATE_DISABLED
+            if (!handle.state.contentEquals(targetState)) {
+                handle.state = targetState
+            }
             handle.setBounds(0, 0, this.size.width.roundToInt(), this.size.height.roundToInt())
             drawIntoCanvas { handle.draw(it.nativeCanvas) }
         }
@@ -88,13 +90,17 @@ class AlphaSliderCatalog(
             track.level = (state.coercedValueAsFraction * 10000f).roundToInt()
             track.layoutDirection = if (layoutDirection == LayoutDirection.Rtl) 1 else 0
             // An empty set is a new drawable's own state, so it would never reach the drawable.
-            track.state =
-                if (enabled) intArrayOf(android.R.attr.state_enabled)
-                else intArrayOf(-android.R.attr.state_enabled)
+            val targetState = if (enabled) STATE_ENABLED else STATE_DISABLED
+            if (!track.state.contentEquals(targetState)) {
+                track.state = targetState
+            }
             track.setBounds(0, 0, size.width.roundToInt(), size.height.roundToInt())
             drawIntoCanvas { track.draw(it.nativeCanvas) }
         }
 }
+
+private val STATE_ENABLED = intArrayOf(android.R.attr.state_enabled)
+private val STATE_DISABLED = intArrayOf(-android.R.attr.state_enabled)
 
 @Composable
 internal fun alphaSliderCatalog(glass: AlphaGlassMaterial?, qs: Boolean): AlphaSliderCatalog? {
@@ -102,13 +108,10 @@ internal fun alphaSliderCatalog(glass: AlphaGlassMaterial?, qs: Boolean): AlphaS
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val resources = context.resources
-    val id =
-        resources.getIdentifier(
-            if (qs) "alpha_style_qs" else "alpha_style_slider",
-            "integer",
-            "android",
+    val design =
+        integerResource(
+            if (qs) InternalR.integer.alpha_style_qs else InternalR.integer.alpha_style_slider
         )
-    val design = if (id == 0) 0 else resources.getInteger(id)
     // Atmos's QS surfaces are opaque; Dashboard glass owns the existing live fallback/coat.
     val coat = if (glass == null || glass.solid) 1f else glass.coat
     val companion = LocalAlphaCompanion.current

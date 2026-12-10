@@ -26,6 +26,12 @@ final class AlphaOwnLooks {
     private static final int SATIN_ACROSS_VERTICAL = 1;
     /** Across a horizontal track: from its top to its bottom. */
     private static final int SATIN_ACROSS_HORIZONTAL = 2;
+    private static final double[] LABEL_TIERS = {75.0, 67.5, 54.0};
+    private static final double[] CONTRAST_TIERS = {7.0, 5.5, 4.5, 3.5, 3.0};
+    private static final float[] STOPS_GLASS_REFLECT = {0f, .34f, 1f};
+    private static final float[] STOPS_HALF = {0f, .5f, 1f};
+    private static final int CACHE_SIZE = 16;
+
     private final AlphaQsDesigns mRoles;
     /** The shape's control corner: the least a recessed ring or chamber is rounded. */
     private final float mControlCorner;
@@ -34,6 +40,31 @@ final class AlphaOwnLooks {
     private final Path mOuter = new Path();
     private final Path mInner = new Path();
     private final float[] mRadii = new float[8];
+    private final int[] mSatinFace = new int[CACHE_SIZE];
+    private final int[] mSatinInk = new int[CACHE_SIZE];
+    private final int[] mSatinLight = new int[CACHE_SIZE];
+    private final int[] mSatinStr = new int[CACHE_SIZE];
+    private final int[] mSatinVal = new int[CACHE_SIZE];
+    private int mSatinCount;
+    private int mSatinNext;
+
+    private final int[] mRefFace = new int[CACHE_SIZE];
+    private final int[] mRefInk = new int[CACHE_SIZE];
+    private final int[] mRefBg = new int[CACHE_SIZE];
+    private final int[] mRefStr = new int[CACHE_SIZE];
+    private final int[] mRefVal = new int[CACHE_SIZE];
+    private int mRefCount;
+    private int mRefNext;
+
+    private final int[] mGradX0 = new int[CACHE_SIZE];
+    private final int[] mGradY0 = new int[CACHE_SIZE];
+    private final int[] mGradX1 = new int[CACHE_SIZE];
+    private final int[] mGradY1 = new int[CACHE_SIZE];
+    private final int[] mGradFrom = new int[CACHE_SIZE];
+    private final int[] mGradTo = new int[CACHE_SIZE];
+    private final LinearGradient[] mGradVal = new LinearGradient[CACHE_SIZE];
+    private int mGradCount;
+    private int mGradNext;
     /** Alloy's bevel: the light and shade of an active and an inactive face, their outlines. */
     private int mActiveLight, mActiveShade, mInactiveLight, mInactiveShade;
     private int mActiveOutline, mInactiveOutline;
@@ -133,10 +164,9 @@ final class AlphaOwnLooks {
             mPaint.setStyle(Paint.Style.FILL);
             mPaint.setColor(Color.BLACK);
             mPaint.setAlpha(alpha);
-            mPaint.setShader(new LinearGradient(0f, 0f, w, h,
-                    ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, mSatin),
-                    ContrastSafeSatinDrawable.endpoint(face, ink, Color.BLACK, mSatin),
-                    Shader.TileMode.CLAMP));
+            mPaint.setShader(cachedGradient(0f, 0f, w, h,
+                    cachedSatinEndpoint(face, ink, Color.WHITE, mSatin),
+                    cachedSatinEndpoint(face, ink, Color.BLACK, mSatin)));
             c.drawPath(mOuter, mPaint);
             mPaint.setShader(null);
             c.restoreToCount(save);
@@ -193,8 +223,8 @@ final class AlphaOwnLooks {
         } else if (on) {
             outerFill = ColorUtils.blendARGB(face, Color.BLACK, .30f);
             outerRim = ColorUtils.blendARGB(face, Color.WHITE, .52f);
-            innerTop = ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, .18f);
-            innerBottom = ContrastSafeSatinDrawable.endpoint(face, ink, Color.BLACK, .18f);
+            innerTop = cachedSatinEndpoint(face, ink, Color.WHITE, .18f);
+            innerBottom = cachedSatinEndpoint(face, ink, Color.BLACK, .18f);
             rimTop = ColorUtils.blendARGB(face, Color.WHITE, .48f);
             rimBottom = ColorUtils.blendARGB(face, Color.BLACK, .22f);
         } else {
@@ -209,16 +239,14 @@ final class AlphaOwnLooks {
         c.clipPath(outline(mOuter, w, h, radii, 0f));
         fill(c, mOuter, outerFill);
         shaded(c, mOuter, Paint.Style.STROKE, 3f,
-                new LinearGradient(0f, 0f, 0f, h, 0x28000000, Color.TRANSPARENT,
-                        Shader.TileMode.CLAMP));
+                cachedGradient(0f, 0f, 0f, h, 0x28000000, Color.TRANSPARENT));
         stroke(c, mOuter, outerRim, 4f);
         stroke(c, outline(mInner, w, h, radii, step), 0x24000000, 2f);
         c.clipPath(mInner);
         shaded(c, mInner, Paint.Style.FILL, 0f,
-                new LinearGradient(0f, step, 0f, end, innerTop, innerBottom,
-                        Shader.TileMode.CLAMP));
+                cachedGradient(0f, step, 0f, end, innerTop, innerBottom));
         shaded(c, mInner, Paint.Style.STROKE, 2f,
-                new LinearGradient(0f, step, 0f, end, rimTop, rimBottom, Shader.TileMode.CLAMP));
+                cachedGradient(0f, step, 0f, end, rimTop, rimBottom));
         c.restoreToCount(save);
     }
 
@@ -229,8 +257,8 @@ final class AlphaOwnLooks {
         c.clipPath(outline(mOuter, w, h, radii, 0f));
         stroke(c, mOuter, edge, 4f);
         shaded(c, outline(mInner, w, h, radii, 5f), Paint.Style.STROKE, 1f,
-                new LinearGradient(0f, 0f, 0f, h, 0x48FFFFFF,
-                        ColorUtils.setAlphaComponent(edge, 140), Shader.TileMode.CLAMP));
+                cachedGradient(0f, 0f, 0f, h, 0x48FFFFFF,
+                        ColorUtils.setAlphaComponent(edge, 140)));
         c.restoreToCount(save);
     }
 
@@ -250,9 +278,9 @@ final class AlphaOwnLooks {
         mPaint.setStrokeWidth(1f);
         mPaint.setColor(Color.BLACK);
         mPaint.setAlpha(alpha);
-        mPaint.setShader(new LinearGradient(0f, step, 0f, Math.max(h - step, step),
+        mPaint.setShader(cachedGradient(0f, step, 0f, Math.max(h - step, step),
                 ColorUtils.blendARGB(base, Color.WHITE, .22f),
-                ColorUtils.blendARGB(base, mRoles.boundary, .36f), Shader.TileMode.CLAMP));
+                ColorUtils.blendARGB(base, mRoles.boundary, .36f)));
         c.drawPath(mInner, mPaint);
         mPaint.setShader(null);
         c.restoreToCount(save);
@@ -269,16 +297,14 @@ final class AlphaOwnLooks {
         c.clipPath(outline(mOuter, w, h, radii, 0f));
         fill(c, mOuter, face);
         if (enabled && mSatin > 0f) {
-            shaded(c, mOuter, Paint.Style.FILL, 0f, new LinearGradient(0f, 0f, w, h,
-                    ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, mSatin),
-                    ContrastSafeSatinDrawable.endpoint(face, ink, Color.BLACK, mSatin),
-                    Shader.TileMode.CLAMP));
+            shaded(c, mOuter, Paint.Style.FILL, 0f, cachedGradient(0f, 0f, w, h,
+                    cachedSatinEndpoint(face, ink, Color.WHITE, mSatin),
+                    cachedSatinEndpoint(face, ink, Color.BLACK, mSatin)));
         }
         if (enabled) {
             // The outer half of each stroke is clipped; its inner half is the rim.
-            shaded(c, mOuter, Paint.Style.STROKE, 4f, new LinearGradient(0f, 0f, 0f, h,
-                    on ? mActiveLight : mInactiveLight, on ? mActiveShade : mInactiveShade,
-                    Shader.TileMode.CLAMP));
+            shaded(c, mOuter, Paint.Style.STROKE, 4f, cachedGradient(0f, 0f, 0f, h,
+                    on ? mActiveLight : mInactiveLight, on ? mActiveShade : mInactiveShade));
         }
         stroke(c, mOuter, on ? mActiveOutline : mInactiveOutline, 2f);
         c.restoreToCount(save);
@@ -288,8 +314,8 @@ final class AlphaOwnLooks {
     private void bevelRim(Canvas c, float w, float h, float[] radii) {
         int save = c.save();
         c.clipPath(outline(mOuter, w, h, radii, 0f));
-        shaded(c, mOuter, Paint.Style.STROKE, 4f, new LinearGradient(0f, 0f, 0f, h,
-                mInactiveLight, mInactiveShade, Shader.TileMode.CLAMP));
+        shaded(c, mOuter, Paint.Style.STROKE, 4f, cachedGradient(0f, 0f, 0f, h,
+                mInactiveLight, mInactiveShade));
         stroke(c, mOuter, mInactiveOutline, 2f);
         c.restoreToCount(save);
     }
@@ -302,8 +328,7 @@ final class AlphaOwnLooks {
         mPaint.setStrokeWidth(4f);
         mPaint.setColor(Color.BLACK);
         mPaint.setAlpha(alpha);
-        mPaint.setShader(new LinearGradient(0f, 0f, 0f, h, mInactiveLight, mInactiveShade,
-                Shader.TileMode.CLAMP));
+        mPaint.setShader(cachedGradient(0f, 0f, 0f, h, mInactiveLight, mInactiveShade));
         c.drawPath(mOuter, mPaint);
         mPaint.setShader(null);
         mPaint.setColor(mInactiveOutline);
@@ -332,10 +357,8 @@ final class AlphaOwnLooks {
             int satinFrom = 0;
             int satinTo = 0;
             if (mSatin > 0f) {
-                satinFrom = ContrastSafeSatinDrawable.endpoint(well, mRoles.text, Color.WHITE,
-                        mSatin);
-                satinTo = ContrastSafeSatinDrawable.endpoint(well, mRoles.text, Color.BLACK,
-                        mSatin);
+                satinFrom = cachedSatinEndpoint(well, mRoles.text, Color.WHITE, mSatin);
+                satinTo = cachedSatinEndpoint(well, mRoles.text, Color.BLACK, mSatin);
             }
             mSatinAcross = vertical ? SATIN_ACROSS_VERTICAL : SATIN_ACROSS_HORIZONTAL;
             bevelFace(c, w, h, well, mInactiveShade, mInactiveLight, satinFrom, satinTo,
@@ -388,8 +411,7 @@ final class AlphaOwnLooks {
         c.drawRoundRect(mRect, radius, radius, mPaint);
         if (light != 0 || shade != 0) {
             mPaint.setColor(Color.BLACK);
-            mPaint.setShader(new LinearGradient(0f, 0f, 0f, h, light, shade,
-                    Shader.TileMode.CLAMP));
+            mPaint.setShader(cachedGradient(0f, 0f, 0f, h, light, shade));
             c.drawRoundRect(mRect, radius, radius, mPaint);
             mRect.set(rim, rim, rim + Math.max(w - 2f * rim, 0f), rim + Math.max(h - 2f * rim, 0f));
             float inner = Math.max(radius - rim, 0f);
@@ -398,8 +420,7 @@ final class AlphaOwnLooks {
                 float y0 = mSatinAcross == SATIN_ACROSS_VERTICAL ? 0f : rim;
                 float x1 = mSatinAcross == SATIN_ACROSS_HORIZONTAL ? 0f : rim;
                 float y1 = mSatinAcross == SATIN_ACROSS_VERTICAL ? 0f : h - rim;
-                mPaint.setShader(new LinearGradient(x0, y0, x1, y1, satinFrom, satinTo,
-                        Shader.TileMode.CLAMP));
+                mPaint.setShader(cachedGradient(x0, y0, x1, y1, satinFrom, satinTo));
             } else {
                 mPaint.setShader(null);
                 mPaint.setColor(fill);
@@ -439,7 +460,7 @@ final class AlphaOwnLooks {
             rimTop = ColorUtils.blendARGB(face, edge, .34f);
             rimBottom = ColorUtils.blendARGB(face, edge, .24f);
         } else if (on) {
-            bodyTop = ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, .18f);
+            bodyTop = cachedSatinEndpoint(face, ink, Color.WHITE, .18f);
             bloomTop = 0x48FFFFFF;
             bloomBottom = 0x24FFFFFF;
             haloTop = ColorUtils.blendARGB(face, Color.WHITE, .56f);
@@ -460,15 +481,13 @@ final class AlphaOwnLooks {
         float bottom = Math.max(h, 1f);
         int save = c.save();
         c.clipPath(outline(mOuter, w, h, radii, 0f));
-        shaded(c, mOuter, Paint.Style.FILL, 0f,
-                new LinearGradient(0f, 0f, 0f, bottom, bodyTop, face, Shader.TileMode.CLAMP));
-        shaded(c, mOuter, Paint.Style.STROKE, 2f * step, new LinearGradient(0f, 0f, 0f, bottom,
-                bloomTop, bloomBottom, Shader.TileMode.CLAMP));
+        shaded(c, mOuter, Paint.Style.FILL, 0f, cachedGradient(0f, 0f, 0f, bottom, bodyTop, face));
+        shaded(c, mOuter, Paint.Style.STROKE, 2f * step,
+                cachedGradient(0f, 0f, 0f, bottom, bloomTop, bloomBottom));
         shaded(c, outline(mInner, w, h, radii, step), Paint.Style.STROKE, 1.25f,
-                new LinearGradient(0f, step, 0f, Math.max(h - step, step + 1f), haloTop,
-                        haloBottom, Shader.TileMode.CLAMP));
-        shaded(c, mOuter, Paint.Style.STROKE, 3f, new LinearGradient(0f, 0f, 0f, bottom, rimTop,
-                rimBottom, Shader.TileMode.CLAMP));
+                cachedGradient(0f, step, 0f, Math.max(h - step, step + 1f), haloTop, haloBottom));
+        shaded(c, mOuter, Paint.Style.STROKE, 3f,
+                cachedGradient(0f, 0f, 0f, bottom, rimTop, rimBottom));
         c.restoreToCount(save);
     }
 
@@ -476,15 +495,14 @@ final class AlphaOwnLooks {
     private void lumenHaloRim(Canvas c, float w, float h, float[] radii) {
         int save = c.save();
         c.clipPath(outline(mOuter, w, h, radii, 0f));
-        shaded(c, mOuter, Paint.Style.STROKE, 9f, new LinearGradient(0f, 0f, 0f, h,
+        shaded(c, mOuter, Paint.Style.STROKE, 9f, cachedGradient(0f, 0f, 0f, h,
                 ColorUtils.setAlphaComponent(mRoles.chip, 92),
-                ColorUtils.setAlphaComponent(mRoles.chip, 41), Shader.TileMode.CLAMP));
+                ColorUtils.setAlphaComponent(mRoles.chip, 41)));
         shaded(c, outline(mInner, w, h, radii, 4.5f), Paint.Style.STROKE, 1.25f,
-                new LinearGradient(0f, 0f, 0f, h, ColorUtils.setAlphaComponent(mRoles.accent, 140),
-                        ColorUtils.setAlphaComponent(mRoles.boundary, 115),
-                        Shader.TileMode.CLAMP));
-        shaded(c, mOuter, Paint.Style.STROKE, 3f, new LinearGradient(0f, 0f, 0f, h, 0x99FFFFFF,
-                ColorUtils.setAlphaComponent(mRoles.accent, 166), Shader.TileMode.CLAMP));
+                cachedGradient(0f, 0f, 0f, h, ColorUtils.setAlphaComponent(mRoles.accent, 140),
+                        ColorUtils.setAlphaComponent(mRoles.boundary, 115)));
+        shaded(c, mOuter, Paint.Style.STROKE, 3f, cachedGradient(0f, 0f, 0f, h, 0x99FFFFFF,
+                ColorUtils.setAlphaComponent(mRoles.accent, 166)));
         c.restoreToCount(save);
     }
 
@@ -498,20 +516,20 @@ final class AlphaOwnLooks {
         mPaint.setAlpha(alpha);
         mPaint.setStyle(Paint.Style.STROKE);
         mPaint.setStrokeWidth(2f * step);
-        mPaint.setShader(new LinearGradient(0f, 0f, 0f, h,
+        mPaint.setShader(cachedGradient(0f, 0f, 0f, h,
                 ColorUtils.setAlphaComponent(bloom, 0x58),
-                ColorUtils.setAlphaComponent(bloom, 0x28), Shader.TileMode.CLAMP));
+                ColorUtils.setAlphaComponent(bloom, 0x28)));
         c.drawPath(mOuter, mPaint);
         mPaint.setStrokeWidth(1.25f);
-        mPaint.setShader(new LinearGradient(0f, step, 0f, Math.max(h - step, step),
+        mPaint.setShader(cachedGradient(0f, step, 0f, Math.max(h - step, step),
                 ColorUtils.blendARGB(base, mRoles.accent, .38f),
-                ColorUtils.blendARGB(base, mRoles.boundary, .30f), Shader.TileMode.CLAMP));
+                ColorUtils.blendARGB(base, mRoles.boundary, .30f)));
         c.drawPath(outline(mInner, w, h, radii, step), mPaint);
         mPaint.setStrokeWidth(3f);
-        mPaint.setShader(new LinearGradient(0f, 0f, 0f, h,
+        mPaint.setShader(cachedGradient(0f, 0f, 0f, h,
                 ColorUtils.blendARGB(ColorUtils.blendARGB(base, mRoles.accent, .34f), Color.WHITE,
                         .38f),
-                ColorUtils.blendARGB(base, mRoles.boundary, .48f), Shader.TileMode.CLAMP));
+                ColorUtils.blendARGB(base, mRoles.boundary, .48f)));
         c.drawPath(mOuter, mPaint);
         mPaint.setShader(null);
         c.restoreToCount(save);
@@ -542,9 +560,9 @@ final class AlphaOwnLooks {
         if (solid || !enabled) {
             fill(c, path, body);
         } else {
-            int reflect = reflectiveFace(body, ink, mRoles.page, mRoles.reflection);
+            int reflect = cachedReflectiveFace(body, ink, mRoles.page, mRoles.reflection);
             shaded(c, path, Paint.Style.FILL, 0f, new LinearGradient(0f, top, 0f, end,
-                    new int[] {reflect, body, body}, new float[] {0f, .34f, 1f},
+                    new int[] {reflect, body, body}, STOPS_GLASS_REFLECT,
                     Shader.TileMode.CLAMP));
         }
         // The outer half of the stroke is clipped; its inner half is one unified gradient border.
@@ -565,7 +583,7 @@ final class AlphaOwnLooks {
             mPaint.setColor(Color.BLACK);
             mPaint.setAlpha(alpha);
             mPaint.setShader(new LinearGradient(0f, top, 0f, Math.max(top + 1f, bottom),
-                    new int[] {topRim, mRoles.edge, mRoles.edge}, new float[] {0f, .5f, 1f},
+                    new int[] {topRim, mRoles.edge, mRoles.edge}, STOPS_HALF,
                     Shader.TileMode.CLAMP));
             c.drawPath(path, mPaint);
             mPaint.setShader(null);
@@ -581,6 +599,67 @@ final class AlphaOwnLooks {
         }
     }
 
+    private int cachedSatinEndpoint(int face, int ink, int light, float strength) {
+        final int strBits = Float.floatToRawIntBits(strength);
+        for (int i = 0; i < mSatinCount; i++) {
+            if (mSatinFace[i] == face && mSatinInk[i] == ink && mSatinLight[i] == light
+                    && mSatinStr[i] == strBits) {
+                return mSatinVal[i];
+            }
+        }
+        final int result = ContrastSafeSatinDrawable.endpoint(face, ink, light, strength);
+        final int slot = mSatinCount < CACHE_SIZE ? mSatinCount++ : (mSatinNext++ & (CACHE_SIZE - 1));
+        mSatinFace[slot] = face;
+        mSatinInk[slot] = ink;
+        mSatinLight[slot] = light;
+        mSatinStr[slot] = strBits;
+        mSatinVal[slot] = result;
+        return result;
+    }
+
+    private int cachedReflectiveFace(int face, int ink, int backdrop, float strength) {
+        final int strBits = Float.floatToRawIntBits(strength);
+        for (int i = 0; i < mRefCount; i++) {
+            if (mRefFace[i] == face && mRefInk[i] == ink && mRefBg[i] == backdrop
+                    && mRefStr[i] == strBits) {
+                return mRefVal[i];
+            }
+        }
+        final int result = reflectiveFace(face, ink, backdrop, strength);
+        final int slot = mRefCount < CACHE_SIZE ? mRefCount++ : (mRefNext++ & (CACHE_SIZE - 1));
+        mRefFace[slot] = face;
+        mRefInk[slot] = ink;
+        mRefBg[slot] = backdrop;
+        mRefStr[slot] = strBits;
+        mRefVal[slot] = result;
+        return result;
+    }
+
+    private LinearGradient cachedGradient(float x0, float y0, float x1, float y1, int from,
+            int to) {
+        final int x0Bits = Float.floatToRawIntBits(x0);
+        final int y0Bits = Float.floatToRawIntBits(y0);
+        final int x1Bits = Float.floatToRawIntBits(x1);
+        final int y1Bits = Float.floatToRawIntBits(y1);
+        for (int i = 0; i < mGradCount; i++) {
+            if (mGradX0[i] == x0Bits && mGradY0[i] == y0Bits && mGradX1[i] == x1Bits
+                    && mGradY1[i] == y1Bits && mGradFrom[i] == from && mGradTo[i] == to) {
+                return mGradVal[i];
+            }
+        }
+        final LinearGradient shader = new LinearGradient(x0, y0, x1, y1, from, to,
+                Shader.TileMode.CLAMP);
+        final int slot = mGradCount < CACHE_SIZE ? mGradCount++ : (mGradNext++ & (CACHE_SIZE - 1));
+        mGradX0[slot] = x0Bits;
+        mGradY0[slot] = y0Bits;
+        mGradX1[slot] = x1Bits;
+        mGradY1[slot] = y1Bits;
+        mGradFrom[slot] = from;
+        mGradTo[slot] = to;
+        mGradVal[slot] = shader;
+        return shader;
+    }
+
     /**
      * {@code face} washed toward white by up to {@code strength}, as far as {@code ink} keeps its
      * contrast tier on it over {@code backdrop}. The face keeps its alpha.
@@ -592,8 +671,7 @@ final class AlphaOwnLooks {
         boolean label = AlphaPalette.isLabelInk(foreground);
         double actual = contrast(label, foreground, base);
         double floor = actual;
-        for (double tier : label ? new double[] {75.0, 67.5, 54.0}
-                : new double[] {7.0, 5.5, 4.5, 3.5, 3.0}) {
+        for (double tier : label ? LABEL_TIERS : CONTRAST_TIERS) {
             if (actual >= tier) {
                 floor = tier;
                 break;
@@ -715,7 +793,7 @@ final class AlphaOwnLooks {
             bottomBevel = 0x59000000;
             outerRim = 0x4DFFFFFF;
             // The study's 18% white, as far as the glyph on it keeps its contrast tier.
-            chamber = ContrastSafeSatinDrawable.endpoint(face, ink, Color.WHITE, .18f);
+            chamber = cachedSatinEndpoint(face, ink, Color.WHITE, .18f);
             chamberRim = 0x6BFFFFFF;
         } else {
             topBevel = 0x38FFFFFF;
@@ -879,12 +957,9 @@ final class AlphaOwnLooks {
         if (enabled) {
             mPaint.setStyle(Paint.Style.FILL);
             mPaint.setColor(Color.BLACK);
-            mPaint.setShader(new LinearGradient(0f, 0f, 0f, h,
-                    ContrastSafeSatinDrawable.endpoint(activeFace, mRoles.onControl, Color.WHITE,
-                            .18f),
-                    ContrastSafeSatinDrawable.endpoint(activeFace, mRoles.onControl, Color.BLACK,
-                            .18f),
-                    Shader.TileMode.CLAMP));
+            mPaint.setShader(cachedGradient(0f, 0f, 0f, h,
+                    cachedSatinEndpoint(activeFace, mRoles.onControl, Color.WHITE, .18f),
+                    cachedSatinEndpoint(activeFace, mRoles.onControl, Color.BLACK, .18f)));
             c.drawRoundRect(mRect, innerRadius, innerRadius, mPaint);
             float line = 1f;
             mRect.set(inset + line / 2f, inset + line / 2f,
@@ -892,8 +967,7 @@ final class AlphaOwnLooks {
                     inset + line / 2f + Math.max(innerH - line, 0f));
             mPaint.setStyle(Paint.Style.STROKE);
             mPaint.setStrokeWidth(line);
-            mPaint.setShader(new LinearGradient(0f, inset, 0f, h - inset, 0x66FFFFFF, 0x26000000,
-                    Shader.TileMode.CLAMP));
+            mPaint.setShader(cachedGradient(0f, inset, 0f, h - inset, 0x66FFFFFF, 0x26000000));
             float lineCorner = Math.max(innerRadius - line / 2f, 0f);
             c.drawRoundRect(mRect, lineCorner, lineCorner, mPaint);
             if (thumbless && fraction > 0f && fraction < 1f) {
@@ -959,9 +1033,10 @@ final class AlphaOwnLooks {
             if (solid || !enabled) {
                 fill(c, mOuter, unlitBody);
             } else {
-                int reflect = reflectiveFace(unlitBody, mRoles.text, mRoles.page, mRoles.reflection);
+                int reflect = cachedReflectiveFace(unlitBody, mRoles.text, mRoles.page,
+                        mRoles.reflection);
                 shaded(c, mOuter, Paint.Style.FILL, 0f, new LinearGradient(0f, 0f, 0f, h,
-                        new int[] {reflect, unlitBody, unlitBody}, new float[] {0f, .34f, 1f},
+                        new int[] {reflect, unlitBody, unlitBody}, STOPS_GLASS_REFLECT,
                         Shader.TileMode.CLAMP));
             }
             c.restoreToCount(half);
@@ -974,9 +1049,10 @@ final class AlphaOwnLooks {
             if (solid || !enabled) {
                 fill(c, mOuter, litBody);
             } else {
-                int reflect = reflectiveFace(litBody, activeInk, mRoles.page, mRoles.reflection);
+                int reflect = cachedReflectiveFace(litBody, activeInk, mRoles.page,
+                        mRoles.reflection);
                 shaded(c, mOuter, Paint.Style.FILL, 0f, new LinearGradient(0f, 0f, 0f, h,
-                        new int[] {reflect, litBody, litBody}, new float[] {0f, .34f, 1f},
+                        new int[] {reflect, litBody, litBody}, STOPS_GLASS_REFLECT,
                         Shader.TileMode.CLAMP));
             }
             c.restoreToCount(half);

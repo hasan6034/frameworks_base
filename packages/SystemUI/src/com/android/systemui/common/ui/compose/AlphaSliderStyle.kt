@@ -16,6 +16,7 @@ import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
@@ -236,11 +237,10 @@ fun alphaSliderStyle(qs: Boolean = true): AlphaSliderStyle {
         catalog = alphaSliderCatalog(glass, qs),
         thumbEdge =
             if (booleanResource(InternalR.bool.alpha_theme_aosp)) Color.Unspecified
-            else Color(
-                ShadeSurfaceColors.thumbEdge(
-                    colorResource(InternalR.color.alpha_role_boundary).toArgb()
-                )
-            ),
+            else {
+                val boundary = colorResource(InternalR.color.alpha_role_boundary).toArgb()
+                remember(boundary) { Color(ShadeSurfaceColors.thumbEdge(boundary)) }
+            },
         terrace =
             if (
                 styled &&

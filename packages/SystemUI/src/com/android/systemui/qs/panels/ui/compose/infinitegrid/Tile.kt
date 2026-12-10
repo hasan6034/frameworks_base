@@ -205,9 +205,10 @@ fun ContentScope.Tile(
             }
 
         // TODO(b/361789146): Draw the shapes instead of clipping
-        val animatedTileShape by TileDefaults.animateTileShapeAsState(uiState)
-        val tileShape = tileShapeOverride ?: animatedTileShape
-        val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
+        val tileShape = tileShapeOverride ?: TileDefaults.animateTileShapeAsState(uiState).value
+        val animatedColor =
+            if (pack != null) Color.Transparent
+            else animateColorAsState(colors.background, label = "QSTileBackgroundColor").value
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
 
