@@ -1568,7 +1568,10 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                         mNotificationsRight, mNotificationsBottom);
             }
         }
-        boolean cutout = !mClipsQsScrim && mNotificationsAlpha > 0f;
+        boolean cutout = !mClipsQsScrim && mNotificationsAlpha > 0f
+                && (mState == ScrimState.UNLOCKED
+                || mState == ScrimState.SHADE_LOCKED
+                || mNotificationsAlpha >= mBehindAlpha);
         if (cutout) {
             mScrimBehind.setCutoutBounds(
                     mNotificationsLeft,
