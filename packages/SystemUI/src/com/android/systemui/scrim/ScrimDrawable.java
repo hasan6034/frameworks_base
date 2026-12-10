@@ -75,6 +75,10 @@ public class ScrimDrawable extends Drawable {
     private final RectF mCutoutBounds = new RectF();
     private final RectF mHoleBoundsRectF = new RectF();
     private boolean mHasCutout;
+    private float mCutoutFill;
+    private float mCutoutScale = 1f;
+    private float mCutoutPivotX;
+    private float mCutoutPivotY;
     private final Path mHolePath = new Path();
     private int mDeckMode = DECK_NONE;
     private boolean mDeckTopAttached;
@@ -401,6 +405,34 @@ public class ScrimDrawable extends Drawable {
     }
 
     /**
+     * The share of this scrim's alpha still drawn inside the cutout when the scrim over the
+     * cutout is fainter than this one, preventing the background from leaking through and
+     * snapping back to full scrim opacity when the cutout turns off.
+     */
+    public void setCutoutFill(float fill) {
+        if (mCutoutFill == fill) {
+            return;
+        }
+        mCutoutFill = fill;
+        if (mHasCutout) {
+            invalidateSelf();
+        }
+    }
+
+    /** Scales the cutout around a pivot so it shrinks with the notifications sheet during back. */
+    public void setCutoutScale(float scale, float pivotX, float pivotY) {
+        if (mCutoutScale == scale && mCutoutPivotX == pivotX && mCutoutPivotY == pivotY) {
+            return;
+        }
+        mCutoutScale = scale;
+        mCutoutPivotX = pivotX;
+        mCutoutPivotY = pivotY;
+        if (mHasCutout) {
+            invalidateSelf();
+        }
+    }
+
+    /**
      * The shade's Control Deck, Quick Settings' rounded panel: {@link #DECK_ONLY} draws the panel
      * alone and {@link #DECK_HOLE} everything in the bounds but the panel, so two scrims meet
      * along its edge without stacking their alpha. Corners and cutouts don't apply meanwhile.
@@ -498,16 +530,29 @@ public class ScrimDrawable extends Drawable {
             }
         } else if (mHasCutout) {
             Rect bounds = getBounds();
-            if (mCutoutBounds.top < bounds.bottom && mCutoutBounds.bottom > bounds.top
+            if (mCutoutFill < 1f && mCutoutBounds.top < bounds.bottom
+                    && mCutoutBounds.bottom > bounds.top
                     && mCutoutBounds.right > bounds.left && mCutoutBounds.left < bounds.right) {
-                float topEdgeRadius = mCornerRadius;
-                float bottomEdgeRadius =
-                        mBottomEdgeRadius == -1.0 ? mCornerRadius : mBottomEdgeRadius;
+                float topEdgeRadius = mCornerRadius > 0 ? mCornerRadius : 0f;
+                float bottomEdgeRadius = mCornerRadius > 0
+                        ? (mBottomEdgeRadius == -1.0 ? mCornerRadius : mBottomEdgeRadius) : 0f;
                 mHoleBoundsRectF.set(mCutoutBounds);
-                if (!mShouldUseLargeScreenSize && mBottomEdgeRadius != -1) {
+                if (mCornerRadius > 0 && !mShouldUseLargeScreenSize && mBottomEdgeRadius != -1) {
                     mHoleBoundsRectF.bottom -= bottomEdgeRadius;
                 }
                 if (mHoleBoundsRectF.bottom - mHoleBoundsRectF.top > bottomEdgeRadius) {
+                    if (mCutoutScale != 1f) {
+                        mHoleBoundsRectF.left = mCutoutPivotX
+                                + (mHoleBoundsRectF.left - mCutoutPivotX) * mCutoutScale;
+                        mHoleBoundsRectF.top = mCutoutPivotY
+                                + (mHoleBoundsRectF.top - mCutoutPivotY) * mCutoutScale;
+                        mHoleBoundsRectF.right = mCutoutPivotX
+                                + (mHoleBoundsRectF.right - mCutoutPivotX) * mCutoutScale;
+                        mHoleBoundsRectF.bottom = mCutoutPivotY
+                                + (mHoleBoundsRectF.bottom - mCutoutPivotY) * mCutoutScale;
+                        topEdgeRadius *= mCutoutScale;
+                        bottomEdgeRadius *= mCutoutScale;
+                    }
                     mHolePath.reset();
                     addRoundedRectPath(mHolePath, mHoleBoundsRectF, topEdgeRadius,
                             bottomEdgeRadius);
@@ -517,6 +562,14 @@ public class ScrimDrawable extends Drawable {
                     canvas.clipOutPath(mHolePath);
                     canvas.drawRect(bounds, mPaint);
                     canvas.restore();
+                    if (mCutoutFill > 0f) {
+                        canvas.save();
+                        canvas.clipPath(mHolePath);
+                        mPaint.setAlpha(Math.round(mAlpha * mCutoutFill));
+                        canvas.drawRect(bounds, mPaint);
+                        mPaint.setAlpha(mAlpha);
+                        canvas.restore();
+                    }
                 } else {
                     canvas.drawRect(bounds, mPaint);
                 }

@@ -384,6 +384,20 @@ public class ScrimView extends View {
         }
     }
 
+    /** See {@link ScrimDrawable#setCutoutFill}. */
+    public void setCutoutFill(float fill) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setCutoutFill(fill);
+        }
+    }
+
+    /** See {@link ScrimDrawable#setCutoutScale}. */
+    public void setCutoutScale(float scale, float pivotX, float pivotY) {
+        if (mDrawable instanceof ScrimDrawable) {
+            ((ScrimDrawable) mDrawable).setCutoutScale(scale, pivotX, pivotY);
+        }
+    }
+
     /** See {@link ScrimDrawable#setDeckFinish}. */
     public void setDeckFinish(@Nullable ScrimDrawable.DeckFinish finish) {
         if (mDrawable instanceof ScrimDrawable) {

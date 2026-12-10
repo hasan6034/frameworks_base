@@ -729,11 +729,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
     }
 
     /**
-     * The share of the behind scrim's alpha it keeps around the deck, so that with the
-     * notifications scrim over it the backdrop is as dark as the behind scrim alone: none once
-     * the notifications scrim is as opaque, all of it while that one is clear.
+     * The share of the behind scrim's alpha it keeps beneath the notifications scrim, so that
+     * with the notifications scrim over it the backdrop stays as opaque as the behind scrim
+     * alone: none once the notifications scrim is as opaque, all of it while that one is clear.
      */
-    private static float deckSurround(float behindAlpha, float notificationsAlpha) {
+    private static float behindFill(float behindAlpha, float notificationsAlpha) {
         if (behindAlpha <= notificationsAlpha) {
             return 0f;
         }
@@ -912,6 +912,17 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         final float behindScale = mDeckShown ? scale : 1f;
         mScrimBehind.setScaleX(behindScale);
         mScrimBehind.setScaleY(behindScale);
+        // Without the deck, shrink the cutout with the notifications sheet so predictive back
+        // does not open an unshaded gap around it.
+        if (mDeckShown || scale == 1f) {
+            mScrimBehind.setCutoutScale(1f, 0f, 0f);
+        } else {
+            mScrimBehind.setCutoutScale(scale,
+                    mNotificationsScrim.getLeft() + mNotificationsScrim.getPivotX()
+                            - mScrimBehind.getLeft(),
+                    mNotificationsScrim.getTop() + mNotificationsScrim.getTranslationY()
+                            + mNotificationsScrim.getPivotY() - mScrimBehind.getTop());
+        }
     }
 
     public float getBackScaling() {
@@ -1528,9 +1539,11 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                 bottom = Math.min(bottom, mScrimBehind.getHeight() - mDeckMarginBottom);
             }
             mScrimBehind.setCutoutBounds(0f, 0f, 0f, 0f);
+            mScrimBehind.setCutoutFill(0f);
+            mScrimBehind.setCutoutScale(1f, 0f, 0f);
             mScrimBehind.setDeck(ScrimDrawable.DECK_ONLY, left, mDeckTop, right, bottom,
                     mDeckRadius, mDeckAmount, mDeckTopAttached);
-            mScrimBehind.setDeckSurround(deckSurround(mBehindAlpha, mNotificationsAlpha));
+            mScrimBehind.setDeckSurround(behindFill(mBehindAlpha, mNotificationsAlpha));
             // The notifications scrim spans the whole shade, so it stays put while the deck's
             // bottom follows the over-scroll.
             mNotificationsScrim.setTranslationY(0f);
@@ -1555,18 +1568,17 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
                         mNotificationsRight, mNotificationsBottom);
             }
         }
-        boolean cutout = !mClipsQsScrim && mNotificationsAlpha > 0f
-                && (mState == ScrimState.UNLOCKED
-                || mState == ScrimState.SHADE_LOCKED
-                || mNotificationsAlpha >= mBehindAlpha);
+        boolean cutout = !mClipsQsScrim && mNotificationsAlpha > 0f;
         if (cutout) {
             mScrimBehind.setCutoutBounds(
                     mNotificationsLeft,
                     mNotificationsTop + mNotificationsOverScrollAmount,
                     mNotificationsRight,
                     mNotificationsBottom + mNotificationsOverScrollAmount);
+            mScrimBehind.setCutoutFill(behindFill(mBehindAlpha, mNotificationsAlpha));
         } else {
             mScrimBehind.setCutoutBounds(0f, 0f, 0f, 0f);
+            mScrimBehind.setCutoutFill(0f);
         }
     }
 
