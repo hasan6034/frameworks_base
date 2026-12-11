@@ -35,7 +35,7 @@ public final class GlassPageDrawable extends Drawable {
     private static final float COMPANION_X = 0.76f;
     private static final float COMPANION_Y = -0.04f;
     private static final float COMPANION_FADE = 0.68f;
-    private static final float COMPANION_DARK = 0.56f;
+    private static final float COMPANION_DARK = 0.23f;
     private static final float COMPANION_LIGHT = 0.30f;
     // radial-gradient(80% 32% at -8% 24%, accent, transparent 72%).
     private static final float ACCENT_RX = 0.80f;
@@ -43,7 +43,7 @@ public final class GlassPageDrawable extends Drawable {
     private static final float ACCENT_X = -0.08f;
     private static final float ACCENT_Y = 0.24f;
     private static final float ACCENT_FADE = 0.72f;
-    private static final float ACCENT_DARK = 0.44f;
+    private static final float ACCENT_DARK = 0.19f;
     private static final float ACCENT_LIGHT = 0.24f;
     // radial-gradient(92% 38% at 96% 62%, success, transparent 70%), at the back.
     private static final float SUCCESS_RX = 0.92f;
@@ -51,7 +51,7 @@ public final class GlassPageDrawable extends Drawable {
     private static final float SUCCESS_X = 0.96f;
     private static final float SUCCESS_Y = 0.62f;
     private static final float SUCCESS_FADE = 0.70f;
-    private static final float SUCCESS_DARK = 0.30f;
+    private static final float SUCCESS_DARK = 0.14f;
     private static final float SUCCESS_LIGHT = 0.20f;
 
     private final Activity mActivity;
