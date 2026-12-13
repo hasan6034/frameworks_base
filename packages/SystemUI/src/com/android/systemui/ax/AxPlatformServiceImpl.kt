@@ -113,7 +113,7 @@ class AxPlatformServiceImpl @Inject constructor(
             val allowed = packages?.any {
                 it.startsWith("com.android.axion.") ||
                     it == "com.android.systemui" ||
-                    it == "com.android.axion.gamespace"
+                    it == "io.chaldeaprjkt.gamespace"
             } == true
             if (!allowed) {
                 throw SecurityException("AxPlatformService: caller uid=$uid not permitted")
