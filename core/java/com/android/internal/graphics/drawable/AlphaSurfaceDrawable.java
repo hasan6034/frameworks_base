@@ -46,7 +46,8 @@ import java.io.IOException;
  *
  * <p>A well, button or notification is one shape. Its corner is the drawable's level, in pixels,
  * where the caller sets one; otherwise the own drawable's outline corner; otherwise the shape's
- * (the tile's for a well, the button's for a button, the group's for a notification).
+ * (the tile's for a well, the button's for a button, the group's for a notification). A card's
+ * group corner is the level where the caller sets one, else the group's.
  * android:insetTop and android:insetBottom place the surface inside the bounds, where the bounds
  * are larger than what is drawn: a Material button's 40dp face in its 48dp touch target. The own
  * drawable keeps the whole bounds.
@@ -209,7 +210,7 @@ public class AlphaSurfaceDrawable extends DrawableWrapper {
 
     private float[] radii(Rect b) {
         if (mSurface == AlphaVariationSurfaces.CARD) {
-            final float g = mGroupRadius;
+            final float g = getLevel() > 0 ? getLevel() : mGroupRadius;
             final float j = mRowsApart ? mJointRadius : 0f;
             final boolean top = mPlace == SINGLE || mPlace == TOP;
             final boolean bottom = mPlace == SINGLE || mPlace == BOTTOM;

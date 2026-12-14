@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
 import com.android.settingslib.widget.theme.R
+import kotlin.math.roundToInt
 
 /**
  * The category's measured label owns the tab; the adapter joins only its first normal child.
@@ -36,6 +37,14 @@ class PreferenceCategoryHeader @JvmOverloads constructor(
     private var joined = false
     private var startInset = 0
     private var endInset = 0
+    /** The selected variation's group card, open at the bottom; null where the style's own. */
+    private val panelSurface by lazy {
+        VariationSurfaces.drawable(context, "card")
+            ?.takeIf { VariationSurfaces.has(VariationSurfaces.variation(resources)) }
+            ?.apply {
+                setState(intArrayOf(android.R.attr.state_enabled, android.R.attr.state_first))
+            }
+    }
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -125,7 +134,9 @@ class PreferenceCategoryHeader @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val content = label ?: return
-        if (findViewById<TextView>(android.R.id.title)?.text.isNullOrEmpty()) return
+        // An untitled category only hides its title; a recycled holder keeps the old text.
+        val title = findViewById<TextView>(android.R.id.title)
+        if (title == null || title.visibility != View.VISIBLE || title.text.isNullOrEmpty()) return
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
         val left = (if (rtl) endInset else startInset).toFloat()
         val right = width - (if (rtl) startInset else endInset).toFloat()
@@ -147,17 +158,26 @@ class PreferenceCategoryHeader @JvmOverloads constructor(
         val x = if (rtl) width - right else left
         val end = if (rtl) width - left else right
         if (mode == FLOWING && joined) {
-            corners.fill(0f)
-            corners[0] = radius; corners[1] = radius
-            corners[2] = radius; corners[3] = radius
-            rect.set(x, top, end, height.toFloat())
-            paint.color = context.getColor(R.color.settingslib_preference_row_divider_color)
-            round(canvas)
-            rect.set(x + border, top + border, end - border, height.toFloat())
-            corners[0] = (radius - border).coerceAtLeast(0f); corners[1] = corners[0]
-            corners[2] = corners[0]; corners[3] = corners[0]
-            paint.color = context.getColor(R.color.settingslib_preference_category_panel)
-            round(canvas)
+            // The header is the top of the group's panel, and the tab sits inside it.
+            val surface = panelSurface
+            if (surface != null) {
+                // The variation's card, as the rows under it draw theirs, at the header's corner.
+                surface.setBounds(x.toInt(), top.toInt(), end.toInt(), height)
+                surface.setLevel(radius.roundToInt())
+                surface.draw(canvas)
+            } else {
+                corners.fill(0f)
+                corners[0] = radius; corners[1] = radius
+                corners[2] = radius; corners[3] = radius
+                rect.set(x, top, end, height.toFloat())
+                paint.color = context.getColor(R.color.settingslib_preference_row_divider_color)
+                round(canvas)
+                rect.set(x + border, top + border, end - border, height.toFloat())
+                corners[0] = (radius - border).coerceAtLeast(0f); corners[1] = corners[0]
+                corners[2] = corners[0]; corners[3] = corners[0]
+                paint.color = context.getColor(R.color.settingslib_preference_category_panel)
+                round(canvas)
+            }
         }
         corners.fill(0f)
         corners[0] = capRadius; corners[1] = capRadius

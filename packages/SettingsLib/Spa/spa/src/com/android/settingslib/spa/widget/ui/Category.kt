@@ -59,7 +59,7 @@ import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
 import com.android.settingslib.spa.framework.theme.VariationSurface
 import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
-import com.android.settingslib.spa.framework.theme.variationSurface
+import com.android.settingslib.spa.framework.theme.variationGroupCard
 import com.android.settingslib.spa.widget.preference.Preference
 import com.android.settingslib.spa.widget.preference.PreferenceModel
 
@@ -136,7 +136,7 @@ fun Category(
     // A variation's card replaces the style's tray, border and row faces; glass keeps its own.
     val variation = style.hasVariationSurfaces
     val alloyRows = style.alloy && !variation
-    val card = Modifier.variationSurface(VariationSurface.Card)
+    val card = Modifier.variationGroupCard()
     Column(
         modifier =
             Modifier.thenIf(isSpaExpressiveEnabled && displayTitle) {

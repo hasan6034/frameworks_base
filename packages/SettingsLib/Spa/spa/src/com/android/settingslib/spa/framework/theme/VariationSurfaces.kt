@@ -13,9 +13,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -79,6 +86,32 @@ fun Modifier.variationSurface(
     return drawBehind {
         if (button) onButtonFace { drawSurface(drawable, enabled, radius) }
         else drawSurface(drawable, enabled, radius)
+    }
+}
+
+/**
+ * Draws a group's card [surface] under its rows, at [place] in the group. BaseLayout draws a
+ * divider at the top of every row; a style's own group border covers the first row's, but the
+ * card lies under it, so where [firstRow] the card's top is cut out and drawn again over it.
+ */
+@Composable
+internal fun Modifier.variationGroupCard(
+    surface: VariationSurface = VariationSurface.Card,
+    place: Int = android.R.attr.state_single,
+    firstRow: Boolean = true,
+): Modifier {
+    val style = LocalSettingsStyle.current
+    if (!style.variationDraws(surface)) return this
+    val drawable = rememberSurfaceDrawable(surface, style.variation) ?: return this
+    val cut = firstRow && style.groupDivider > 0.dp && !style.variationOverOwnBody &&
+        !style.variationDraws(VariationSurface.Divider)
+    if (!cut) return drawBehind { drawSurface(drawable, true, null, place) }
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawSurface(drawable, true, null, place)
+        drawContent()
+        val top = ceil(style.groupDivider.toPx())
+        drawRect(Color.Black, size = Size(size.width, top), blendMode = BlendMode.Clear)
+        clipRect(bottom = top) { drawSurface(drawable, true, null, place) }
     }
 }
 

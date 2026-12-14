@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -45,9 +46,8 @@ import com.android.settingslib.spa.framework.theme.LocalSettingsStyle
 import com.android.settingslib.spa.framework.theme.SettingsStyle
 import com.android.settingslib.spa.framework.theme.groupLedge
 import com.android.settingslib.spa.framework.theme.VariationSurface
-import com.android.settingslib.spa.framework.theme.drawSurface
 import com.android.settingslib.spa.framework.theme.hasVariationSurfaces
-import com.android.settingslib.spa.framework.theme.rememberSurfaceDrawable
+import com.android.settingslib.spa.framework.theme.variationGroupCard
 import com.android.settingslib.spa.framework.theme.variationOverOwnBody
 
 /** Shared by eager and lazy categories. The style recipe is independent of palette selection. */
@@ -68,14 +68,15 @@ internal fun CategoryTab(title: String) {
         else style.categoryTabEdge
     val capRadius = (style.groupRadius - style.categoryTabRadiusInset).coerceAtLeast(0.dp)
     val cap = if (flowing) RoundedCornerShape(
-        topStart = capRadius, topEnd = 0.dp,
-        bottomEnd = capRadius, bottomStart = 0.dp,
+        topStart = halfSideCapped(capRadius), topEnd = CornerSize(0.dp),
+        bottomEnd = halfSideCapped(capRadius), bottomStart = CornerSize(0.dp),
     ) else RoundedCornerShape(
         topStart = capRadius, topEnd = capRadius,
         bottomEnd = style.categoryTabJoint, bottomStart = style.categoryTabJoint,
     )
-    val header = if (flowing) categoryFace(first = true, last = false, hasTitle = false)
-        else Modifier
+    val header = if (flowing) {
+        categoryFace(first = true, last = false, hasTitle = false, rows = false)
+    } else Modifier
     BoxWithConstraints(Modifier.fillMaxWidth().then(header)) {
         Text(title,
             modifier = Modifier.widthIn(max = (maxWidth - style.groupRadius * 2).coerceAtLeast(0.dp))
@@ -118,9 +119,17 @@ internal fun CategoryPanel(
     )
 }
 
-/** Each segment owns its fill/outline; open edges meet without an extra horizontal rule. */
+/**
+ * Each segment owns its fill/outline; open edges meet without an extra horizontal rule. [rows] is
+ * false for a flowing tab's header, which holds the tab, not rows.
+ */
 @Composable
-private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modifier {
+private fun categoryFace(
+    first: Boolean,
+    last: Boolean,
+    hasTitle: Boolean,
+    rows: Boolean = true,
+): Modifier {
     val style = LocalSettingsStyle.current
     val flowingJoin = first && hasTitle && style.categoryTab == 1
     val topStart = when {
@@ -130,13 +139,12 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
     }
     val topEnd = if (first && !flowingJoin) style.groupRadius else 0.dp
     val bottom = if (last) style.groupRadius else 0.dp
-    val shape = RoundedCornerShape(topStart, topEnd, bottom, bottom)
+    val shape = RoundedCornerShape(
+        halfSideCapped(topStart), halfSideCapped(topEnd),
+        halfSideCapped(bottom), halfSideCapped(bottom),
+    )
     if (style.hasVariationSurfaces) {
         // The variation's card is the panel's face and its edge; glass keeps its own under it.
-        val card = rememberSurfaceDrawable(
-            if (first && hasTitle) VariationSurface.CardTab else VariationSurface.Card,
-            style.variation,
-        )
         val place = when {
             first && last -> android.R.attr.state_single
             first -> android.R.attr.state_first
@@ -146,9 +154,10 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
         val own = if (style.glass && style.variationOverOwnBody) {
             Modifier.glassPane(style, cut = first, lit = false, topStart, topEnd)
         } else Modifier
-        return Modifier.clip(shape).then(own).then(
-            if (card != null) Modifier.drawBehind { drawSurface(card, true, null, place = place) }
-            else Modifier
+        return Modifier.clip(shape).then(own).variationGroupCard(
+            if (first && hasTitle) VariationSurface.CardTab else VariationSurface.Card,
+            place,
+            firstRow = first && rows,
         )
     }
     val fill = if (style.alloy) style.alloyTray
@@ -209,6 +218,16 @@ private fun categoryFace(first: Boolean, last: Boolean, hasTitle: Boolean): Modi
             Modifier.glassPane(style, cut = first, lit = false, topStart, topEnd)
         } else Modifier
     )
+}
+
+/**
+ * Caps a corner at half the shorter side, as the panel's edge does. A flowing tab and its header
+ * are short enough to reach that cap: a larger clip cuts the edge away, and a larger tab corner
+ * leaves a gap inside it.
+ */
+private fun halfSideCapped(radius: Dp) = object : CornerSize {
+    override fun toPx(shapeSize: Size, density: Density) =
+        minOf(with(density) { radius.toPx() }, shapeSize.minDimension / 2f)
 }
 
 /**
