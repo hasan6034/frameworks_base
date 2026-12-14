@@ -102,9 +102,16 @@ interface LineageModule {
     @StringKey(SmartPixelTile.TILE_SPEC)
     fun bindSmartPixelTile(tile: SmartPixelTile): QSTileImpl<*>
 
+    // alpha-16.2's spec, still in restored tile lists and device tile catalogs.
+    @Binds
+    @IntoMap
+    @StringKey(SMART_PIXELS_A16_TILE_SPEC)
+    fun bindA16SmartPixelTile(tile: SmartPixelTile): QSTileImpl<*>
+
     companion object {
         const val AMBIENT_DISPLAY_TILE_SPEC = "ambient_display"
         const val AOD_TILE_SPEC = "aod"
+        const val SMART_PIXELS_A16_TILE_SPEC = "smartpixels"
         const val CAFFEINE_TILE_SPEC = "caffeine"
         const val HEADS_UP_TILE_SPEC = "heads_up"
         const val POWERSHARE_TILE_SPEC = "powershare"
@@ -252,8 +259,17 @@ interface LineageModule {
         @IntoMap
         @StringKey(SmartPixelTile.TILE_SPEC)
         fun provideSmartPixelsTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            smartPixelsTileConfig(uiEventLogger, SmartPixelTile.TILE_SPEC)
+
+        @Provides
+        @IntoMap
+        @StringKey(SMART_PIXELS_A16_TILE_SPEC)
+        fun provideA16SmartPixelsTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            smartPixelsTileConfig(uiEventLogger, SMART_PIXELS_A16_TILE_SPEC)
+
+        private fun smartPixelsTileConfig(uiEventLogger: QsEventLogger, spec: String) =
             QSTileConfig(
-                tileSpec = TileSpec.create(SmartPixelTile.TILE_SPEC),
+                tileSpec = TileSpec.create(spec),
                 uiConfig =
                     QSTileUIConfig.Resource(
                         iconRes = R.drawable.qs_smart_pixels_icon_off,
