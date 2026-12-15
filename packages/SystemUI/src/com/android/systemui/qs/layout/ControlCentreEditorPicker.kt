@@ -22,9 +22,12 @@ import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.CompoundButton
+import android.widget.Toast
 import androidx.annotation.PluralsRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -46,11 +49,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -64,9 +71,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
@@ -422,8 +433,16 @@ internal fun ControlCentreGridSettings(
                 SizeSetting(
                     stringResource(title),
                     QsLayoutPolicy.columns(presentation, grid, defaultColumns, screenWidthDp, mode),
+                    QsLayoutPolicy.columns(
+                        presentation.cleared(grid) { copy(columns = null) },
+                        grid,
+                        defaultColumns,
+                        screenWidthDp,
+                        mode,
+                    ),
                     QsLayoutPolicy.columnRange(grid, defaultColumns, screenWidthDp),
                     R.plurals.alpha_qs_column_count,
+                    onReset = { write(grid) { copy(columns = null) } },
                 ) {
                     write(grid) { copy(columns = it) }
                 }
@@ -432,8 +451,15 @@ internal fun ControlCentreGridSettings(
             SizeSetting(
                 stringResource(R.string.alpha_qs_tile_grid_rows),
                 QsLayoutPolicy.tileRows(presentation, tileGrid, mode).coerceAtMost(tileRowLimit),
+                QsLayoutPolicy.tileRows(
+                        presentation.cleared(tileGrid) { copy(rows = null) },
+                        tileGrid,
+                        mode,
+                    )
+                    .coerceAtMost(tileRowLimit),
                 1..tileRowLimit,
                 R.plurals.alpha_qs_row_count,
+                onReset = { write(tileGrid) { copy(rows = null) } },
             ) {
                 write(tileGrid) { copy(rows = it) }
             }
@@ -474,20 +500,24 @@ internal fun DefaultGridSettings(
                 portrait = true,
                 configuration.screenWidthDp,
             ),
+            defaultColumns,
             QsLayoutPolicy.columnRange(
                 QsDefaultGrid.COLUMNS,
                 defaultColumns,
                 configuration.screenWidthDp,
             ),
             R.plurals.alpha_qs_column_count,
+            onReset = { write(QsDefaultGrid.COLUMNS) { copy(columns = null) } },
         ) {
             write(QsDefaultGrid.COLUMNS) { copy(columns = it) }
         }
         SizeSetting(
             stringResource(R.string.alpha_qs_tile_grid_rows),
             QsDefaultGrid.rows(presentation, rowGrid, defaultRows, portrait = true),
+            defaultRows,
             QsDefaultGrid.rowRange(rowGrid),
             R.plurals.alpha_qs_row_count,
+            onReset = { write(rowGrid) { copy(rows = null) } },
         ) {
             write(rowGrid) { copy(rows = it) }
         }
@@ -503,16 +533,38 @@ internal fun resetDefaultGrid(selection: QsLayoutSelection, repository: QsLayout
     )
 }
 
+/** [grid]'s saved size with [change] made, as if that part had never been saved. */
+private fun QsPresentation.cleared(
+    grid: QsGridLayout,
+    change: QsSavedGrid.() -> QsSavedGrid,
+): QsPresentation = copy(grids = grids + (grid to (grids[grid] ?: QsSavedGrid()).change()))
+
+/**
+ * A size as the settings sliders show one: the count at the title's end with a reset to
+ * [default], and buttons that step it. A long press on a step goes to the middle of the range,
+ * then to its end.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SizeSetting(
     title: String,
     saved: Int,
+    default: Int,
     range: IntRange,
     @PluralsRes valueLabel: Int,
+    onReset: () -> Unit,
     onChange: (Int) -> Unit,
 ) {
     var value by remember(saved, range) { mutableFloatStateOf(saved.toFloat()) }
+    val size = value.roundToInt().coerceIn(range)
+    val home = default.coerceIn(range)
+    val ink = colorResource(InternalR.color.alpha_role_sub)
+    val label = pluralStringResource(valueLabel, size, size)
+    fun moveTo(target: Int) {
+        val next = target.coerceIn(range)
+        value = next.toFloat()
+        onChange(next)
+    }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -522,53 +574,122 @@ private fun SizeSetting(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                value.roundToInt().coerceIn(range).let { pluralStringResource(valueLabel, it, it) },
-                color = colorResource(InternalR.color.alpha_role_text),
-                style = MaterialTheme.typography.bodyMedium,
+                label,
+                color = ink,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 8.dp),
             )
+            if (size == home) {
+                // Holds the place, so that the count doesn't move when the button comes.
+                Spacer(Modifier.minimumInteractiveComponentSize().size(SizeButtonSize))
+            } else {
+                val context = LocalContext.current
+                val hint = stringResource(R.string.alpha_slider_reset_hint)
+                SizeButton(
+                    Icons.Outlined.Refresh,
+                    stringResource(R.string.alpha_slider_reset),
+                    enabled = true,
+                    onClick = { Toast.makeText(context, hint, Toast.LENGTH_SHORT).show() },
+                    onLongClick = {
+                        value = home.toFloat()
+                        onReset()
+                    },
+                )
+            }
         }
         if (range.last <= range.first) return@Column
         // A settings slider: the system slider, as the volume sheet's; Material's under Stock.
         val system = alphaSystemSlider()
         val colors = system?.colors ?: SliderDefaults.colors()
         val interactionSource = remember { MutableInteractionSource() }
-        // Material's slider state keeps the range it was first composed with; the rows range
-        // changes with the tab and the control rows.
-        key(range) {
-            Slider(
-                value = value,
-                valueRange = range.first.toFloat()..range.last.toFloat(),
-                onValueChanged = { value = it },
-                onValueChangeFinished = {
-                    val size = it.roundToInt().coerceIn(range)
-                    value = size.toFloat()
-                    onChange(size)
+        val min = range.first
+        val max = range.last
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SizeButton(
+                Icons.Outlined.Remove,
+                stringResource(R.string.alpha_slider_decrease),
+                enabled = size > min,
+                onClick = { moveTo(size - 1) },
+                onLongClick = {
+                    val middle = Math.floorDiv(min + max, 2)
+                    moveTo(if (max - min > 2 && min + max < size * 2) middle else min)
                 },
-                isEnabled = true,
-                accessibilityParams =
-                    AccessibilityParams(
-                        contentDescription = title,
-                        stateDescription =
-                            value.roundToInt().coerceIn(range).let {
-                                pluralStringResource(valueLabel, it, it)
-                            },
-                    ),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                stepDistance = 1f,
-                colors = colors,
-                interactionSource = interactionSource,
-                track = { state ->
-                    if (system != null) system.Track(state, true)
-                    else SliderDefaults.Track(state, colors = colors)
-                },
-                thumb = { state, interactions ->
-                    if (system != null) system.Thumb(state, interactions, true)
-                    else SliderDefaults.Thumb(interactionSource = interactions, colors = colors)
+            )
+            // Material's slider state keeps the range it was first composed with; the rows range
+            // changes with the tab and the control rows.
+            key(range) {
+                Slider(
+                    value = value,
+                    valueRange = min.toFloat()..max.toFloat(),
+                    onValueChanged = { value = it },
+                    onValueChangeFinished = { moveTo(it.roundToInt()) },
+                    isEnabled = true,
+                    accessibilityParams =
+                        AccessibilityParams(contentDescription = title, stateDescription = label),
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    stepDistance = 1f,
+                    colors = colors,
+                    interactionSource = interactionSource,
+                    track = { state ->
+                        if (system != null) system.Track(state, true)
+                        else SliderDefaults.Track(state, colors = colors)
+                    },
+                    thumb = { state, interactions ->
+                        if (system != null) system.Thumb(state, interactions, true)
+                        else SliderDefaults.Thumb(interactionSource = interactions, colors = colors)
+                    },
+                )
+            }
+            SizeButton(
+                Icons.Outlined.Add,
+                stringResource(R.string.alpha_slider_increase),
+                enabled = size < max,
+                onClick = { moveTo(size + 1) },
+                onLongClick = {
+                    val middle = -Math.floorDiv(-(min + max), 2)
+                    moveTo(if (max - min > 2 && min + max > size * 2) middle else max)
                 },
             )
         }
     }
 }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SizeButton(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val ink = colorResource(InternalR.color.alpha_role_sub)
+    Box(
+        Modifier.minimumInteractiveComponentSize()
+            .size(SizeButtonSize)
+            .clip(RoundedCornerShape(dimensionResource(InternalR.dimen.alpha_shape_button)))
+            .combinedClickable(
+                enabled = enabled,
+                onLongClickLabel = label,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                },
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            modifier = Modifier.size(20.dp),
+            tint = if (enabled) ink else ink.copy(alpha = 0.38f),
+        )
+    }
+}
+
+private val SizeButtonSize = 40.dp
 
 // A16's order: the small ones first, then the tall ones that need a row of their own.
 private val PickerControls =

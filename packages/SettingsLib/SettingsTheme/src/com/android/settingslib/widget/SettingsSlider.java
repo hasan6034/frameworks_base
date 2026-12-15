@@ -24,6 +24,10 @@ public class SettingsSlider extends Slider {
     private Drawable mMaterialEdge;
     private Drawable mDesignTrack;
     private Paint mTrackBehind;
+    // A round face (a dial, a lens, a knob) keeps its own size. SliderPreference sets the style's
+    // bar thumb after binding, and Material scales a custom thumb until its larger side fills
+    // that thumb: a 20dp dial would grow to the bar's length.
+    private int mRoundFace;
 
     public SettingsSlider(Context context) { this(context, null); }
     public SettingsSlider(Context context, AttributeSet attrs) {
@@ -37,6 +41,9 @@ public class SettingsSlider extends Slider {
             mDesignTrack = getContext().getDrawable(R.drawable.settingslib_slider_design_track);
             mTrackBehind = new Paint();
             mTrackBehind.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OVER));
+            if (thumb.getIntrinsicWidth() == thumb.getIntrinsicHeight()) {
+                mRoundFace = thumb.getIntrinsicWidth();
+            }
             setThumbWidth(thumb.getIntrinsicWidth());
             setThumbHeight(thumb.getIntrinsicHeight());
             setTrackHeight(mDesignTrack.getIntrinsicHeight());
@@ -51,6 +58,22 @@ public class SettingsSlider extends Slider {
             mMaterialEdge = StyleDrawables.optional(getContext(), R.drawable.settingslib_slider_material_edge);
             setCustomThumbDrawable(new MaterialThumb(thumb));
         }
+    }
+
+    @Override
+    public void setThumbWidth(int width) {
+        super.setThumbWidth(mRoundFace > 0 ? mRoundFace : width);
+    }
+
+    @Override
+    public void setThumbHeight(int height) {
+        super.setThumbHeight(mRoundFace > 0 ? mRoundFace : height);
+    }
+
+    // The design draws the whole track; SliderPreference would add the style's stop dot.
+    @Override
+    public void setTrackStopIndicatorSize(int size) {
+        super.setTrackStopIndicatorSize(mDesignTrack != null ? 0 : size);
     }
 
     @Override

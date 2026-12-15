@@ -87,6 +87,12 @@ fun SettingsListItem(text: String, enabled: Boolean = true) {
     )
 }
 
+/** The colour of secondary text, as [SettingsBody] draws it. */
+@Composable
+internal fun settingsBodyColor(): Color =
+    if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.summary
+    else MaterialTheme.colorScheme.onSurfaceVariant
+
 /** Settings body text displayed in secondary style. */
 @Composable
 fun SettingsBody(
@@ -98,8 +104,7 @@ fun SettingsBody(
         CharSequenceText(
             text = body,
             modifier = Modifier.contentDescription(contentDescription),
-            color = if (LocalSettingsStyle.current.channel) LocalSettingsStyle.current.summary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = settingsBodyColor(),
             style = MaterialTheme.typography.bodyMedium,
             overflow = TextOverflow.Ellipsis,
             maxLines = maxLines,

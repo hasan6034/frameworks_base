@@ -26,6 +26,12 @@
     <string name="tristate_rotation_270">Landscape (270°)</string>
     <string name="tristate_app_launch">Launching app</string>
 
+    <!-- A settings slider's buttons: one step down or up, and back to its default -->
+    <string name="alpha_slider_decrease">Decrease</string>
+    <string name="alpha_slider_increase">Increase</string>
+    <string name="alpha_slider_reset">Reset to default</string>
+    <string name="alpha_slider_reset_hint">Long press to reset</string>
+
     <!-- Smart Pixels -->
     <string name="quick_settings_smart_pixels_label">Smart Pixels</string>
     <string name="quick_settings_smart_pixels_on">On</string>

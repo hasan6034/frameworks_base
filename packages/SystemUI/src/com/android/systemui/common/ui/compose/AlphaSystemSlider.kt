@@ -250,9 +250,11 @@ fun alphaSystemSlider(): AlphaSystemSlider? {
     val (track, thumb) = parts
     val face = with(density) { DpSize(thumb.intrinsicWidth.toDp(), thumb.intrinsicHeight.toDp()) }
     // As Settings: SliderPreference gives the slider the style's track height and thumb size, and
-    // Material scales a custom thumb until its larger side fills that thumb.
+    // Material scales a custom thumb until its larger side fills that thumb. A round face (a dial,
+    // a lens, a knob) keeps its own size.
     val scale =
-        maxOf(thumbSize.width, thumbSize.height) / maxOf(face.width, face.height)
+        if (face.width == face.height) 1f
+        else maxOf(thumbSize.width, thumbSize.height) / maxOf(face.width, face.height)
     return AlphaSystemSlider(
         trackHeight,
         face * scale,

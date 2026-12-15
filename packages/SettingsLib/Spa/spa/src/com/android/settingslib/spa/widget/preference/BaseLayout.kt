@@ -80,6 +80,7 @@ internal fun BaseLayout(
     paddingStart: Dp = SettingsDimension.itemPaddingStart,
     paddingEnd: Dp = SettingsDimension.itemPaddingEnd,
     paddingVertical: Dp = SettingsDimension.itemPaddingVertical,
+    titleEnd: (@Composable () -> Unit)? = null,
     widget: @Composable () -> Unit = {},
 ) {
     val style = LocalSettingsStyle.current
@@ -175,6 +176,7 @@ internal fun BaseLayout(
             titleContentDescription = titleContentDescription,
             subTitle = subTitle,
             modifier = alphaModifier.weight(1f).padding(vertical = paddingVertical),
+            titleEnd = titleEnd,
         )
         widget()
     }
@@ -214,9 +216,17 @@ private fun Titles(
     titleContentDescription: String?,
     subTitle: @Composable () -> Unit,
     modifier: Modifier,
+    titleEnd: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier) {
-        SettingsTitle(title, titleContentDescription)
+        if (titleEnd == null) {
+            SettingsTitle(title, titleContentDescription)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SettingsTitle(title, titleContentDescription) }
+                titleEnd()
+            }
+        }
         subTitle()
     }
 }

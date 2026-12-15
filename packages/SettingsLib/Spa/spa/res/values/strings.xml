@@ -22,4 +22,12 @@
     <string name="spa_learn_more">Learn more</string>
     <!-- Content description for the selected item of Spinner. [CHAR LIMIT=NONE]-->
     <string name="spa_spinner_selected_item">Selected</string>
+    <!-- Content description of the button that moves a slider down a step. [CHAR LIMIT=NONE] -->
+    <string name="spa_slider_decrease">Decrease</string>
+    <!-- Content description of the button that moves a slider up a step. [CHAR LIMIT=NONE] -->
+    <string name="spa_slider_increase">Increase</string>
+    <!-- Content description of the button that returns a slider to its default. [CHAR LIMIT=NONE] -->
+    <string name="spa_slider_reset">Reset to default</string>
+    <!-- Shown when the reset button of a slider is clicked rather than long pressed. [CHAR LIMIT=NONE] -->
+    <string name="spa_slider_reset_hint">Long press to reset</string>
 </resources>

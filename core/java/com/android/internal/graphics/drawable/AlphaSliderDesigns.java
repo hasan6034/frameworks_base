@@ -19,7 +19,7 @@ final class AlphaSliderDesigns {
     static final int LEDGE_SHADE = 0x66000000;
     /** The corner a split track takes where it is cut, and its QS package's split tiles. */
     static final float INNER_CORNER = 2f;
-    int mark, control, onControl, panel, page, inset, active, onActive, track, boundary, sub;
+    int mark, control, onControl, panel, page, inset, active, onActive, track, boundary;
     int disabledTrack, disabledControl;
     float coat = 1f;
     boolean thumbIcon;
@@ -225,11 +225,6 @@ final class AlphaSliderDesigns {
                     break;
                 }
                 continuous(c, w, h, lit, r, neutral, wash, edge, ink, 1f);
-                for (float f : new float[] {.25f, .5f, .75f}) {
-                    float tick = w * f;
-                    int tone = enabled ? (tick < lit ? mark : sub) : edge;
-                    line(c, tick, cy - 4f, tick, cy + 4f, tone, 1f);
-                }
                 break;
             case 62:
                 if (qs) {
@@ -242,9 +237,6 @@ final class AlphaSliderDesigns {
                 fill(c, 0f, 0f, w, h, r, neutral);
                 stroke(c, 0f, 0f, w, h, r, ink, 1f);
                 inner(c, w, h, lit, r, 2.5f, fill);
-                for (float end : new float[] {14f, 9f, 4f})
-                    if (w > end)
-                        line(c, w - end, cy - 3f, w - end, cy + 3f, enabled ? sub : edge, 1f);
                 break;
             case 71:
                 if (qs) {

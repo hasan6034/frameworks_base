@@ -61,6 +61,38 @@ fun SettingsSlider(
     showSteps: Boolean = false,
 ) {
     var sliderPosition by rememberSaveable { mutableStateOf(initValue.toFloat()) }
+    SettingsSlider(
+        position = sliderPosition,
+        onPositionChange = {
+            sliderPosition = it
+            onValueChange?.invoke(sliderPosition.roundToInt())
+        },
+        modifier = modifier,
+        valueRange = valueRange,
+        onValueChangeFinished = onValueChangeFinished,
+        showSteps = showSteps,
+    )
+}
+
+/** The slider's filled part, and the ink that names its value. */
+@Composable
+internal fun sliderMarkColor(): Color {
+    val style = LocalSettingsStyle.current
+    return if (style.buttons != null) style.mark.takeOrElse { MaterialTheme.colorScheme.primary }
+    else MaterialTheme.colorScheme.primary
+}
+
+/** [SettingsSlider] at a position its caller holds, so that buttons beside it can move it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsSlider(
+    position: Float,
+    onPositionChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: IntRange = 0..100,
+    onValueChangeFinished: (() -> Unit)? = null,
+    showSteps: Boolean = false,
+) {
     val interactionSource = remember { MutableInteractionSource() }
     val design = rememberSliderParts()
     val density = LocalDensity.current
@@ -69,9 +101,7 @@ fun SettingsSlider(
     val colors =
         SliderDefaults.colors(
             thumbColor = style.sliderThumb.takeOrElse { MaterialTheme.colorScheme.onSurface },
-            activeTrackColor =
-                if (styled) style.mark.takeOrElse { MaterialTheme.colorScheme.primary }
-                else MaterialTheme.colorScheme.primary,
+            activeTrackColor = sliderMarkColor(),
             inactiveTrackColor =
                 if (style.channel) style.track
                 else if (styled) style.inset.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
@@ -84,16 +114,26 @@ fun SettingsSlider(
                 if (styled)
                     style.disabledTrack.takeOrElse { MaterialTheme.colorScheme.surfaceVariant }
                 else MaterialTheme.colorScheme.surfaceVariant,
+            // A slider with steps snaps to them without marking them: no style draws ticks.
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+            disabledActiveTickColor = Color.Transparent,
+            disabledInactiveTickColor = Color.Transparent,
         )
     val styleThumb = DpSize(style.sliderThumbWidth, style.sliderThumbHeight)
     // As the View slider: SliderPreference gives it the style's track height and thumb size, and
-    // Material scales a custom thumb until its larger side fills that thumb.
+    // Material scales a custom thumb until its larger side fills that thumb. A round face (a dial,
+    // a lens, a knob) keeps its own size: stretched to a bar's length it dwarfs the track.
     val thumbSize =
         if (design != null)
             with(density) {
                 val face =
                     DpSize(design.thumb.intrinsicWidth.toDp(), design.thumb.intrinsicHeight.toDp())
-                face * (maxOf(styleThumb.width, styleThumb.height) / maxOf(face.width, face.height))
+                if (face.width == face.height) face
+                else
+                    face *
+                        (maxOf(styleThumb.width, styleThumb.height) /
+                            maxOf(face.width, face.height))
             }
         else if (styled) styleThumb
         else SliderThumbSize
@@ -117,11 +157,8 @@ fun SettingsSlider(
                 inactiveTrackColor = Color.Transparent,
             )
     Slider(
-        value = sliderPosition,
-        onValueChange = {
-            sliderPosition = it
-            onValueChange?.invoke(sliderPosition.roundToInt())
-        },
+        value = position,
+        onValueChange = onPositionChange,
         modifier = modifier,
         valueRange = valueRange.first.toFloat()..valueRange.last.toFloat(),
         steps = if (showSteps) (valueRange.count() - 2) else 0,
