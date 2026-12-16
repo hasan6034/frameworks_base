@@ -74,6 +74,12 @@ constructor(@Assisted private val context: Context, wifiViewModel: WifiViewModel
     override val icon: Icon?
         get() = (wifiIcon as? WifiIcon.Visible)?.icon
 
+    override val wifiLevel: Int?
+        get() = (wifiIcon as? WifiIcon.Visible)?.level
+
+    override val showExclamation: Boolean
+        get() = (wifiIcon as? WifiIcon.Visible)?.showExclamation == true
+
     @AssistedFactory
     interface Factory {
         fun create(context: Context): WifiIconViewModel

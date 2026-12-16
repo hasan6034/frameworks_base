@@ -24,11 +24,14 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.app.tracing.coroutines.launchTraced as launch
+import com.android.systemui.common.ui.binder.ContentDescriptionViewBinder
 import com.android.systemui.common.ui.binder.IconViewBinder
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.StatusBarIconView
 import com.android.systemui.statusbar.StatusBarIconView.STATE_HIDDEN
+import com.android.systemui.statusbar.pipeline.shared.ui.AlphaStatusBarIconStyles
+import com.android.systemui.statusbar.pipeline.shared.ui.AlphaWifiDrawable
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.ModernStatusBarViewBinding
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.ModernStatusBarViewVisibilityHelper
 import com.android.systemui.statusbar.pipeline.wifi.ui.model.WifiIcon
@@ -36,6 +39,7 @@ import com.android.systemui.statusbar.pipeline.wifi.ui.viewmodel.LocationBasedWi
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -68,6 +72,8 @@ object WifiViewBinder {
 
         val iconTint: MutableStateFlow<Int> = MutableStateFlow(viewModel.defaultColor)
         val decorTint: MutableStateFlow<Int> = MutableStateFlow(viewModel.defaultColor)
+        val alphaWifiDrawable = AlphaWifiDrawable(view.context)
+        val wifiStyleFlow = AlphaStatusBarIconStyles.wifiStyle(view.context)
 
         var isCollecting: Boolean = false
 
@@ -93,12 +99,32 @@ object WifiViewBinder {
                 }
 
                 launch {
-                    viewModel.wifiIcon.collect { wifiIcon ->
-                        view.isVisible = wifiIcon is WifiIcon.Visible
-                        if (wifiIcon is WifiIcon.Visible) {
-                            IconViewBinder.bind(wifiIcon.icon, iconView)
+                    combine(viewModel.wifiIcon, wifiStyleFlow) { wifiIcon, style ->
+                            wifiIcon to style
                         }
-                    }
+                        .collect { (wifiIcon, style) ->
+                            view.isVisible = wifiIcon is WifiIcon.Visible
+                            if (wifiIcon is WifiIcon.Visible) {
+                                val rawLevel = wifiIcon.level
+                                if (AlphaStatusBarIconStyles.isCustomWifiStyle(style) && rawLevel != null) {
+                                    alphaWifiDrawable.update(
+                                        style = style,
+                                        level = rawLevel,
+                                        showExclamation = wifiIcon.showExclamation,
+                                    )
+                                    if (iconView.drawable !== alphaWifiDrawable) {
+                                        iconView.setImageDrawable(alphaWifiDrawable)
+                                        iconView.requestLayout()
+                                    }
+                                    ContentDescriptionViewBinder.bind(
+                                        wifiIcon.contentDescription,
+                                        iconView,
+                                    )
+                                } else {
+                                    IconViewBinder.bind(wifiIcon.icon, iconView)
+                                }
+                            }
+                        }
                 }
 
                 launch {

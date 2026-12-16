@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -38,8 +40,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -50,11 +55,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.settingslib.graph.AlphaSignalCanvasHolder
+import com.android.settingslib.graph.drawAlphaSignal
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconState
+import com.android.systemui.statusbar.pipeline.shared.ui.AlphaStatusBarIconStyles
 import com.android.systemui.statusbar.pipeline.shared.ui.composable.ActivityIndicators
 
 /** Composable for displaying a single mobile icon. */
@@ -153,6 +162,9 @@ private fun MobileSignalIcon(
     val dimensions =
         if (numberOfBars == 5) mobileSignalFiveBarsDimensions else mobileSignalFourBarsDimensions
     val width = with(LocalDensity.current) { dimensions.totalWidth.toDp() }
+    val signalStyle by
+        AlphaStatusBarIconStyles.signalStyle(LocalContext.current).collectAsStateWithLifecycle()
+    val holder = remember { AlphaSignalCanvasHolder() }
 
     Canvas(
         modifier.width(width).height(height).graphicsLayer {
@@ -160,6 +172,23 @@ private fun MobileSignalIcon(
         }
     ) {
         val rtl = layoutDirection == LayoutDirection.Rtl
+        if (AlphaStatusBarIconStyles.isCustomSignalStyle(signalStyle)) {
+            drawIntoCanvas { composeCanvas ->
+                drawAlphaSignal(
+                    canvas = composeCanvas.nativeCanvas,
+                    width = size.width,
+                    height = size.height,
+                    style = signalStyle,
+                    level = viewModel.level,
+                    numberOfBars = numberOfBars,
+                    showExclamation = viewModel.showExclamationMark,
+                    color = color.toArgb(),
+                    rtl = rtl,
+                    holder = holder,
+                )
+            }
+            return@Canvas
+        }
         scale(if (rtl) -1f else 1f, 1f) {
             val horizontalPaddingPx = dimensions.barsHorizontalPadding.roundToPx()
             val totalPaddingWidthPx = horizontalPaddingPx * (numberOfBars - 1)

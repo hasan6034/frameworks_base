@@ -45,6 +45,12 @@ sealed interface SystemStatusIconViewModel {
          * a hydrated value.
          */
         val icon: Icon?
+        /** Signal strength level (0..4) for basic Wi-Fi icons, or null for hotspot device icons. */
+        val wifiLevel: Int?
+            get() = null
+        /** Whether the no-internet exclamation badge should be cut out over the icon. */
+        val showExclamation: Boolean
+            get() = false
         /** True if we should always reserve space for the activity in/out indicators. */
         val isActivityContainerVisible: Boolean
         /** True if the activity in arrow should be visible. */

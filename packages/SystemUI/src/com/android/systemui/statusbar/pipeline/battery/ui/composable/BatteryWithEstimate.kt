@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
+import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
 
 @Composable
@@ -54,12 +55,23 @@ fun BatteryWithEstimate(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showIcon) {
+        val isTextOnly = viewModel.batteryIconStyle == BatteryRepository.ICON_STYLE_TEXT
+        if (showIcon && !isTextOnly) {
             UnifiedBattery(
                 viewModel = viewModel,
                 isDarkProvider = isDarkProvider,
                 modifier = Modifier.height(batteryHeight).align(Alignment.CenterVertically),
             )
+        }
+        if (showIcon && (isTextOnly || viewModel.isBatteryPercentSettingEnabled)) {
+            viewModel.batteryPercent?.let {
+                Text(
+                    text = it,
+                    color = textColor,
+                    style = BatteryViewModel.getStatusBarBatteryTextStyle(LocalContext.current),
+                    maxLines = 1,
+                )
+            }
         }
         if (showEstimate) {
             viewModel.batteryTimeRemainingEstimate?.let {
