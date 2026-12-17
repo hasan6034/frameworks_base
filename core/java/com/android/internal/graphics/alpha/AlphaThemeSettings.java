@@ -123,7 +123,13 @@ public final class AlphaThemeSettings {
     private static final String MONET_ACCENT_COLOR = "android.theme.customization.accent_color";
     private static final String MONET_DYNAMIC_COLOR = "android.theme.customization.dynamic_color";
     private static final String MONET_COLOR_INDEX = "android.theme.customization.color_index";
-    private static final String MONET_SOURCE_PRESET = "preset";
+    private static final String MONET_THEME_STYLE = "android.theme.customization.theme_style";
+    private static final String MONET_COLOR_BOTH = "android.theme.customization.color_both";
+    private static final String MONET_TIMESTAMP = "_applied_timestamp";
+    /** A Monet seed taken from the home screen wallpaper. */
+    public static final String MONET_SOURCE_HOME = "home_wallpaper";
+    /** A Monet seed from the preset colors. */
+    public static final String MONET_SOURCE_PRESET = "preset";
     private static final String MONET_SOURCE_LOCK = "lock_wallpaper";
 
     private static final String DEFAULT_STYLE = STYLE_TERRACE;
@@ -317,6 +323,68 @@ public final class AlphaThemeSettings {
         return update(resolver, userId, json -> {
             json.put(KEY_BACKGROUND, AlphaPalette.knownBackground(background));
             json.remove(KEY_NEUTRAL);
+        });
+    }
+
+    /** The Monet seed as recorded in the theme record, which SystemUI's theme controller reads. */
+    public static final class MonetChoice {
+        /** {@link #MONET_SOURCE_HOME}, {@link #MONET_SOURCE_PRESET}, another source or empty. */
+        public final String source;
+        /** The wallpaper color's position from 1, or the preset's position. */
+        public final int index;
+        /** The recorded seed, or null when the wallpaper's first color is used. */
+        public final Integer seed;
+        /** A {@code ThemeStyle} name, or empty for the default style. */
+        public final String style;
+
+        MonetChoice(String source, int index, Integer seed, String style) {
+            this.source = source;
+            this.index = index;
+            this.seed = seed;
+            this.style = style;
+        }
+    }
+
+    /** Reads the Monet seed choice without writing anything. */
+    public static MonetChoice readMonetChoice(ContentResolver resolver, int userId) {
+        final JSONObject json = readJson(resolver, userId);
+        final String seed = json.optString(MONET_SYSTEM_PALETTE);
+        return new MonetChoice(json.optString(MONET_COLOR_SOURCE),
+                parseInt(json.optString(MONET_COLOR_INDEX), 1),
+                TextUtils.isEmpty(seed) ? null
+                        : parseColor(seed.startsWith("#") ? seed : "#" + seed, 0),
+                json.optString(MONET_THEME_STYLE));
+    }
+
+    /**
+     * Chooses Monet and its seed, recorded as the stock picker recorded it: a home wallpaper
+     * color by its position from 1, or a preset color. The wallpaper's first color records no
+     * seed, so it follows the wallpaper.
+     *
+     * @param style a {@code ThemeStyle} name
+     * @param bothWallpapers whether the lock screen shares the home screen's wallpaper colors
+     */
+    public static boolean setMonetColor(ContentResolver resolver, int userId, String source,
+            int index, int seed, String style, boolean bothWallpapers) {
+        return update(resolver, userId, json -> {
+            final boolean preset = MONET_SOURCE_PRESET.equals(source);
+            json.put(KEY_PALETTE_SOURCE, SOURCE_MONET);
+            json.remove(MONET_ACCENT_COLOR);
+            json.remove(MONET_SYSTEM_PALETTE);
+            json.put(MONET_COLOR_SOURCE, source);
+            json.put(MONET_COLOR_INDEX, String.valueOf(index));
+            json.put(MONET_THEME_STYLE, style);
+            final String hex = String.format(Locale.ROOT, "%06X", 0xFFFFFF & seed);
+            if (preset) {
+                json.put(MONET_ACCENT_COLOR, hex);
+                json.remove(MONET_COLOR_BOTH);
+            } else {
+                json.put(MONET_COLOR_BOTH, bothWallpapers ? "1" : "0");
+            }
+            if (preset || index != 1) {
+                json.put(MONET_SYSTEM_PALETTE, hex);
+            }
+            json.put(MONET_TIMESTAMP, System.currentTimeMillis());
         });
     }
 
