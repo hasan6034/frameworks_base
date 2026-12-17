@@ -121,6 +121,8 @@ public class ThemeOverlayApplier implements Dumpable {
             Pair.create(".gamespace", "io.chaldeaprjkt.gamespace"),
             Pair.create(".sidebar", "com.libremobileos.sidebar"),
             Pair.create(".doze", "org.lineageos.settings.doze"),
+            Pair.create(".launcher", "com.android.launcher3"),
+            Pair.create(".wallpaper", "com.android.wallpaper"),
             Pair.create(".search", "com.android.settings.intelligence"),
             Pair.create(".intentresolver", "com.android.intentresolver"));
     /**
