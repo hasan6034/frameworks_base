@@ -1,9 +1,13 @@
 package com.android.systemui.axdynamicbar.model
 
+import com.android.systemui.axdynamicbar.shared.IslandSelection
+import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
+
 data class IslandUiState(
     val events: List<IslandEvent> = emptyList(),
     val islandState: IslandState = IslandState.HIDDEN,
-    val pinnedEventIndex: Int = 0,
+    /** Main (pill) and second (bubble) event ids; see IslandSelection.kt. */
+    val selection: IslandSelection = IslandSelection(),
     val manuallyHidden: Boolean = false,
     val forceVisible: Boolean = false,
     val notificationAlert: IslandEvent.Notification? = null,
@@ -15,8 +19,34 @@ data class IslandUiState(
     val isChip: Boolean
         get() = islandState == IslandState.CHIP
 
+    /** Priority order, every notification folded into one [NOTIFICATION_GROUP_ID] entry. */
+    val orderedIds: List<String>
+        get() = events.map { it.islandKey }.distinct()
+
+    val notificationEvents: List<IslandEvent.Notification>
+        get() = events.filterIsInstance<IslandEvent.Notification>()
+
+    val notificationCount: Int
+        get() = notificationEvents.size
+
+    /** The event behind an id of [orderedIds]; the notification group shows its newest one. */
+    fun eventFor(id: String?): IslandEvent? =
+        when (id) {
+            null -> null
+            NOTIFICATION_GROUP_ID -> notificationEvents.maxByOrNull { it.sbn.postTime }
+            else -> events.firstOrNull { it.id == id }
+        }
+
+    /** What the pill shows. */
+    val mainEvent: IslandEvent?
+        get() = eventFor(selection.mainId) ?: events.firstOrNull()
+
+    /** What the side bubble shows, if anything. */
+    val secondEvent: IslandEvent?
+        get() = eventFor(selection.secondId)?.takeIf { it.islandKey != mainEvent?.islandKey }
+
     val topEvent: IslandEvent?
-        get() = events.getOrNull(pinnedEventIndex) ?: events.firstOrNull()
+        get() = mainEvent
 
     val activeEvents: List<IslandEvent>
         get() = events.filter { it !is IslandEvent.Notification }
@@ -42,3 +72,7 @@ fun IslandUiState.mirroredStatusBarNotificationKeys(): Set<String> {
     notificationAlert?.let { keys.add(it.sbn.key) }
     return keys
 }
+
+/** The event's entry in [IslandUiState.orderedIds]: all notifications share one. */
+val IslandEvent.islandKey: String
+    get() = if (this is IslandEvent.Notification) NOTIFICATION_GROUP_ID else id

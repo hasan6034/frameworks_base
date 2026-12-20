@@ -35,6 +35,9 @@ import android.graphics.Path
 import android.graphics.Rect
 import com.android.systemui.axdynamicbar.model.CutoutPlacementHint
 import com.android.systemui.axdynamicbar.shared.CutoutKind
+import com.android.systemui.axdynamicbar.shared.IslandInput
+import com.android.systemui.axdynamicbar.shared.IslandMode
+import com.android.systemui.axdynamicbar.shared.nextMode
 
 data class AxDynamicBarChipState(
     val event: IslandEvent,
@@ -42,6 +45,10 @@ data class AxDynamicBarChipState(
     val pinnedIndex: Int,
     val allEvents: List<IslandEvent>,
     val notificationAlert: IslandEvent.Notification? = null,
+    /** The side bubble's event (A17), null when only one event is on. */
+    val secondEvent: IslandEvent? = null,
+    /** How many notifications the notification entry holds. */
+    val notificationCount: Int = 0,
 )
 
 data class KeyguardBatteryInfo(
@@ -96,9 +103,11 @@ constructor(
                 AxDynamicBarChipState(
                     event = topEvent,
                     eventCount = uiState.activeEvents.size,
-                    pinnedIndex = uiState.pinnedEventIndex,
+                    pinnedIndex = uiState.events.indexOf(topEvent).coerceAtLeast(0),
                     allEvents = uiState.events,
                     notificationAlert = alert,
+                    secondEvent = uiState.secondEvent,
+                    notificationCount = uiState.notificationCount,
                 )
             }
             .distinctUntilChanged()
@@ -305,9 +314,36 @@ constructor(
 
     val isExpanded: StateFlow<Boolean> = statusBarExpansion.isExpanded
 
-    /** True when the user tapped expand-all (full stack UI). */
-    private val _showAllEvents = MutableStateFlow(false)
-    val showAllEvents: StateFlow<Boolean> = _showAllEvents.asStateFlow()
+    /**
+     * Compact pill, grown alert or open card (A17). [statusBarExpansion] keeps A16's open/closed
+     * intent and its auto-collapse rules (shade, QS, keyguard); the interactor keeps the alert
+     * and its timer, so an alert's end arrives here as [IslandInput.AlertTimeout].
+     */
+    private val _mode = MutableStateFlow(IslandMode.HIDDEN)
+    val mode: StateFlow<IslandMode> = _mode.asStateFlow()
+
+    fun onInput(input: IslandInput) {
+        val before = _mode.value
+        var step = nextMode(before, input)
+        // The status bar card cannot open over the keyguard (its own chip is there) or empty.
+        if (step.mode == IslandMode.EXPANDED && before != IslandMode.EXPANDED &&
+            (interactor.isOnKeyguard.value || interactor.uiState.value.events.isEmpty())
+        ) {
+            step = step.copy(mode = before)
+        }
+        _mode.value = step.mode
+        if (step.mode == before) return
+        if (step.mode == IslandMode.EXPANDED) {
+            // The card now shows the notifications; the alert has done its job.
+            interactor.dismissNotificationAlert()
+            statusBarExpansion.expand()
+        } else if (before == IslandMode.EXPANDED) {
+            statusBarExpansion.collapse()
+        }
+    }
+
+    /** The side bubble was tapped. */
+    fun swap() = interactor.swap()
 
     /** Either card — drives the host view's layout swap and the hidden keyguard views. */
     val isKeyguardExpanded: StateFlow<Boolean> = keyguardExpansion.isAnyExpanded
@@ -318,6 +354,23 @@ constructor(
     @Volatile private var collapseOnNullJob: Job? = null
 
     init {
+        interactor.uiState
+            .map { it.events.size }
+            .distinctUntilChanged()
+            .onEach { onInput(IslandInput.EventsChanged(it)) }
+            .launchIn(applicationScope)
+        interactor.uiState
+            .map { it.notificationAlert?.sbn?.key }
+            .distinctUntilChanged()
+            .onEach { key ->
+                onInput(if (key != null) IslandInput.AlertArrived else IslandInput.AlertTimeout)
+            }
+            .launchIn(applicationScope)
+        // Closed from outside (shade or QS pulled, keyguard shown, events gone).
+        statusBarExpansion.isExpanded
+            .onEach { expanded -> if (!expanded) onInput(IslandInput.Collapse) }
+            .launchIn(applicationScope)
+
         chipState.onEach { state ->
             if (state == null) {
                 collapseOnNullJob?.cancel()
@@ -344,35 +397,22 @@ constructor(
 
     private fun collapseDynamicBarPanel() {
         statusBarExpansion.collapse()
-        _showAllEvents.value = false
     }
 
     fun expandPanel() {
-        if (chipState.value != null) statusBarExpansion.expand()
+        if (chipState.value != null && _mode.value != IslandMode.EXPANDED) onInput(IslandInput.Tap)
     }
 
-    fun collapsePanel() = collapseDynamicBarPanel()
-
-    fun expandAll() {
-        if (chipState.value != null) {
-            _showAllEvents.value = true
-            statusBarExpansion.expand()
-        }
+    fun collapsePanel() {
+        collapseDynamicBarPanel()
+        onInput(IslandInput.Collapse)
     }
 
-    fun togglePanel() {
-        if (isExpanded.value) collapsePanel() else expandPanel()
-    }
+    fun togglePanel() = onInput(IslandInput.Tap)
 
-    fun cycleNext() {
-        if (_showAllEvents.value) _showAllEvents.value = false
-        interactor.cycleNext()
-    }
+    fun cycleNext() = interactor.cycleNext()
 
-    fun cyclePrev() {
-        if (_showAllEvents.value) _showAllEvents.value = false
-        interactor.cyclePrev()
-    }
+    fun cyclePrev() = interactor.cyclePrev()
 
     fun openSettings() {
         collapsePanel()

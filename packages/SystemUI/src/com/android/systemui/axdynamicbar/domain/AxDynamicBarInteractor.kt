@@ -1,5 +1,10 @@
 package com.android.systemui.axdynamicbar.domain
 
+import com.android.systemui.axdynamicbar.model.islandKey
+import com.android.systemui.axdynamicbar.shared.IslandSelection
+import com.android.systemui.axdynamicbar.shared.cycle
+import com.android.systemui.axdynamicbar.shared.reselect
+import com.android.systemui.axdynamicbar.shared.swap
 import android.view.Display
 import com.android.app.displaylib.PerDisplayRepository
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
@@ -94,8 +99,6 @@ constructor(
 
     /** How many things hold the alert card open. See [onNotificationAlertInteractionStart]. */
     @Volatile private var notifAlertHolds = 0
-    @Volatile private var transientPinJob: Job? = null
-    @Volatile private var transientPinnedEventId: String? = null
     @Volatile private var lastOnKeyguard: Boolean? = null
 
     private val dismissedEventIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -549,72 +552,43 @@ constructor(
                         else -> IslandState.CHIP
                     }
 
-                val prevPinnedId =
-                    current.events.getOrNull(current.pinnedEventIndex)?.id
-
-                val shouldTransientPinNewEvent = hasNewEvents && !keyguardModeChanged
-
-                val pinnedIndex =
-                    when {
-                        shouldTransientPinNewEvent -> {
-                            val currentIds = current.events.map { it.id }.toSet()
-                            events.indexOfFirst { it.id !in currentIds }.coerceAtLeast(0)
-                        }
-                        hasSignificantChange -> {
-                            val idx =
-                                events.indexOfFirst { e ->
-                                    val old =
-                                        current.events.firstOrNull { it.id == e.id }
-                                            ?: return@indexOfFirst false
-                                    when {
-                                        e is IslandEvent.Media && old is IslandEvent.Media ->
-                                            e.track != old.track || e.artist != old.artist
-                                        else -> false
-                                    }
-                                }
-                            if (idx >= 0) idx
-                            else resolveByIdOrFallback(prevPinnedId, events, current)
-                        }
-                        userInitiatedRefresh -> 0
-                        else -> resolveByIdOrFallback(prevPinnedId, events, current)
-                    }
                 val shouldReset = hasNewEvents || userInitiatedRefresh || hasSignificantChange
 
-                _uiState.value =
+                // A17: which events show in the pill and the bubble follows IslandSelection
+                // (a new higher-priority event takes the pill, a manual pick is kept). A16's
+                // transient pin of every new event is gone with its index.
+                val rebuilt =
                     IslandUiState(
                         events = events,
                         islandState = newState,
-                        pinnedEventIndex = pinnedIndex,
                         manuallyHidden = if (shouldReset) false else current.manuallyHidden,
                         forceVisible = false,
                         notificationAlert = current.notificationAlert,
                     )
-
-                if (shouldTransientPinNewEvent) {
-                    val newEvent =
-                        events.getOrNull(pinnedIndex)?.takeIf { e ->
-                            current.events.none { it.id == e.id }
-                        }
-                    if (newEvent != null) {
-                        scheduleTransientPinReset(newEvent.id)
-                    }
-                }
+                _uiState.value =
+                    rebuilt.copy(
+                        selection =
+                            reselect(rebuilt.orderedIds, current.orderedIds, current.selection)
+                    )
             }
         }
     }
 
-    fun cycleNext() {
+    fun cycleNext() = cycleBy(1)
+
+    fun cyclePrev() = cycleBy(-1)
+
+    private fun cycleBy(step: Int) {
         val current = _uiState.value
-        if (current.events.size <= 1) return
-        val next = (current.pinnedEventIndex + 1) % current.events.size
-        _uiState.value = current.copy(pinnedEventIndex = next)
+        val ordered = current.orderedIds
+        if (ordered.size <= 1) return
+        _uiState.value = current.copy(selection = cycle(ordered, current.selection, step))
     }
 
-    fun cyclePrev() {
+    /** The side bubble was tapped: its event and the pill's trade places. */
+    fun swap() {
         val current = _uiState.value
-        if (current.events.size <= 1) return
-        val prev = (current.pinnedEventIndex - 1 + current.events.size) % current.events.size
-        _uiState.value = current.copy(pinnedEventIndex = prev)
+        _uiState.value = current.copy(selection = swap(current.orderedIds, current.selection))
     }
 
     fun openSettings() {
@@ -629,13 +603,15 @@ constructor(
     }
 
     fun pinEventAt(index: Int) {
-        // A user pin must not be stolen by scheduleTransientPinReset mid-tap.
-        transientPinJob?.cancel()
-        transientPinJob = null
-        transientPinnedEventId = null
         val current = _uiState.value
-        if (index < 0 || index >= current.events.size) return
-        _uiState.value = current.copy(pinnedEventIndex = index)
+        val event = current.events.getOrNull(index) ?: return
+        val ordered = current.orderedIds
+        val main = event.islandKey
+        _uiState.value =
+            current.copy(
+                selection =
+                    IslandSelection(main, ordered.firstOrNull { it != main }, main)
+            )
     }
 
     override fun dismissEvent(event: IslandEvent) {
@@ -647,15 +623,15 @@ constructor(
 
         val current = _uiState.value
         val updatedEvents = current.events.filter { it.id != event.id }
-        val newIndex =
-            current.pinnedEventIndex.coerceAtMost((updatedEvents.size - 1).coerceAtLeast(0))
-
-        _uiState.value =
+        val updated =
             current.copy(
                 events = updatedEvents,
-                pinnedEventIndex = newIndex,
                 islandState =
                     if (updatedEvents.isEmpty()) IslandState.HIDDEN else current.islandState,
+            )
+        _uiState.value =
+            updated.copy(
+                selection = reselect(updated.orderedIds, current.orderedIds, current.selection)
             )
 
         when (event) {
@@ -943,33 +919,7 @@ constructor(
             }
     }
 
-    private fun resolveByIdOrFallback(
-        pinnedId: String?,
-        events: List<IslandEvent>,
-        current: IslandUiState,
-    ): Int {
-        if (pinnedId != null) {
-            val idx = events.indexOfFirst { it.id == pinnedId }
-            if (idx >= 0) return idx
-        }
-        return current.pinnedEventIndex.coerceAtMost(
-            (events.size - 1).coerceAtLeast(0)
-        )
-    }
 
-    private fun scheduleTransientPinReset(eventId: String) {
-        transientPinJob?.cancel()
-        transientPinnedEventId = eventId
-        transientPinJob =
-            applicationScope.launch {
-                delay(NOTIF_ALERT_DURATION_MS)
-                val current = _uiState.value
-                val pinnedId = current.events.getOrNull(current.pinnedEventIndex)?.id
-                if (pinnedId == transientPinnedEventId) {
-                    _uiState.value = current.copy(pinnedEventIndex = 0)
-                }
-            }
-    }
 
     private fun refreshCutoutGeometry() {
         _cutoutPlacementHint.value = deriveCutoutPlacementHint()
