@@ -29,7 +29,7 @@ data class IslandRect(val left: Float, val top: Float, val right: Float, val bot
 
 object IslandDimens {
     /** Width of each wing beside the camera. */
-    const val WING = 40f
+    const val WING = 64f
     /** Black around the hole, on every side. */
     const val PAD = 4f
     /** Between the pill and the side bubble, and between the card and the bubble. */
