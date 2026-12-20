@@ -76,6 +76,26 @@ public class CaptureResultExtras implements Parcelable {
         this.readoutTimestamp = readoutTimestamp;
     }
 
+    /**
+     * Legacy (Android 11-13) constructor without readout timestamp.
+     *
+     * <p>Kept for prebuilt apps such as MIUI Camera that reflectively look up this exact
+     * signature to rebuild a TotalCaptureResult for reprocessing. Without it the lookup fails and
+     * the final processed image is never encoded.</p>
+     */
+    public CaptureResultExtras(int requestId, int subsequenceId, int afTriggerId,
+                               int precaptureTriggerId, long frameNumber,
+                               int partialResultCount, int errorStreamId,
+                               String errorPhysicalCameraId, long lastCompletedRegularFrameNumber,
+                               long lastCompletedReprocessFrameNumber,
+                               long lastCompletedZslFrameNumber) {
+        this(requestId, subsequenceId, afTriggerId, precaptureTriggerId, frameNumber,
+                partialResultCount, errorStreamId, errorPhysicalCameraId,
+                lastCompletedRegularFrameNumber, lastCompletedReprocessFrameNumber,
+                lastCompletedZslFrameNumber, /*hasReadoutTimestamp*/ false,
+                /*readoutTimestamp*/ 0);
+    }
+
     @Override
     public int describeContents() {
         return 0;
