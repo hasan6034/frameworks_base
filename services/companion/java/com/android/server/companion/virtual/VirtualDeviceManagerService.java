@@ -543,9 +543,22 @@ public class VirtualDeviceManagerService extends SystemService implements Watchd
             return;
         }
         final RoleManager roleManager = getContext().getSystemService(RoleManager.class);
-        final List<String> homePackages = roleManager.getRoleHolders(RoleManager.ROLE_HOME);
-        final String[] callerPackages =
-                getContext().getPackageManager().getPackagesForUid(callingUid);
+        // Query role holders as system_server: the caller (e.g. Launcher3) does not hold
+        // GET_ROLE_HOLDERS / MANAGE_ROLE_HOLDERS, so doing this under the caller's identity
+        // throws a SecurityException and crashes the launcher on startup.
+        final List<String> homePackages;
+        final String[] callerPackages;
+        final long token = Binder.clearCallingIdentity();
+        try {
+            homePackages = roleManager.getRoleHoldersAsUser(RoleManager.ROLE_HOME,
+                    UserHandle.getUserHandleForUid(callingUid));
+            callerPackages = getContext().getPackageManager().getPackagesForUid(callingUid);
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+        if (callerPackages == null) {
+            throw new SecurityException("Caller is neither recents, nor a HOME role holder.");
+        }
         for (int i = 0; i < callerPackages.length; i++) {
             for (int j = 0; j < homePackages.size(); j++) {
                 if (callerPackages[i].equals(homePackages.get(j))) {
