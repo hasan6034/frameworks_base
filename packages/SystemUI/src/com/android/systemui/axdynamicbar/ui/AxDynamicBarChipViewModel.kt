@@ -76,6 +76,11 @@ constructor(
     chargingEventSource: ChargingEventSource,
     mediaSettingsRepository: AxMediaSettingsRepository,
 ) {
+    // Declared first: init blocks below run collectors on the main thread while the object is
+    // still being constructed, and those reach onInput(), which reads this.
+    private val _mode = MutableStateFlow(IslandMode.HIDDEN)
+    val mode: StateFlow<IslandMode> = _mode.asStateFlow()
+
     /**
      * Lockscreen media style (Glass / Minimal / Waveform). Shared with surface B so A and E follow
      * the same setting when the user has Dynamic Bar keyguard media on.
@@ -319,8 +324,6 @@ constructor(
      * intent and its auto-collapse rules (shade, QS, keyguard); the interactor keeps the alert
      * and its timer, so an alert's end arrives here as [IslandInput.AlertTimeout].
      */
-    private val _mode = MutableStateFlow(IslandMode.HIDDEN)
-    val mode: StateFlow<IslandMode> = _mode.asStateFlow()
 
     fun onInput(input: IslandInput) {
         val before = _mode.value
