@@ -27,16 +27,25 @@ data class IslandRect(val left: Float, val top: Float, val right: Float, val bot
         get() = (left + right) / 2f
 }
 
+/** Sizes in dp. The compact pill follows Evolution X's island (crDroid's AxDynamicBar). */
 object IslandDimens {
-    /** Width of each wing beside the camera. */
-    const val WING = 64f
-    /** Black around the hole, on every side. */
-    const val PAD = 4f
+    /** Black either side of the lens. */
+    const val LENS_PAD = 10f
+    /** The camera's part of the pill is never narrower than this. */
+    const val MIN_GAP = 34f
+    /** Pill height: the hole plus this, within [MIN_HEIGHT]..[MAX_HEIGHT]. */
+    const val HEIGHT_PAD = 8f
+    const val MIN_HEIGHT = 30f
+    const val MAX_HEIGHT = 40f
+    /** Each side is as wide as its content, within these; both sides take the wider one. */
+    const val SIDE_MIN = 6f
+    const val SIDE_MAX = 60f
+    /** A side's width before its content has been measured. */
+    const val SIDE_ESTIMATE = 30f
     /** Between the pill and the side bubble, and between the card and the bubble. */
     const val GAP = 6f
     /** Nearest the island comes to a screen edge. */
     const val MARGIN = 8f
-    const val MIN_HEIGHT = 30f
 }
 
 /** The cutout the island hugs, or null when there is none at the top (no hole, or landscape). */
@@ -49,8 +58,10 @@ fun topCutoutOrNull(cutout: IslandRect?, screenWidth: Float, statusBarHeight: Fl
 
 /**
  * The compact pill: the camera, scaled about its centre and moved by the user's fine-tuning,
- * plus [pad] all round and a [wing] on each side. It grows downwards to reach the minimum
- * height, and is slid back on screen whole if the offset pushed it off.
+ * with [IslandDimens.LENS_PAD] of black either side of it and a side of [wing] (the wider of
+ * the two sides' contents) on each side, so it stays centred on the hole. It is centred on the
+ * hole vertically too, never above the screen, and slid back on screen whole if the offset
+ * pushed it off sideways.
  */
 fun compactPill(
     cutout: IslandRect,
@@ -59,16 +70,17 @@ fun compactPill(
     offsetX: Float,
     offsetY: Float,
     screenWidth: Float,
-    wing: Float = IslandDimens.WING,
-    pad: Float = IslandDimens.PAD,
+    wing: Float,
 ): IslandRect {
     val holeWidth = cutout.width * scaleX
     val holeHeight = cutout.height * scaleY
     val centerX = cutout.centerX + offsetX
     val centerY = (cutout.top + cutout.bottom) / 2f + offsetY
-    val halfWidth = holeWidth / 2f + pad + wing
-    val top = centerY - holeHeight / 2f - pad
-    val height = max(holeHeight + 2 * pad, IslandDimens.MIN_HEIGHT)
+    val gap = max(holeWidth + 2 * IslandDimens.LENS_PAD, IslandDimens.MIN_GAP)
+    val side = wing.coerceIn(IslandDimens.SIDE_MIN, IslandDimens.SIDE_MAX)
+    val height = (holeHeight + IslandDimens.HEIGHT_PAD).coerceIn(IslandDimens.MIN_HEIGHT, IslandDimens.MAX_HEIGHT)
+    val top = max(centerY - height / 2f, 0f)
+    val halfWidth = gap / 2f + side
     var left = centerX - halfWidth
     var right = centerX + halfWidth
     if (left < 0f) {
@@ -81,6 +93,10 @@ fun compactPill(
     }
     return IslandRect(left, top, right, top + height)
 }
+
+/** Width of the camera's part of [compactPill], for laying the two sides out around it. */
+fun lensGap(cutout: IslandRect, scaleX: Float): Float =
+    max(cutout.width * scaleX + 2 * IslandDimens.LENS_PAD, IslandDimens.MIN_GAP)
 
 /** The second event's circle beside the compact pill, or null when it would not fit on screen. */
 fun compactBubble(

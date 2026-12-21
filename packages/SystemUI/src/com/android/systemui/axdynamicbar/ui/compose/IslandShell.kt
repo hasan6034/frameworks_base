@@ -62,6 +62,7 @@ import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
 import com.android.systemui.axdynamicbar.shared.chipProgressFor
 import com.android.systemui.axdynamicbar.shared.compactBubble
 import com.android.systemui.axdynamicbar.shared.compactPill
+import com.android.systemui.axdynamicbar.shared.lensGap
 import com.android.systemui.axdynamicbar.shared.expandedBubble
 import com.android.systemui.axdynamicbar.shared.expandedCard
 import com.android.systemui.axdynamicbar.shared.topCutoutOrNull
@@ -117,7 +118,11 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
         return
     }
 
-    val pill = compactPill(hole, scaleX, scaleY, offsetX, offsetY, screenWidth)
+    // Each side is as wide as the wider side's content (Evolution X's island); until that has
+    // been measured, a typical width.
+    var sideWidth by remember { mutableFloatStateOf(IslandDimens.SIDE_ESTIMATE) }
+    val pill = compactPill(hole, scaleX, scaleY, offsetX, offsetY, screenWidth, sideWidth)
+    val gap = lensGap(hole, scaleX)
     val second = chip?.secondEvent
     val lastAlert = remember { mutableStateOf<IslandEvent.Notification?>(null) }
     uiState.notificationAlert?.let { lastAlert.value = it }
@@ -187,8 +192,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                         IslandCompactContent(
                             event = it,
                             notificationCount = chip?.notificationCount ?: 0,
-                            wing = IslandDimens.WING.dp,
-                            hole = (pill.width - 2 * IslandDimens.WING).dp,
+                            wing = ((pill.width - gap) / 2f).dp,
+                            gap = gap.dp,
+                            onSideWidth = { sideWidth = it },
                             progress = chipProgressFor(it),
                             modifier = Modifier.width(pill.width.dp).height(pill.height.dp),
                         )
