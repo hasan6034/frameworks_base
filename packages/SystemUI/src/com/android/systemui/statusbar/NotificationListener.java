@@ -27,6 +27,7 @@ import android.os.UserHandle;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
+import com.android.systemui.util.ScrimUtils;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.plugins.PluginManager;
@@ -152,6 +153,8 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
                 for (NotificationHandler handler : mNotificationHandlers) {
                     handler.onNotificationPosted(sbn, rankingMap);
                 }
+                // AlphaDroid: the dynamic island reads notifications from here.
+                ScrimUtils.get().onNotificationPosted(sbn);
             });
         } else if (isKeyInRankingMap(key, rankingMap)) {
             Log.wtf(TAG, "Plugin prevented post but left ranking " + key);
@@ -176,6 +179,7 @@ public class NotificationListener extends NotificationListenerWithPlugins implem
                 for (NotificationHandler handler : mNotificationHandlers) {
                     handler.onNotificationRemoved(sbn, rankingMap, reason);
                 }
+                ScrimUtils.get().onNotificationRemoved(sbn);
             });
         } else if (!isKeyInRankingMap(key, rankingMap)) {
             Log.wtf(TAG, "Plugin prevented removal but removed ranking " + key

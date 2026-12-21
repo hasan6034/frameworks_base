@@ -592,7 +592,7 @@ constructor(
             allActions.mapNotNull { a ->
                 a.title?.let { IslandEvent.NotificationAction(label = it, action = a) }
             }
-        val title = extras.getString("android.title") ?: ""
+        val title = extras.getCharSequence("android.title")?.toString() ?: ""
         val existing = _audioRecordingEvent.value ?: return
         recorderNotifKey = sbn.key
         _audioRecordingEvent.value =
@@ -644,10 +644,10 @@ constructor(
         pkg: String,
     ): IslandEvent.Notification? {
         val progress = progressOf(extras)
-        val title = extras.getString("android.title")
+        val title = extras.getCharSequence("android.title")?.toString()
         val text =
             extras.getCharSequence("android.bigText")?.toString()?.takeIf { it.isNotEmpty() }
-                ?: extras.getString("android.text")
+                ?: extras.getCharSequence("android.text")?.toString()
         val notif = sbn.notification
         val isMessagingStyle =
             notif != null && notif.isStyle(Notification.MessagingStyle::class.java)
@@ -844,7 +844,7 @@ constructor(
         // the label and the countdown live in its critical metric.
         val metric = readNotificationMetric(extras)
         val label =
-            metric?.label ?: extras.getString("android.title")
+            metric?.label ?: extras.getCharSequence("android.title")?.toString()
                 ?: context.getString(R.string.ax_dynamic_bar_timer)
         val icon =
             try {
@@ -924,7 +924,7 @@ constructor(
         actionIntents: List<String> = emptyList(),
     ) {
         val metric = readNotificationMetric(extras)
-        val label = metric?.label ?: extras.getString("android.title") ?: ""
+        val label = metric?.label ?: extras.getCharSequence("android.title")?.toString() ?: ""
         val icon =
             try {
                 context.packageManager.getApplicationIcon(sbn.packageName)
@@ -1043,7 +1043,7 @@ constructor(
     }
 
     private fun handleAlarm(sbn: StatusBarNotification, extras: Bundle) {
-        val label = extras.getString("android.title") ?: context.getString(R.string.ax_dynamic_bar_alarm)
+        val label = extras.getCharSequence("android.title")?.toString() ?: context.getString(R.string.ax_dynamic_bar_alarm)
         val isRinging = sbn.notification.category == Notification.CATEGORY_ALARM
         val icon =
             try {
@@ -1071,8 +1071,8 @@ constructor(
         }
 
     private fun handleCallNotification(sbn: StatusBarNotification, extras: Bundle) {
-        val callerName = extras.getString("android.title")
-        val number = extras.getString("android.text")
+        val callerName = extras.getCharSequence("android.title")?.toString()
+        val number = extras.getCharSequence("android.text")?.toString()
         val callerPhoto =
             try {
                 sbn.notification?.getLargeIcon()?.loadDrawable(context)
@@ -1196,8 +1196,13 @@ constructor(
             } catch (_: Exception) {
                 extras.getString("android.shortCriticalText") ?: ""
             }
-        val title = extras.getString("android.title") ?: ""
-        val text = extras.getString("android.text") ?: ""
+        // CharSequence, not String: Maps (A17 ProgressStyle) posts a SpannableString title, which
+        // getString() reads as null. With no text, the sub text carries the arrival time.
+        val title = extras.getCharSequence("android.title")?.toString() ?: ""
+        val text =
+            extras.getCharSequence("android.text")?.toString()?.takeIf { it.isNotBlank() }
+                ?: extras.getCharSequence("android.subText")?.toString()
+                ?: ""
         val appName = resolveAppName(pkg)
         val icon = loadNotificationIcon(sbn, pkg)
 
@@ -1371,7 +1376,7 @@ constructor(
             } ?: ""
 
         val commentary = extras.getCharSequence("android.bigText")?.toString()
-            ?: extras.getString("android.subText") ?: ""
+            ?: extras.getCharSequence("android.subText")?.toString() ?: ""
 
         val appIcon = loadNotificationIcon(sbn, sbn.packageName)
 
