@@ -80,3 +80,21 @@ fun IslandUiState.mirroredStatusBarNotificationKeys(): Set<String> {
 /** The event's entry in [IslandUiState.orderedIds]: all notifications share one. */
 val IslandEvent.islandKey: String
     get() = if (this is IslandEvent.Notification) NOTIFICATION_GROUP_ID else id
+
+private val CLOCK_PACKAGES = setOf("com.google.android.deskclock", "com.android.deskclock")
+
+/**
+ * The apps the event speaks for. While one of them is on screen the island leaves the event
+ * out, as HyperOS and iPhone do: the player shows the music itself.
+ */
+val IslandEvent.ownerPackages: Set<String>
+    get() =
+        when (this) {
+            is IslandEvent.Media -> setOfNotNull(packageName.takeIf { it.isNotEmpty() })
+            is IslandEvent.Notification -> setOf(sbn.packageName)
+            is IslandEvent.PromotedOngoing -> setOf(sbn.packageName)
+            is IslandEvent.Call -> setOf(sbn.packageName)
+            is IslandEvent.Sports -> setOfNotNull(sbn?.packageName)
+            is IslandEvent.Timer, is IslandEvent.Stopwatch, is IslandEvent.Alarm -> CLOCK_PACKAGES
+            else -> emptySet()
+        }

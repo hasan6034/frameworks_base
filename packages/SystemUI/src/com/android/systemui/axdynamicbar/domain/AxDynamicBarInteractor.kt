@@ -1,5 +1,7 @@
 package com.android.systemui.axdynamicbar.domain
 
+import com.android.systemui.axdynamicbar.data.source.ForegroundAppTracker
+import com.android.systemui.axdynamicbar.model.ownerPackages
 import com.android.systemui.axdynamicbar.model.islandKey
 import com.android.systemui.axdynamicbar.shared.IslandSelection
 import com.android.systemui.axdynamicbar.shared.cycle
@@ -86,6 +88,7 @@ constructor(
     private val screenRecordChipInteractor: ScreenRecordChipInteractor,
     private val configurationController: ConfigurationController,
     private val displaySubcomponentRepo: PerDisplayRepository<SystemUIDisplaySubcomponent>,
+    private val foregroundApp: ForegroundAppTracker,
 ) : IslandActions {
     private val _uiState = MutableStateFlow(IslandUiState())
     val uiState: StateFlow<IslandUiState> = _uiState.asStateFlow()
@@ -470,8 +473,11 @@ constructor(
 
         applicationScope.launch {
             settings.isEnabled.collect { enabled ->
-                if (enabled) repository.startListening()
-                else {
+                if (enabled) {
+                    repository.startListening()
+                    foregroundApp.startListening()
+                } else {
+                    foregroundApp.stopListening()
                     // Clear UI state FIRST so all synchronous queries
                     // (shouldSuppressHeadsUp, isSlotSuppressed) see empty state
                     // before any refresh callbacks or teardown flows fire.
@@ -511,8 +517,11 @@ constructor(
                 repository.events,
                 settings.disabledEventTypes,
                 _isOnKeyguard,
-            ) { raw, _, kg ->
-                raw.filter { settings.isEventEnabled(it) } to kg
+                foregroundApp.packageName,
+            ) { raw, _, kg, foreground ->
+                raw.filter { settings.isEventEnabled(it) }
+                    // HyperOS-style: an event steps aside while its own app is on screen.
+                    .filter { kg || foreground == null || foreground !in it.ownerPackages } to kg
             }.collect { (rawEvents, onKeyguard) ->
                 if (!settings.isEnabled.value) return@collect
                 val keyguardModeChanged = lastOnKeyguard?.let { it != onKeyguard } ?: false
