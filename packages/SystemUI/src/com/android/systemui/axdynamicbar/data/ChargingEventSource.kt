@@ -82,15 +82,6 @@ class ChargingEventSource @Inject constructor(
     private var batteryJob: Job? = null
     private var estimateRetryJob: Job? = null
 
-    private val hasDashCharger = try {
-        context.resources.getBoolean(com.android.internal.R.bool.config_hasDashCharger)
-    } catch (_: Exception) { false }
-    private val hasWarpCharger = try {
-        context.resources.getBoolean(com.android.internal.R.bool.config_hasWarpCharger)
-    } catch (_: Exception) { false }
-    private val hasVoocCharger = try {
-        context.resources.getBoolean(com.android.internal.R.bool.config_hasVoocCharger)
-    } catch (_: Exception) { false }
 
     fun startListening() {
         if (chargingListening) return
@@ -104,8 +95,11 @@ class ChargingEventSource @Inject constructor(
                 val bs = BatteryStatus(intent)
                 val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
         
-                var chargingCurrent = bs.maxChargingCurrent.toFloat()
-                val chargingVoltage = bs.maxChargingVoltage.toFloat()
+                // A17's BatteryStatus keeps only the wattage; read current and voltage directly.
+                var chargingCurrent =
+                    intent.getIntExtra(BatteryManager.EXTRA_MAX_CHARGING_CURRENT, -1).toFloat()
+                val chargingVoltage =
+                    intent.getIntExtra(BatteryManager.EXTRA_MAX_CHARGING_VOLTAGE, -1).toFloat()
                 var chargingWattage = bs.maxChargingWattage.toFloat()
         
                 if (chargingCurrent <= 0) {
@@ -142,12 +136,6 @@ class ChargingEventSource @Inject constructor(
                 val chargeType = when {
                     bs.chargingStatus == BatteryManager.BATTERY_STATUS_FULL -> 
                         context.getString(R.string.ax_dynamic_bar_fully_charged)
-                    bs.getChargingSpeed(context) == BatteryStatus.CHARGING_OEM -> when {
-                        hasVoocCharger -> "VOOC Charging"
-                        hasWarpCharger -> "Warp Charging"
-                        hasDashCharger -> "Dash Charging"
-                        else -> context.getString(R.string.ax_dynamic_bar_charging_rapidly)
-                    }
                     bs.getChargingSpeed(context) == BatteryStatus.CHARGING_FAST -> 
                         context.getString(R.string.ax_dynamic_bar_charging_rapidly)
                     bs.getChargingSpeed(context) == BatteryStatus.CHARGING_SLOWLY -> 

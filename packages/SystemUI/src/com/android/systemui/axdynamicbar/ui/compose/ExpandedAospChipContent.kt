@@ -44,23 +44,34 @@ import com.android.systemui.animation.ActivityTransitionAnimator
 import com.android.systemui.animation.DialogCuj
 import com.android.systemui.animation.DialogTransitionAnimator
 import com.android.systemui.animation.Expandable
+import com.android.systemui.animation.TransitionSource
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import kotlinx.coroutines.delay
 
-private val NoOpExpandable = object : Expandable {
-    override fun activityTransitionController(
-        launchCujType: Int?,
-        cookie: ActivityTransitionAnimator.TransitionCookie?,
-        component: android.content.ComponentName?,
-        returnCujType: Int?,
-        isEphemeral: Boolean,
-    ): ActivityTransitionAnimator.Controller? = null
+/**
+ * No view to animate from. A17's Expandable needs a source (it throws without one while dynamic
+ * target resolution is off), so give it one that offers no transition: the action runs plainly.
+ */
+private val NoOpExpandable =
+    Expandable(
+        object : TransitionSource {
+            override var isSourceVisible: Boolean = true
+            override var onSourceVisibilityChanged: (Boolean) -> Unit = {}
 
-    override fun dialogTransitionController(
-        cuj: DialogCuj?
-    ): DialogTransitionAnimator.Controller? = null
-}
+            override fun dialogTransitionController(
+                cuj: DialogCuj?
+            ): DialogTransitionAnimator.Controller? = null
+
+            override fun activityTransitionController(
+                launchCujType: Int?,
+                cookie: ActivityTransitionAnimator.TransitionCookie?,
+                component: android.content.ComponentName?,
+                returnCujType: Int?,
+                isEphemeral: Boolean,
+            ): ActivityTransitionAnimator.Controller? = null
+        }
+    )
 
 @Composable
 internal fun AospChipExpanded(

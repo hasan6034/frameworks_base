@@ -287,16 +287,6 @@ private fun AospChipPillIcon(
                     modifier = Modifier.size(SizeBadge),
                 )
             }
-            is OngoingActivityChipModel.ChipIcon.StatusBarView -> {
-                val drawable = renderIcon.impl.drawable
-                if (drawable != null) {
-                    Image(
-                        bitmap = drawable.toScaledBitmap(SizeBadge),
-                        contentDescription = null,
-                        modifier = Modifier.size(SizeBadge),
-                    )
-                }
-            }
             is OngoingActivityChipModel.ChipIcon.StatusBarNotificationIcon -> {
                 val drawable = remember(event.active.managingPackageName) {
                     event.active.managingPackageName?.let { pkg ->
@@ -1292,6 +1282,8 @@ private fun AospChipText(event: IslandEvent.AospChip, modifier: Modifier, overri
                 style = PillMono,
                 modifier = modifier,
             )
+        is OngoingActivityChipModel.Content.TextVariants ->
+            MarqueeLabel(c.textVariants.firstOrNull().orEmpty(), color, modifier)
         is OngoingActivityChipModel.Content.IconOnly -> {}
     }
 }
