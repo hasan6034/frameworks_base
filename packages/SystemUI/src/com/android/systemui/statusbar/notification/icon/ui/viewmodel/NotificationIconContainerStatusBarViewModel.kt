@@ -19,11 +19,14 @@ import android.content.res.Resources
 import android.graphics.Rect
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
+import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
+import com.android.systemui.statusbar.notification.data.repository.ActiveNotificationListRepository
 import com.android.systemui.statusbar.notification.icon.domain.interactor.StatusBarNotificationIconsInteractor
 import com.android.systemui.statusbar.phone.domain.interactor.DarkIconInteractor
 import com.android.systemui.util.kotlin.FlowDumperImpl
@@ -47,6 +50,8 @@ constructor(
     keyguardInteractor: KeyguardInteractor,
     @Main resources: Resources,
     shadeInteractor: ShadeInteractor,
+    private val activeNotificationListRepository: ActiveNotificationListRepository,
+    private val axDynamicBarInteractor: AxDynamicBarInteractor,
 ) : FlowDumperImpl(dumpManager) {
 
     private val maxIcons = resources.getInteger(R.integer.max_notif_static_icons)
@@ -74,10 +79,52 @@ constructor(
 
     /** [NotificationIconsViewData] indicating which icons to display in the view. */
     val icons: Flow<NotificationIconsViewData> =
-        iconsInteractor.statusBarNotifs
-            .map { entries ->
+        combine(
+                iconsInteractor.statusBarNotifs,
+                axDynamicBarInteractor.uiState,
+                axDynamicBarInteractor.isEnabled,
+                activeNotificationListRepository.activeNotifications,
+            ) { entries, dbState, isEnabled, activeNotifsStore ->
+                if (!isEnabled || !dbState.shouldShow) {
+                    return@combine NotificationIconsViewData(
+                        visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
+                        iconLimit = maxIcons,
+                    )
+                }
+                // AlphaDroid: an icon the dynamic island already shows (its pill, its side
+                // bubble or its alert) is not repeated in the status bar.
+                val suppressedKeys = mutableSetOf<String>()
+                val suppressedPackages = mutableSetOf<String>()
+                fun suppress(event: IslandEvent) {
+                    when (event) {
+                        is IslandEvent.Notification -> suppressedKeys.add(event.sbn.key)
+                        // Only the mirrored one: concurrent promoted ongoings keep their icons.
+                        is IslandEvent.PromotedOngoing -> suppressedKeys.add(event.sbn.key)
+                        // Media events carry no notification key; the player's package is close.
+                        is IslandEvent.Media ->
+                            if (event.packageName.isNotEmpty()) suppressedPackages.add(event.packageName)
+                        is IslandEvent.Timer,
+                        is IslandEvent.Stopwatch,
+                        is IslandEvent.Alarm -> {
+                            suppressedPackages.add("com.android.deskclock")
+                            suppressedPackages.add("com.google.android.deskclock")
+                        }
+                        is IslandEvent.Sports -> event.sbn?.packageName?.let(suppressedPackages::add)
+                        else -> {}
+                    }
+                }
+                dbState.mainEvent?.let(::suppress)
+                dbState.secondEvent?.let(::suppress)
+                dbState.notificationAlert?.let { suppressedKeys.add(it.sbn.key) }
+                val visible =
+                    entries.filter { entry ->
+                        val packageName =
+                            activeNotifsStore.individuals[entry.notifKey]?.packageName
+                                ?: activeNotifsStore.groups[entry.notifKey]?.summary?.packageName
+                        entry.notifKey !in suppressedKeys && packageName !in suppressedPackages
+                    }
                 NotificationIconsViewData(
-                    visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
+                    visibleIcons = visible.mapNotNull { it.toIconInfo(it.statusBarIcon) },
                     iconLimit = maxIcons,
                 )
             }

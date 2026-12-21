@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.pipeline.shared.domain.interactor
 
 import android.content.res.Resources
 import android.provider.Settings
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.res.R
@@ -25,14 +26,18 @@ import com.android.systemui.shared.settings.data.repository.SecureSettingsReposi
 import com.android.systemui.statusbar.systemstatusicons.domain.interactor.SystemStatusIconBlocklistInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /** A place to define the blocklist/allowlist for home status bar icons */
 @SysUISingleton
 class HomeStatusBarIconBlockListInteractor
 @Inject
-constructor(@Main res: Resources, secureSettingsRepository: SecureSettingsRepository) :
-    SystemStatusIconBlocklistInteractor {
+constructor(
+    @Main res: Resources,
+    secureSettingsRepository: SecureSettingsRepository,
+    axDynamicBarInteractor: AxDynamicBarInteractor,
+) : SystemStatusIconBlocklistInteractor {
     private val defaultBlockedIcons =
         res.getStringArray(R.array.config_collapsed_statusbar_icon_blocklist)
 
@@ -43,8 +48,10 @@ constructor(@Main res: Resources, secureSettingsRepository: SecureSettingsReposi
         secureSettingsRepository.boolSetting(Settings.Secure.STATUS_BAR_SHOW_VIBRATE_ICON, false)
 
     override val blockedIconSlots: Flow<Set<String>> =
-        shouldShowVibrateIcon.map {
+        // AlphaDroid: slots the dynamic island already shows (e.g. hotspot, alarm) are hidden.
+        combine(shouldShowVibrateIcon, axDynamicBarInteractor.suppressedSlots) { it, suppressed ->
             val defaultSet = defaultBlockedIcons.toMutableSet()
+            defaultSet.addAll(suppressed)
             // It's possible that the vibrate icon was in the default blocklist, so we manually
             // merge the setting and list
             if (it) {

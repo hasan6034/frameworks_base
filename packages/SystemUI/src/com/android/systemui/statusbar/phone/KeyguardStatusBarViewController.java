@@ -36,6 +36,7 @@ import android.util.MathUtils;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -101,10 +102,13 @@ import dagger.Lazy;
 import kotlin.Unit;
 
 import kotlinx.coroutines.CoroutineDispatcher;
+import kotlinx.coroutines.Job;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -159,6 +163,11 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     private final OccludedToLockscreenTransitionViewModel mOccludedToLockscreenTransitionViewModel;
     private final DreamViewModel mDreamViewModel;
     private final KeyguardInteractor mKeyguardInteractor;
+    private final com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
+            mAxDynamicBarChipViewModel;
+
+    @Nullable private Job mSuppressedSlotsJob;
+    private final Set<String> mDynamicBarSuppressedSlots = new HashSet<>();
 
     @Nullable private ComposeView mBatteryComposeView;
     private ViewGroup mSystemIconsContainer;
@@ -378,7 +387,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
             GoneToGlanceableHubTransitionViewModel goneToGlanceableHubTransitionViewModel,
             OccludedToLockscreenTransitionViewModel occludedToLockscreenTransitionViewModel,
             DreamViewModel dreamViewModel,
-            KeyguardInteractor keyguardInteractor) {
+            KeyguardInteractor keyguardInteractor,
+            com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel axDynamicBarChipViewModel) {
         super(view);
         mCoroutineDispatcher = dispatcher;
         mContext = context;
@@ -409,6 +419,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         mOccludedToLockscreenTransitionViewModel = occludedToLockscreenTransitionViewModel;
         mDreamViewModel = dreamViewModel;
         mKeyguardInteractor = keyguardInteractor;
+        mAxDynamicBarChipViewModel = axDynamicBarChipViewModel;
 
         mFirstBypassAttempt = mKeyguardBypassController.getBypassEnabled();
         if (!SceneContainerFlag.isEnabled()) {
@@ -533,6 +544,39 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
                     false, mIconHideListObserver, UserHandle.USER_ALL);
             mIconHideListObserver.onChange(false, null);
         }
+
+        // AlphaDroid: the dynamic island's lockscreen card shows the carrier when the bar hides it.
+        TextView carrierLabel = mView.findViewById(R.id.keyguard_carrier_text);
+        if (carrierLabel != null) {
+            carrierLabel.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    mAxDynamicBarChipViewModel.updateKeyguardCarrierText(s.toString());
+                }
+            });
+            mAxDynamicBarChipViewModel.updateKeyguardCarrierText(
+                    carrierLabel.getText().toString());
+        }
+
+        // AlphaDroid: icons the dynamic island already shows are hidden here too.
+        mSuppressedSlotsJob = mAxDynamicBarChipViewModel.getInteractor()
+                .addSuppressedSlotsListener(slots -> {
+                    synchronized (mLock) {
+                        mDynamicBarSuppressedSlots.clear();
+                        mDynamicBarSuppressedSlots.addAll(slots);
+                    }
+                    mMainExecutor.execute(() -> {
+                        if (mTintedIconManager != null) {
+                            mTintedIconManager.setBlockList(getBlockedIcons());
+                        }
+                    });
+                });
     }
 
     private ComposeView createAndBindComposeBattery() {
@@ -547,6 +591,10 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
 
     @Override
     protected void onViewDetached() {
+        if (mSuppressedSlotsJob != null) {
+            mSuppressedSlotsJob.cancel(null);
+            mSuppressedSlotsJob = null;
+        }
         mSystemIconsContainer.setOnHoverListener(null);
         mConfigurationController.removeCallback(mConfigurationListener);
         if (mAnimationScheduler != null) {
@@ -795,7 +843,9 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     @VisibleForTesting
     List<String> getBlockedIcons() {
         synchronized (mLock) {
-            return new ArrayList<>(mBlockedIcons);
+            List<String> result = new ArrayList<>(mBlockedIcons);
+            result.addAll(mDynamicBarSuppressedSlots);
+            return result;
         }
     }
 

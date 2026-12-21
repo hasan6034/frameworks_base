@@ -46,6 +46,7 @@ import android.service.notification.Flags
 import com.android.internal.logging.UiEvent
 import com.android.internal.logging.UiEventLogger
 import com.android.internal.messages.nano.SystemMessageProto.SystemMessage
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.settings.UserTracker
@@ -112,6 +113,24 @@ class PeekDisabledSuppressor(
 
         observer.onChange(/* selfChange= */ true)
     }
+}
+
+/**
+ * Suppresses heads-up "peek" when this notification is already mirrored in Dynamic Bar
+ * (same [android.service.notification.StatusBarNotification] key as the pinned chip / alert).
+ *
+ * First posts of generic alerts are not covered here — [HeadsUpCoordinator] redirects those
+ * after AOSP has already decided the entry should interrupt. This filter only blocks a second
+ * peek for a key the island is already showing (promoted / sports / live alert).
+ */
+class PeekMirroredInDynamicBarSuppressor(
+    private val interactor: AxDynamicBarInteractor,
+) : VisualInterruptionFilter(
+    types = setOf(PEEK),
+    reason = "mirrored in Dynamic Bar",
+) {
+    override fun shouldSuppress(entry: NotificationEntry): Boolean =
+        interactor.shouldSuppressHeadsUpForMirroredNotification(entry.sbn.key)
 }
 
 class PulseDisabledSuppressor(

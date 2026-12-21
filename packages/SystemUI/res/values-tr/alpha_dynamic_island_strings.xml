@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid (strings from AlphaDroid A16 / crDroid)
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="ax_dynamic_bar_active">Etkin</string>
+    <string name="ax_dynamic_bar_alarm">Alarm</string>
+    <string name="ax_dynamic_bar_alignment">Konum</string>
+    <string name="ax_dynamic_bar_biometric">Biyometrik</string>
+    <string name="ax_dynamic_bar_bluetooth_device">Bluetooth cihazı</string>
+    <string name="ax_dynamic_bar_call">Çağrı</string>
+    <string name="ax_dynamic_bar_charging">Şarj oluyor</string>
+    <string name="ax_dynamic_bar_clear_all">Tümünü Temizle</string>
+    <string name="ax_dynamic_bar_connected">Bağlandı</string>
+    <string name="ax_dynamic_bar_connecting">Bağlanıyor\u2026</string>
+    <string name="ax_dynamic_bar_copied">Kopyalandı</string>
+    <string name="ax_dynamic_bar_count_running"><xliff:g id="count" example="3">%d</xliff:g> çalışıyor</string>
+    <string name="ax_dynamic_bar_days_ago"><xliff:g id="count" example="3">%d</xliff:g>gün önce</string>
+    <string name="ax_dynamic_bar_device_unlocked">Cihaz Kilidi Açıldı</string>
+    <string name="ax_dynamic_bar_devices_connected"><xliff:g id="count" example="3">%d</xliff:g> cihaz bağlandı</string>
+    <string name="ax_dynamic_bar_disconnect">Bağlantıyı Kes</string>
+    <string name="ax_dynamic_bar_dismiss">Yoksay</string>
+    <string name="ax_dynamic_bar_flashlight">El feneri</string>
+    <string name="ax_dynamic_bar_hotspot">Erişim noktası</string>
+    <string name="ax_dynamic_bar_hotspot_active">Kişisel Erişim Noktası Etkin</string>
+    <string name="ax_dynamic_bar_hotspot_devices"><xliff:g id="count" example="3">%d</xliff:g> cihaz</string>
+    <string name="ax_dynamic_bar_hours_ago"><xliff:g id="count" example="2">%d</xliff:g>sa. önce</string>
+    <string name="ax_dynamic_bar_image">Resim</string>
+    <string name="ax_dynamic_bar_image_copied">Resim kopyalandı</string>
+    <string name="ax_dynamic_bar_incoming_call">Gelen Çağrı</string>
+    <string name="ax_dynamic_bar_just_now">Az önce</string>
+    <string name="ax_dynamic_bar_mins_ago"><xliff:g id="count" example="5">%d</xliff:g>dk. önce</string>
+    <string name="ax_dynamic_bar_music">Müzik</string>
+    <string name="ax_dynamic_bar_next">Sonraki</string>
+    <string name="ax_dynamic_bar_no_devices">Cihaz yok</string>
+    <string name="ax_dynamic_bar_now_playing">Şu An Çalan</string>
+    <string name="ax_dynamic_bar_on">AÇIK</string>
+    <string name="ax_dynamic_bar_one_device">1 cihaz</string>
+    <string name="ax_dynamic_bar_one_device_connected">1 cihaz bağlandı</string>
+    <string name="ax_dynamic_bar_open">Aç</string>
+    <string name="ax_dynamic_bar_output">Çıkış</string>
+    <string name="ax_dynamic_bar_pause">Duraklat</string>
+    <string name="ax_dynamic_bar_paused">Duraklatıldı</string>
+    <string name="ax_dynamic_bar_play">Oynat</string>
+    <string name="ax_dynamic_bar_previous">Önceki</string>
+    <string name="ax_dynamic_bar_progress">İlerleme</string>
+    <string name="ax_dynamic_bar_recent_apps">Son Uygulamalar</string>
+    <string name="ax_dynamic_bar_recents">Son Kullanılanlar</string>
+    <string name="ax_dynamic_bar_recording">Kaydediliyor</string>
+    <string name="ax_dynamic_bar_ring">Zil sesi</string>
+    <string name="ax_dynamic_bar_ringing">Çalıyor</string>
+    <string name="ax_dynamic_bar_running">Çalışıyor</string>
+    <string name="ax_dynamic_bar_saved">Kaydedildi</string>
+    <string name="ax_dynamic_bar_saver">Tasarruf</string>
+    <string name="ax_dynamic_bar_screen_recording">Ekran Kaydı</string>
+    <string name="ax_dynamic_bar_secured">Güvenli</string>
+    <string name="ax_dynamic_bar_show_less">Daha az göster</string>
+    <string name="ax_dynamic_bar_show_more">Daha fazla göster</string>
+    <string name="ax_dynamic_bar_silent">Sessiz</string>
+    <string name="ax_dynamic_bar_sound_mode">Ses Modu</string>
+    <string name="ax_dynamic_bar_sports_final">Final</string>
+    <string name="ax_dynamic_bar_sports_halftime">Devre Arası</string>
+    <string name="ax_dynamic_bar_sports_live">CANLI</string>
+    <string name="ax_dynamic_bar_sports_upcoming">Yaklaşan</string>
+    <string name="ax_dynamic_bar_sports_vs">vs</string>
+    <string name="ax_dynamic_bar_stopwatch">Kronometre</string>
+    <string name="ax_dynamic_bar_timer">Zamanlayıcı</string>
+    <string name="ax_dynamic_bar_trust">Güvenilirlik</string>
+    <string name="ax_dynamic_bar_unlocked">Kilidi Açıldı</string>
+    <string name="ax_dynamic_bar_vibrate">Titreşim</string>
+    <string name="ax_dynamic_bar_vpn_active">VPN Etkin</string>
+    <string name="ax_dynamic_bar_vpn_connected">VPN Bağlandı</string>
+    <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>hf. önce</string>
+    <string name="ax_dynamic_bar_wireless">Kablosuz</string>
+    <string name="ax_dynamic_bar_wireless_charging">Kablosuz Şarj</string>
+    <string name="ax_dynamic_bar_battery_usage">Pil kullanımı</string>
+    <string name="ax_dynamic_bar_charging_rapidly">Hızlı şarj oluyor</string>
+    <string name="ax_dynamic_bar_charging_slowly">Yavaş şarj oluyor</string>
+    <string name="ax_dynamic_bar_fully_charged">Şarj oldu</string>
+    <string name="ax_dynamic_bar_now_playing_heard_at">%1$s duyuldu</string>
+    <string name="ax_dynamic_bar_now_playing_history">Geçmiş</string>
+    <string name="ax_dynamic_bar_now_playing_info">Bilgi</string>
+    <string name="ax_dynamic_bar_now_playing_play">Oynat</string>
+    <string name="ax_dynamic_bar_sports_live_event">Canlı etkinlik</string>
+</resources>

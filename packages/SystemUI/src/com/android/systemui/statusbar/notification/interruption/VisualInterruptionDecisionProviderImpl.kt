@@ -77,6 +77,7 @@ constructor(
     private val notificationManager: NotificationManager,
     private val settingsInteractor: NotificationSettingsInteractor,
     private val deviceProvisioningInteractor: DeviceProvisioningInteractor,
+    private val axDynamicBarInteractor: com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor,
 ) : VisualInterruptionDecisionProvider {
 
     interface Loggable {
@@ -165,6 +166,7 @@ constructor(
         addCondition(PulseDisabledSuppressor(ambientDisplayConfiguration, userTracker))
         addCondition(PulseBatterySaverSuppressor(batteryController))
         addFilter(PeekPackageSnoozedSuppressor(headsUpManager))
+        addFilter(PeekMirroredInDynamicBarSuppressor(axDynamicBarInteractor))
         addFilter(PeekAlreadyBubbledSuppressor(statusBarStateController, bubbles))
         addFilter(PeekDndSuppressor())
         addFilter(PeekNotImportantSuppressor())

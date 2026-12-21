@@ -110,12 +110,15 @@ constructor(
                 areAnyNotificationsPresent,
                 mediaCarouselInteractor.hasActiveMedia,
                 keyguardInteractor.isDozing,
-            ) { forcedClockSize, isFullWidthShade, hasNotifs, hasMedia, isDozing ->
+                keyguardClockRepository.isDynamicBarLockscreenActive,
+            ) { forcedClockSize, isFullWidthShade, hasNotifs, hasMedia, isDozing, isDbActive ->
+                // AlphaDroid: with the island's lockscreen card on, media is shown there.
+                val effectiveHasMedia = hasMedia && !isDbActive
                 when {
                     forcedClockSize != null -> forcedClockSize
-                    isFullWidthShade && (hasNotifs || hasMedia) -> ClockSize.SMALL
+                    isFullWidthShade && (hasNotifs || effectiveHasMedia) -> ClockSize.SMALL
                     isFullWidthShade -> ClockSize.LARGE
-                    hasMedia && !isDozing -> ClockSize.SMALL
+                    effectiveHasMedia && !isDozing -> ClockSize.SMALL
                     else -> ClockSize.LARGE
                 }
             }
@@ -197,6 +200,19 @@ constructor(
         SceneContainerFlag.assertInLegacyMode()
         keyguardClockRepository.setClockSize(size)
     }
+
+    /** See [KeyguardClockRepository.setDynamicBarKeyguardExpanded]. */
+    fun setDynamicBarKeyguardExpanded(expanded: Boolean) {
+        keyguardClockRepository.setDynamicBarKeyguardExpanded(expanded)
+    }
+
+    /** See [KeyguardClockRepository.isDynamicBarKeyguardExpanded]. */
+    val isDynamicBarKeyguardExpanded: StateFlow<Boolean>
+        get() = keyguardClockRepository.isDynamicBarKeyguardExpanded
+
+    /** See [KeyguardClockRepository.consumeMaskDrivenClockSizeChange]. */
+    fun consumeMaskDrivenClockSizeChange(): Boolean =
+        keyguardClockRepository.consumeMaskDrivenClockSizeChange()
 
     val renderedClockId: ClockId
         get() {

@@ -106,13 +106,27 @@ object KeyguardClockViewBinder {
                     launch {
                         viewModel.clockSize.collect { clockSize ->
                             updateBurnInLayer(keyguardRootView, viewModel, clockSize)
-                            blueprintInteractor.refreshBlueprint(Type.ClockSize)
+                            // AlphaDroid: a size flip from the island's lockscreen card snaps
+                            // instead of walking through ClockSizeTransition.
+                            val type =
+                                if (viewModel.consumeMaskDrivenClockSizeChange()) {
+                                    Type.NoTransition
+                                } else {
+                                    Type.ClockSize
+                                }
+                            blueprintInteractor.refreshBlueprint(type)
                         }
                     }
 
                     launch {
                         viewModel.clockShouldBeCentered.collect {
                             viewModel.currentClock.value?.let {
+                                // While the island's card is open, a default transition would
+                                // re-run ClockSizeTransition; still apply the constraints.
+                                if (viewModel.isDynamicBarKeyguardExpanded.value) {
+                                    blueprintInteractor.refreshBlueprint(Type.NoTransition)
+                                    return@let
+                                }
                                 if (it.largeClock.config.hasCustomPositionUpdatedAnimation) {
                                     blueprintInteractor.refreshBlueprint(Type.DefaultClockStepping)
                                 } else {

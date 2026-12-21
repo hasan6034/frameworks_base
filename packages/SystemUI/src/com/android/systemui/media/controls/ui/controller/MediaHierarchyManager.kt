@@ -37,6 +37,7 @@ import com.android.app.animation.Interpolators
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.app.tracing.traceSection
 import com.android.systemui.Dumpable
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
 import com.android.systemui.communal.ui.viewmodel.CommunalTransitionViewModel
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -134,6 +135,9 @@ constructor(
     private var allowMediaPlayerOnLockScreen: Boolean = true
     private val lockScreenMediaPlayerUri =
         secureSettings.getUriFor(Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN)
+    private val dynamicBarEnabledUri = secureSettings.getUriFor(AxDynamicBarSettings.KEY_ENABLED)
+    private val dynamicBarKeyguardEnabledUri =
+        secureSettings.getUriFor(AxDynamicBarSettings.KEY_KEYGUARD_ENABLED)
 
     /**
      * Whether we "skip" QQS during panel expansion.
@@ -662,13 +666,14 @@ constructor(
         val settingsObserver: ContentObserver =
             object : ContentObserver(handler) {
                 override fun onChange(selfChange: Boolean, uri: Uri?) {
-                    if (uri == lockScreenMediaPlayerUri) {
-                        allowMediaPlayerOnLockScreen =
-                            secureSettings.getBoolForUser(
-                                Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN,
-                                true,
-                                UserHandle.USER_CURRENT,
-                            )
+                    if (
+                        uri == lockScreenMediaPlayerUri ||
+                            uri == dynamicBarEnabledUri ||
+                            uri == dynamicBarKeyguardEnabledUri
+                    ) {
+                        updateLockscreenMediaSetting()
+                        updateDesiredLocation(forceNoAnimation = true)
+                        updateUserVisibility()
                     }
                 }
             }
@@ -677,6 +682,17 @@ constructor(
             settingsObserver,
             UserHandle.USER_ALL,
         )
+        secureSettings.registerContentObserverForUserAsync(
+            AxDynamicBarSettings.KEY_ENABLED,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        secureSettings.registerContentObserverForUserAsync(
+            AxDynamicBarSettings.KEY_KEYGUARD_ENABLED,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        updateLockscreenMediaSetting()
 
         // Listen to the communal UI state. Make sure that communal UI is showing and hub itself
         // is
@@ -1377,6 +1393,29 @@ constructor(
     }
 
     /** Update whether or not the media carousel could be visible to the user */
+    /**
+     * AlphaDroid: the dynamic island's lockscreen card already shows media, so the lockscreen
+     * player stays off while both are on.
+     */
+    private fun updateLockscreenMediaSetting() {
+        val mediaLockscreenEnabled =
+            secureSettings.getBoolForUser(
+                Settings.Secure.MEDIA_CONTROLS_LOCK_SCREEN,
+                true,
+                UserHandle.USER_CURRENT,
+            )
+        val dynamicBarEnabled =
+            secureSettings.getBoolForUser(AxDynamicBarSettings.KEY_ENABLED, false, UserHandle.USER_CURRENT)
+        val dynamicBarLockscreenEnabled =
+            secureSettings.getBoolForUser(
+                AxDynamicBarSettings.KEY_KEYGUARD_ENABLED,
+                true,
+                UserHandle.USER_CURRENT,
+            )
+        allowMediaPlayerOnLockScreen =
+            mediaLockscreenEnabled && !(dynamicBarEnabled && dynamicBarLockscreenEnabled)
+    }
+
     private fun updateUserVisibility() {
         if (MediaControlsInComposeFlag.isEnabled) return
 

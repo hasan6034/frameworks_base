@@ -21,6 +21,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import com.android.keyguard.ClockEventController
 import com.android.systemui.animation.GSFAxes
+import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
 import com.android.systemui.common.ui.data.repository.ConfigurationRepository
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -76,7 +77,26 @@ interface KeyguardClockRepository {
 
     val forcedClockSize: Flow<ClockSize?>
 
+    /** AlphaDroid: the dynamic island's lockscreen card is on, so it shows the media. */
+    val isDynamicBarLockscreenActive: Flow<Boolean>
+
     fun setClockSize(size: ClockSize)
+
+    /**
+     * Masks [clockSize] to SMALL while the dynamic island's lockscreen card is expanded: the card
+     * top-anchors to the small-clock slot. A mask rather than a [setClockSize] call, so the size
+     * the shade computed comes back when the card collapses.
+     */
+    fun setDynamicBarKeyguardExpanded(expanded: Boolean)
+
+    /** True while [setDynamicBarKeyguardExpanded] is masking [clockSize] to SMALL. */
+    val isDynamicBarKeyguardExpanded: StateFlow<Boolean>
+
+    /**
+     * True if the last [clockSize] change came from [setDynamicBarKeyguardExpanded], so the clock
+     * binder can snap instead of animating. Call once per emission.
+     */
+    fun consumeMaskDrivenClockSizeChange(): Boolean
 }
 
 @SysUISingleton
@@ -95,6 +115,14 @@ constructor(
     /** Receive SMALL or LARGE clock should be displayed on keyguard. */
     private val _clockSize: MutableStateFlow<ClockSize> = MutableStateFlow(ClockSize.LARGE)
     override val clockSize: StateFlow<ClockSize> = _clockSize.asStateFlow()
+
+    /** Size the shade last computed, before the dynamic island mask. */
+    @Volatile private var desiredClockSize: ClockSize = ClockSize.LARGE
+    private val _isDynamicBarKeyguardExpanded = MutableStateFlow(false)
+    override val isDynamicBarKeyguardExpanded: StateFlow<Boolean> =
+        _isDynamicBarKeyguardExpanded.asStateFlow()
+    /** One-shot: the pending/last [clockSize] publish came from the island mask. */
+    @Volatile private var maskDrivenClockSizeChange: Boolean = false
     override val forcedClockSize: Flow<ClockSize?> =
         if (featureFlags.isEnabled(Flags.LOCKSCREEN_ENABLE_LANDSCAPE)) {
             configurationRepository.onAnyConfigurationChange.map {
@@ -110,8 +138,57 @@ constructor(
 
     override fun setClockSize(size: ClockSize) {
         SceneContainerFlag.assertInLegacyMode()
-        _clockSize.value = size
+        desiredClockSize = size
+        publishClockSize()
     }
+
+    override fun setDynamicBarKeyguardExpanded(expanded: Boolean) {
+        // Flag first, then publish: the clock binder reads the flag when clockSize arrives.
+        _isDynamicBarKeyguardExpanded.value = expanded
+        val next = if (expanded) ClockSize.SMALL else desiredClockSize
+        if (_clockSize.value != next) maskDrivenClockSizeChange = true
+        publishClockSize()
+    }
+
+    override fun consumeMaskDrivenClockSizeChange(): Boolean {
+        val pending = maskDrivenClockSizeChange
+        maskDrivenClockSizeChange = false
+        return pending
+    }
+
+    private fun publishClockSize() {
+        _clockSize.value =
+            if (_isDynamicBarKeyguardExpanded.value) ClockSize.SMALL else desiredClockSize
+    }
+
+    override val isDynamicBarLockscreenActive: StateFlow<Boolean> =
+        secureSettings
+            .observerFlow(
+                UserHandle.USER_ALL,
+                AxDynamicBarSettings.KEY_ENABLED,
+                AxDynamicBarSettings.KEY_KEYGUARD_ENABLED,
+            )
+            .onStart { emit(Unit) }
+            .map {
+                val enabled =
+                    secureSettings.getIntForUser(
+                        AxDynamicBarSettings.KEY_ENABLED,
+                        0,
+                        UserHandle.USER_CURRENT,
+                    ) == 1
+                val keyguard =
+                    secureSettings.getIntForUser(
+                        AxDynamicBarSettings.KEY_KEYGUARD_ENABLED,
+                        1,
+                        UserHandle.USER_CURRENT,
+                    ) == 1
+                enabled && keyguard
+            }
+            .stateIn(
+                scope = applicationScope,
+                started = SharingStarted.WhileSubscribed(),
+                initialValue = false,
+            )
 
     override val selectedClockSize: StateFlow<ClockSizeSetting> =
         secureSettings

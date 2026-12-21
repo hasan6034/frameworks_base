@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 AlphaDroid
+     SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <item type="id" name="ax_dynamic_bar_keyguard_chip" />
+    <!-- Views the lockscreen card hides while open; looked up by id, absent ones are skipped. -->
+    <item type="id" name="bc_smartspace_view" />
+    <item type="id" name="smartspace_card_pager" />
+    <item type="id" name="smartspace_page_indicator" />
+    <item type="id" name="keyguard_widgets_area" />
+    <string-array name="config_nowPlayingSearchPackages" translatable="false">
+        <item>com.vivi.vivimusic</item>
+    </string-array>
+</resources>

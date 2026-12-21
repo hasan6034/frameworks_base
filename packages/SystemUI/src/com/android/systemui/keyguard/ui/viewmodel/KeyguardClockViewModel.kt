@@ -73,6 +73,14 @@ constructor(
 
     val clockSize: StateFlow<ClockSize> = keyguardClockInteractor.clockSize
 
+    /** AlphaDroid: true while the island's lockscreen card masks [clockSize] to SMALL. */
+    val isDynamicBarKeyguardExpanded: StateFlow<Boolean>
+        get() = keyguardClockInteractor.isDynamicBarKeyguardExpanded
+
+    /** See [KeyguardClockInteractor.consumeMaskDrivenClockSizeChange]. */
+    fun consumeMaskDrivenClockSizeChange(): Boolean =
+        keyguardClockInteractor.consumeMaskDrivenClockSizeChange()
+
     val isLargeClockVisible: StateFlow<Boolean> =
         clockSize
             .map { it == ClockSize.LARGE }

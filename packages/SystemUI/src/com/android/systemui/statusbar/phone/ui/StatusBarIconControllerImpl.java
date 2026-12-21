@@ -81,6 +81,7 @@ public class StatusBarIconControllerImpl implements Tunable,
     private final ArraySet<String> mIconHideList = new ArraySet<>();
     private final StatusBarPipelineFlags mStatusBarPipelineFlags;
     private final Context mContext;
+    private final com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor mAxDynamicBarInteractor;
 
     /**  */
     @Inject
@@ -93,11 +94,18 @@ public class StatusBarIconControllerImpl implements Tunable,
             DumpManager dumpManager,
             StatusBarIconList statusBarIconList,
             StatusBarPipelineFlags statusBarPipelineFlags,
-            BindableIconsRegistry modernIconsRegistry
+            BindableIconsRegistry modernIconsRegistry,
+            com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor axDynamicBarInteractor
     ) {
         mStatusBarIconList = statusBarIconList;
         mContext = context;
         mStatusBarPipelineFlags = statusBarPipelineFlags;
+        mAxDynamicBarInteractor = axDynamicBarInteractor;
+        // AlphaDroid: re-evaluate hidden slots when the island turns on/off or what it shows changes.
+        mAxDynamicBarInteractor.addIsEnabledListener(
+                enabled -> refreshIconGroups(android.view.Display.DEFAULT_DISPLAY));
+        mAxDynamicBarInteractor.addSuppressedSlotsListener(
+                slots -> refreshIconGroups(android.view.Display.DEFAULT_DISPLAY));
 
         commandQueue.addCallback(mCommandQueueCallbacks);
         tunerService.addTunable(this, ICON_HIDE_LIST);
@@ -227,7 +235,8 @@ public class StatusBarIconControllerImpl implements Tunable,
 
     private void addSystemIcon(String slot, StatusBarIconHolder holder) {
         int viewIndex = mStatusBarIconList.getViewIndex(slot, holder.getTag());
-        boolean hidden = mIconHideList.contains(slot);
+        boolean hidden = mIconHideList.contains(slot)
+                || mAxDynamicBarInteractor.isSlotSuppressed(slot);
 
         mIconGroups.forEach(l -> l.onIconAdded(viewIndex, slot, hidden, holder));
     }
