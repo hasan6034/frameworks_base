@@ -255,10 +255,10 @@ constructor(
                         if (interactor.isOnKeyguard.value) {
                             keyguardExpansion.expandFor(incomingCallId)
                         } else {
-                            statusBarExpansion.expand()
+                            expandPanel()
                         }
                     } else {
-                        statusBarExpansion.collapse()
+                        collapsePanel()
                         keyguardExpansion.collapse()
                     }
                 }

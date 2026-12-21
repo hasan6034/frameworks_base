@@ -125,12 +125,8 @@ fun NotificationGroupList(
     DisposableEffect(notifIds) {
         onDispose { notifIds.forEach { interactor.onNotificationInteractionEnd(it) } }
     }
-    LaunchedEffect(events.isEmpty()) {
-        if (events.isEmpty()) {
-            delay(200)
-            onCollapse()
-        }
-    }
+    // No self-close when the list empties: the island moves the card to the next event, and
+    // hides it when nothing is left.
     if (events.isEmpty()) return
 
     val notifGroups = remember(events) { events.groupBy { it.sbn.packageName }.values.toList() }

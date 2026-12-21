@@ -84,8 +84,10 @@ constructor(
                 axDynamicBarInteractor.uiState,
                 axDynamicBarInteractor.isEnabled,
                 activeNotificationListRepository.activeNotifications,
-            ) { entries, dbState, isEnabled, activeNotifsStore ->
-                if (!isEnabled || !dbState.shouldShow) {
+                axDynamicBarInteractor.settings.islandCanDraw,
+            ) { entries, dbState, isEnabled, activeNotifsStore, canDraw ->
+                // Nothing is hidden while the island cannot draw (landscape, fullscreen).
+                if (!isEnabled || !canDraw || !dbState.shouldShow) {
                     return@combine NotificationIconsViewData(
                         visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
                         iconLimit = maxIcons,

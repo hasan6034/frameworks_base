@@ -61,6 +61,14 @@ class AxDynamicBarSettings @Inject constructor(
     private val _islandOffsetYDp = MutableStateFlow(DEF_RING_OFFSET_DP10 / 10f)
     val islandOffsetYDp: StateFlow<Float> = _islandOffsetYDp.asStateFlow()
 
+    /**
+     * True while the island can actually draw: portrait, not fullscreen, with a camera hole at the
+     * top. A17 has no status bar fallback, so everything that hides something in favour of the
+     * island (heads-up redirect, status bar icons, ongoing chips) must check this. Written by
+     * [AxDynamicBarInteractor]; lives here so the chips refiner can read it without a cycle.
+     */
+    val islandCanDraw = MutableStateFlow(false)
+
     private val _isHeadsUpEnabled = MutableStateFlow(true)
     val isHeadsUpEnabled: StateFlow<Boolean> = _isHeadsUpEnabled.asStateFlow()
 

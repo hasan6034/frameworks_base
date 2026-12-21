@@ -48,6 +48,10 @@ data class IslandUiState(
     val topEvent: IslandEvent?
         get() = mainEvent
 
+    /** The events the island draws: the pill's and the bubble's. */
+    val shownEvents: List<IslandEvent>
+        get() = listOfNotNull(mainEvent, secondEvent)
+
     val activeEvents: List<IslandEvent>
         get() = events.filter { it !is IslandEvent.Notification }
 }

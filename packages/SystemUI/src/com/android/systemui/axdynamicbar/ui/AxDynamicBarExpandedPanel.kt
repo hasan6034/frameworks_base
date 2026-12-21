@@ -74,7 +74,11 @@ constructor(
 
     private val internalInsetsListener =
         ViewTreeObserver.OnComputeInternalInsetsListener { info ->
-            if (viewModel.mode.value == IslandMode.EXPANDED) {
+            // While the card is open the whole window is touchable (a tap beside it closes it),
+            // but never while the island cannot draw: an invisible window must not eat touches.
+            if (viewModel.mode.value == IslandMode.EXPANDED &&
+                viewModel.interactor.settings.islandCanDraw.value
+            ) {
                 info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_FRAME)
             } else {
                 // An empty region while the bounds are unknown steals nothing; the island

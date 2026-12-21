@@ -168,7 +168,7 @@ constructor(
      * decides the peek — see [shouldRedirectPeekToDynamicBar].
      */
     fun shouldSuppressHeadsUpForMirroredNotification(sbnKey: String): Boolean {
-        if (!settings.isEnabled.value) return false
+        if (!settings.isEnabled.value || !settings.islandCanDraw.value) return false
         return sbnKey in _uiState.value.mirroredStatusBarNotificationKeys()
     }
 
@@ -196,14 +196,15 @@ constructor(
     }
 
     private fun canRenderNotificationAlert(): Boolean =
-        !panelBlocking && !statusBlocking && !_isOnKeyguard.value
+        settings.islandCanDraw.value && !panelBlocking && !statusBlocking && !_isOnKeyguard.value
 
-    val suppressedSlots: Flow<Set<String>> = combine(settings.isEnabled, _uiState, _isPanelExpanded) { isEnabled, state, isPanelExpanded ->
-        if (!isEnabled || (!state.shouldShow && !isPanelExpanded)) {
+    val suppressedSlots: Flow<Set<String>> = combine(settings.isEnabled, _uiState, _isPanelExpanded, settings.islandCanDraw) { isEnabled, state, isPanelExpanded, canDraw ->
+        if (!isEnabled || !canDraw || (!state.shouldShow && !isPanelExpanded)) {
             return@combine emptySet<String>()
         }
         val suppressed = mutableSetOf<String>()
-        state.events.forEach { event ->
+        // Only what the island shows (pill and bubble); a third event keeps its status bar icon.
+        state.shownEvents.forEach { event ->
             when (event) {
                 is IslandEvent.AospChip -> {
                     when (event.active.key) {
@@ -230,18 +231,19 @@ constructor(
     }.distinctUntilChanged()
 
     fun isSlotSuppressed(slot: String): Boolean {
-        if (!settings.isEnabled.value) return false
+        if (!settings.isEnabled.value || !settings.islandCanDraw.value) return false
         val state = _uiState.value
         if (!state.shouldShow && !_isPanelExpanded.value) return false
-        
+        val shown = state.shownEvents
+
         return when (slot) {
-            "screenrecord" -> state.events.any { it is IslandEvent.AospChip && it.active.key == "ScreenRecord" }
-            "vpn" -> state.events.any { it is IslandEvent.Vpn }
-            "hotspot" -> state.events.any { it is IslandEvent.Hotspot }
-            "cast" -> state.events.any { it is IslandEvent.AospChip && it.active.key == "CastToOtherDevice" }
-            "bluetooth" -> state.events.any { it is IslandEvent.Bluetooth }
-            "mute", "volume" -> state.events.any { it is IslandEvent.RingerMode }
-            "alarm_clock", "clock", "timer" -> state.events.any { it is IslandEvent.Alarm || it is IslandEvent.Timer || it is IslandEvent.Stopwatch }
+            "screenrecord" -> shown.any { it is IslandEvent.AospChip && it.active.key == "ScreenRecord" }
+            "vpn" -> shown.any { it is IslandEvent.Vpn }
+            "hotspot" -> shown.any { it is IslandEvent.Hotspot }
+            "cast" -> shown.any { it is IslandEvent.AospChip && it.active.key == "CastToOtherDevice" }
+            "bluetooth" -> shown.any { it is IslandEvent.Bluetooth }
+            "mute", "volume" -> shown.any { it is IslandEvent.RingerMode }
+            "alarm_clock", "clock", "timer" -> shown.any { it is IslandEvent.Alarm || it is IslandEvent.Timer || it is IslandEvent.Stopwatch }
             else -> false
         }
     }
@@ -309,10 +311,17 @@ constructor(
                 .collect { active ->
                     val changed = _isCutoutDisplayEnabled.value != active
                     _isCutoutDisplayEnabled.value = active
-                    // The expanded card is anchored to the rendering surface; collapse instead
-                    // of re-anchoring mid-rotation.
-                    if (changed && _isPanelExpanded.value) onCollapseRequested?.invoke()
+                    // The open card is anchored to the cutout; when the island can no longer
+                    // draw (rotation, fullscreen) close it, or it would come back on its own.
+                    if (changed && (!active || _isPanelExpanded.value)) onCollapseRequested?.invoke()
                 }
+        }
+
+        applicationScope.launch {
+            combine(_isCutoutDisplayEnabled, _cutoutRectPx) { enabled, rect ->
+                    enabled && rect != null
+                }
+                .collect { settings.islandCanDraw.value = it }
         }
 
         // Derive hardware cutout placement hint from the display cutout geometry.

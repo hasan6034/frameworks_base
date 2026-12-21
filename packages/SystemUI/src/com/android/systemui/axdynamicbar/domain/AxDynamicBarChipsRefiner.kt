@@ -34,7 +34,8 @@ class AxDynamicBarChipsRefiner @Inject constructor(
 
     override fun transform(input: MultipleOngoingActivityChipsModel): MultipleOngoingActivityChipsModel {
         _chipsFlow.value = input
-        if (!settings.isEnabled.value) return input
+        // The island shows these instead; when it cannot draw, the status bar keeps them.
+        if (!settings.isEnabled.value || !settings.islandCanDraw.value) return input
 
         return input.copy(
             active = input.active.map { chip -> chip.copy(isHidden = true) },
