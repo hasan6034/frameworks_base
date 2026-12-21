@@ -592,11 +592,9 @@ constructor(
     }
 
     fun openSettings() {
-        val intent = Intent("alpha.settings.DINAMIC_BAR_SETTINGS").apply {
-            component = ComponentName(
-                "com.android.settings",
-                "com.alpha.settings.trampoline.DynamicBarSettingsActivity",
-            )
+        // A17: Settings' Alpha > Dynamic island page (an exported alias of its SPA bridge).
+        val intent = Intent("com.alpha.settings.action.DYNAMIC_ISLAND").apply {
+            setPackage("com.android.settings")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         activityStarter.startActivity(intent, true /* dismissShade */)
