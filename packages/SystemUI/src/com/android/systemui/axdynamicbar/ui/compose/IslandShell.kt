@@ -28,12 +28,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.model.islandKey
 import com.android.systemui.axdynamicbar.shared.IslandDimens
+import com.android.systemui.axdynamicbar.shared.LocalFlatIslandCard
 import com.android.systemui.axdynamicbar.shared.IslandMode
 import com.android.systemui.axdynamicbar.shared.IslandRect
 import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
@@ -126,15 +129,23 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     val second = chip?.secondEvent
     val lastAlert = remember { mutableStateOf<IslandEvent.Notification?>(null) }
     uiState.notificationAlert?.let { lastAlert.value = it }
-    var contentHeight by remember { mutableFloatStateOf(0f) }
+    // Measured afresh for every mode: an alert must not start from the last card's height.
+    var contentHeight by remember(mode) { mutableFloatStateOf(0f) }
 
     val bubble: IslandRect? =
         if (second == null) null
         else if (mode == IslandMode.COMPACT) compactBubble(pill, screenWidth)
         else expandedBubble(pill, screenWidth)
+    val card: IslandRect =
+        expandedCard(pill, screenWidth, maxOf(pill.height, contentHeight) + CardBottomPad.value, bubble)
     val target: IslandRect =
-        if (mode == IslandMode.COMPACT) pill
-        else expandedCard(pill, screenWidth, maxOf(pill.height, contentHeight) + CardBottomPad.value, bubble)
+        when {
+            mode == IslandMode.COMPACT -> pill
+            // Until the card's content has been measured, keep the pill's height: growing to a
+            // guess and then correcting is what made the card jump.
+            contentHeight <= 0f -> card.copy(bottom = card.top + pill.height)
+            else -> card
+        }
 
     val left by animateDpAsState(target.left.dp, islandSpring(), label = "island_left")
     val top by animateDpAsState(target.top.dp, islandSpring(), label = "island_top")
@@ -145,7 +156,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
         islandSpring(),
         label = "island_corner",
     )
-    val bubbleLeft by animateDpAsState((bubble?.left ?: pill.right).dp, islandSpring(), label = "bubble_left")
+    // The bubble rides the surface's right edge, so it moves with the pill or the card instead
+    // of flying to its own spot.
+    val bubbleLeft = left + width + IslandDimens.GAP.dp
 
     // Outside the pill (and bubble) the overlay passes touches through; the open card takes the
     // whole window instead, so a tap beside it closes it.
@@ -184,7 +197,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                     .then(
                         if (mode == IslandMode.COMPACT) Modifier.islandGestures(viewModel, touchSlop)
                         else Modifier
-                    )
+                    ),
+            // The content keeps its final width and stays centred; the black grows around it.
+            contentAlignment = Alignment.TopCenter,
         ) {
             when (mode) {
                 IslandMode.COMPACT ->
@@ -200,8 +215,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                         )
                     }
                 IslandMode.ALERT, IslandMode.EXPANDED ->
+                    CompositionLocalProvider(LocalFlatIslandCard provides true) {
                     Column(
-                        Modifier.fillMaxWidth()
+                        Modifier.requiredWidth(card.width.dp)
                             .wrapContentHeight(align = Alignment.Top, unbounded = true)
                             .onSizeChanged { contentHeight = with(density) { it.height.toDp().value } }
                     ) {
@@ -242,6 +258,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                 }
                             }
                         }
+                    }
                     }
                 IslandMode.HIDDEN -> Unit
             }

@@ -11,6 +11,7 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -41,6 +42,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -76,7 +79,10 @@ constructor(
         ViewTreeObserver.OnComputeInternalInsetsListener { info ->
             // While the card is open the whole window is touchable (a tap beside it closes it),
             // but never while the island cannot draw: an invisible window must not eat touches.
-            if (viewModel.mode.value == IslandMode.EXPANDED &&
+            if (overlayView?.visibility != View.VISIBLE) {
+                info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_REGION)
+                info.touchableRegion.setEmpty()
+            } else if (viewModel.mode.value == IslandMode.EXPANDED &&
                 viewModel.interactor.settings.islandCanDraw.value
             ) {
                 info.setTouchableInsets(ViewTreeObserver.InternalInsetsInfo.TOUCHABLE_INSETS_FRAME)
@@ -116,16 +122,22 @@ constructor(
             viewModel.mode,
             viewModel.isOnKeyguard,
             viewModel.interactor.isCutoutDisplayEnabled,
-        ) { mode, onKeyguard, cutoutMode ->
-            !onKeyguard && cutoutMode && mode != IslandMode.HIDDEN
+            viewModel.interactor.legacyShadeExpansion.map { it > 0f }.distinctUntilChanged(),
+            viewModel.interactor.qsExpansion.map { it > 0f }.distinctUntilChanged(),
+        ) { mode, onKeyguard, cutoutMode, shadeOpen, qsOpen ->
+            // The island steps aside while the notification shade or quick settings is pulled.
+            !onKeyguard && cutoutMode && mode != IslandMode.HIDDEN && !shadeOpen && !qsOpen
         }
             .onEach { needed ->
                 hideOverlayJob?.cancel()
                 hideOverlayJob = null
                 if (needed) {
                     showOverlay()
+                    ensureMainThread { overlayView?.visibility = View.VISIBLE }
                 } else {
-                    // Let the island's own exit animation finish first.
+                    // Gone at once (a shade pulled over it must not show the island for a beat),
+                    // the window itself a little later.
+                    ensureMainThread { overlayView?.visibility = View.INVISIBLE }
                     hideOverlayJob =
                         applicationScope.launch {
                             delay(400)

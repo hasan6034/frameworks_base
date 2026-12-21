@@ -1,5 +1,6 @@
 package com.android.systemui.axdynamicbar.data.source
 
+import com.android.systemui.axdynamicbar.shared.readNotificationMetric
 import android.app.Notification
 import android.content.Context
 import com.android.systemui.res.R
@@ -839,7 +840,12 @@ constructor(
         actionLabels: List<String> = emptyList(),
         actionIntents: List<String> = emptyList(),
     ) {
-        val label = extras.getString("android.title") ?: context.getString(R.string.ax_dynamic_bar_timer)
+        // A17's Google Clock posts a MetricStyle notification: no title, no chronometer view,
+        // the label and the countdown live in its critical metric.
+        val metric = readNotificationMetric(extras)
+        val label =
+            metric?.label ?: extras.getString("android.title")
+                ?: context.getString(R.string.ax_dynamic_bar_timer)
         val icon =
             try {
                 context.packageManager.getApplicationIcon(sbn.packageName)
@@ -850,6 +856,7 @@ constructor(
         val hasPauseIntent = actionIntents.any { it == DeskClockActions.PAUSE_TIMER }
         val hasStartIntent = actionIntents.any { it == DeskClockActions.START_TIMER }
         val isPaused = when {
+            metric?.clock != null -> metric.clock.isPaused
             hasStartIntent -> true
             hasPauseIntent -> false
             else -> {
@@ -862,8 +869,8 @@ constructor(
             }
         }
 
-        var endTimeMs = sbn.notification.`when`
-        if (endTimeMs <= System.currentTimeMillis()) {
+        var endTimeMs = metric?.clock?.zeroWallMs ?: sbn.notification.`when`
+        if (metric?.clock == null && endTimeMs <= System.currentTimeMillis()) {
             val chronoBase = extractChronometerBase(sbn)
             if (chronoBase > 0L) {
                 val remaining = chronoBase - SystemClock.elapsedRealtime()
@@ -916,7 +923,8 @@ constructor(
         actionLabels: List<String> = emptyList(),
         actionIntents: List<String> = emptyList(),
     ) {
-        val label = extras.getString("android.title") ?: ""
+        val metric = readNotificationMetric(extras)
+        val label = metric?.label ?: extras.getString("android.title") ?: ""
         val icon =
             try {
                 context.packageManager.getApplicationIcon(sbn.packageName)
@@ -928,6 +936,7 @@ constructor(
         val hasStartIntent = actionIntents.any { it == DeskClockActions.START_STOPWATCH }
         val hasLapIntent = actionIntents.any { it == DeskClockActions.LAP_STOPWATCH }
         val isRunning = when {
+            metric?.clock != null -> !metric.clock.isPaused
             hasPauseIntent || hasLapIntent -> true
             hasStartIntent -> false
             else -> actionLabels.any { it.contains("pause") || it.contains("lap") }
@@ -935,7 +944,15 @@ constructor(
 
         var startTimeMs = System.currentTimeMillis()
         val notifState = extractStopwatchState(sbn)
-        if (notifState.chronometerBase > 0L) {
+        val metricClock = metric?.clock
+        if (metricClock != null) {
+            // Counting up: the zero is when it started. Paused, the metric holds the time so far,
+            // which metricClock() put ahead of now; start that far back instead.
+            val now = System.currentTimeMillis()
+            startTimeMs =
+                if (metricClock.isPaused) now - (metricClock.zeroWallMs - now)
+                else metricClock.zeroWallMs
+        } else if (notifState.chronometerBase > 0L) {
             val elapsed = SystemClock.elapsedRealtime() - notifState.chronometerBase
             if (elapsed > 0L) startTimeMs = System.currentTimeMillis() - elapsed
         }

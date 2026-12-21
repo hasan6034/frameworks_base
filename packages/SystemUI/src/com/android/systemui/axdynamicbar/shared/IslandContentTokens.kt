@@ -375,14 +375,29 @@ internal fun dbLockscreenPillChrome(
     )
 }
 
+/**
+ * True inside the dynamic island's own black card (A17): content sits straight on the black,
+ * as on iPhone and Evolution X, instead of in a second, grey card. The lock screen card keeps
+ * its chrome.
+ */
+internal val LocalFlatIslandCard = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** Expand-card shell on the stack — neutral; accent lives in content chrome. */
 @Composable
 internal fun islandCardChrome(): IslandGlassChrome =
-    IslandGlassChrome(
-        body = AlphaColors.DbStackCard.body,
-        border = AlphaColors.DbStackCard.rim,
-        content = AlphaColors.DbStackCard.text,
-    )
+    if (LocalFlatIslandCard.current) {
+        IslandGlassChrome(
+            body = Color.Transparent,
+            border = Color.Transparent,
+            content = AlphaColors.DbStackCard.text,
+        )
+    } else {
+        IslandGlassChrome(
+            body = AlphaColors.DbStackCard.body,
+            border = AlphaColors.DbStackCard.rim,
+            content = AlphaColors.DbStackCard.text,
+        )
+    }
 
 internal val PillPrimary: TextStyle
     @Composable get() = MaterialTheme.typography.labelSmall.copy(
