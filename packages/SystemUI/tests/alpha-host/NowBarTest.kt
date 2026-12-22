@@ -19,13 +19,19 @@ private fun near(a: Float, b: Float) = abs(a - b) < 0.05f
 
 fun main() {
     // Which card is in front.
-    check(nowBarFront(listOf("a", "b"), emptyList(), null) == "a") { "the first one" }
-    check(nowBarFront(listOf("a", "b"), listOf("a", "b"), "b") == "b") { "the user's choice stays" }
-    check(nowBarFront(listOf("n", "a", "b"), listOf("a", "b"), "b") == "n") { "a new first one shows itself" }
-    check(nowBarFront(listOf("a", "b", "n"), listOf("a", "b"), "b") == "b") { "a lesser one waits behind" }
-    check(nowBarFront(listOf("a", "c"), listOf("a", "b", "c"), "b") == "c") { "gone: the one behind it" }
-    check(nowBarFront(listOf("a"), listOf("a", "b"), "b") == "a") { "gone from the end" }
-    check(nowBarFront(emptyList(), listOf("a"), "a") == null) { "nothing left" }
+    val none = emptyList<String>()
+    fun front(keys: List<String>, before: List<String>, current: String?, earlier: String? = null, first: String? = null) =
+        nowBarFront(keys, before, current, earlier, first)
+    check(front(listOf("a", "b"), none, null) == "a") { "the first one" }
+    check(front(listOf("a", "b"), none, null, first = "b") == "b") { "what the pill showed when the screen locked" }
+    check(front(listOf("a", "b"), none, null, first = "x") == "a") { "unless the lock screen has no card for it" }
+    check(front(listOf("a", "b"), listOf("a", "b"), "b", first = "a") == "b") { "the user's choice stays" }
+    check(front(listOf("n", "a", "b"), listOf("a", "b"), "b") == "n") { "a new one shows itself" }
+    check(front(listOf("a", "b", "n"), listOf("a", "b"), "a") == "n") { "wherever it ranks" }
+    check(front(listOf("a", "b"), listOf("a", "b", "n"), "n", earlier = "a") == "a") { "gone: back to the one before it" }
+    check(front(listOf("a", "c"), listOf("a", "b", "c"), "b") == "c") { "or the one behind it" }
+    check(front(listOf("a"), listOf("a", "b"), "b", earlier = "x") == "a") { "gone from the end" }
+    check(front(none, listOf("a"), "a") == null) { "nothing left" }
 
     check(nowBarNext(listOf("a", "b", "c"), "c", true) == "a") { "round the pile" }
     check(nowBarNext(listOf("a", "b", "c"), "a", false) == "c") { "and back" }

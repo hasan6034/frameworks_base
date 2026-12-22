@@ -46,16 +46,25 @@ data class NowBarPose(
 data class NowBarSize(val width: Float, val height: Float)
 
 /**
- * The card to show in front of [keys], given the ones there [before] and the [current] front:
- * a new first card shows itself, otherwise the front stays until it is gone.
+ * The card to show in front of [keys], given the ones there [before] and the [current] front.
+ *
+ * A pile that has just come up starts with [first], what the pill showed before the screen
+ * locked. From then on a new card shows itself, and the front otherwise stays until it is gone;
+ * then the [earlier] front comes back, or the card that was behind it moves up.
  */
-fun nowBarFront(keys: List<String>, before: List<String>, current: String?): String? {
-    val first = keys.firstOrNull() ?: return null
-    return when {
-        before.isEmpty() || current == null || first !in before -> first
-        current in keys -> current
-        else -> keys[before.indexOf(current).coerceIn(0, keys.size - 1)]
-    }
+fun nowBarFront(
+    keys: List<String>,
+    before: List<String>,
+    current: String?,
+    earlier: String?,
+    first: String?,
+): String? {
+    if (keys.isEmpty()) return null
+    if (before.isEmpty() || current == null) return first?.takeIf { it in keys } ?: keys[0]
+    return keys.firstOrNull { it !in before }
+        ?: current.takeIf { it in keys }
+        ?: earlier?.takeIf { it in keys }
+        ?: keys[before.indexOf(current).coerceIn(0, keys.size - 1)]
 }
 
 /** The card a swipe brings forward, or null if there is no other. */

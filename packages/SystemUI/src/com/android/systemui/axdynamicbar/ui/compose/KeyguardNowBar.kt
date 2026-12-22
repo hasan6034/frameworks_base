@@ -156,6 +156,8 @@ internal class NowBarPile {
         private set
 
     private var keys by mutableStateOf(emptyList<String>())
+    /** The front before the present one, to go back to when that one ends. */
+    private var earlier: String? = null
     private var leaving by mutableStateOf<String?>(null)
     private var direction = -1
     private var start = 0f
@@ -167,12 +169,26 @@ internal class NowBarPile {
     var turns by mutableIntStateOf(0)
         private set
 
-    fun frontOf(keys: List<String>): String? = nowBarFront(keys, this.keys, front)
+    /** The front for [keys]; a pile that has just come up starts with [first]. */
+    fun frontOf(keys: List<String>, first: String?): String? =
+        nowBarFront(keys, this.keys, front, earlier, first)
+
+    /** The screen is unlocked: the next time, the pile starts anew. */
+    fun clear() {
+        keys = emptyList()
+        front = null
+        earlier = null
+        leaving = null
+        drag = 0f
+    }
 
     /** Takes over what the lane has just composed. */
     fun settle(keys: List<String>, front: String?) {
         val old = this.front
-        if (old != null && old != front && old in keys) begin(old, -1, 0f)
+        if (old != front) {
+            if (old != null && old in keys) begin(old, -1, 0f)
+            earlier = old
+        }
         this.keys = keys
         this.front = front
     }
@@ -182,6 +198,7 @@ internal class NowBarPile {
         val old = front ?: return false
         val next = nowBarNext(keys, old, forward = direction < 0) ?: return false
         begin(old, direction, drag)
+        earlier = old
         front = next
         return true
     }
@@ -267,7 +284,15 @@ internal fun KeyguardNowBar(
                         is KeyguardLaneContent.Indication ->
                             IndicationBar(lane.indication, screenWidth, sideInset)
                         is KeyguardLaneContent.Occupants ->
-                            Pile(lane.items, pile, viewModel, batteryString, screenWidth, sideInset)
+                            Pile(
+                                lane.items,
+                                inputs.mainEventId,
+                                pile,
+                                viewModel,
+                                batteryString,
+                                screenWidth,
+                                sideInset,
+                            )
                     }
                 }
             }
@@ -278,6 +303,7 @@ internal fun KeyguardNowBar(
 @Composable
 private fun Pile(
     items: List<KeyguardLaneOccupant>,
+    first: String?,
     pile: NowBarPile,
     viewModel: AxDynamicBarChipViewModel,
     batteryString: String,
@@ -290,7 +316,7 @@ private fun Pile(
     var touches by remember { mutableIntStateOf(0) }
 
     val keys = items.map { it.key }
-    val front = pile.frontOf(keys)
+    val front = pile.frontOf(keys, first)
     val frontItem = items.firstOrNull { it.key == front } ?: return
     val severalCards = items.size > 1
     SideEffect { pile.settle(keys, front) }

@@ -47,6 +47,7 @@ fun AxDynamicBarKeyguardChip(
 
     val motionScheme = MaterialTheme.motionScheme
     val pile = remember { NowBarPile() }
+    LaunchedEffect(isOnKeyguard) { if (!isOnKeyguard) pile.clear() }
 
     Box(modifier = modifier) {
 

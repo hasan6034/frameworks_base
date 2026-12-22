@@ -236,6 +236,7 @@ constructor(
                     persistentIndication = pickPersistentIndication(values),
                     battery = battery,
                     events = ui.events,
+                    mainEventId = ui.topEvent?.id,
                 )
             }
         }

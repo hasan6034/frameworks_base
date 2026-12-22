@@ -24,6 +24,8 @@ internal data class KeyguardLaneInputs(
     val persistentIndication: IslandEvent.KeyguardIndication?,
     val battery: KeyguardBatteryInfo?,
     val events: List<IslandEvent>,
+    /** The event the island's pill shows, or would show. */
+    val mainEventId: String? = null,
 ) {
     val hasContent: Boolean
         get() =
