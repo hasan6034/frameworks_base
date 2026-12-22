@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -115,6 +116,19 @@ constructor(
      */
     val isAnyExpanded: StateFlow<Boolean> = isOccupied
 
+    private val _wide = MutableStateFlow(false)
+
+    /** Whether the lane's bar is stretched over the shortcuts, the step before a card. */
+    val isWide: StateFlow<Boolean> = _wide.asStateFlow()
+
+    fun widen() {
+        if (canShowCard.value && !isOccupied.value) _wide.value = true
+    }
+
+    fun shrink() {
+        _wide.value = false
+    }
+
     private val _collapseSettled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val collapseSettled: SharedFlow<Unit> = _collapseSettled.asSharedFlow()
 
@@ -154,6 +168,11 @@ constructor(
                     clearHold()
                 }
             }
+            .launchIn(applicationScope)
+
+        combine(canShowCard, isOccupied) { show, occupied -> show && !occupied }
+            .distinctUntilChanged()
+            .onEach { if (!it) shrink() }
             .launchIn(applicationScope)
 
         // An intent outlives its subject. Nothing above clears it when the thing the card was

@@ -15,6 +15,7 @@ import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import com.android.systemui.axdynamicbar.ui.compose.AxDynamicBarKeyguardChip
 import com.android.systemui.keyguard.domain.interactor.KeyguardClockInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardSection
+import com.android.systemui.keyguard.ui.view.KeyguardRootView
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.res.R
@@ -75,6 +76,15 @@ constructor(
             PlatformTheme {
                 AxDynamicBarKeyguardChip(viewModel = viewModel)
             }
+        }
+
+        // A touch anywhere else puts the stretched bar back.
+        (constraintLayout as? KeyguardRootView)?.onTouchStarted = { ev ->
+            val x = ev.x.toInt()
+            val y = ev.y.toInt()
+            val onBar =
+                x in composeView.left..composeView.right && y in composeView.top..composeView.bottom
+            if (!onBar) viewModel.keyguardExpansion.shrink()
         }
 
         bindHandle = composeView.repeatWhenAttached {
@@ -193,8 +203,10 @@ constructor(
                     constrainWidth(chipViewId, ConstraintSet.MATCH_CONSTRAINT)
                     constrainHeight(chipViewId, wrap)
                     connect(chipViewId, ConstraintSet.BOTTOM, R.id.start_button, ConstraintSet.BOTTOM)
-                    connect(chipViewId, ConstraintSet.START, R.id.start_button, ConstraintSet.END)
-                    connect(chipViewId, ConstraintSet.END, R.id.end_button, ConstraintSet.START)
+                    // As wide as the screen: the bar keeps clear of the shortcuts by itself and
+                    // covers them when it is stretched. Beside it, touches fall through.
+                    connect(chipViewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                    connect(chipViewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
                 }
             }
         }
@@ -229,19 +241,15 @@ constructor(
             lp.bottomToTop = R.id.device_entry_icon_view
             lp.bottomToBottom = UNSET
             lp.bottomMargin = CHIP_ABOVE_LOCK_MARGIN_DP.dpToPx(context)
-            lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
-            lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
-            lp.startToEnd = UNSET
-            lp.endToStart = UNSET
         } else {
             lp.bottomToBottom = R.id.start_button
             lp.bottomToTop = UNSET
             lp.bottomMargin = 0
-            lp.startToEnd = R.id.start_button
-            lp.endToStart = R.id.end_button
-            lp.startToStart = UNSET
-            lp.endToEnd = UNSET
         }
+        lp.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+        lp.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+        lp.startToEnd = UNSET
+        lp.endToStart = UNSET
         composeView.layoutParams = lp
     }
 
@@ -249,6 +257,7 @@ constructor(
         TransitionManager.endTransitions(constraintLayout)
         clockInteractor.setDynamicBarKeyguardExpanded(false)
         clearPreDrawAction()
+        (constraintLayout as? KeyguardRootView)?.onTouchStarted = null
         expansionHandle?.dispose()
         expansionHandle = null
         bindHandle?.dispose()

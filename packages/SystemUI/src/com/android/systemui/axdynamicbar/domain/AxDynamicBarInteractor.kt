@@ -36,6 +36,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.plugins.ActivityStarter
+import com.android.systemui.classifier.Classifier
 import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.shade.data.repository.ShadeRepository
@@ -916,6 +917,14 @@ constructor(
         !falsingManager.isFalseTap(
             if (leavesKeyguard) FalsingManager.LOW_PENALTY else FalsingManager.NO_PENALTY
         )
+
+    /**
+     * A swipe through the lock screen's pile is a gesture somebody asked about too; left
+     * unclassified it would be booked false, see [acceptKeyguardTap]. Nothing hangs on the answer.
+     */
+    fun noteKeyguardSwipe() {
+        falsingManager.isFalseTouch(Classifier.QS_SWIPE_NESTED)
+    }
 
     /**
      * Battery usage, not the battery page: `ACTION_POWER_USAGE_SUMMARY` lands on Settings' battery

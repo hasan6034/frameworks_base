@@ -570,20 +570,6 @@ internal fun batteryLevelColor(level: Int): Color =
     batteryLevelBand(level, RedAccent, OrangeAccent, GreenAccent)
 
 /**
- * Stroke colour for a lockscreen circle ring on a known [plate].
- *
- * [chipTintAccentFor] already answers "what colour is this event" — the session
- * colour normalised to the event palette's vividness for media, the accent for
- * everything else. The ring only has to make that legible where it lands.
- */
-@Composable
-internal fun chipProgressColorFor(event: IslandEvent, plate: Color): Color =
-    progressColorOn(
-        chipTintAccentFor(event, AlphaColors.DbLockscreenPill.accentTintLuminance),
-        plate,
-    )
-
-/**
  * [candidate] made legible on [plate], keeping its hue.
  *
  * A 2dp stroke needs more separation than body text at the same ratio, hence

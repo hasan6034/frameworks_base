@@ -19,6 +19,7 @@ package com.android.systemui.keyguard.ui.view
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.MotionEvent
 import androidx.constraintlayout.widget.ConstraintLayout
 
 /** Provides a container for all keyguard ui content. */
@@ -29,4 +30,13 @@ class KeyguardRootView(
     ConstraintLayout(
         context,
         attrs,
-    )
+    ) {
+
+    /** Told of every touch that starts on the lock screen, before any child gets it. */
+    var onTouchStarted: ((MotionEvent) -> Unit)? = null
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) onTouchStarted?.invoke(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+}
