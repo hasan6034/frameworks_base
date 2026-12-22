@@ -25,6 +25,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.media.flags.Flags
 import com.android.systemui.SysuiTestCase
+import com.android.systemui.coroutines.collectLastValue
+import com.android.systemui.flags.DisableSceneContainer
+import com.android.systemui.keyguard.data.repository.fakeKeyguardTransitionRepository
+import com.android.systemui.keyguard.shared.model.KeyguardState
 import com.android.systemui.kosmos.testScope
 import com.android.systemui.media.mediaOutputDialogManager
 import com.android.systemui.media.remedia.data.repository.fakeActiveMediaData
@@ -133,5 +137,19 @@ class MediaInteractorTest : SysuiTestCase() {
                     userHandle = null,
                     token = token,
                 )
+        }
+
+    @Test
+    @DisableSceneContainer
+    fun isOnLockscreen_withoutSceneContainer_followsKeyguard() =
+        testScope.runTest {
+            val isOnLockscreen by collectLastValue(underTest.isOnLockscreen)
+            val transitions = kosmos.fakeKeyguardTransitionRepository
+
+            transitions.sendTransitionSteps(KeyguardState.LOCKSCREEN, KeyguardState.GONE, this)
+            assertThat(isOnLockscreen).isFalse()
+
+            transitions.sendTransitionSteps(KeyguardState.GONE, KeyguardState.LOCKSCREEN, this)
+            assertThat(isOnLockscreen).isTrue()
         }
 }
