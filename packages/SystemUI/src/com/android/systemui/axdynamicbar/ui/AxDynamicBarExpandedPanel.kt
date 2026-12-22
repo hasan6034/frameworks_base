@@ -210,6 +210,9 @@ constructor(
         params.layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         params.title = "AxDynamicIsland"
+        // The window covers the screen while the island moves. Input drops every touch that passes
+        // under an untrusted window to another app, wherever its touchable region is.
+        params.setTrustedOverlay()
         applyWindowGeometry(params)
 
         windowManager.addView(view, params)
