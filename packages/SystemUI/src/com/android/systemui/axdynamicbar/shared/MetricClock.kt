@@ -9,9 +9,14 @@ package com.android.systemui.axdynamicbar.shared
  * A timer or stopwatch read from a MetricStyle notification (A17's Google Clock posts them that
  * way, with no title and no chronometer view): the wall-clock time its count reaches zero, the
  * same instant in elapsed realtime, and whether it is paused. For a paused count the instants
- * are what they would be if it resumed now.
+ * are what they would be if it resumed now, and [pausedMs] is the time it stands at.
  */
-data class MetricClock(val zeroWallMs: Long, val zeroElapsedMs: Long, val isPaused: Boolean)
+data class MetricClock(
+    val zeroWallMs: Long,
+    val zeroElapsedMs: Long,
+    val isPaused: Boolean,
+    val pausedMs: Long? = null,
+)
 
 /**
  * The [MetricClock] of a `Notification.MetricStyle.TimeDifference`: it carries exactly one of a
@@ -25,7 +30,7 @@ fun metricClock(
     nowElapsedMs: Long,
 ): MetricClock? =
     when {
-        pausedMs != null -> MetricClock(nowWallMs + pausedMs, nowElapsedMs + pausedMs, true)
+        pausedMs != null -> MetricClock(nowWallMs + pausedMs, nowElapsedMs + pausedMs, true, pausedMs)
         zeroTimeMs != null ->
             MetricClock(zeroTimeMs, nowElapsedMs + (zeroTimeMs - nowWallMs), false)
         zeroElapsedMs != null ->

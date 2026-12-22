@@ -15,7 +15,7 @@ fun main() {
     check(metricClock(1_300_000L, null, null, nowWall, nowElapsed) == MetricClock(1_300_000L, 350_000L, false)) {
         "running, by wall time"
     }
-    check(metricClock(null, null, 45_000L, nowWall, nowElapsed) == MetricClock(1_045_000L, 95_000L, true)) {
+    check(metricClock(null, null, 45_000L, nowWall, nowElapsed) == MetricClock(1_045_000L, 95_000L, true, pausedMs = 45_000L)) {
         "paused: 45 s left, frozen"
     }
     check(metricClock(null, null, null, nowWall, nowElapsed) == null) { "no time at all" }

@@ -1436,46 +1436,22 @@ private fun BtText(event: IslandEvent.Bluetooth, modifier: Modifier, overrideCol
 
 @Composable
 private fun TimerText(event: IslandEvent.Timer, modifier: Modifier, overrideColor: Color? = null) {
-    if (event.endTimeMs > 0L) {
-        val color = overrideColor ?: BlueAccent
-        if (event.isPaused) {
-            Text(stringResource(R.string.ax_dynamic_bar_paused), color = color, style = PillMono, modifier = modifier)
-        } else {
-            var remainingMs by
-                remember(event.endTimeMs) {
-                    mutableLongStateOf((event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L))
-                }
-            LaunchedEffect(event.endTimeMs) {
-                while (remainingMs > 0L) {
-                    delay(500)
-                    remainingMs = (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-                }
-            }
-            Text(formatCountdownLong(remainingMs), color = color, style = PillMono, modifier = modifier)
-        }
+    val color = overrideColor ?: BlueAccent
+    if (event.endTimeMs > 0L || event.pausedMs != null) {
+        Text(timerText(timerCount(event)), color = color, style = PillMono, modifier = modifier)
     } else {
-        MarqueeLabel(event.label.ifEmpty { stringResource(R.string.ax_dynamic_bar_timer) }, overrideColor ?: BlueAccent, modifier)
+        MarqueeLabel(event.label.ifEmpty { stringResource(R.string.ax_dynamic_bar_timer) }, color, modifier)
     }
 }
 
 @Composable
 private fun StopwatchText(event: IslandEvent.Stopwatch, modifier: Modifier, overrideColor: Color? = null) {
-    val color = overrideColor ?: MintAccent
-    if (!event.isRunning) {
-        Text(stringResource(R.string.ax_dynamic_bar_paused), color = color, style = PillMono, modifier = modifier)
-    } else {
-        var elapsedMs by
-            remember(event.startTimeMs) {
-                mutableLongStateOf((System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L))
-            }
-        LaunchedEffect(event.startTimeMs) {
-            while (true) {
-                delay(200)
-                elapsedMs = (System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L)
-            }
-        }
-        Text(formatStopwatch(elapsedMs), color = color, style = PillMono, modifier = modifier)
-    }
+    Text(
+        stopwatchText(stopwatchCount(event)),
+        color = overrideColor ?: MintAccent,
+        style = PillMono,
+        modifier = modifier,
+    )
 }
 
 @Composable

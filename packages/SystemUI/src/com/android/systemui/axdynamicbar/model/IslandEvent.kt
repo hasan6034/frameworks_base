@@ -272,6 +272,8 @@ sealed class IslandEvent(open val priority: Int, val id: String) : Comparable<Is
         val originalDurationMs: Long = 0L,
         val appIcon: Drawable? = null,
         val isPaused: Boolean = false,
+        /** What is left on a paused timer; null while it runs, or if unknown. */
+        val pausedMs: Long? = null,
         val actions: List<NotificationAction> = emptyList(),
         val contentIntent: PendingIntent? = null,
     ) : IslandEvent(priority = 45, id = "timer") {
@@ -282,6 +284,8 @@ sealed class IslandEvent(open val priority: Int, val id: String) : Comparable<Is
         val label: String = "",
         val startTimeMs: Long = System.currentTimeMillis(),
         val isRunning: Boolean = true,
+        /** The time a paused stopwatch stands at; null while it runs, or if unknown. */
+        val pausedMs: Long? = null,
         val appIcon: Drawable? = null,
         val actions: List<NotificationAction> = emptyList(),
         /** Null until the first lap, and again while paused — the app stops reporting one. */

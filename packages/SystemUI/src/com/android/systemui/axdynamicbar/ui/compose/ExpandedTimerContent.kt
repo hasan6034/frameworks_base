@@ -57,30 +57,59 @@ import com.android.systemui.res.R
 import kotlinx.coroutines.delay
 import com.android.systemui.alpha.theme.AlphaColors
 
+/** What is left on [event], ticking; a paused timer stands still, null if at an unknown time. */
+@Composable
+internal fun timerCount(event: IslandEvent.Timer): Long? {
+    if (event.isPaused) return event.pausedMs
+    fun left() = (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+    var remainingMs by remember(event.endTimeMs) { mutableLongStateOf(left()) }
+    LaunchedEffect(event.endTimeMs) {
+        while (remainingMs > 0L) {
+            delay(500)
+            remainingMs = left()
+        }
+    }
+    return remainingMs
+}
+
+/** The time on [event], ticking; a paused stopwatch stands still, null if at an unknown time. */
+@Composable
+internal fun stopwatchCount(event: IslandEvent.Stopwatch, tickMs: Long = 200L): Long? {
+    if (!event.isRunning) return event.pausedMs
+    fun elapsed() = (System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L)
+    var elapsedMs by remember(event.startTimeMs) { mutableLongStateOf(elapsed()) }
+    LaunchedEffect(event.startTimeMs) {
+        while (true) {
+            delay(tickMs)
+            elapsedMs = elapsed()
+        }
+    }
+    return elapsedMs
+}
+
+/** The word "Paused" stands in only for a paused time nobody told us. */
+@Composable
+internal fun timerText(count: Long?): String =
+    count?.let { formatCountdownLong(it) } ?: stringResource(R.string.ax_dynamic_bar_paused)
+
+@Composable
+internal fun stopwatchText(count: Long?): String =
+    count?.let { formatStopwatch(it) } ?: stringResource(R.string.ax_dynamic_bar_paused)
+
+/** Marks a paused count, unless Clock's own [label] above it already says so. */
+@Composable
+private fun PausedChip(label: String) {
+    val paused = stringResource(R.string.ax_dynamic_bar_paused)
+    if (!saysPaused(label, paused)) StatusChip(paused, SubtleGray)
+}
+
 @Composable
 internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) {
     val context = LocalContext.current
     val style = eventStyleFor(event)
     val totalMs = event.originalDurationMs.takeIf { it > 0L } ?: 1L
-    var remainingMs by
-        remember(event.endTimeMs) {
-            mutableLongStateOf(
-                if (event.endTimeMs > 0L)
-                    (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-                else 0L
-            )
-        }
-    if (!event.isPaused) {
-        LaunchedEffect(event.endTimeMs) {
-            if (event.endTimeMs > 0L) {
-                while (remainingMs > 0L) {
-                    delay(500)
-                    remainingMs = (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-                }
-            }
-        }
-    }
-    val progress = if (event.endTimeMs > 0L) remainingMs.toFloat() / totalMs else 0f
+    val count = timerCount(event)
+    val progress = (count ?: 0L).toFloat() / totalMs
 
     ExpandedCardLayout(
         accentColor = style.accent,
@@ -113,9 +142,9 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
         },
         title = {
             Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (event.endTimeMs > 0L) {
+            if (event.endTimeMs > 0L || event.pausedMs != null) {
                 Text(
-                    if (event.isPaused) stringResource(R.string.ax_dynamic_bar_paused) else formatCountdownLong(remainingMs),
+                    timerText(count),
                     color = if (event.isPaused) SubtleGray else style.accent,
                     style = MaterialTheme.typography.headlineMedium,
                 )
@@ -127,7 +156,7 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
                 )
             }
         },
-        trailing = { if (event.isPaused) StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray) },
+        trailing = { if (event.isPaused && count != null) PausedChip(event.label) },
         actions = {
             if (event.actions.isNotEmpty()) {
                 Row(
@@ -164,18 +193,7 @@ internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) 
 internal fun StopwatchExpanded(event: IslandEvent.Stopwatch, interactor: IslandActions) {
     val context = LocalContext.current
     val style = eventStyleFor(event)
-    var elapsedMs by
-        remember(event.startTimeMs) {
-            mutableLongStateOf((System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L))
-        }
-    if (event.isRunning) {
-        LaunchedEffect(event.startTimeMs) {
-            while (true) {
-                delay(100)
-                elapsedMs = (System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L)
-            }
-        }
-    }
+    val count = stopwatchCount(event, tickMs = 100L)
 
     ExpandedCardLayout(
         accentColor = style.accent,
@@ -193,12 +211,12 @@ internal fun StopwatchExpanded(event: IslandEvent.Stopwatch, interactor: IslandA
         title = {
             Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (event.isRunning) formatStopwatch(elapsedMs) else stringResource(R.string.ax_dynamic_bar_paused),
+                stopwatchText(count),
                 color = if (event.isRunning) style.accent else SubtleGray,
                 style = MaterialTheme.typography.headlineMedium,
             )
         },
-        trailing = { if (!event.isRunning) StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray) },
+        trailing = { if (!event.isRunning && count != null) PausedChip(event.label) },
         actions = {
             if (event.actions.isNotEmpty()) {
                 Row(
@@ -233,24 +251,7 @@ internal fun StopwatchExpanded(event: IslandEvent.Stopwatch, interactor: IslandA
 
 @Composable
 internal fun RowScope.CompactTimerRow(event: IslandEvent.Timer) {
-    var remainingMs by
-        remember(event.endTimeMs) {
-            mutableLongStateOf(
-                if (event.endTimeMs > 0L)
-                    (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-                else 0L
-            )
-        }
-    if (!event.isPaused) {
-        LaunchedEffect(event.endTimeMs) {
-            if (event.endTimeMs > 0L) {
-                while (remainingMs > 0L) {
-                    delay(500)
-                    remainingMs = (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-                }
-            }
-        }
-    }
+    val count = timerCount(event)
     val style = eventStyleFor(event)
     Box(
         modifier =
@@ -269,9 +270,9 @@ internal fun RowScope.CompactTimerRow(event: IslandEvent.Timer) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        if (event.endTimeMs > 0L) {
+        if (event.endTimeMs > 0L || event.pausedMs != null) {
             Text(
-                if (event.isPaused) stringResource(R.string.ax_dynamic_bar_paused) else formatCountdownLong(remainingMs),
+                timerText(count),
                 color = if (event.isPaused) SubtleGray else style.accent,
                 style = TsMono.copy(fontSize = 13.sp),
             )
@@ -283,18 +284,7 @@ internal fun RowScope.CompactTimerRow(event: IslandEvent.Timer) {
 
 @Composable
 internal fun RowScope.CompactStopwatchRow(event: IslandEvent.Stopwatch) {
-    var elapsedMs by
-        remember(event.startTimeMs) {
-            mutableLongStateOf((System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L))
-        }
-    if (event.isRunning) {
-        LaunchedEffect(event.startTimeMs) {
-            while (true) {
-                delay(200)
-                elapsedMs = (System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L)
-            }
-        }
-    }
+    val count = stopwatchCount(event)
     val style = eventStyleFor(event)
     Box(
         modifier =
@@ -314,7 +304,7 @@ internal fun RowScope.CompactStopwatchRow(event: IslandEvent.Stopwatch) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            if (event.isRunning) formatStopwatch(elapsedMs) else stringResource(R.string.ax_dynamic_bar_paused),
+            stopwatchText(count),
             color = if (event.isRunning) style.accent else SubtleGray,
             style = TsMono.copy(fontSize = 13.sp),
         )

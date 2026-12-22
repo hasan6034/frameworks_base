@@ -948,17 +948,8 @@ private fun KeyguardTimerPanel(
     onCollapse: () -> Unit,
 ) {
     val colors = rememberIslandColors(event)
-    var remainingMs by remember(event.endTimeMs) {
-        mutableLongStateOf((event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L))
-    }
-    if (!event.isPaused) {
-        LaunchedEffect(event.endTimeMs) {
-            while (remainingMs > 0L) {
-                delay(500)
-                remainingMs = (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-            }
-        }
-    }
+    val count = timerCount(event)
+    val remainingMs = count ?: 0L
 
     val elapsedFraction = if (event.originalDurationMs > 0L)
         (remainingMs.toFloat() / event.originalDurationMs).coerceIn(0f, 1f)
@@ -966,7 +957,7 @@ private fun KeyguardTimerPanel(
 
     val pulseTransition = rememberInfiniteTransition(label = "timer_pulse")
     val pulseScale by pulseTransition.animateFloat(
-        initialValue = 1f, targetValue = if (remainingMs < 10_000L) 1.06f else 1f,
+        initialValue = 1f, targetValue = if (!event.isPaused && remainingMs < 10_000L) 1.06f else 1f,
         animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
         label = "timer_pulse_scale",
     )
@@ -1011,7 +1002,7 @@ private fun KeyguardTimerPanel(
                 modifier = Modifier.fillMaxSize(),
             )
             RingClock(
-                if (event.isPaused) stringResource(R.string.ax_dynamic_bar_paused) else formatCountdownLong(remainingMs),
+                timerText(count),
                 MaterialTheme.typography.displayMedium
                     .tabularFigures()
                     .copy(color = AlphaColors.DbKeyguardCard.text),
@@ -1039,19 +1030,9 @@ private fun KeyguardStopwatchPanel(
     onCollapse: () -> Unit,
 ) {
     val colors = rememberIslandColors(event)
-    var elapsedMs by remember(event.startTimeMs) {
-        mutableLongStateOf((System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L))
-    }
-    if (event.isRunning) {
-        LaunchedEffect(event.startTimeMs) {
-            while (true) {
-                delay(200)
-                elapsedMs = (System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L)
-            }
-        }
-    }
+    val count = stopwatchCount(event)
 
-    val secFraction = if (event.isRunning) (elapsedMs % 60000) / 60000f else 0f
+    val secFraction = ((count ?: 0L) % 60000) / 60000f
 
     KeyguardPanelSurface { Column(
         modifier = Modifier
@@ -1098,7 +1079,7 @@ private fun KeyguardStopwatchPanel(
                 modifier = Modifier.fillMaxSize(),
             )
             RingClock(
-                if (event.isRunning) formatStopwatch(elapsedMs) else stringResource(R.string.ax_dynamic_bar_paused),
+                stopwatchText(count),
                 clockStyle,
             )
             // Overlaid on the ring rather than stacked above the clock, so the clock keeps the

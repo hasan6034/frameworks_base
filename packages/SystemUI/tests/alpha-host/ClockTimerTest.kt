@@ -4,6 +4,8 @@
  */
 import com.android.systemui.axdynamicbar.shared.HeldTimer
 import com.android.systemui.axdynamicbar.shared.heldTimer
+import com.android.systemui.axdynamicbar.shared.pausedCount
+import com.android.systemui.axdynamicbar.shared.saysPaused
 import com.android.systemui.axdynamicbar.shared.timerEndElapsed
 
 private const val CLOCK = "com.google.android.deskclock"
@@ -47,5 +49,13 @@ fun main() {
     check(heldTimer(60_000, false, null) == HeldTimer.DROP) { "cancelled inside Clock" }
     check(heldTimer(60_000, true, null) == HeldTimer.KEEP) { "a paused timer has no alarm" }
     check(heldTimer(null, false, null) == HeldTimer.KEEP) { "no timer at all" }
+    // A paused count stands still, however often Clock posts it again.
+    check(pausedCount(258_233L, null, 999L) == 258_233L) { "as the notification says" }
+    check(pausedCount(null, null, 61_000L) == 61_000L) { "what was on the clock when it paused" }
+    check(pausedCount(null, 61_000L, 30_000L) == 61_000L) { "posted again: still the same" }
+    check(pausedCount(null, null, -5L) == null) { "over, or unknown" }
+    check(saysPaused("Zamanlayıcı duraklatıldı", "Duraklatıldı")) { "no need to say it twice" }
+    check(!saysPaused("Çay", "Duraklatıldı")) { "a timer with a name of its own" }
+
     println("ClockTimer: alarm list, started, extended, cancelled and paused timers passed")
 }

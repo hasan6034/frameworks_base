@@ -54,3 +54,13 @@ fun heldTimer(shownEndMs: Long?, shownPaused: Boolean, runningEndMs: Long?): Hel
             HeldTimer.SHOW
         else -> HeldTimer.KEEP
     }
+
+/**
+ * The time a paused timer or stopwatch stands at: as its notification says ([postedMs]), else as
+ * already shown ([shownMs]), else [measuredMs], what was on it when it paused. Null if unknown.
+ */
+fun pausedCount(postedMs: Long?, shownMs: Long?, measuredMs: Long): Long? =
+    postedMs ?: shownMs ?: measuredMs.takeIf { it > 0L }
+
+/** Whether Clock's own [label] ("Timer paused") already has the word [paused] in it. */
+fun saysPaused(label: String, paused: String): Boolean = label.contains(paused, ignoreCase = true)

@@ -1133,7 +1133,7 @@ private fun KeyguardPrimaryText(event: IslandEvent, color: Color, modifier: Modi
         }
         is IslandEvent.Media -> MarqueeText(event.track, color, modifier)
         is IslandEvent.Timer -> {
-            if (event.endTimeMs > 0L) CountdownText(event, color, modifier)
+            if (event.endTimeMs > 0L || event.pausedMs != null) CountdownText(event, color, modifier)
             else MarqueeText(event.label.ifEmpty { stringResource(R.string.ax_dynamic_bar_timer) }, color, modifier)
         }
         is IslandEvent.Stopwatch -> StopwatchTimeText(event, color, modifier)
@@ -1416,36 +1416,10 @@ private fun ElapsedTimeText(
 
 @Composable
 private fun CountdownText(event: IslandEvent.Timer, color: Color, modifier: Modifier) {
-    if (event.isPaused) {
-        Text(stringResource(R.string.ax_dynamic_bar_paused), color = color, style = PillMono, modifier = modifier)
-    } else {
-        var remainingMs by remember(event.endTimeMs) {
-            mutableLongStateOf((event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L))
-        }
-        LaunchedEffect(event.endTimeMs) {
-            while (remainingMs > 0L) {
-                delay(500)
-                remainingMs = (event.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
-            }
-        }
-        Text(formatCountdownLong(remainingMs), color = color, style = PillMono, modifier = modifier)
-    }
+    Text(timerText(timerCount(event)), color = color, style = PillMono, modifier = modifier)
 }
 
 @Composable
 private fun StopwatchTimeText(event: IslandEvent.Stopwatch, color: Color, modifier: Modifier) {
-    if (!event.isRunning) {
-        Text(stringResource(R.string.ax_dynamic_bar_paused), color = color, style = PillMono, modifier = modifier)
-    } else {
-        var elapsedMs by remember(event.startTimeMs) {
-            mutableLongStateOf((System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L))
-        }
-        LaunchedEffect(event.startTimeMs) {
-            while (true) {
-                delay(200)
-                elapsedMs = (System.currentTimeMillis() - event.startTimeMs).coerceAtLeast(0L)
-            }
-        }
-        Text(formatStopwatch(elapsedMs), color = color, style = PillMono, modifier = modifier)
-    }
+    Text(stopwatchText(stopwatchCount(event)), color = color, style = PillMono, modifier = modifier)
 }

@@ -3,6 +3,7 @@ package com.android.systemui.axdynamicbar.data.source
 import com.android.systemui.axdynamicbar.shared.CLOCK_PACKAGES
 import com.android.systemui.axdynamicbar.shared.HeldTimer
 import com.android.systemui.axdynamicbar.shared.heldTimer
+import com.android.systemui.axdynamicbar.shared.pausedCount
 import com.android.systemui.axdynamicbar.shared.isSameTimer
 import com.android.systemui.axdynamicbar.shared.readNotificationMetric
 import android.app.Notification
@@ -965,6 +966,14 @@ constructor(
                 originalDurationMs = timerOriginalDurationMs,
                 appIcon = icon,
                 isPaused = isPaused,
+                pausedMs =
+                    if (!isPaused) null
+                    else
+                        pausedCount(
+                            metric?.clock?.pausedMs,
+                            _timerEvent.value?.pausedMs?.takeIf { timerNotificationKey == sbn.key },
+                            endTimeMs - System.currentTimeMillis(),
+                        ),
                 actions = actions,
                 contentIntent = sbn.notification?.contentIntent,
             )
@@ -1021,6 +1030,15 @@ constructor(
                 label = label,
                 startTimeMs = startTimeMs,
                 isRunning = isRunning,
+                pausedMs =
+                    if (isRunning) null
+                    else
+                        pausedCount(
+                            metricClock?.pausedMs,
+                            _stopwatchEvent.value?.pausedMs
+                                ?.takeIf { stopwatchNotificationKey == sbn.key },
+                            System.currentTimeMillis() - startTimeMs,
+                        ),
                 appIcon = icon,
                 actions = actions,
                 lapNumber = notifState.lapNumber,
