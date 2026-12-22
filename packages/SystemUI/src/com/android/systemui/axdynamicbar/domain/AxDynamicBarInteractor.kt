@@ -6,7 +6,6 @@ import com.android.systemui.axdynamicbar.model.islandKey
 import com.android.systemui.axdynamicbar.shared.pinned
 import com.android.systemui.axdynamicbar.shared.cycle
 import com.android.systemui.axdynamicbar.shared.reselect
-import com.android.systemui.axdynamicbar.shared.swap
 import android.view.Display
 import com.android.app.displaylib.PerDisplayRepository
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent
@@ -647,12 +646,6 @@ constructor(
         val ordered = current.orderedIds
         if (ordered.size <= 1) return
         _uiState.value = current.copy(selection = cycle(ordered, current.selection, step))
-    }
-
-    /** The side bubble was tapped: its event and the pill's trade places. */
-    fun swap() {
-        val current = _uiState.value
-        _uiState.value = current.copy(selection = swap(current.orderedIds, current.selection))
     }
 
     fun openSettings() {

@@ -4,6 +4,7 @@ import com.android.systemui.animation.Expandable
 import com.android.systemui.axdynamicbar.data.ChargingEventSource
 import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
 import com.android.systemui.axdynamicbar.model.IslandEvent
+import com.android.systemui.axdynamicbar.model.islandKey
 import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import com.android.systemui.biometrics.AuthController
 import com.android.systemui.biometrics.domain.interactor.UdfpsOverlayInteractor
@@ -38,6 +39,7 @@ import com.android.systemui.axdynamicbar.shared.CutoutKind
 import com.android.systemui.axdynamicbar.shared.IslandInput
 import com.android.systemui.axdynamicbar.shared.IslandLanding
 import com.android.systemui.axdynamicbar.shared.IslandMode
+import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
 import com.android.systemui.axdynamicbar.shared.nextMode
 
 data class AxDynamicBarChipState(
@@ -81,6 +83,11 @@ constructor(
     // still being constructed, and those reach onInput(), which reads this.
     private val _mode = MutableStateFlow(IslandMode.HIDDEN)
     val mode: StateFlow<IslandMode> = _mode.asStateFlow()
+
+    private val _openKey = MutableStateFlow<String?>(null)
+
+    /** Whose card is open (an id of IslandUiState.orderedIds); only means something then. */
+    val openKey: StateFlow<String?> = _openKey.asStateFlow()
 
     /**
      * Lockscreen media style (Glass / Minimal / Waveform). Shared with surface B so A and E follow
@@ -261,7 +268,7 @@ constructor(
                         if (interactor.isOnKeyguard.value) {
                             keyguardExpansion.expandFor(incomingCallId)
                         } else {
-                            expandPanel()
+                            openCard(incomingCallId)
                         }
                     } else {
                         collapsePanel()
@@ -335,6 +342,11 @@ constructor(
         ) {
             step = step.copy(mode = before)
         }
+        if (step.mode == IslandMode.EXPANDED && before != IslandMode.EXPANDED) {
+            val ui = interactor.uiState.value
+            val alerted = NOTIFICATION_GROUP_ID.takeIf { before == IslandMode.ALERT && it in ui.orderedIds }
+            _openKey.value = alerted ?: ui.mainEvent?.islandKey
+        }
         _mode.value = step.mode
         if (step.mode == before) return
         if (step.mode == IslandMode.EXPANDED) {
@@ -370,8 +382,12 @@ constructor(
     fun onAppClosing(packageName: String) =
         interactor.onAppClosing(packageName, intoIsland = false)
 
-    /** The side bubble was tapped. */
-    fun swap() = interactor.swap()
+    /** Opens the card of the event [key], or moves the open card over to it. */
+    fun openCard(key: String) {
+        if (key !in interactor.uiState.value.orderedIds) return
+        if (_mode.value != IslandMode.EXPANDED) onInput(IslandInput.Tap)
+        if (_mode.value == IslandMode.EXPANDED) _openKey.value = key
+    }
 
     /** Either card — drives the host view's layout swap and the hidden keyguard views. */
     val isKeyguardExpanded: StateFlow<Boolean> = keyguardExpansion.isAnyExpanded
@@ -393,6 +409,13 @@ constructor(
             .onEach { key ->
                 onInput(if (key != null) IslandInput.AlertArrived else IslandInput.AlertTimeout)
             }
+            .launchIn(applicationScope)
+        // The open event ended or was dismissed: its card goes with it.
+        combine(interactor.uiState, _openKey, _mode) { ui, key, mode ->
+                mode == IslandMode.EXPANDED && key !in ui.orderedIds
+            }
+            .distinctUntilChanged()
+            .onEach { ended -> if (ended) collapsePanel() }
             .launchIn(applicationScope)
         // Closed from outside (shade or QS pulled, keyguard shown, events gone).
         statusBarExpansion.isExpanded

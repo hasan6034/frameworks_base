@@ -39,9 +39,7 @@ data class IslandLanding(
 
     companion object {
         /** By then the pill is on the camera, to a fraction of a dp. */
-        const val DURATION_MS = 2200L
-        /** The second event's bubble comes back once the pill is nearly docked. */
-        const val BUBBLE_SECONDS = 0.9f
+        const val DURATION_MS = 1200L
         /** Corner of a shape too tall to have round ends, dp. Launcher rounds the window alike. */
         const val MAX_CORNER = 36f
         /** The pill fades in over the window between these size progresses. */

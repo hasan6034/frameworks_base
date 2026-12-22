@@ -46,9 +46,9 @@ object IslandDimens {
     const val GAP = 6f
     /** Nearest the island comes to a screen edge. */
     const val MARGIN = 8f
-    /** The open card's distance from either screen edge, and from the pill's place above it. */
+    /** The open card's distance from either screen edge, and from the pill above it. */
     const val OPEN_MARGIN = 20f
-    const val OPEN_GAP = 13f
+    const val OPEN_GAP = 10f
 }
 
 /** The cutout the island hugs, or null when there is none at the top (no hole, or landscape). */
@@ -145,29 +145,35 @@ fun expandedCard(
     return IslandRect(left, pill.top, left + width, pill.top + contentHeight)
 }
 
-/** Top of the open card: below the camera and the status bar, which both stay visible. */
-private fun openTop(pill: IslandRect, statusBarHeight: Float): Float =
-    max(pill.bottom, statusBarHeight) + IslandDimens.OPEN_GAP
-
-/** The second event's circle while the card is open: level with the card, at the right margin. */
-fun openBubble(pill: IslandRect, statusBarHeight: Float, screenWidth: Float): IslandRect {
-    val top = openTop(pill, statusBarHeight)
-    val right = screenWidth - IslandDimens.OPEN_MARGIN
-    return IslandRect(right - pill.height, top, right, top + pill.height)
-}
-
 /**
- * The open card, as on HyperOS: the pill leaves the camera and becomes a card of its own below
- * the status bar, filling the row between the margins together with the [bubble], if any.
+ * The open card, as on HyperOS: a shape of its own below the [pill], which now shows the next
+ * event, and below the status bar.
  */
 fun openCard(
     pill: IslandRect,
     statusBarHeight: Float,
     screenWidth: Float,
     contentHeight: Float,
-    bubble: IslandRect?,
 ): IslandRect {
-    val top = openTop(pill, statusBarHeight)
-    val right = bubble?.let { it.left - IslandDimens.GAP } ?: (screenWidth - IslandDimens.OPEN_MARGIN)
-    return IslandRect(IslandDimens.OPEN_MARGIN, top, right, top + contentHeight)
+    val top = max(pill.bottom, statusBarHeight) + IslandDimens.OPEN_GAP
+    return IslandRect(
+        IslandDimens.OPEN_MARGIN,
+        top,
+        screenWidth - IslandDimens.OPEN_MARGIN,
+        top + contentHeight,
+    )
+}
+
+/** Where a shape comes from and goes back to: black on the black camera, so out of sight. */
+fun cameraSeed(pill: IslandRect, cutout: IslandRect): IslandRect {
+    val half = min(min(cutout.width, cutout.height), pill.height) / 2f
+    val centerY = (pill.top + pill.bottom) / 2f
+    return IslandRect(pill.centerX - half, centerY - half, pill.centerX + half, centerY + half)
+}
+
+/** The same for the bubble, which buds off the pill's right end. */
+fun bubbleSeed(pill: IslandRect): IslandRect {
+    val quarter = pill.height / 4f
+    val centerY = (pill.top + pill.bottom) / 2f
+    return IslandRect(pill.right - 2 * quarter, centerY - quarter, pill.right, centerY + quarter)
 }

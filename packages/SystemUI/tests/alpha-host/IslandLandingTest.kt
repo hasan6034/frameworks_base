@@ -28,7 +28,7 @@ fun main() {
 
     val dock = IslandRect(150f, 4f, 256f, 37f)
     val from = IslandRect(80f, 150f, 330f, 510f)
-    val landing = IslandLanding("p", 1_000L, 1f, from, 0f, 0f, omegaX = 7f, omegaY = 4.2f, omegaSize = 7.2f)
+    val landing = IslandLanding("p", 1_000L, 1f, from, 0f, 0f, omegaX = 12.6f, omegaY = 10.9f, omegaSize = 13.8f)
     val start = landing.rectAt(dock, 0f)
     check(near(start.left, from.left) && near(start.top, from.top) &&
         near(start.right, from.right) && near(start.bottom, from.bottom)) { "starts as the app's window" }
@@ -36,7 +36,7 @@ fun main() {
     check(near(end.left, dock.left, 0.5f) && near(end.top, dock.top, 0.5f) &&
         near(end.width, dock.width, 0.5f) && near(end.height, dock.height, 0.5f)) { "docked when it is over" }
     // The size settles before the climb is over: a pill below the camera first, then up onto it.
-    val mid = landing.rectAt(dock, 0.6f)
+    val mid = landing.rectAt(dock, 0.3f)
     check(mid.height < 80f && mid.top > dock.top + 20f) { "a pill below the camera first" }
     check(landing.rectAt(dock, -1f) == start) { "a clock slightly behind does not run it backwards" }
 
@@ -46,7 +46,10 @@ fun main() {
     check(landing.copy(durationScale = 0f).secondsAt(1_000L) > 100f) { "animations off: already there" }
 
     check(landing.pillAlphaAt(0f) == 0f) { "the window is itself at first" }
-    check(landing.pillAlphaAt(0.2f) == 0f && landing.pillAlphaAt(0.45f) == 1f) { "black pill by 0.45 s" }
+    check(landing.pillAlphaAt(0.1f) == 0f && landing.pillAlphaAt(0.2f) == 1f) { "black pill by 0.2 s" }
+    val soon = landing.rectAt(dock, 0.5f)
+    check(soon.top - dock.top < 5f && soon.height - dock.height < 5f) { "as good as docked after half a second" }
+    check(IslandLanding.DURATION_MS <= 1200L) { "and over soon after" }
 
     check(cornerOf(106f, 33f) == 16.5f) { "a pill has round ends" }
     check(cornerOf(200f, 300f) == IslandLanding.MAX_CORNER) { "a tall shape is a rounded rectangle" }

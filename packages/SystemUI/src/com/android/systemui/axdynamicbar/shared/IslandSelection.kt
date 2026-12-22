@@ -13,7 +13,7 @@ package com.android.systemui.axdynamicbar.shared
  */
 const val NOTIFICATION_GROUP_ID = "notification"
 
-/** [manualMainId] is set when the user picked the main event (swap or swipe). */
+/** [manualMainId] is set when the main event was picked (a swipe, or its app closed into the pill). */
 data class IslandSelection(
     val mainId: String? = null,
     val secondId: String? = null,
@@ -40,14 +40,21 @@ fun reselect(ordered: List<String>, previous: List<String>, sel: IslandSelection
     return withMain(ordered, manual, null, manual)
 }
 
-/** Tapping the bubble: the two events trade places. */
 /** [main] in the pill, as if picked by hand. */
 fun pinned(ordered: List<String>, main: String): IslandSelection =
     withMain(ordered, main, null, main)
 
-fun swap(ordered: List<String>, sel: IslandSelection): IslandSelection {
-    val second = sel.secondId?.takeIf { it in ordered } ?: return sel
-    return IslandSelection(second, sel.mainId?.takeIf { it in ordered }, second)
+/** What the island shows while [cardId]'s card is open. */
+data class OpenIsland(val cardId: String, val pillId: String?, val bubbleId: String?)
+
+/**
+ * As on HyperOS: the open event leaves the camera for its card, and the first two others show up
+ * there as the pill and the bubble. Null when the open event has ended.
+ */
+fun openIsland(ordered: List<String>, openId: String): OpenIsland? {
+    if (openId !in ordered) return null
+    val others = ordered.filter { it != openId }
+    return OpenIsland(openId, others.getOrNull(0), others.getOrNull(1))
 }
 
 /** Swiping the pill: the main event moves [step] places along the priority order, wrapping. */

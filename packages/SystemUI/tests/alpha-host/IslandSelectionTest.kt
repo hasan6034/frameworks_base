@@ -5,18 +5,19 @@
 import com.android.systemui.axdynamicbar.shared.IslandInput
 import com.android.systemui.axdynamicbar.shared.IslandMode
 import com.android.systemui.axdynamicbar.shared.IslandSelection
+import com.android.systemui.axdynamicbar.shared.OpenIsland
 import com.android.systemui.axdynamicbar.shared.ModeStep
 import com.android.systemui.axdynamicbar.shared.cycle
 import com.android.systemui.axdynamicbar.shared.nextMode
+import com.android.systemui.axdynamicbar.shared.openIsland
 import com.android.systemui.axdynamicbar.shared.pinned
 import com.android.systemui.axdynamicbar.shared.reselect
-import com.android.systemui.axdynamicbar.shared.swap
 
 fun main() {
     val s0 = reselect(listOf("call", "media", "timer"), emptyList(), IslandSelection())
     check(s0.mainId == "call" && s0.secondId == "media") { "priority order" }
-    val s1 = swap(listOf("call", "media", "timer"), s0)
-    check(s1.mainId == "media" && s1.secondId == "call" && s1.manualMainId == "media") { "real swap" }
+    val s1 = pinned(listOf("call", "media", "timer"), "media")
+    check(s1.mainId == "media" && s1.secondId == "call" && s1.manualMainId == "media") { "picked" }
     check(reselect(listOf("call", "media", "timer"), listOf("call", "media", "timer"), s1).mainId == "media") {
         "manual kept"
     }
@@ -37,6 +38,13 @@ fun main() {
     check(landed == IslandSelection("music", "timer", "music")) { "the app that closed into the pill has it" }
     check(reselect(listOf("timer", "music"), listOf("timer", "music"), landed).mainId == "music") { "and keeps it" }
     check(reselect(emptyList(), listOf("a"), IslandSelection("a")).mainId == null) { "nothing left" }
+    // HyperOS: the open event is the card, the first two others stay up at the camera.
+    val three = listOf("call", "recorder", "music")
+    check(openIsland(three, "call") == OpenIsland("call", "recorder", "music")) { "the pill's event opened" }
+    check(openIsland(three, "recorder") == OpenIsland("recorder", "call", "music")) { "the bubble's event opened" }
+    check(openIsland(three, "music") == OpenIsland("music", "call", "recorder")) { "switched to the third" }
+    check(openIsland(listOf("call"), "call") == OpenIsland("call", null, null)) { "alone: nothing at the camera" }
+    check(openIsland(three, "gone") == null) { "its event ended: no card" }
     check(nextMode(IslandMode.COMPACT, IslandInput.Tap).mode == IslandMode.EXPANDED) { "tap opens" }
     check(nextMode(IslandMode.COMPACT, IslandInput.AlertArrived) == ModeStep(IslandMode.ALERT, true)) {
         "alert grows the pill"
@@ -56,5 +64,5 @@ fun main() {
         "alert survives empty list"
     }
     check(nextMode(IslandMode.HIDDEN, IslandInput.EventsChanged(2)).mode == IslandMode.COMPACT) { "appears" }
-    println("IslandSelection: priority, swap, manual, new event, ended, cycle, modes passed")
+    println("IslandSelection: priority, open, manual, new event, ended, cycle, modes passed")
 }
