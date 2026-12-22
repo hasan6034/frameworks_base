@@ -8,6 +8,7 @@ import com.android.systemui.axdynamicbar.shared.IslandSelection
 import com.android.systemui.axdynamicbar.shared.ModeStep
 import com.android.systemui.axdynamicbar.shared.cycle
 import com.android.systemui.axdynamicbar.shared.nextMode
+import com.android.systemui.axdynamicbar.shared.pinned
 import com.android.systemui.axdynamicbar.shared.reselect
 import com.android.systemui.axdynamicbar.shared.swap
 
@@ -32,6 +33,9 @@ fun main() {
     ) { "cycle" }
     check(cycle(listOf("a", "b", "c"), IslandSelection("a", "b"), -1).mainId == "c") { "cycle wraps" }
     check(reselect(listOf("only"), emptyList(), IslandSelection()).secondId == null) { "one event: no bubble" }
+    val landed = pinned(listOf("timer", "music"), "music")
+    check(landed == IslandSelection("music", "timer", "music")) { "the app that closed into the pill has it" }
+    check(reselect(listOf("timer", "music"), listOf("timer", "music"), landed).mainId == "music") { "and keeps it" }
     check(reselect(emptyList(), listOf("a"), IslandSelection("a")).mainId == null) { "nothing left" }
     check(nextMode(IslandMode.COMPACT, IslandInput.Tap).mode == IslandMode.EXPANDED) { "tap opens" }
     check(nextMode(IslandMode.COMPACT, IslandInput.AlertArrived) == ModeStep(IslandMode.ALERT, true)) {

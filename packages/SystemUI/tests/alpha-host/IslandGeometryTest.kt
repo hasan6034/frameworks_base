@@ -13,12 +13,12 @@ import com.android.systemui.axdynamicbar.shared.topCutoutOrNull
 fun main() {
     val cam = IslandRect(195f, 10f, 215f, 30f) // 20dp hole, centre (205, 20)
     // Evolution X sizing: 10dp of black either side of the lens (gap at least 34), height the
-    // hole plus 8 within 30..40, each side as wide as its content within 6..60, both sides equal.
+    // hole plus 9 within 30..40, each side as wide as its content within 6..60, both sides equal.
     val pill = compactPill(cam, 1f, 1f, 0f, 0f, screenWidth = 411f, wing = 50f)
     check(pill.centerX == 205f) { "pill centred on the camera" }
     check(pill.centerX - pill.left == pill.right - pill.centerX) { "wings equal" }
     check(pill.width == 40f + 2 * 50f) { "gap = hole + 2 x 10, plus two equal wings" }
-    check(pill.height == 30f && pill.top == 5f) { "height hole+8 raised to 30, centred on the hole" }
+    check(pill.height == 30f && pill.top == 5f) { "height hole+9 raised to 30, centred on the hole" }
     check(compactPill(cam, 1f, 1f, 0f, 0f, 411f, wing = 100f).width == 40f + 2 * IslandDimens.SIDE_MAX) {
         "a wide side is capped"
     }
@@ -29,6 +29,9 @@ fun main() {
     check(tiny.width == 34f + 100f) { "a small hole still gets the minimum gap" }
     val tall = compactPill(IslandRect(195f, 0f, 215f, 40f), 1f, 1f, 0f, 0f, 411f, wing = 50f)
     check(tall.height == 40f && tall.top == 0f) { "height capped at 40, never above the screen" }
+    // HyperOS's pill, on the 24 dp hole of the Xiaomi 13 Ultra: about 108 x 33 dp.
+    val hyper = compactPill(IslandRect(193.7f, 6.3f, 217.7f, 30.3f), 1f, 1f, 0f, 0f, 411f, IslandDimens.SIDE_ESTIMATE)
+    check(hyper.width in 104f..110f && hyper.height in 32.5f..33.5f) { "HyperOS's size" }
     val moved = compactPill(cam, 1f, 1f, 3f, 0f, 411f, wing = 50f)
     check(moved.centerX == 208f) { "user offset moves the centre" }
     val scaled = compactPill(cam, 1.5f, 1f, 0f, 0f, 411f, wing = 50f)

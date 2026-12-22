@@ -36,6 +36,7 @@ import android.graphics.Rect
 import com.android.systemui.axdynamicbar.model.CutoutPlacementHint
 import com.android.systemui.axdynamicbar.shared.CutoutKind
 import com.android.systemui.axdynamicbar.shared.IslandInput
+import com.android.systemui.axdynamicbar.shared.IslandLanding
 import com.android.systemui.axdynamicbar.shared.IslandMode
 import com.android.systemui.axdynamicbar.shared.nextMode
 
@@ -344,6 +345,30 @@ constructor(
             statusBarExpansion.collapse()
         }
     }
+
+    private val _landing = MutableStateFlow<IslandLanding?>(null)
+
+    /** The app closing into the pill right now, in screen pixels; null when none is. */
+    val landing: StateFlow<IslandLanding?> = _landing.asStateFlow()
+
+    private var landingJob: Job? = null
+
+    /** An app's window is shrinking into the pill; the pill is drawn along its path. */
+    fun startLanding(landing: IslandLanding) {
+        interactor.onAppClosing(landing.packageName, intoIsland = true)
+        _landing.value = landing
+        landingJob?.cancel()
+        landingJob =
+            applicationScope.launch {
+                delay((IslandLanding.DURATION_MS * landing.durationScale).toLong())
+                _landing.value = null
+                interactor.onLandingFinished()
+            }
+    }
+
+    /** An app that has something in the island is closing some other way. */
+    fun onAppClosing(packageName: String) =
+        interactor.onAppClosing(packageName, intoIsland = false)
 
     /** The side bubble was tapped. */
     fun swap() = interactor.swap()

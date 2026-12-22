@@ -526,6 +526,15 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
             });
         }
 
+        @Override
+        public void startIslandLanding(Bundle landing) {
+            verifyCallerAndClearCallingIdentityPostMain("startIslandLanding", () -> {
+                for (int i = mConnectionCallbacks.size() - 1; i >= 0; --i) {
+                    mConnectionCallbacks.get(i).onIslandLanding(landing);
+                }
+            });
+        }
+
         private boolean verifyCaller(String reason) {
             final int callerId = Binder.getCallingUserHandle().getIdentifier();
             if (callerId != mCurrentBoundedUserId || mLauncherProxy == null) {
@@ -1018,6 +1027,17 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         }
     }
 
+    /** Tells the launcher which apps close into the dynamic island, and where its pill is. */
+    public void onIslandDockChanged(List<String> packages, Rect dock) {
+        try {
+            if (mLauncherProxy != null) {
+                mLauncherProxy.onIslandDockChanged(packages, dock);
+            }
+        } catch (RemoteException e) {
+            Log.e(TAG_OPS, "Failed to call onIslandDockChanged()", e);
+        }
+    }
+
     public void cleanupAfterDeath() {
         mIsPrevServiceCleanedUp = true;
         startConnectionToCurrentUser();
@@ -1410,6 +1430,8 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         default void onAssistantProgress(@FloatRange(from = 0.0, to = 1.0) float progress) {}
         default void onAssistantGestureCompletion(float velocity) {}
         default void onRecentsButtonPositionChanged(Rect position) {}
+        /** An app that has something in the dynamic island is closing. */
+        default void onIslandLanding(Bundle landing) {}
         default void startAssistant(Bundle bundle) {}
         default void setAssistantOverridesRequested(int[] invocationTypes) {}
         default void animateNavBarLongPress(boolean isTouchDown, boolean shrink, long durationMs) {}

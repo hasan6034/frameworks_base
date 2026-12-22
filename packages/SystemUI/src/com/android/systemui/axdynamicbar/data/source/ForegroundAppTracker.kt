@@ -7,9 +7,17 @@ package com.android.systemui.axdynamicbar.data.source
 
 import android.app.ActivityManager
 import android.app.ActivityTaskManager
+import android.app.WindowConfiguration.ACTIVITY_TYPE_HOME
+import android.app.WindowConfiguration.ACTIVITY_TYPE_RECENTS
+import android.os.Handler
 import android.util.Log
 import android.view.Display
+import com.android.systemui.axdynamicbar.shared.ForegroundApp
+import com.android.systemui.axdynamicbar.shared.leaving
+import com.android.systemui.axdynamicbar.shared.movedToFront
+import com.android.systemui.axdynamicbar.shared.released
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
 import javax.inject.Inject
@@ -18,12 +26,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The package of the app on top of the default display. As on HyperOS and iPhone, an island
- * activity steps aside while its own app is on screen: the music island while the player is
- * open, the timer while the clock is, navigation while maps is.
+ * The package on screen on the main display, so an event can step aside while its own app is
+ * open. An app being swiped away still counts until it closes; see [ForegroundApp].
  */
 @SysUISingleton
-class ForegroundAppTracker @Inject constructor() {
+class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Handler) {
+
+    private var app = ForegroundApp()
 
     private val _packageName = MutableStateFlow<String?>(null)
     val packageName: StateFlow<String?> = _packageName.asStateFlow()
@@ -34,23 +43,16 @@ class ForegroundAppTracker @Inject constructor() {
         object : TaskStackChangeListener {
             override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) {
                 if (taskInfo.displayId != Display.DEFAULT_DISPLAY) return
-                _packageName.value =
-                    (taskInfo.topActivity ?: taskInfo.baseActivity)?.packageName
+                update(app.movedToFront(taskInfo.packageOnTop(), taskInfo.isHome()))
             }
         }
+
+    private val release = Runnable { update(app.released()) }
 
     fun startListening() {
         if (listening) return
         listening = true
-        _packageName.value =
-            try {
-                ActivityTaskManager.getInstance().getTasks(1).firstOrNull()?.let {
-                    (it.topActivity ?: it.baseActivity)?.packageName
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not read the top task", e)
-                null
-            }
+        readTopTask()
         TaskStackChangeListeners.getInstance().registerTaskStackListener(listener)
     }
 
@@ -58,10 +60,49 @@ class ForegroundAppTracker @Inject constructor() {
         if (!listening) return
         listening = false
         TaskStackChangeListeners.getInstance().unregisterTaskStackListener(listener)
-        _packageName.value = null
+        onMain { update(ForegroundApp()) }
     }
+
+    /** [packageName]'s window has started closing. */
+    fun onAppClosing(packageName: String) = onMain { update(app.leaving(packageName)) }
+
+    /** Recents is on screen: the swipe did not go back to the app. */
+    fun onOverviewShown() = onMain { update(app.released()) }
+
+    /** Reads the app on screen afresh, whatever was assumed about a closing one. */
+    fun readTopTask() {
+        val top =
+            try {
+                ActivityTaskManager.getInstance().getTasks(1).firstOrNull()?.packageOnTop()
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not read the top task", e)
+                return
+            }
+        onMain { if (listening) update(ForegroundApp(top)) }
+    }
+
+    private fun update(next: ForegroundApp) {
+        val wasHolding = app.isHolding
+        app = next
+        _packageName.value = next.packageName
+        if (next.isHolding == wasHolding) return
+        mainHandler.removeCallbacks(release)
+        if (next.isHolding) mainHandler.postDelayed(release, HOLD_TIMEOUT_MS)
+    }
+
+    private fun onMain(action: () -> Unit) {
+        if (mainHandler.looper.isCurrentThread) action() else mainHandler.post(action)
+    }
+
+    private fun ActivityManager.RunningTaskInfo.packageOnTop(): String? =
+        (topActivity ?: baseActivity)?.packageName
+
+    private fun ActivityManager.RunningTaskInfo.isHome(): Boolean =
+        activityType == ACTIVITY_TYPE_HOME || activityType == ACTIVITY_TYPE_RECENTS
 
     private companion object {
         const val TAG = "AxForegroundApp"
+        /** Longer than a swipe up; past it, home is taken to be on screen. */
+        const val HOLD_TIMEOUT_MS = 2500L
     }
 }

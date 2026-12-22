@@ -41,6 +41,10 @@ fun reselect(ordered: List<String>, previous: List<String>, sel: IslandSelection
 }
 
 /** Tapping the bubble: the two events trade places. */
+/** [main] in the pill, as if picked by hand. */
+fun pinned(ordered: List<String>, main: String): IslandSelection =
+    withMain(ordered, main, null, main)
+
 fun swap(ordered: List<String>, sel: IslandSelection): IslandSelection {
     val second = sel.secondId?.takeIf { it in ordered } ?: return sel
     return IslandSelection(second, sel.mainId?.takeIf { it in ordered }, second)

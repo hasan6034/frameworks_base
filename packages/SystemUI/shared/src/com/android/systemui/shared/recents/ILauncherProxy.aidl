@@ -171,4 +171,10 @@ oneway interface ILauncherProxy {
      * Sent when contextual search has been invoked with the given entrypoint and config.
      */
     void invokeContextualSearch(int entryPoint, in ContextualSearchConfig config) = 40;
+
+    /**
+     * Sent when the apps that close into the dynamic island change, or the place of its pill, in
+     * screen pixels. No packages while the island is off or cannot draw.
+     */
+    void onIslandDockChanged(in List<String> packages, in Rect dock) = 41;
 }

@@ -3,7 +3,7 @@ package com.android.systemui.axdynamicbar.domain
 import com.android.systemui.axdynamicbar.data.source.ForegroundAppTracker
 import com.android.systemui.axdynamicbar.model.ownerPackages
 import com.android.systemui.axdynamicbar.model.islandKey
-import com.android.systemui.axdynamicbar.shared.IslandSelection
+import com.android.systemui.axdynamicbar.shared.pinned
 import com.android.systemui.axdynamicbar.shared.cycle
 import com.android.systemui.axdynamicbar.shared.reselect
 import com.android.systemui.axdynamicbar.shared.swap
@@ -519,14 +519,21 @@ constructor(
                 _isOnKeyguard,
                 foregroundApp.packageName,
             ) { raw, _, kg, foreground ->
-                raw.filter { settings.isEventEnabled(it) }
-                    // HyperOS-style: an event steps aside while its own app is on screen.
-                    .filter { kg || foreground == null || foreground !in it.ownerPackages } to kg
-            }.collect { (rawEvents, onKeyguard) ->
+                val enabled = raw.filter { settings.isEventEnabled(it) }
+                // HyperOS-style: an event steps aside while its own app is on screen.
+                val shown =
+                    enabled.filter { kg || foreground == null || foreground !in it.ownerPackages }
+                Triple(enabled, shown, kg)
+            }.collect { (enabledEvents, rawEvents, onKeyguard) ->
                 if (!settings.isEnabled.value) return@collect
                 val keyguardModeChanged = lastOnKeyguard?.let { it != onKeyguard } ?: false
                 lastOnKeyguard = onKeyguard
                 dismissedEventIds.removeAll { id -> rawEvents.none { it.id == id } }
+                _landingPackages.value =
+                    enabledEvents
+                        .filter { it.id !in dismissedEventIds && it !is IslandEvent.Notification }
+                        .flatMap { it.ownerPackages }
+                        .toSet()
                 val events = rawEvents.filter { e ->
                     e.id !in dismissedEventIds &&
 
@@ -583,14 +590,53 @@ constructor(
                         forceVisible = false,
                         notificationAlert = current.notificationAlert,
                     )
+                // The app that just closed into the island is what the pill shows.
+                val landed =
+                    landedPackage?.let { landed -> events.firstOrNull { it.landsFrom(landed) } }
+                if (landed != null) landedPackage = null
                 _uiState.value =
                     rebuilt.copy(
                         selection =
-                            reselect(rebuilt.orderedIds, current.orderedIds, current.selection)
+                            if (landed != null) pinned(rebuilt.orderedIds, landed.islandKey)
+                            else reselect(rebuilt.orderedIds, current.orderedIds, current.selection)
                     )
             }
         }
     }
+
+    private val _landingPackages = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The apps that close into the island: they own an event it shows, or would once closed. */
+    val landingPackages: StateFlow<Set<String>> = _landingPackages.asStateFlow()
+
+    /** The app whose event takes the pill as soon as it is back in the list. */
+    @Volatile private var landedPackage: String? = null
+
+    /** [packageName]'s window has started closing; [intoIsland] if it shrinks into the pill. */
+    fun onAppClosing(packageName: String, intoIsland: Boolean) {
+        if (intoIsland) {
+            val current = _uiState.value
+            val shown = current.events.firstOrNull { it.landsFrom(packageName) }
+            if (shown != null) {
+                _uiState.value =
+                    current.copy(selection = pinned(current.orderedIds, shown.islandKey))
+            } else {
+                landedPackage = packageName
+            }
+        }
+        foregroundApp.onAppClosing(packageName)
+    }
+
+    private fun IslandEvent.landsFrom(packageName: String): Boolean =
+        this !is IslandEvent.Notification && packageName in ownerPackages
+
+    /** The landing is over: go by what is really on screen from here. */
+    fun onLandingFinished() {
+        landedPackage = null
+        foregroundApp.readTopTask()
+    }
+
+    fun onOverviewShown() = foregroundApp.onOverviewShown()
 
     fun cycleNext() = cycleBy(1)
 
@@ -621,13 +667,8 @@ constructor(
     fun pinEventAt(index: Int) {
         val current = _uiState.value
         val event = current.events.getOrNull(index) ?: return
-        val ordered = current.orderedIds
-        val main = event.islandKey
         _uiState.value =
-            current.copy(
-                selection =
-                    IslandSelection(main, ordered.firstOrNull { it != main }, main)
-            )
+            current.copy(selection = pinned(current.orderedIds, event.islandKey))
     }
 
     override fun dismissEvent(event: IslandEvent) {

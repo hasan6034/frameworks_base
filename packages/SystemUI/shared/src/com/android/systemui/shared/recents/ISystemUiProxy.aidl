@@ -212,5 +212,12 @@ interface ISystemUiProxy {
      */
     oneway void onSleepEvent(in MotionEvent event) = 63;
 
-    // Next id = 64
+    /**
+     * An app that has something in the dynamic island is closing. With only a "package", its
+     * window closes some other way; with the rest, the window is shrinking into the island's pill
+     * and the island draws the pill along the same path (see SystemUI's IslandLanding).
+     */
+    oneway void startIslandLanding(in Bundle landing) = 64;
+
+    // Next id = 65
 }

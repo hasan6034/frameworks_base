@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Call
@@ -80,9 +81,12 @@ import kotlinx.coroutines.launch
 /** Text and glyphs on the island's black body. */
 internal val IslandContent = Color.White
 
-private val IslandIconSize = 18.dp
+private val IslandIconSize = 22.dp
+/** Album art and photos: rounded squares, as on HyperOS. */
+private val IslandArtShape = RoundedCornerShape(5.dp)
 /** Between a side's content and the pill's rounded end. */
-private val IslandSidePadding = 8.dp
+private val IslandSidePadding = 9.dp
+private val IslandBars = Color(0xFFB9BEC6)
 private const val CALL_ACTIVE = "Phone:active"
 private const val AOSP_CALL_PREFIX = "callChip-"
 private const val AOSP_SCREEN_RECORD_KEY = "ScreenRecord"
@@ -169,7 +173,7 @@ private fun IslandLeading(event: IslandEvent, accent: Color) {
                 Image(
                     bitmap = it.toScaledBitmap(IslandIconSize),
                     contentDescription = null,
-                    modifier = Modifier.size(IslandIconSize).clip(CircleShape),
+                    modifier = Modifier.size(IslandIconSize).clip(IslandArtShape),
                     contentScale = ContentScale.Crop,
                 )
             } ?: Icon(Icons.Filled.MusicNote, null, tint = accent, modifier = Modifier.size(16.dp))
@@ -216,7 +220,7 @@ private fun IslandTrailing(event: IslandEvent, notificationCount: Int, accent: C
                     IslandLabel(event.title?.takeIf { it.isNotBlank() } ?: event.appName, label)
                 }
             event is IslandEvent.Media ->
-                if (event.isPlaying) PlaybackBars(color = IslandContent, artwork = event.albumArt)
+                if (event.isPlaying) PlaybackBars(color = IslandBars)
             event is IslandEvent.Sports && event.team2Name.isNotEmpty() -> {
                 if (event.score2.isNotEmpty()) {
                     Text(event.score2, style = PillPrimary, color = IslandContent, maxLines = 1)

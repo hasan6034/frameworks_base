@@ -34,14 +34,14 @@ object IslandDimens {
     /** The camera's part of the pill is never narrower than this. */
     const val MIN_GAP = 34f
     /** Pill height: the hole plus this, within [MIN_HEIGHT]..[MAX_HEIGHT]. */
-    const val HEIGHT_PAD = 8f
+    const val HEIGHT_PAD = 9f
     const val MIN_HEIGHT = 30f
     const val MAX_HEIGHT = 40f
     /** Each side is as wide as its content, within these; both sides take the wider one. */
     const val SIDE_MIN = 6f
     const val SIDE_MAX = 60f
     /** A side's width before its content has been measured. */
-    const val SIDE_ESTIMATE = 30f
+    const val SIDE_ESTIMATE = 31f
     /** Between the pill and the side bubble, and between the card and the bubble. */
     const val GAP = 6f
     /** Nearest the island comes to a screen edge. */

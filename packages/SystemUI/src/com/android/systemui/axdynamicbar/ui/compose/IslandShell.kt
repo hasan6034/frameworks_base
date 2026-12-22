@@ -5,6 +5,7 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -30,7 +31,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,13 +39,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -59,13 +62,18 @@ import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.model.islandKey
 import com.android.systemui.axdynamicbar.shared.IslandDimens
 import com.android.systemui.axdynamicbar.shared.LocalFlatIslandCard
+import com.android.systemui.axdynamicbar.shared.IslandLanding
 import com.android.systemui.axdynamicbar.shared.IslandMode
 import com.android.systemui.axdynamicbar.shared.IslandRect
 import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
 import com.android.systemui.axdynamicbar.shared.chipProgressFor
 import com.android.systemui.axdynamicbar.shared.compactBubble
 import com.android.systemui.axdynamicbar.shared.compactPill
+import com.android.systemui.axdynamicbar.shared.cornerOf
 import com.android.systemui.axdynamicbar.shared.lensGap
+import com.android.systemui.axdynamicbar.shared.pillAlphaAt
+import com.android.systemui.axdynamicbar.shared.rectAt
+import com.android.systemui.axdynamicbar.shared.scaledBy
 import com.android.systemui.axdynamicbar.shared.expandedBubble
 import com.android.systemui.axdynamicbar.shared.expandedCard
 import com.android.systemui.axdynamicbar.shared.topCutoutOrNull
@@ -77,6 +85,9 @@ private val CardCorner = 32.dp
 /** Below the card's content, inside the black. */
 private val CardBottomPad = 12.dp
 private val NotificationListMaxHeight = 480.dp
+
+/** At most this much of the pill's height for the content of a pill that is still landing. */
+private const val LANDING_CONTENT_HEIGHT = 1.6f
 
 private fun <T> islandSpring() = spring<T>(dampingRatio = 0.8f, stiffness = 380f)
 
@@ -147,15 +158,28 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
             else -> card
         }
 
-    val left by animateDpAsState(target.left.dp, islandSpring(), label = "island_left")
-    val top by animateDpAsState(target.top.dp, islandSpring(), label = "island_top")
-    val width by animateDpAsState(target.width.dp, islandSpring(), label = "island_width")
-    val height by animateDpAsState(target.height.dp, islandSpring(), label = "island_height")
-    val corner by animateDpAsState(
+    val springLeft by animateDpAsState(target.left.dp, islandSpring(), label = "island_left")
+    val springTop by animateDpAsState(target.top.dp, islandSpring(), label = "island_top")
+    val springWidth by animateDpAsState(target.width.dp, islandSpring(), label = "island_width")
+    val springHeight by animateDpAsState(target.height.dp, islandSpring(), label = "island_height")
+    val springCorner by animateDpAsState(
         if (mode == IslandMode.COMPACT) (pill.height / 2f).dp else CardCorner,
         islandSpring(),
         label = "island_corner",
     )
+    // An app closing into the pill: its path replaces the springs, which rest at the pill.
+    val landingPx by viewModel.landing.collectAsStateWithLifecycle()
+    val landing =
+        remember(landingPx, density) { landingPx?.scaledBy(1f / density.density) }
+            .takeIf { mode == IslandMode.COMPACT }
+    val landingSeconds = landing?.let { rememberLandingSeconds(it) } ?: 0f
+    val landingRect = landing?.rectAt(pill, landingSeconds)
+    val left = landingRect?.left?.dp ?: springLeft
+    val top = landingRect?.top?.dp ?: springTop
+    val width = landingRect?.width?.dp ?: springWidth
+    val height = landingRect?.height?.dp ?: springHeight
+    val corner = landingRect?.let { cornerOf(it.width, it.height).dp } ?: springCorner
+    val surfaceAlpha = landing?.pillAlphaAt(landingSeconds) ?: 1f
     // The bubble rides the surface's right edge, so it moves with the pill or the card instead
     // of flying to its own spot.
     val bubbleLeft = left + width + IslandDimens.GAP.dp
@@ -181,6 +205,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
 
     val windowModifier =
         if (mode == IslandMode.EXPANDED) Modifier.fillMaxSize()
+        // One size for the whole landing: resizing the window every frame would stutter.
+        else if (landing != null)
+            Modifier.fillMaxWidth().height(landing.rectAt(pill, 0f).bottom.dp + 16.dp)
         else Modifier.fillMaxWidth().height(maxOf(top + height, (pill.bottom).dp) + 16.dp)
 
     Box(windowModifier) {
@@ -192,6 +219,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
             modifier =
                 Modifier.offset(left, top)
                     .size(width, height)
+                    .graphicsLayer { alpha = surfaceAlpha }
                     .clip(RoundedCornerShape(corner))
                     .background(Color.Black)
                     .then(
@@ -208,10 +236,16 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                             event = it,
                             notificationCount = chip?.notificationCount ?: 0,
                             wing = ((pill.width - gap) / 2f).dp,
-                            gap = gap.dp,
+                            // A pill still landing is wider and taller: the sides keep to its
+                            // ends, and the content to its top.
+                            gap = gap.dp + (landingRect?.let { r -> (r.width - pill.width).dp } ?: 0.dp),
                             onSideWidth = { sideWidth = it },
-                            progress = chipProgressFor(it),
-                            modifier = Modifier.width(pill.width.dp).height(pill.height.dp),
+                            // The music pill has no progress line, as on HyperOS.
+                            progress = if (it is IslandEvent.Media) null else chipProgressFor(it),
+                            modifier =
+                                Modifier.requiredWidth(landingRect?.width?.dp ?: pill.width.dp)
+                                    .height(minOf(height, pill.height.dp * LANDING_CONTENT_HEIGHT)
+                                        .takeIf { landing != null } ?: pill.height.dp),
                         )
                     }
                 IslandMode.ALERT, IslandMode.EXPANDED ->
@@ -265,7 +299,10 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
         }
 
         AnimatedVisibility(
-            visible = bubble != null && second != null,
+            visible =
+                bubble != null &&
+                    second != null &&
+                    (landing == null || landingSeconds >= IslandLanding.BUBBLE_SECONDS),
             enter = fadeIn() + scaleIn(initialScale = 0.4f),
             exit = fadeOut() + scaleOut(targetScale = 0.4f),
             modifier = Modifier.offset(bubbleLeft, (bubble?.top ?: pill.top).dp),
@@ -283,6 +320,16 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
             }
         }
     }
+}
+
+/** The landing's own time, frame by frame; the frame clock and Launcher's are the same one. */
+@Composable
+private fun rememberLandingSeconds(landing: IslandLanding): Float {
+    var nowMs by remember(landing) { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    LaunchedEffect(landing) {
+        while (true) withFrameNanos { nowMs = it / 1_000_000L }
+    }
+    return landing.secondsAt(nowMs)
 }
 
 /** Tap, or a swipe up, anywhere it is attached; used beside the open card. */
