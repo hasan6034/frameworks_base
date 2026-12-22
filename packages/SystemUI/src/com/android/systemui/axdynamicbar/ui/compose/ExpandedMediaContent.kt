@@ -3,8 +3,8 @@ package com.android.systemui.axdynamicbar.ui.compose
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +28,11 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,9 +51,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,22 +69,44 @@ import com.android.systemui.alpha.theme.AlphaColors
 import com.android.systemui.alpha.theme.AlphaMetrics
 import com.android.systemui.media.ax.ui.compose.MediaChrome
 
-// Compact stack card — keep controls usable but shave vertical bulk vs full-sheet media.
 private val AlbumArtSize = 56.dp
-// Not ShapeLg: 24dp on a 52-56dp thumbnail is nearly a squircle. Held at roughly the same
-// fraction of the side as the QS card's art (16dp on 72dp) so the two read as the same object.
-private val AlbumArtShape = RoundedCornerShape(12.dp)
+private val AlbumArtShape = RoundedCornerShape(10.dp)
 private val PlayPauseSize = 44.dp
 private val ControlButtonSize = 36.dp
 private val ControlIconSize = 20.dp
 
+// The island's own card, measured from HyperOS's.
+private val CardControlSize = 48.dp
+private val CardControlIcon = 40.dp
+private val CardControlSpacing = 26.dp
+private val CardOutputSize = 44.dp
+private val CardOutputIcon = 26.dp
+private val CardTimelineInset = 8.dp
+
+/** Relative luminance of the card's lower edge: vivid, and white text on it still reads. */
+private const val CARD_TINT_LUMINANCE = 0.2f
+private val NeutralCardTint = Color(0xFF3A3D44)
+
 /**
- * Stack card. Reads as one pane, not a header over a tinted tray: the media chip and the expand
- * shell are both neutral glass, so a tinted band under the transport was the only tinted thing in
- * an otherwise neutral stack — and it split the card in two.
- *
- * Track text, timeline and transport follow the lockscreen styles (neutral chrome, one accented
- * control) while the shell, shape and padding stay whatever the rest of the stack uses.
+ * The colour the open card fades to at its bottom: the shown session's album colour, black for
+ * everything that is not music. Drawn by the island's surface, so it reaches the card's edges.
+ */
+@Composable
+internal fun openCardTint(event: IslandEvent?, interactor: IslandActions): Color {
+    if (event !is IslandEvent.Media) return Color.Black
+    val sessions by interactor.mediaSessions.collectAsStateWithLifecycle()
+    val selectedKey by interactor.selectedMediaSessionKey.collectAsStateWithLifecycle()
+    val color = (sessions.firstOrNull { it.sessionKey == selectedKey } ?: event).mediaColor
+    return remember(color) {
+        if (color == 0) NeutralCardTint
+        else MediaChrome.accentTint(Color(color), CARD_TINT_LUMINANCE)
+    }
+}
+
+/**
+ * The island's open music card, laid out as on HyperOS: art, title and output switcher, three
+ * bare transport buttons, and the timeline at the bottom. The surface behind it, with the album
+ * colour, is the island's own ([openCardTint]).
  */
 @Composable
 internal fun MediaCard(
@@ -88,7 +118,6 @@ internal fun MediaCard(
     val selectedKey by interactor.selectedMediaSessionKey.collectAsStateWithLifecycle()
     val pages = sessions.ifEmpty { listOf(event) }
     val key = selectedKey ?: event.sessionKey
-    val chrome = islandCardChrome()
 
     MediaSessionPager(
         sessions = pages,
@@ -101,29 +130,23 @@ internal fun MediaCard(
         dotActive = AlphaColors.DbStackCard.text,
         dotInactive = AlphaColors.DbStackCard.textHint,
     ) { page ->
-        Surface(
-            modifier = Modifier.fillMaxWidth().border(1.dp, chrome.border, ShapeCard),
-            shape = ShapeCard,
-            color = chrome.body,
-        ) {
-            MediaCardBody(page, interactor)
-        }
+        MediaCardBody(page, interactor)
     }
 }
 
 @Composable
 private fun MediaCardBody(event: IslandEvent.Media, interactor: IslandActions) {
-    val colors = rememberMediaColors(event)
-    val accent = colors.accent
     Column(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(start = SpaceXxl, end = SpaceXxl, top = SpaceXxl, bottom = SpaceLg),
-        verticalArrangement = Arrangement.spacedBy(SpaceMd),
+                .padding(start = SpaceXxl, end = SpaceSm, top = SpaceXxl, bottom = SpaceLg),
     ) {
         Row(
             modifier =
-                Modifier.fillMaxWidth().clickable {
+                Modifier.fillMaxWidth().clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
                     interactor.openMediaApp()
                     interactor.collapseIsland()
                 },
@@ -139,7 +162,8 @@ private fun MediaCardBody(event: IslandEvent.Media, interactor: IslandActions) {
                 Text(
                     event.track.ifEmpty { stringResource(R.string.ax_dynamic_bar_now_playing) },
                     color = OnCardText,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -147,26 +171,66 @@ private fun MediaCardBody(event: IslandEvent.Media, interactor: IslandActions) {
                     Text(
                         event.artist,
                         color = SubtleGray,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            event.appIcon?.let { icon ->
-                Image(
-                    bitmap = icon.toScaledBitmap(SizeIconSm),
-                    contentDescription = null,
-                    modifier = Modifier.size(SizeIconSm).clip(ShapeXs),
-                    colorFilter = ColorFilter.tint(OnCardText),
+            BareControlButton(
+                onClick = {
+                    interactor.openMediaOutputSwitcher()
+                    interactor.collapseIsland()
+                },
+                size = CardOutputSize,
+            ) {
+                Icon(
+                    Icons.Rounded.Cast,
+                    stringResource(R.string.ax_dynamic_bar_output),
+                    tint = OnCardText,
+                    modifier = Modifier.size(CardOutputIcon),
                 )
             }
         }
 
-        if (event.duration > 0L) {
-            MediaTimeline(event, interactor)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = SpaceLg, end = SpaceMd),
+            horizontalArrangement =
+                Arrangement.spacedBy(CardControlSpacing, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CardControl(Icons.Rounded.SkipPrevious, R.string.ax_dynamic_bar_previous) {
+                interactor.skipPrev()
+            }
+            CardControl(
+                if (event.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (event.isPlaying) R.string.ax_dynamic_bar_pause else R.string.ax_dynamic_bar_play,
+            ) {
+                interactor.togglePlayPause()
+            }
+            CardControl(Icons.Rounded.SkipNext, R.string.ax_dynamic_bar_next) {
+                interactor.skipNext()
+            }
         }
-        MediaControls(event, interactor, accent)
+
+        if (event.duration > 0L) {
+            // The body's end padding is narrower, for the output button's own inset.
+            Box(Modifier.padding(start = CardTimelineInset, end = CardTimelineInset + SpaceMd)) {
+                MediaTimeline(event, interactor, onAlbumColour = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardControl(icon: ImageVector, description: Int, onClick: () -> Unit) {
+    BareControlButton(onClick = onClick, size = CardControlSize) {
+        Icon(
+            icon,
+            stringResource(description),
+            tint = OnCardText,
+            modifier = Modifier.size(CardControlIcon),
+        )
     }
 }
 
@@ -317,6 +381,7 @@ private fun MediaControls(
 private fun BareControlButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
+    size: Dp = ControlButtonSize,
     content: @Composable () -> Unit,
 ) {
     Surface(
@@ -324,7 +389,7 @@ private fun BareControlButton(
         shape = CircleShape,
         color = Color.Transparent,
         enabled = enabled,
-        modifier = Modifier.size(ControlButtonSize),
+        modifier = Modifier.size(size),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { content() }
     }
@@ -343,6 +408,8 @@ private fun BareControlButton(
 private fun MediaTimeline(
     event: IslandEvent.Media,
     interactor: IslandActions,
+    /** On the open card's album colour: solid white, where a fading trail and grey would drown. */
+    onAlbumColour: Boolean = false,
 ) {
     val mediaProgress = rememberMediaProgress(event)
     val isPlaying = event.isPlaying
@@ -377,8 +444,11 @@ private fun MediaTimeline(
 
     val displayMs = (displayFraction * durationMs).toLong()
     // Captured in composition — the Canvas draw scope is not @Composable.
-    val trackColor = AlphaColors.DbStackCard.progressTrack
-    val thumbColor = AlphaColors.DbStackCard.progressThumb
+    val trackColor =
+        if (onAlbumColour) Color.White.copy(alpha = 0.25f) else AlphaColors.DbStackCard.progressTrack
+    val thumbColor = if (onAlbumColour) Color.White else AlphaColors.DbStackCard.progressThumb
+    val timeColor =
+        if (onAlbumColour) Color.White.copy(alpha = 0.8f) else AlphaColors.DbStackCard.textHint
     val progressTip = AlphaColors.DbStackCard.progressTrail
     val thumbRadiusDp = AlphaMetrics.mediaTimelineThumbRadius
     val trackWidthDp = AlphaMetrics.mediaTimelineTrackWidth
@@ -389,7 +459,7 @@ private fun MediaTimeline(
     ) {
         Text(
             formatElapsedTime(displayMs),
-            color = AlphaColors.DbStackCard.textHint,
+            color = timeColor,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             modifier = Modifier.padding(end = SpaceMd),
@@ -432,7 +502,9 @@ private fun MediaTimeline(
                 )
                 if (playedX > thumbRadius) {
                     drawLine(
-                        brush = MediaChrome.lockscreenProgressTrail(playedX, progressTip),
+                        brush =
+                            if (onAlbumColour) SolidColor(thumbColor)
+                            else MediaChrome.lockscreenProgressTrail(playedX, progressTip),
                         start = Offset(thumbRadius, centreY),
                         end = Offset(playedX, centreY),
                         strokeWidth = stroke,
@@ -445,7 +517,7 @@ private fun MediaTimeline(
 
         Text(
             formatElapsedTime(durationMs),
-            color = AlphaColors.DbStackCard.textHint,
+            color = timeColor,
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
             modifier = Modifier.padding(start = SpaceMd),

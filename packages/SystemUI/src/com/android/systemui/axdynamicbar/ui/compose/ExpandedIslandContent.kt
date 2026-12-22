@@ -82,7 +82,7 @@ fun IslandEventCard(
     LaunchedEffect(notifId) { notifId?.let(interactor::onNotificationInteraction) }
     DisposableEffect(notifId) { onDispose { notifId?.let(interactor::onNotificationInteractionEnd) } }
 
-    Box(modifier = modifier.widthIn(max = ExpandedMaxWidth).padding(horizontal = SpaceLg)) {
+    Box(modifier = modifier.widthIn(max = ExpandedMaxWidth)) {
         if (event is IslandEvent.Media) {
             MediaCard(event, interactor, mediaDismissable)
         } else {
@@ -135,7 +135,7 @@ fun NotificationGroupList(
     LazyColumn(
         modifier = modifier.widthIn(max = ExpandedMaxWidth),
         verticalArrangement = Arrangement.spacedBy(SpaceMd),
-        contentPadding = PaddingValues(start = SpaceLg, end = SpaceLg, top = SpaceXxs, bottom = SpaceLg),
+        contentPadding = PaddingValues(vertical = SpaceXxs),
     ) {
         notifGroups.forEach { group ->
             if (group.size == 1) {

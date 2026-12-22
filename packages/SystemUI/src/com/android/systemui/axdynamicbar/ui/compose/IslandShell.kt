@@ -8,9 +8,11 @@ package com.android.systemui.axdynamicbar.ui.compose
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -47,8 +49,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,18 +80,31 @@ import com.android.systemui.axdynamicbar.shared.rectAt
 import com.android.systemui.axdynamicbar.shared.scaledBy
 import com.android.systemui.axdynamicbar.shared.expandedBubble
 import com.android.systemui.axdynamicbar.shared.expandedCard
+import com.android.systemui.axdynamicbar.shared.openBubble
+import com.android.systemui.axdynamicbar.shared.openCard
 import com.android.systemui.axdynamicbar.shared.topCutoutOrNull
 import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val CardCorner = 32.dp
-/** Below the card's content, inside the black. */
-private val CardBottomPad = 12.dp
+private val CardCorner = 28.dp
+/** Below a grown alert's content, inside the black. */
+private val AlertBottomPad = 12.dp
 private val NotificationListMaxHeight = 480.dp
 
 /** At most this much of the pill's height for the content of a pill that is still landing. */
 private const val LANDING_CONTENT_HEIGHT = 1.6f
+
+private const val TINT_MS = 250
+
+/** Near black behind the title, the full [tint] at the bottom edge; all black for black. */
+private fun surfaceBrush(tint: Color): Brush =
+    Brush.verticalGradient(
+        0f to lerp(Color.Black, tint, 0.12f),
+        0.4f to lerp(Color.Black, tint, 0.25f),
+        0.75f to lerp(Color.Black, tint, 0.75f),
+        1f to tint,
+    )
 
 private fun <T> islandSpring() = spring<T>(dampingRatio = 0.8f, stiffness = 380f)
 
@@ -143,12 +160,19 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     // Measured afresh for every mode: an alert must not start from the last card's height.
     var contentHeight by remember(mode) { mutableFloatStateOf(0f) }
 
+    // The open card hangs below the status bar; an unknown height leaves the pill to clear.
+    val openBelow = if (statusBar == Float.MAX_VALUE) 0f else statusBar
     val bubble: IslandRect? =
-        if (second == null) null
-        else if (mode == IslandMode.COMPACT) compactBubble(pill, screenWidth)
-        else expandedBubble(pill, screenWidth)
+        when {
+            second == null -> null
+            mode == IslandMode.COMPACT -> compactBubble(pill, screenWidth)
+            mode == IslandMode.EXPANDED -> openBubble(pill, openBelow, screenWidth)
+            else -> expandedBubble(pill, screenWidth)
+        }
     val card: IslandRect =
-        expandedCard(pill, screenWidth, maxOf(pill.height, contentHeight) + CardBottomPad.value, bubble)
+        if (mode == IslandMode.EXPANDED)
+            openCard(pill, openBelow, screenWidth, maxOf(pill.height, contentHeight), bubble)
+        else expandedCard(pill, screenWidth, maxOf(pill.height, contentHeight) + AlertBottomPad.value, bubble)
     val target: IslandRect =
         when {
             mode == IslandMode.COMPACT -> pill
@@ -180,9 +204,17 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     val height = landingRect?.height?.dp ?: springHeight
     val corner = landingRect?.let { cornerOf(it.width, it.height).dp } ?: springCorner
     val surfaceAlpha = landing?.pillAlphaAt(landingSeconds) ?: 1f
-    // The bubble rides the surface's right edge, so it moves with the pill or the card instead
-    // of flying to its own spot.
+    // The bubble rides the surface's top right corner, so it moves with the pill or the card
+    // instead of flying to its own spot.
     val bubbleLeft = left + width + IslandDimens.GAP.dp
+    val bubbleTop = if (landing != null) pill.top.dp else springTop
+    // Black, except under an open music card, whose lower half takes the album's colour.
+    val tint by
+        animateColorAsState(
+            if (mode == IslandMode.EXPANDED) openCardTint(event, viewModel.interactor) else Color.Black,
+            tween(TINT_MS),
+            label = "island_tint",
+        )
 
     // Outside the pill (and bubble) the overlay passes touches through; the open card takes the
     // whole window instead, so a tap beside it closes it.
@@ -212,7 +244,14 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
 
     Box(windowModifier) {
         if (mode == IslandMode.EXPANDED) {
-            Box(Modifier.fillMaxSize().collapseOnTapOrSwipeUp { viewModel.collapsePanel() })
+            Box(Modifier.fillMaxSize().collapseOnSwipeUp(orTap = true) { viewModel.collapsePanel() }) {
+                // The pill's empty place still switches events with a sideways swipe.
+                Box(
+                    Modifier.offset(pill.left.dp, pill.top.dp)
+                        .size(pill.width.dp, pill.height.dp)
+                        .islandGestures(viewModel, touchSlop)
+                )
+            }
         }
 
         Box(
@@ -221,12 +260,16 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                     .size(width, height)
                     .graphicsLayer { alpha = surfaceAlpha }
                     .clip(RoundedCornerShape(corner))
-                    .background(Color.Black)
+                    .background(remember(tint) { surfaceBrush(tint) })
                     .then(
-                        if (mode == IslandMode.COMPACT) Modifier.islandGestures(viewModel, touchSlop)
-                        else Modifier
+                        when (mode) {
+                            IslandMode.COMPACT -> Modifier.islandGestures(viewModel, touchSlop)
+                            IslandMode.EXPANDED ->
+                                Modifier.collapseOnSwipeUp(orTap = false) { viewModel.collapsePanel() }
+                            else -> Modifier
+                        }
                     ),
-            // The content keeps its final width and stays centred; the black grows around it.
+            // The content keeps its final width and stays centred; the surface grows around it.
             contentAlignment = Alignment.TopCenter,
         ) {
             when (mode) {
@@ -255,13 +298,13 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                             .wrapContentHeight(align = Alignment.Top, unbounded = true)
                             .onSizeChanged { contentHeight = with(density) { it.height.toDp().value } }
                     ) {
-                        // The camera's row: tap or swipe here like on the pill.
-                        Spacer(
-                            Modifier.fillMaxWidth()
-                                .height(pill.height.dp)
-                                .islandGestures(viewModel, touchSlop)
-                        )
                         if (mode == IslandMode.ALERT) {
+                            // The camera's row: tap or swipe here like on the pill.
+                            Spacer(
+                                Modifier.fillMaxWidth()
+                                    .height(pill.height.dp)
+                                    .islandGestures(viewModel, touchSlop)
+                            )
                             lastAlert.value?.let { alert ->
                                 NotificationAlertCard(
                                     notification = alert,
@@ -305,7 +348,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                     (landing == null || landingSeconds >= IslandLanding.BUBBLE_SECONDS),
             enter = fadeIn() + scaleIn(initialScale = 0.4f),
             exit = fadeOut() + scaleOut(targetScale = 0.4f),
-            modifier = Modifier.offset(bubbleLeft, (bubble?.top ?: pill.top).dp),
+            modifier = Modifier.offset(bubbleLeft, bubbleTop),
         ) {
             val size = (bubble?.height ?: pill.height).dp
             Box(
@@ -332,24 +375,30 @@ private fun rememberLandingSeconds(landing: IslandLanding): Float {
     return landing.secondsAt(nowMs)
 }
 
-/** Tap, or a swipe up, anywhere it is attached; used beside the open card. */
-private fun Modifier.collapseOnTapOrSwipeUp(onCollapse: () -> Unit): Modifier =
-    pointerInput(Unit) {
+/**
+ * Closes the card on a swipe up, and with [orTap] on a tap too (beside the card). A drag some
+ * child took (a list scrolling, the timeline, a card swiped aside) is not a swipe up.
+ */
+private fun Modifier.collapseOnSwipeUp(orTap: Boolean, onCollapse: () -> Unit): Modifier =
+    pointerInput(orTap) {
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
-            val down = awaitFirstDown(pass = PointerEventPass.Final)
-            val downPos = down.position
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+            var taken = false
             while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Final)
-                val change = event.changes.firstOrNull() ?: break
-                if (!change.pressed) {
-                    val dx = change.position.x - downPos.x
-                    val dy = change.position.y - downPos.y
-                    val isSwipeUp = dy < -slop * 3 && abs(dy) > abs(dx)
-                    val isTap = dx * dx + dy * dy <= slop * slop
-                    if (isSwipeUp || isTap) onCollapse()
-                    break
+                val change =
+                    awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
+                        ?: break
+                if (change.pressed) {
+                    if (change.isConsumed) taken = true
+                    continue
                 }
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                val isSwipeUp = !taken && dy < -slop * 3 && abs(dy) > abs(dx)
+                val isTap = orTap && !change.isConsumed && dx * dx + dy * dy <= slop * slop
+                if (isSwipeUp || isTap) onCollapse()
+                break
             }
         }
     }

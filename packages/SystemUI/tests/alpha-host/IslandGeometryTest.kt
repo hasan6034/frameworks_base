@@ -8,6 +8,8 @@ import com.android.systemui.axdynamicbar.shared.compactBubble
 import com.android.systemui.axdynamicbar.shared.compactPill
 import com.android.systemui.axdynamicbar.shared.expandedBubble
 import com.android.systemui.axdynamicbar.shared.expandedCard
+import com.android.systemui.axdynamicbar.shared.openBubble
+import com.android.systemui.axdynamicbar.shared.openCard
 import com.android.systemui.axdynamicbar.shared.topCutoutOrNull
 
 fun main() {
@@ -50,6 +52,17 @@ fun main() {
     check(card.centerX == 205f && card.top == pill.top && card.height == 120f) { "card grows down from the pill" }
     check(card.right <= eb.left - 6f) { "card leaves room for the bubble" }
     check(expandedCard(pill, 411f, 120f, null).width == 411f - 16f) { "alone: full width minus margins" }
+    // The open card, as on HyperOS: its own surface below the camera and the status bar.
+    val open = openCard(pill, statusBarHeight = 33f, screenWidth = 411f, contentHeight = 167f, bubble = null)
+    check(open.top == pill.bottom + 13f && open.height == 167f) { "open card hangs below the pill's place" }
+    check(open.left == 20f && open.right == 391f) { "20 dp from either edge" }
+    check(openCard(pill, 50f, 411f, 167f, null).top == 63f) { "a taller status bar stays visible too" }
+    val ob = openBubble(pill, 33f, 411f)
+    check(ob.top == open.top && ob.right == 391f && ob.width == pill.height && ob.height == pill.height) {
+        "second event's circle: level with the card, at its margin"
+    }
+    val beside = openCard(pill, 33f, 411f, 167f, ob)
+    check(beside.left == 20f && beside.right == ob.left - 6f) { "card and circle fill the row between the margins" }
     check(topCutoutOrNull(null, 411f, 40f) == null) { "no cutout" }
     check(topCutoutOrNull(IslandRect(0f, 180f, 20f, 220f), 411f, 40f) == null) { "side cutout (landscape)" }
     check(topCutoutOrNull(cam, 411f, 40f) == cam) { "top cutout kept" }

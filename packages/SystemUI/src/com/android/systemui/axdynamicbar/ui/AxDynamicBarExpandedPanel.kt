@@ -181,7 +181,8 @@ constructor(
         val view =
             ComposeView(context).apply {
                 setContent {
-                    PlatformTheme {
+                    // The island is black in either theme, so its text is always the light one.
+                    PlatformTheme(isDarkTheme = true) {
                         val statusBarHeight by statusBarHeightPx.collectAsStateWithLifecycle()
                         IslandShell(viewModel, statusBarHeight)
                     }
