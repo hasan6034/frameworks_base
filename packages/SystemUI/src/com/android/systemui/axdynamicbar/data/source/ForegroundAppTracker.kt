@@ -9,6 +9,7 @@ import android.app.ActivityManager
 import android.app.ActivityTaskManager
 import android.app.WindowConfiguration.ACTIVITY_TYPE_HOME
 import android.app.WindowConfiguration.ACTIVITY_TYPE_RECENTS
+import android.app.WindowConfiguration.WINDOWING_MODE_PINNED
 import android.os.Handler
 import android.util.Log
 import android.view.Display
@@ -37,12 +38,16 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
     private val _packageName = MutableStateFlow<String?>(null)
     val packageName: StateFlow<String?> = _packageName.asStateFlow()
 
+    private val _isLeaving = MutableStateFlow(false)
+    /** A swipe up has started: [packageName] may be about to close. */
+    val isLeaving: StateFlow<Boolean> = _isLeaving.asStateFlow()
+
     private var listening = false
 
     private val listener =
         object : TaskStackChangeListener {
             override fun onTaskMovedToFront(taskInfo: ActivityManager.RunningTaskInfo) {
-                if (taskInfo.displayId != Display.DEFAULT_DISPLAY) return
+                if (taskInfo.displayId != Display.DEFAULT_DISPLAY || taskInfo.isPip()) return
                 update(app.movedToFront(taskInfo.packageOnTop(), taskInfo.isHome()))
             }
 
@@ -77,7 +82,10 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
     fun readTopTask() {
         val top =
             try {
-                ActivityTaskManager.getInstance().getTasks(1).firstOrNull()?.packageOnTop()
+                ActivityTaskManager.getInstance()
+                    .getTasks(MAX_TASKS)
+                    .firstOrNull { !it.isPip() }
+                    ?.packageOnTop()
             } catch (e: Exception) {
                 Log.w(TAG, "Could not read the top task", e)
                 return
@@ -89,6 +97,7 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
         val wasHolding = app.isHolding
         app = next
         _packageName.value = next.packageName
+        _isLeaving.value = next.isHolding
         if (next.isHolding == wasHolding) return
         mainHandler.removeCallbacks(release)
         if (next.isHolding) mainHandler.postDelayed(release, HOLD_TIMEOUT_MS)
@@ -104,9 +113,15 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
     private fun ActivityManager.RunningTaskInfo.isHome(): Boolean =
         activityType == ACTIVITY_TYPE_HOME || activityType == ACTIVITY_TYPE_RECENTS
 
+    /** A picture-in-picture window lies over the app on screen, it is not that app. */
+    private fun ActivityManager.RunningTaskInfo.isPip(): Boolean =
+        windowingMode == WINDOWING_MODE_PINNED
+
     private companion object {
         const val TAG = "AxForegroundApp"
         /** Longer than a swipe up; past it, home is taken to be on screen. */
         const val HOLD_TIMEOUT_MS = 2500L
+        /** Enough to look past a picture-in-picture window. */
+        const val MAX_TASKS = 3
     }
 }

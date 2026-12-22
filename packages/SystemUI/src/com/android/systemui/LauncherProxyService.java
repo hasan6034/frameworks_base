@@ -1028,10 +1028,10 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
     }
 
     /** Tells the launcher which apps close into the dynamic island, and where its pill is. */
-    public void onIslandDockChanged(List<String> packages, Rect dock) {
+    public void onIslandDockChanged(List<String> packages, List<String> insteadOfPip, Rect dock) {
         try {
             if (mLauncherProxy != null) {
-                mLauncherProxy.onIslandDockChanged(packages, dock);
+                mLauncherProxy.onIslandDockChanged(packages, insteadOfPip, dock);
             }
         } catch (RemoteException e) {
             Log.e(TAG_OPS, "Failed to call onIslandDockChanged()", e);

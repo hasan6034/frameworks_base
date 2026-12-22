@@ -174,7 +174,9 @@ oneway interface ILauncherProxy {
 
     /**
      * Sent when the apps that close into the dynamic island change, or the place of its pill, in
-     * screen pixels. No packages while the island is off or cannot draw.
+     * screen pixels. No packages while the island is off or cannot draw. Those in insteadOfPip do
+     * so rather than go into picture-in-picture.
      */
-    void onIslandDockChanged(in List<String> packages, in Rect dock) = 41;
+    void onIslandDockChanged(in List<String> packages, in List<String> insteadOfPip,
+            in Rect dock) = 41;
 }

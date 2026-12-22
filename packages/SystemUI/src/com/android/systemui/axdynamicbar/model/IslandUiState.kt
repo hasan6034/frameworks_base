@@ -1,5 +1,7 @@
 package com.android.systemui.axdynamicbar.model
 
+import android.app.Notification
+import com.android.systemui.axdynamicbar.shared.CLOCK_PACKAGES
 import com.android.systemui.axdynamicbar.shared.IslandSelection
 import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
 
@@ -81,8 +83,6 @@ fun IslandUiState.mirroredStatusBarNotificationKeys(): Set<String> {
 val IslandEvent.islandKey: String
     get() = if (this is IslandEvent.Notification) NOTIFICATION_GROUP_ID else id
 
-private val CLOCK_PACKAGES = setOf("com.google.android.deskclock", "com.android.deskclock")
-
 /**
  * The apps the event speaks for. While one of them is on screen the island leaves the event
  * out, as HyperOS and iPhone do: the player shows the music itself.
@@ -96,5 +96,16 @@ val IslandEvent.ownerPackages: Set<String>
             is IslandEvent.Call -> setOf(sbn.packageName)
             is IslandEvent.Sports -> setOfNotNull(sbn?.packageName)
             is IslandEvent.Timer, is IslandEvent.Stopwatch, is IslandEvent.Alarm -> CLOCK_PACKAGES
+            is IslandEvent.AudioRecording -> setOfNotNull(contentIntent?.creatorPackage)
             else -> emptySet()
         }
+
+/**
+ * Whether the event's app closes into the island even where it would shrink into a
+ * picture-in-picture window. Only turn-by-turn directions: the island says the same thing, while
+ * a video or a video call has nowhere else to go.
+ */
+val IslandEvent.replacesPip: Boolean
+    get() =
+        this is IslandEvent.PromotedOngoing &&
+            sbn.notification?.category == Notification.CATEGORY_NAVIGATION

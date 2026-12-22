@@ -1,8 +1,12 @@
 package com.android.systemui.axdynamicbar.domain
 
+import com.android.systemui.axdynamicbar.data.source.ClockTimerReader
 import com.android.systemui.axdynamicbar.data.source.ForegroundAppTracker
 import com.android.systemui.axdynamicbar.model.ownerPackages
 import com.android.systemui.axdynamicbar.model.islandKey
+import com.android.systemui.axdynamicbar.model.replacesPip
+import com.android.systemui.axdynamicbar.shared.CLOCK_PACKAGES
+import com.android.systemui.axdynamicbar.shared.LandingApps
 import com.android.systemui.axdynamicbar.shared.pinned
 import com.android.systemui.axdynamicbar.shared.cycle
 import com.android.systemui.axdynamicbar.shared.reselect
@@ -51,6 +55,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -88,6 +93,7 @@ constructor(
     private val configurationController: ConfigurationController,
     private val displaySubcomponentRepo: PerDisplayRepository<SystemUIDisplaySubcomponent>,
     private val foregroundApp: ForegroundAppTracker,
+    private val clockTimerReader: ClockTimerReader,
 ) : IslandActions {
     private val _uiState = MutableStateFlow(IslandUiState())
     val uiState: StateFlow<IslandUiState> = _uiState.asStateFlow()
@@ -270,6 +276,8 @@ constructor(
     companion object {
         private const val TAG = "AxDynamicBarInteractor"
         private const val NOTIF_ALERT_DURATION_MS = 4500L
+        /** Between looks at the alarms while Clock is open. */
+        private const val CLOCK_READ_INTERVAL_MS = 2000L
 
         private fun IslandEvent.Notification.isActiveCall(): Boolean {
             val extras = sbn.notification?.extras ?: return false
@@ -513,6 +521,26 @@ constructor(
 
         applicationScope.launch {
             combine(
+                    settings.isEnabled,
+                    _isOnKeyguard,
+                    foregroundApp.packageName,
+                    foregroundApp.isLeaving,
+                ) { enabled, onKeyguard, foreground, isLeaving ->
+                    (enabled && !onKeyguard && foreground in CLOCK_PACKAGES) to isLeaving
+                }
+                .distinctUntilChanged()
+                .collectLatest { (isClockOpen, _) ->
+                    repository.notification.onClockOnScreen(isClockOpen)
+                    // Launcher asks nobody when a swipe ends, so the answer has to be there before.
+                    while (isClockOpen) {
+                        repository.notification.onClockTimerRead(clockTimerReader.readTimerEnd())
+                        delay(CLOCK_READ_INTERVAL_MS)
+                    }
+                }
+        }
+
+        applicationScope.launch {
+            combine(
                 repository.events,
                 settings.disabledEventTypes,
                 _isOnKeyguard,
@@ -528,11 +556,16 @@ constructor(
                 val keyguardModeChanged = lastOnKeyguard?.let { it != onKeyguard } ?: false
                 lastOnKeyguard = onKeyguard
                 dismissedEventIds.removeAll { id -> rawEvents.none { it.id == id } }
-                _landingPackages.value =
-                    enabledEvents
-                        .filter { it.id !in dismissedEventIds && it !is IslandEvent.Notification }
-                        .flatMap { it.ownerPackages }
-                        .toSet()
+                val landing =
+                    enabledEvents.filter {
+                        it.id !in dismissedEventIds && it !is IslandEvent.Notification
+                    }
+                _landingApps.value =
+                    LandingApps(
+                        packages = landing.flatMap { it.ownerPackages }.toSet(),
+                        insteadOfPip =
+                            landing.filter { it.replacesPip }.flatMap { it.ownerPackages }.toSet(),
+                    )
                 val events = rawEvents.filter { e ->
                     e.id !in dismissedEventIds &&
 
@@ -603,10 +636,10 @@ constructor(
         }
     }
 
-    private val _landingPackages = MutableStateFlow<Set<String>>(emptySet())
+    private val _landingApps = MutableStateFlow(LandingApps())
 
     /** The apps that close into the island: they own an event it shows, or would once closed. */
-    val landingPackages: StateFlow<Set<String>> = _landingPackages.asStateFlow()
+    val landingApps: StateFlow<LandingApps> = _landingApps.asStateFlow()
 
     /** The app whose event takes the pill as soon as it is back in the list. */
     @Volatile private var landedPackage: String? = null

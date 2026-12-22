@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import com.android.systemui.LauncherProxyService
 import com.android.systemui.LauncherProxyService.LauncherProxyListener
+import com.android.systemui.axdynamicbar.shared.LandingApps
 import com.android.systemui.axdynamicbar.shared.IslandDimens
 import com.android.systemui.axdynamicbar.shared.IslandLanding
 import com.android.systemui.axdynamicbar.shared.IslandRect
@@ -40,9 +41,9 @@ constructor(
     private val launcherProxy: LauncherProxyService,
     private val viewModel: AxDynamicBarChipViewModel,
 ) {
-    private data class Dock(val packages: List<String>, val pill: Rect)
+    private data class Dock(val apps: LandingApps = LandingApps(), val pill: Rect = Rect())
 
-    private var dock = Dock(emptyList(), Rect())
+    private var dock = Dock()
 
     private val listener =
         object : LauncherProxyListener {
@@ -68,13 +69,13 @@ constructor(
             }
         combine(
                 pill,
-                viewModel.interactor.landingPackages,
+                viewModel.interactor.landingApps,
                 viewModel.isEnabled,
                 viewModel.interactor.settings.islandCanDraw,
                 viewModel.isOnKeyguard,
-            ) { rect, packages, enabled, canDraw, onKeyguard ->
-                if (rect == null || !enabled || !canDraw || onKeyguard) Dock(emptyList(), Rect())
-                else Dock(packages.sorted(), rect)
+            ) { rect, apps, enabled, canDraw, onKeyguard ->
+                if (rect == null || !enabled || !canDraw || onKeyguard) Dock()
+                else Dock(apps, rect)
             }
             .distinctUntilChanged()
             .onEach {
@@ -85,7 +86,12 @@ constructor(
         launcherProxy.addCallback(listener)
     }
 
-    private fun send() = launcherProxy.onIslandDockChanged(dock.packages, dock.pill)
+    private fun send() =
+        launcherProxy.onIslandDockChanged(
+            dock.apps.packages.toList(),
+            dock.apps.insteadOfPip.toList(),
+            dock.pill,
+        )
 
     private fun pillOnScreen(
         cutout: Rect,

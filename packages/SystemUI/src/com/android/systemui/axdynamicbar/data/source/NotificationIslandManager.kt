@@ -1,5 +1,9 @@
 package com.android.systemui.axdynamicbar.data.source
 
+import com.android.systemui.axdynamicbar.shared.CLOCK_PACKAGES
+import com.android.systemui.axdynamicbar.shared.HeldTimer
+import com.android.systemui.axdynamicbar.shared.heldTimer
+import com.android.systemui.axdynamicbar.shared.isSameTimer
 import com.android.systemui.axdynamicbar.shared.readNotificationMetric
 import android.app.Notification
 import android.content.Context
@@ -44,7 +48,8 @@ constructor(
     companion object {
         private const val TAG = "NotificationIslandManager"
 
-        private val CLOCK_PACKAGES = setOf("com.google.android.deskclock", "com.android.deskclock")
+        /** Clock posts its notifications again within a second of leaving the screen. */
+        private const val CLOCK_REPOST_MS = 2_500L
         private val ALARM_PACKAGES = setOf("com.google.android.deskclock", "com.android.deskclock")
 
         private const val GOOGLE_PACKAGE = "com.google.android.googlequicksearchbox"
@@ -144,6 +149,10 @@ constructor(
     private var timerOriginalDurationMs: Long = 0L
     private var stopwatchNotificationKey: String? = null
 
+    /** Clock is open: it has taken its notifications back, but what they said still holds. */
+    private var isClockOnScreen = false
+    private var clockRepostJob: Job? = null
+
     private val scrimListener =
         object : ScrimUtils.ScrimEventListener {
             override fun onNotificationRemoved(sbn: StatusBarNotification) {
@@ -154,13 +163,11 @@ constructor(
 
                 if (sbn.key == timerNotificationKey) {
                     timerNotificationKey = null
-                    timerJob?.cancel()
-                    timerJob = null
-                    _timerEvent.value = null
+                    if (!isClockOnScreen) endTimer()
                 }
                 if (sbn.key == stopwatchNotificationKey) {
                     stopwatchNotificationKey = null
-                    _stopwatchEvent.value = null
+                    if (!isClockOnScreen) _stopwatchEvent.value = null
                 }
 
                 if (sbn.key == recorderNotifKey) {
@@ -782,9 +789,9 @@ constructor(
         ScrimUtils.get().removeListener(scrimListener)
         seenNotificationKeys.clear()
         seenMessagingTimestamps.clear()
-        timerJob?.cancel()
-        timerJob = null
-        _timerEvent.value = null
+        clockRepostJob?.cancel()
+        isClockOnScreen = false
+        endTimer()
         _stopwatchEvent.value = null
         _alarmEvent.value = null
         _callEvents.value = emptyList()
@@ -815,6 +822,62 @@ constructor(
         current.removeAll { it.id == event.id }
         current.add(0, event)
         _notificationEvents.value = current
+    }
+
+    /**
+     * While Clock is on screen its timer and stopwatch outlive their notifications, so that Clock
+     * can close into them. Once it is gone they need a notification again.
+     */
+    fun onClockOnScreen(onScreen: Boolean) {
+        if (onScreen == isClockOnScreen) return
+        isClockOnScreen = onScreen
+        clockRepostJob?.cancel()
+        if (onScreen) return
+        clockRepostJob =
+            applicationScope.launch {
+                delay(CLOCK_REPOST_MS)
+                if (timerNotificationKey == null) endTimer()
+                if (stopwatchNotificationKey == null) _stopwatchEvent.value = null
+            }
+    }
+
+    /** What Clock, open and without a notification, has running: see [ClockTimerReader]. */
+    fun onClockTimerRead(endElapsed: Long?) {
+        if (!listening || !isClockOnScreen || timerNotificationKey != null) return
+        val shown = _timerEvent.value
+        val now = System.currentTimeMillis()
+        val endTimeMs = endElapsed?.let { now + it - SystemClock.elapsedRealtime() }
+        when (heldTimer(shown?.endTimeMs, shown?.isPaused == true, endTimeMs)) {
+            HeldTimer.KEEP -> {}
+            HeldTimer.DROP -> endTimer()
+            HeldTimer.SHOW -> {
+                if (endTimeMs == null) return
+                timerOriginalDurationMs = (endTimeMs - now).coerceAtLeast(1000L)
+                _timerEvent.value =
+                    IslandEvent.Timer(
+                        label = context.getString(R.string.ax_dynamic_bar_timer),
+                        endTimeMs = endTimeMs,
+                        originalDurationMs = timerOriginalDurationMs,
+                    )
+                endTimerAt(endTimeMs)
+            }
+        }
+    }
+
+    private fun endTimer() {
+        timerJob?.cancel()
+        timerJob = null
+        _timerEvent.value = null
+    }
+
+    private fun endTimerAt(endTimeMs: Long) {
+        timerJob?.cancel()
+        val remainingMs = endTimeMs - System.currentTimeMillis()
+        timerJob =
+            applicationScope.launch {
+                delay((remainingMs + 3_000L).coerceAtLeast(3_000L))
+                _timerEvent.value = null
+            }
     }
 
     fun clearTimer() {
@@ -888,7 +951,10 @@ constructor(
         }
 
         val actions = extractNotificationActions(sbn)
-        val isNewTimer = timerNotificationKey != sbn.key
+        // Clock's notification coming back after a visit to Clock is still the same timer.
+        val isNewTimer =
+            timerNotificationKey != sbn.key &&
+                _timerEvent.value?.let { isSameTimer(it.endTimeMs, endTimeMs) } != true
         if (isNewTimer && endTimeMs > 0L) {
             timerOriginalDurationMs = (endTimeMs - System.currentTimeMillis()).coerceAtLeast(1000L)
         }
@@ -906,15 +972,7 @@ constructor(
         _timerEvent.value = event
         onTimerEvent?.invoke(event)
 
-        timerJob?.cancel()
-        if (endTimeMs > 0L && !isPaused) {
-            val remainingMs = endTimeMs - System.currentTimeMillis()
-            timerJob =
-                applicationScope.launch {
-                    delay((remainingMs + 3_000L).coerceAtLeast(3_000L))
-                    _timerEvent.value = null
-                }
-        }
+        if (endTimeMs > 0L && !isPaused) endTimerAt(endTimeMs) else timerJob?.cancel()
     }
 
     private fun handleStopwatch(

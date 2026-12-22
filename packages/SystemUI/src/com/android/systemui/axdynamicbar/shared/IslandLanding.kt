@@ -49,6 +49,15 @@ data class IslandLanding(
     }
 }
 
+/**
+ * The apps that close into the island. Those in [insteadOfPip] do so even when they would go into
+ * a picture-in-picture window otherwise.
+ */
+data class LandingApps(
+    val packages: Set<String> = emptySet(),
+    val insteadOfPip: Set<String> = emptySet(),
+)
+
 /** A critically damped spring with angular frequency [omega], [t] seconds after leaving [from]. */
 fun settle(from: Float, to: Float, velocity: Float, omega: Float, t: Float): Float {
     val x0 = from - to
