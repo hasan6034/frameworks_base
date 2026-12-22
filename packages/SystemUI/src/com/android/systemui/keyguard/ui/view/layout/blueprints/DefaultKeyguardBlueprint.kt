@@ -78,8 +78,9 @@ constructor(
         listOfNotNull(
             accessibilityActionsSection,
             defaultIndicationAreaSection,
-            axDynamicBarKeyguardChipSection,
             defaultShortcutsSection,
+            // After the shortcuts: stretched, the bar lies over them.
+            axDynamicBarKeyguardChipSection,
             defaultAmbientIndicationAreaSection.getOrNull(),
             defaultSettingsPopupMenuSection,
             batteryChargingPopupMenuSection.getOrNull(),
