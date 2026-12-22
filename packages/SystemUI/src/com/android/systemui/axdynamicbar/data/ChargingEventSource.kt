@@ -169,6 +169,9 @@ class ChargingEventSource @Inject constructor(
             .distinctUntilChanged()
             .collect { snap ->
                 _isActuallyCharging.value = snap.isCharging
+                // Right after boot the charger can be known before the level is. Going on would
+                // use up the start of the session, and it would never get its event.
+                if (snap.isCharging && snap.level == null) return@collect
                 val wasChargingBefore = wasCharging
                 wasCharging = snap.isCharging
 
