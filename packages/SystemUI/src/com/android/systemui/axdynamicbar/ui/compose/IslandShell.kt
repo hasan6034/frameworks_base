@@ -218,6 +218,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     val bubble = compactBubble(pill, screenWidth)
     val alertBubble = expandedBubble(pill, screenWidth)
     val hasBubble = parts.any { it.role == IslandRole.BUBBLE }
+    // Not taken from the shape's own target: that is the pill's as soon as a card closes, while
+    // the card's content is still fading out.
+    val alertWidth = expandedCard(pill, screenWidth, 0f, alertBubble.takeIf { hasBubble }).width
 
     // Outside its shapes the overlay passes touches through; an open card takes the whole
     // window instead, so a tap beside it closes it.
@@ -314,7 +317,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                 }
                             else -> Modifier
                         },
-                ) { role, rect, target, onHeight ->
+                ) { role, rect, onHeight ->
                     when (role) {
                         IslandRole.PILL ->
                             part.event?.let {
@@ -343,7 +346,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                 IslandBubbleContent(it, Modifier.requiredSize(pill.height.dp))
                             }
                         IslandRole.CARD ->
-                            IslandCardColumn(target.width, onHeight) {
+                            IslandCardColumn(screenWidth - 2 * IslandDimens.OPEN_MARGIN, onHeight) {
                                 if (part.key == NOTIFICATION_GROUP_ID) {
                                     NotificationGroupList(
                                         events = uiState.notificationEvents,
@@ -364,7 +367,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                 }
                             }
                         IslandRole.ALERT ->
-                            IslandCardColumn(target.width, onHeight) {
+                            IslandCardColumn(alertWidth, onHeight) {
                                 // The camera's row: tap or swipe here like on the pill.
                                 Spacer(
                                     Modifier.fillMaxWidth()
@@ -412,7 +415,7 @@ private fun IslandShape(
     landing: IslandLanding?,
     tint: Color,
     modifier: Modifier,
-    content: @Composable (IslandRole, IslandRect, IslandRect, onHeight: (Float) -> Unit) -> Unit,
+    content: @Composable (IslandRole, IslandRect, onHeight: (Float) -> Unit) -> Unit,
 ) {
     // Measured afresh for every role: an alert must not start from the last card's height.
     var contentHeight by remember(part.role) { mutableFloatStateOf(0f) }
@@ -460,7 +463,7 @@ private fun IslandShape(
         ) { role ->
             // The content keeps its final width and stays centred; the shape grows around it.
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                content(role, rect, goal) { if (role == part.role) contentHeight = it }
+                content(role, rect) { if (role == part.role) contentHeight = it }
             }
         }
     }

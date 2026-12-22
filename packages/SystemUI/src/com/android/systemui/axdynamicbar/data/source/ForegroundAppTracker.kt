@@ -45,6 +45,10 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
                 if (taskInfo.displayId != Display.DEFAULT_DISPLAY) return
                 update(app.movedToFront(taskInfo.packageOnTop(), taskInfo.isHome()))
             }
+
+            // An app that closes itself (Clock, after setting a timer for another app) uncovers
+            // what is below it without that being moved to the front.
+            override fun onTaskRemoved(taskId: Int) = readTopTask()
         }
 
     private val release = Runnable { update(app.released()) }
