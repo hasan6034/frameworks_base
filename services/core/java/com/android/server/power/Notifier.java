@@ -1341,7 +1341,11 @@ public class Notifier {
         playChargingStartedFeedback(userId, true /* wireless */);
 
         // show animation
-        if (mShowWirelessChargingAnimationConfig && mStatusBarManagerInternal != null) {
+        // AlphaDroid: the user can turn the charging animation off.
+        final boolean animationEnabled = Settings.System.getIntForUser(
+                mContext.getContentResolver(), Settings.System.CHARGING_ANIMATION, 1, userId) != 0;
+        if (animationEnabled && mShowWirelessChargingAnimationConfig
+                && mStatusBarManagerInternal != null) {
             mStatusBarManagerInternal.showChargingAnimation(batteryLevel);
         }
         mSuspendBlocker.release();

@@ -20,6 +20,8 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.SystemProperties
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.Surface
 import android.view.View
 import android.view.WindowManager
@@ -164,7 +166,17 @@ constructor(
         lastTriggerTime = now
     }
 
+    // AlphaDroid: Settings > Alpha > Lock screen can turn the charging animation off.
+    private fun isChargingAnimationEnabled(): Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            Settings.System.CHARGING_ANIMATION,
+            1,
+            UserHandle.USER_CURRENT,
+        ) != 0
+
     fun startRipple() {
+        if (!isChargingAnimationEnabled()) return
         if (rippleView.rippleInProgress() || rippleView.parent != null) {
             // Skip if ripple is still playing, or not playing but already added the parent
             // (which might happen just before the animation starts or right after
