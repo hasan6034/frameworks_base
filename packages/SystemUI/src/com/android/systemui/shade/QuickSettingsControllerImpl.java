@@ -74,6 +74,7 @@ import com.android.internal.policy.SystemBarUtils;
 import com.android.systemui.DejankUtils;
 import com.android.systemui.Dumpable;
 import com.android.systemui.Flags;
+import com.android.systemui.alpha.AlphaLockscreenQs;
 import com.android.systemui.classifier.Classifier;
 import com.android.systemui.communal.ui.viewmodel.CommunalTransitionViewModel;
 import com.android.systemui.dagger.SysUISingleton;
@@ -610,7 +611,14 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
     boolean isExpansionEnabled() {
         return mExpansionEnabledPolicy && mExpansionEnabledAmbient
-            && !isRemoteInputActiveWithKeyboardUp();
+            && !isRemoteInputActiveWithKeyboardUp()
+            && !isLockscreenQsForbidden();
+    }
+
+    /** AlphaDroid: the user can keep quick settings closed on the lock screen. */
+    private boolean isLockscreenQsForbidden() {
+        return AlphaLockscreenQs.isForbidden(mPanelView.getContext(),
+                mKeyguardStateController.isShowing());
     }
 
     /** */
@@ -2190,6 +2198,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
      */
     private void flingQs(float vel, int type, final Runnable onFinishRunnable,
             boolean isClick) {
+        if (type == FLING_EXPAND && isLockscreenQsForbidden()) {
+            Log.i(TAG, "Not expanding quick settings: the user keeps them closed on the lock screen");
+            return;
+        }
         mShadeLog.flingQs(type, isClick);
         float target;
         switch (type) {

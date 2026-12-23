@@ -20,7 +20,13 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.WindowConfiguration
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.os.UserHandle
+import android.provider.Settings
 import android.util.IndentingPrintWriter
 import android.util.Log
 import android.util.MathUtils
@@ -38,6 +44,8 @@ import com.android.app.tracing.coroutines.TrackTracer
 import com.android.systemui.Dumpable
 import com.android.systemui.Flags
 import com.android.systemui.Flags.checkDesktopModeForSpacialModelAppPushback
+import com.android.systemui.alpha.QS_PANEL_BLUR_INTENSITY_DEFAULT
+import com.android.systemui.alpha.qsBlurRadius
 import com.android.systemui.animation.ShadeInterpolation
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -90,8 +98,22 @@ constructor(
     private val focusedDisplayRepository: FocusedDisplayRepository,
     @Application private val applicationScope: CoroutineScope,
     private val desktopModeRepository: DesktopModeRepository,
+    @Application private val context: Context,
     dumpManager: DumpManager,
 ) : ShadeExpansionListener, Dumpable {
+    /** AlphaDroid: Settings.Secure.QS_PANEL_BLUR_INTENSITY, 0 to 100 percent. */
+    private var blurIntensity = QS_PANEL_BLUR_INTENSITY_DEFAULT
+
+    private fun refreshBlurIntensity() {
+        blurIntensity =
+            Settings.Secure.getIntForUser(
+                context.contentResolver,
+                Settings.Secure.QS_PANEL_BLUR_INTENSITY,
+                QS_PANEL_BLUR_INTENSITY_DEFAULT,
+                UserHandle.USER_CURRENT,
+            )
+    }
+
     companion object {
         private const val WAKE_UP_ANIMATION_ENABLED = true
         private const val VELOCITY_SCALE = 100f
@@ -298,6 +320,9 @@ constructor(
             blur = 0
         }
 
+        // AlphaDroid: the user's blur intensity (Settings > Alpha > Quick settings).
+        blur = qsBlurRadius(blur, blurIntensity)
+
         // If the blur comes from waking up, we don't want to zoom out the background
         val zoomOut =
             when {
@@ -483,6 +508,21 @@ constructor(
         } else {
             blurUtils.blurRadiusOfRatioForAod(ratio)
         }
+    }
+
+    init {
+        refreshBlurIntensity()
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.QS_PANEL_BLUR_INTENSITY),
+            false,
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    refreshBlurIntensity()
+                    scheduleUpdate()
+                }
+            },
+            UserHandle.USER_ALL,
+        )
     }
 
     init {

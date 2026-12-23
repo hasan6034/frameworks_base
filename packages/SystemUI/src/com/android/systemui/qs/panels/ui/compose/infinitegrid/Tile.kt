@@ -21,6 +21,7 @@ package com.android.systemui.qs.panels.ui.compose.infinitegrid
 import android.content.Context
 import android.content.res.Resources
 import android.os.Trace
+import android.provider.Settings
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
 import android.service.quicksettings.Tile.STATE_UNAVAILABLE
@@ -89,6 +90,8 @@ import com.android.mechanics.compose.modifier.verticalFadeContentReveal
 import com.android.mechanics.compose.modifier.verticalTactileSurfaceReveal
 import com.android.mechanics.effects.VerticalTactileSurfaceRevealEffect
 import com.android.systemui.Flags
+import com.android.systemui.alpha.AlphaSettingsTable
+import com.android.systemui.alpha.rememberAlphaSwitch
 import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
@@ -199,9 +202,20 @@ fun ContentScope.Tile(
         // A QS package draws no chip either.
         val wholeFace = iconOnly || controlCentre || pack != null
         val colors = TileDefaults.getColorForState(uiState, iconOnly, wholeFace)
-        val hapticsViewModel: TileHapticsViewModel =
-            rememberViewModel(traceName = "TileHapticsViewModel") {
-                tileHapticsViewModelFactory.create(tile)
+        // AlphaDroid: Settings > Alpha > Quick settings can turn tile haptics off.
+        val tileHaptics =
+            rememberAlphaSwitch(
+                AlphaSettingsTable.SYSTEM,
+                Settings.System.QS_TILE_HAPTIC,
+                default = true,
+            )
+        val hapticsViewModel: TileHapticsViewModel? =
+            if (tileHaptics) {
+                rememberViewModel(traceName = "TileHapticsViewModel") {
+                    tileHapticsViewModelFactory.create(tile)
+                }
+            } else {
+                null
             }
 
         // TODO(b/361789146): Draw the shapes instead of clipping
@@ -281,7 +295,7 @@ fun ContentScope.Tile(
                 val useLongClickToSettings = !(iconOnly && isDualTarget && isClickable)
                 val longClick: (() -> Unit)? =
                     {
-                            hapticsViewModel.setTileInteractionState(
+                            hapticsViewModel?.setTileInteractionState(
                                 TileHapticsViewModel.TileInteractionState.LONG_CLICKED
                             )
 
@@ -321,7 +335,7 @@ fun ContentScope.Tile(
                             }
 
                             // Side effects of the click
-                            hapticsViewModel.setTileInteractionState(
+                            hapticsViewModel?.setTileInteractionState(
                                 TileHapticsViewModel.TileInteractionState.CLICKED
                             )
 
@@ -376,7 +390,7 @@ fun ContentScope.Tile(
                         val iconShape by TileDefaults.animateIconShapeAsState(uiState)
                         val secondaryClick: (() -> Unit)? =
                             {
-                                    hapticsViewModel.setTileInteractionState(
+                                    hapticsViewModel?.setTileInteractionState(
                                         TileHapticsViewModel.TileInteractionState.CLICKED
                                     )
                                     tile.toggleClick()

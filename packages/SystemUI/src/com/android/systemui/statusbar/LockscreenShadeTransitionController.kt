@@ -16,6 +16,7 @@ import com.android.systemui.Dumpable
 import com.android.systemui.ExpandHelper
 import com.android.systemui.Flags
 import com.android.systemui.Gefingerpoken
+import com.android.systemui.alpha.AlphaLockscreenQs
 import com.android.systemui.classifier.Classifier
 import com.android.systemui.classifier.FalsingCollector
 import com.android.systemui.dagger.SysUISingleton
@@ -323,7 +324,12 @@ constructor(
         }
 
         return (statusBarStateController.state == StatusBarState.KEYGUARD ||
-            nsslController.isInLockedDownShade()) && (isQsFullyCollapsed || useSplitShade)
+            nsslController.isInLockedDownShade()) && (isQsFullyCollapsed || useSplitShade) &&
+            // AlphaDroid: the user can keep the shade closed on the lock screen.
+            !AlphaLockscreenQs.isForbidden(
+                context,
+                statusBarStateController.state == StatusBarState.KEYGUARD,
+            )
     }
 
     /** Called by the touch helper when when a gesture has completed all the way and released. */
