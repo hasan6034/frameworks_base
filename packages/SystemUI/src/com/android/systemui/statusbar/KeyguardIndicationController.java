@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar;
 
+
 import static android.app.admin.DevicePolicyResources.Strings.SystemUi.KEYGUARD_MANAGEMENT_DISCLOSURE;
 import static android.app.admin.DevicePolicyResources.Strings.SystemUi.KEYGUARD_NAMED_MANAGEMENT_DISCLOSURE;
 import static android.hardware.biometrics.BiometricFaceConstants.FACE_ACQUIRED_START;
@@ -73,6 +74,7 @@ import android.os.Message;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.text.format.Formatter;
 import android.util.Pair;
@@ -93,6 +95,7 @@ import com.android.keyguard.logging.KeyguardLogger;
 import com.android.settingslib.Utils;
 import com.android.settingslib.fuelgauge.BatteryStatus;
 import com.android.systemui.Flags;
+import com.android.systemui.alpha.AlphaBatteryInfoKt;
 import com.android.systemui.biometrics.AuthController;
 import com.android.systemui.biometrics.FaceHelpMessageDeferral;
 import com.android.systemui.biometrics.FaceHelpMessageDeferralFactory;
@@ -1287,14 +1290,36 @@ public class KeyguardIndicationController {
                     : R.string.keyguard_plugged_in;
         }
 
+        final String chargingText;
         if (hasChargingTime) {
             String chargingTimeFormatted = Formatter.formatShortElapsedTimeRoundingUpToMinutes(
                     mContext, mChargingTimeRemaining);
-            return mContext.getResources().getString(chargingId, chargingTimeFormatted,
+            chargingText = mContext.getResources().getString(chargingId, chargingTimeFormatted,
                     percentage);
         } else {
-            return mContext.getResources().getString(chargingId, percentage);
+            chargingText = mContext.getResources().getString(chargingId, percentage);
         }
+        return chargingText + alphaBatteryInfo();
+    }
+
+    /**
+     * AlphaDroid: the charging current, power, voltage and temperature on a second line, when
+     * Settings > Alpha > Lock screen > Battery info is on.
+     */
+    private String alphaBatteryInfo() {
+        if (Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.LOCKSCREEN_BATTERY_INFO, 1, UserHandle.USER_CURRENT) == 0) {
+            return "";
+        }
+        final Intent battery = mContext.registerReceiver(null,
+                new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery == null) return "";
+        final String details = AlphaBatteryInfoKt.chargingDetails(
+                battery.getIntExtra(BatteryManager.EXTRA_MAX_CHARGING_CURRENT, -1),
+                mChargingWattage,
+                battery.getIntExtra(BatteryManager.EXTRA_MAX_CHARGING_VOLTAGE, -1),
+                battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1));
+        return details.isEmpty() ? "" : "\n" + details;
     }
 
     public void setStatusBarKeyguardViewManager(

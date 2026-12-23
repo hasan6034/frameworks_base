@@ -27,7 +27,12 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
+import android.database.ContentObserver;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Trace;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.telephony.ServiceState;
 import android.telephony.SubscriptionInfo;
 import android.telephony.TelephonyCallback.ActiveDataSubscriptionIdListener;
@@ -231,6 +236,25 @@ public class CarrierTextManager {
                 });
             }
         });
+
+        // AlphaDroid: Settings > Alpha > Lock screen can hide the carrier name.
+        mShowCarrierText = readShowCarrierText();
+        mContext.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.LOCKSCREEN_SHOW_CARRIER), false,
+                new ContentObserver(new Handler(Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        mShowCarrierText = readShowCarrierText();
+                        updateCarrierText();
+                    }
+                }, UserHandle.USER_ALL);
+    }
+
+    private boolean mShowCarrierText = true;
+
+    private boolean readShowCarrierText() {
+        return Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.LOCKSCREEN_SHOW_CARRIER, 1, UserHandle.USER_CURRENT) != 0;
     }
 
     private TelephonyManager getTelephonyManager() {
@@ -453,6 +477,10 @@ public class CarrierTextManager {
         if (currentSatelliteText != null) {
             mLogger.logUsingSatelliteText(currentSatelliteText);
             displayText = currentSatelliteText;
+        }
+
+        if (!mShowCarrierText) {
+            displayText = "";
         }
 
         boolean isInSatelliteMode = mSatelliteCarrierText != null;
