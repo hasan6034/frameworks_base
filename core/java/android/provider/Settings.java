@@ -6039,6 +6039,17 @@ public final class Settings {
         public static final String RINGTONE = "ringtone";
 
         /**
+         * Persistent store for the system-wide default ringtone for Slot2 URI.
+         *
+         * @see #RINGTONE
+         * @see #DEFAULT_RINGTONE2_URI
+         *
+         */
+        /** @hide */
+        @Readable
+        public static final String RINGTONE2 = "ringtone2";
+
+        /**
          * A {@link Uri} that will point to the current default ringtone at any
          * given time.
          * <p>
@@ -6048,10 +6059,25 @@ public final class Settings {
          */
         public static final Uri DEFAULT_RINGTONE_URI = getUriFor(RINGTONE);
 
+        /**
+         * A {@link Uri} that will point to the current default ringtone for Slot2
+         * at any given time.
+         *
+         * @see #DEFAULT_RINGTONE_URI
+         *
+         */
+        /** @hide */
+        public static final Uri DEFAULT_RINGTONE2_URI = getUriFor(RINGTONE2);
+
         /** @hide */
         public static final String RINGTONE_CACHE = "ringtone_cache";
         /** @hide */
         public static final Uri RINGTONE_CACHE_URI = getUriFor(RINGTONE_CACHE);
+
+        /** @hide */
+        public static final String RINGTONE2_CACHE = "ringtone2_cache";
+        /** @hide */
+        public static final Uri RINGTONE2_CACHE_URI = getUriFor(RINGTONE2_CACHE);
 
         /**
          * Persistent store for the system-wide default notification sound.
@@ -6233,6 +6259,104 @@ public final class Settings {
          * @hide
          */
         public static final String STATUS_BAR_QUICK_QS_PULLDOWN = "qs_quick_pulldown";
+
+        /**
+         * The UDFPS press animation, an index into com.crdroid.udfps.animations' udfps_animation_styles array; 0 is none (default).
+         * @hide
+         */
+        @Readable
+        public static final String UDFPS_ANIM_STYLE = "udfps_anim_style";
+
+        /**
+         * The lock screen's UDFPS icon, an index into com.crdroid.udfps.icons' udfps_icons array; 0 is the system icon (default).
+         * @hide
+         */
+        @Readable
+        public static final String UDFPS_ICON = "udfps_icon";
+
+        /**
+         * Whether the lock screen shows the mobile carrier's name. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String LOCKSCREEN_SHOW_CARRIER = "lockscreen_show_carrier";
+
+        /**
+         * Whether the lock screen shows the charging current, power, voltage and temperature while charging. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String LOCKSCREEN_BATTERY_INFO = "lockscreen_battery_info";
+
+        /**
+         * Whether the quick settings brightness slider gives haptic feedback while dragged. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String QS_BRIGHTNESS_SLIDER_HAPTIC = "qs_brightness_slider_haptic";
+
+        /**
+         * Whether quick settings tiles give haptic feedback when tapped. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_HAPTIC = "qs_tile_haptic";
+
+        /**
+         * Whether plugging in a charger plays the charging animation. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String CHARGING_ANIMATION = "charging_animation";
+
+        /**
+         * Whether taking a screenshot plays the shutter sound when the ringer is on. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String SCREENSHOT_SHUTTER_SOUND = "screenshot_shutter_sound";
+
+        /**
+         * Whether a biometric unlock plays the ripple effect. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String ENABLE_RIPPLE_EFFECT = "enable_ripple_effect";
+
+        /**
+         * Whether to suggest rotating the screen with a button when auto-rotate is off. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String ENABLE_ROTATION_BUTTON = "enable_rotation_button";
+
+        /**
+         * Whether the status bar Bluetooth icon shows the connected device's battery level. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String BLUETOOTH_SHOW_BATTERY = "bluetooth_show_battery";
+
+        /**
+         * Whether the mobile signal icon shows its exclamation mark when data is off or the connection failed. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String DATA_DISABLED_ICON = "data_disabled_icon";
+
+        /**
+         * Whether to vibrate on a rejected fingerprint. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String FP_ERROR_VIBRATE = "fp_error_vibrate";
+
+        /**
+         * Whether to vibrate on a successful fingerprint unlock. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String FP_SUCCESS_VIBRATE = "fp_success_vibrate";
 
         /**
          * @hide
@@ -7039,6 +7163,7 @@ public final class Settings {
             PUBLIC_SETTINGS.add(VOLUME_BLUETOOTH_SCO);
             PUBLIC_SETTINGS.add(VOLUME_ASSISTANT);
             PUBLIC_SETTINGS.add(RINGTONE);
+            PUBLIC_SETTINGS.add(RINGTONE2);
             PUBLIC_SETTINGS.add(NOTIFICATION_SOUND);
             PUBLIC_SETTINGS.add(ALARM_ALERT);
             PUBLIC_SETTINGS.add(TEXT_AUTO_REPLACE);
@@ -7169,6 +7294,7 @@ public final class Settings {
         public static final Map<String, String> CLONE_FROM_PARENT_ON_VALUE = new ArrayMap<>();
         static {
             CLONE_FROM_PARENT_ON_VALUE.put(RINGTONE, Secure.SYNC_PARENT_SOUNDS);
+            CLONE_FROM_PARENT_ON_VALUE.put(RINGTONE2, Secure.SYNC_PARENT_SOUNDS);
             CLONE_FROM_PARENT_ON_VALUE.put(NOTIFICATION_SOUND, Secure.SYNC_PARENT_SOUNDS);
             CLONE_FROM_PARENT_ON_VALUE.put(ALARM_ALERT, Secure.SYNC_PARENT_SOUNDS);
         }
@@ -13671,6 +13797,49 @@ public final class Settings {
          * @hide
          */
         public static final String QS_SHOW_AUTO_BRIGHTNESS = "qs_show_auto_brightness";
+
+        /**
+         * Whether Google Photos sees a Pixel XL, for unlimited original-quality backup.
+         * 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String SPOOF_PIF_PHOTOS = "spoof_pif_photos";
+
+        /**
+         * Whether quick settings and the shade can be pulled down on the lock screen. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String ENABLE_LOCKSCREEN_QUICK_SETTINGS = "enable_lockscreen_quick_settings";
+
+        /**
+         * How strongly the notification shade blurs what is behind it, 0 to 100 percent (default 100).
+         * @hide
+         */
+        @Readable
+        public static final String QS_PANEL_BLUR_INTENSITY = "qs_panel_blur_intensity";
+
+        /**
+         * Whether the status bar shows the projection privacy indicator. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String ENABLE_PROJECTION_PRIVACY_INDICATOR = "enable_projection_privacy_indicator";
+
+        /**
+         * Whether the status bar shows the location privacy indicator. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String ENABLE_LOCATION_PRIVACY_INDICATOR = "enable_location_privacy_indicator";
+
+        /**
+         * Whether the status bar shows the camera privacy indicator. 0 = off, 1 = on (default).
+         * @hide
+         */
+        @Readable
+        public static final String ENABLE_CAMERA_PRIVACY_INDICATOR = "enable_camera_privacy_indicator";
 
 
 
