@@ -146,6 +146,7 @@ import com.android.internal.os.SomeArgs;
 import com.android.internal.pm.RoSystemFeatures;
 import com.android.internal.util.UserIcons;
 
+import com.android.internal.util.alpha.PhotosSpoof;
 import dalvik.system.VMRuntime;
 
 import libcore.util.EmptyArray;
@@ -842,6 +843,11 @@ public class ApplicationPackageManager extends PackageManager {
     @Override
     @RavenwoodRedirect
     public boolean hasSystemFeature(String name, int version) {
+        if (PhotosSpoof.isActive()) {
+            final Boolean spoofed =
+                    PhotosSpoof.featureOverride(PhotosSpoof.PHOTOS_PACKAGE, true, name);
+            if (spoofed != null) return spoofed;
+        }
         // We check for system features in the following order:
         //    * Build time-defined system features (constant, very efficient)
         //    * SDK-defined system features (cached at process start, very efficient)

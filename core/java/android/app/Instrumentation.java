@@ -50,6 +50,7 @@ import android.os.SystemProperties;
 import android.os.TestLooperManager;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.provider.Settings;
 import android.ravenwood.annotation.RavenwoodIgnore;
 import android.ravenwood.annotation.RavenwoodKeep;
 import android.ravenwood.annotation.RavenwoodKeepPartialClass;
@@ -71,11 +72,14 @@ import android.view.WindowManagerGlobal;
 
 import com.android.internal.content.ReferrerIntent;
 
+import com.android.internal.util.alpha.BuildFieldWriter;
+import com.android.internal.util.alpha.PhotosSpoof;
 import java.io.File;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.StringJoiner;
 import java.util.concurrent.TimeoutException;
@@ -1360,6 +1364,7 @@ public class Instrumentation {
             ClassNotFoundException {
         Application app = getFactory(context.getPackageName())
                 .instantiateApplication(cl, className);
+        applyPhotosSpoof(context);
         app.attach(context);
         return app;
     }
@@ -1378,8 +1383,26 @@ public class Instrumentation {
             throws InstantiationException, IllegalAccessException, 
             ClassNotFoundException {
         Application app = (Application)clazz.newInstance();
+        applyPhotosSpoof(context);
         app.attach(context);
         return app;
+    }
+
+    /** Makes Google Photos see a Pixel XL when {@link Settings.Secure#SPOOF_PIF_PHOTOS} is on. */
+    private static void applyPhotosSpoof(Context context) {
+        final String packageName = context.getPackageName();
+        if (!PhotosSpoof.PHOTOS_PACKAGE.equals(packageName)) return;
+        final boolean enabled = Settings.Secure.getIntForUser(context.getContentResolver(),
+                Settings.Secure.SPOOF_PIF_PHOTOS, 1, context.getUserId()) == 1;
+        final Map<String, String> props = PhotosSpoof.propsFor(packageName, enabled);
+        for (Map.Entry<String, String> entry : props.entrySet()) {
+            // Reflection can't write Build's fields in apps targeting SDK 37+: JNI can.
+            if (!BuildFieldWriter.nSetBuildString(entry.getKey(), entry.getValue())) {
+                Log.e(TAG, "PhotosSpoof: failed to set Build." + entry.getKey());
+            }
+        }
+        PhotosSpoof.setActive(!props.isEmpty());
+        if (!props.isEmpty()) Log.i(TAG, "PhotosSpoof: spoofing " + packageName + " as Pixel XL");
     }
 
     /**
