@@ -89,9 +89,7 @@ class ChargingEventSource @Inject constructor(
         wasCharging = false
         batteryJob?.cancel()
         batteryJob = applicationScope.launch(backgroundDispatcher) {
-            val batteryStatsFlow = broadcastDispatcher.broadcastFlow(
-                filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-            ) { intent, _ ->
+            fun statsFrom(intent: Intent): HardwareStats {
                 val bs = BatteryStatus(intent)
                 val temp = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)
         
@@ -152,8 +150,22 @@ class ChargingEventSource @Inject constructor(
                 val isChargingOrFull =
                     bs.status == BatteryManager.BATTERY_STATUS_CHARGING || bs.isCharged()
 
-                HardwareStats(power, current, voltage, tempStr, chargeType, isChargingOrFull)
-            }.onStart { emit(HardwareStats(null, null, null, null, null, false)) }
+                return HardwareStats(power, current, voltage, tempStr, chargeType, isChargingOrFull)
+            }
+
+            val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            val batteryStatsFlow =
+                broadcastDispatcher
+                    .broadcastFlow(filter) { intent, _ -> statsFrom(intent) }
+                    .onStart {
+                        // The dispatcher never delivers the sticky intent: without reading it here
+                        // a phone that boots on the charger waits for the next battery change.
+                        val last = context.registerReceiver(null, filter)
+                        emit(
+                            last?.let { statsFrom(it) }
+                                ?: HardwareStats(null, null, null, null, null, false)
+                        )
+                    }
 
             combine(
                 batteryInteractor.isCharging,
