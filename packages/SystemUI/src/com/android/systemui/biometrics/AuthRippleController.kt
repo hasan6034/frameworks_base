@@ -21,6 +21,8 @@ import android.graphics.Point
 import android.graphics.PointF
 import android.hardware.biometrics.BiometricFingerprintConstants
 import android.hardware.biometrics.BiometricSourceType
+import android.os.UserHandle
+import android.provider.Settings
 import android.util.DisplayMetrics
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.repeatOnLifecycle
@@ -173,7 +175,18 @@ constructor(
         }
     }
 
+    // AlphaDroid: Settings > Alpha > Lock screen can turn the unlock ripple off.
+    private val isRippleEnabled: Boolean
+        get() =
+            Settings.System.getIntForUser(
+                sysuiContext.contentResolver,
+                Settings.System.ENABLE_RIPPLE_EFFECT,
+                1,
+                UserHandle.USER_CURRENT,
+            ) != 0
+
     private fun showUnlockedRipple() {
+        if (!isRippleEnabled) return
         notificationShadeWindowController.setForcePluginOpen(true, this)
 
         mView.startUnlockedRipple(
@@ -278,8 +291,12 @@ constructor(
     private val udfpsControllerCallback =
         object : UdfpsController.Callback {
             override fun onFingerDown() {
-                // only show dwell ripple for device entry
-                if (keyguardUpdateMonitor.isFingerprintDetectionRunning) {
+                // only show dwell ripple for device entry, and only when the AlphaDroid UDFPS
+                // press animation isn't playing in its place
+                if (
+                    keyguardUpdateMonitor.isFingerprintDetectionRunning &&
+                        udfpsController?.isAnimationEnabled() != true
+                ) {
                     if (SceneContainerFlag.isEnabled) {
                         authRippleInteractor.sendAuthRippleEvent(
                             AuthRippleInteractor.AuthRippleEvent.PulseOut
@@ -291,6 +308,7 @@ constructor(
             }
 
             override fun onFingerUp() {
+                if (udfpsController?.isAnimationEnabled() == true) return
                 if (SceneContainerFlag.isEnabled) {
                     authRippleInteractor.sendAuthRippleEvent(
                         AuthRippleInteractor.AuthRippleEvent.Retract
