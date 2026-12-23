@@ -16,9 +16,13 @@
 
 package com.android.systemui.privacy
 
+import android.database.ContentObserver
 import android.location.flags.Flags.locationIndicatorsEnabled
 import android.location.flags.Flags.locationIndicatorsOutline
+import android.os.Handler
+import android.os.UserHandle
 import android.provider.DeviceConfig
+import android.provider.Settings
 import com.android.internal.annotations.VisibleForTesting
 import com.android.internal.annotations.WeaklyReferencedCallback
 import com.android.internal.config.sysui.SystemUiDeviceConfigFlags
@@ -30,6 +34,7 @@ import com.android.systemui.res.R
 import com.android.systemui.util.DeviceConfigProxy
 import com.android.systemui.util.asIndenting
 import com.android.systemui.util.concurrency.DelayableExecutor
+import com.android.systemui.util.settings.SecureSettings
 import com.android.systemui.util.withIncreasedIndent
 import java.io.PrintWriter
 import java.lang.ref.WeakReference
@@ -41,6 +46,8 @@ class PrivacyConfig
 constructor(
     @Main private val uiExecutor: DelayableExecutor,
     private val deviceConfigProxy: DeviceConfigProxy,
+    private val secureSettings: SecureSettings,
+    @Main handler: Handler,
     dumpManager: DumpManager,
 ) : Dumpable {
 
@@ -85,7 +92,7 @@ constructor(
     var micCameraAvailable = isMicCameraEnabled()
         private set
 
-    var locationAvailable = locationIndicatorsEnabled()
+    var locationAvailable = isLocationEnabled()
         private set
 
     var mediaProjectionAvailable = isMediaProjectionEnabled()
@@ -96,7 +103,7 @@ constructor(
             if (DeviceConfig.NAMESPACE_PRIVACY == properties.namespace) {
                 // Running on the ui executor so can iterate on callbacks
                 if (properties.keyset.contains(MIC_CAMERA)) {
-                    micCameraAvailable = properties.getBoolean(MIC_CAMERA, DEFAULT_MIC_CAMERA)
+                    micCameraAvailable = isMicCameraEnabled()
                     callbacks.forEach { it.get()?.onFlagMicCameraChanged(micCameraAvailable) }
                 }
 
@@ -105,8 +112,7 @@ constructor(
                 }
 
                 if (properties.keyset.contains(MEDIA_PROJECTION)) {
-                    mediaProjectionAvailable =
-                        properties.getBoolean(MEDIA_PROJECTION, DEFAULT_MEDIA_PROJECTION)
+                    mediaProjectionAvailable = isMediaProjectionEnabled()
                     callbacks.forEach {
                         it.get()?.onFlagMediaProjectionChanged(mediaProjectionAvailable)
                     }
@@ -114,8 +120,35 @@ constructor(
             }
         }
 
+    // AlphaDroid: the user can turn each indicator off (Settings > Alpha > Misc > Privacy).
+    private val settingsObserver =
+        object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                micCameraAvailable = isMicCameraEnabled()
+                locationAvailable = isLocationEnabled()
+                mediaProjectionAvailable = isMediaProjectionEnabled()
+                callbacks.forEach { it.get()?.onFlagMicCameraChanged(micCameraAvailable) }
+                callbacks.forEach { it.get()?.onFlagLocationChanged(locationAvailable) }
+                callbacks.forEach {
+                    it.get()?.onFlagMediaProjectionChanged(mediaProjectionAvailable)
+                }
+            }
+        }
+
     init {
         dumpManager.registerNormalDumpable(TAG, this)
+        for (key in
+            listOf(
+                Settings.Secure.ENABLE_CAMERA_PRIVACY_INDICATOR,
+                Settings.Secure.ENABLE_LOCATION_PRIVACY_INDICATOR,
+                Settings.Secure.ENABLE_PROJECTION_PRIVACY_INDICATOR,
+            )) {
+            secureSettings.registerContentObserverForUserSync(
+                key,
+                settingsObserver,
+                UserHandle.USER_ALL,
+            )
+        }
         deviceConfigProxy.addOnPropertiesChangedListener(
             DeviceConfig.NAMESPACE_PRIVACY,
             uiExecutor,
@@ -123,20 +156,26 @@ constructor(
         )
     }
 
+    private fun userAllows(key: String): Boolean =
+        secureSettings.getIntForUser(key, 1, UserHandle.USER_CURRENT) == 1
+
     private fun isMicCameraEnabled(): Boolean {
         return deviceConfigProxy.getBoolean(
             DeviceConfig.NAMESPACE_PRIVACY,
             MIC_CAMERA,
             DEFAULT_MIC_CAMERA,
-        )
+        ) && userAllows(Settings.Secure.ENABLE_CAMERA_PRIVACY_INDICATOR)
     }
+
+    private fun isLocationEnabled(): Boolean =
+        locationIndicatorsEnabled() && userAllows(Settings.Secure.ENABLE_LOCATION_PRIVACY_INDICATOR)
 
     private fun isMediaProjectionEnabled(): Boolean {
         return deviceConfigProxy.getBoolean(
             DeviceConfig.NAMESPACE_PRIVACY,
             MEDIA_PROJECTION,
             DEFAULT_MEDIA_PROJECTION,
-        )
+        ) && userAllows(Settings.Secure.ENABLE_PROJECTION_PRIVACY_INDICATOR)
     }
 
     fun addCallback(callback: Callback) {
