@@ -16,12 +16,20 @@
 
 package com.android.systemui.screenshot
 
+import android.content.Context
+import android.media.AudioManager
 import android.media.MediaActionSound
 import android.media.MediaPlayer
+import android.os.UserHandle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.Settings
 import android.util.Log
 import com.android.app.tracing.coroutines.asyncTraced as async
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.systemui.Flags.screenshotRemoveNonforcedSound
+import com.android.systemui.alpha.ScreenshotFeedback
+import com.android.systemui.alpha.screenshotFeedback
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import javax.inject.Inject
@@ -60,6 +68,7 @@ constructor(
     private val soundPolicy: ScreenshotSoundPolicy,
     @Application private val coroutineScope: CoroutineScope,
     @Background private val bgDispatcher: CoroutineDispatcher,
+    @Application private val context: Context,
 ) : ScreenshotSoundController {
 
     private val player: Deferred<MediaPlayer?> =
@@ -84,10 +93,31 @@ constructor(
     override suspend fun playScreenshotSound() {
         withContext(bgDispatcher) {
             try {
-                if (soundPolicy.shouldForceShutterSound()) {
-                    forcedShutterSound.await()?.play(MediaActionSound.SHUTTER_CLICK)
-                } else {
-                    player.await()?.start()
+                // AlphaDroid: follow the ringer mode and Settings > Alpha > Misc's switch.
+                val feedback =
+                    screenshotFeedback(
+                        forced = soundPolicy.shouldForceShutterSound(),
+                        ringerMode = context.getSystemService(AudioManager::class.java).ringerMode,
+                        soundEnabled =
+                            Settings.System.getIntForUser(
+                                context.contentResolver,
+                                Settings.System.SCREENSHOT_SHUTTER_SOUND,
+                                1,
+                                UserHandle.USER_CURRENT,
+                            ) != 0,
+                    )
+                when (feedback) {
+                    ScreenshotFeedback.FORCED_SHUTTER ->
+                        forcedShutterSound.await()?.play(MediaActionSound.SHUTTER_CLICK)
+                    ScreenshotFeedback.SOUND -> player.await()?.start()
+                    ScreenshotFeedback.VIBRATE ->
+                        context
+                            .getSystemService(Vibrator::class.java)
+                            ?.takeIf { it.hasVibrator() }
+                            ?.vibrate(
+                                VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE)
+                            )
+                    ScreenshotFeedback.NONE -> Unit
                 }
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Screenshot sound failed to play", e)
