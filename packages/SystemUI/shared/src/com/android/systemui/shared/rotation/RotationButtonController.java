@@ -16,6 +16,7 @@
 
 package com.android.systemui.shared.rotation;
 
+
 import static android.content.pm.PackageManager.FEATURE_PC;
 import static android.view.Display.DEFAULT_DISPLAY;
 
@@ -35,6 +36,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.ContentObserver;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Handler;
@@ -95,6 +97,8 @@ public class RotationButtonController {
     private static final int NUM_ACCEPTED_ROTATION_SUGGESTIONS_FOR_INTRODUCTION = 3;
 
     private final Context mContext;
+    // AlphaDroid: Settings > Alpha > Misc can turn the rotation suggestion off.
+    private boolean mButtonEnabled = true;
     private final Handler mUiHandler;
     private final Executor mUiExecutor;
     private final UiEventLogger mUiEventLogger = new UiEventLoggerImpl();
@@ -230,6 +234,16 @@ public class RotationButtonController {
         mAccessibilityManager = AccessibilityManager.getInstance(context);
         mTaskStackListener = new TaskStackListenerImpl();
         mWindowRotationProvider = windowRotationProvider;
+
+        mButtonEnabled = isRotationButtonEnabled(context);
+        context.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.ENABLE_ROTATION_BUTTON), false,
+                new ContentObserver(mUiHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        mButtonEnabled = isRotationButtonEnabled(mContext);
+                    }
+                }, context.getUserId());
         mRotationPolicyWrapper = rotationPolicyWrapper;
 
         mBgExecutor = context.getMainExecutor();
@@ -485,7 +499,7 @@ public class RotationButtonController {
 
         int windowRotation = mWindowRotationProvider.get();
 
-        if (!mRotationButton.acceptRotationProposal()) {
+        if (!mButtonEnabled || !mRotationButton.acceptRotationProposal()) {
             return;
         }
 
@@ -822,5 +836,12 @@ public class RotationButtonController {
         public int getId() {
             return mId;
         }
+    }
+
+    private static boolean isRotationButtonEnabled(Context context) {
+        // This class also runs in Launcher3, which can't read other users' settings: stay on
+        // the process's own user (INTERACT_ACROSS_USERS_FULL is SystemUI-only).
+        return Settings.System.getIntForUser(context.getContentResolver(),
+                Settings.System.ENABLE_ROTATION_BUTTON, 1, context.getUserId()) != 0;
     }
 }
