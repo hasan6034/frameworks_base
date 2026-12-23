@@ -17,10 +17,13 @@
 package com.android.systemui.statusbar.pipeline.mobile.domain.interactor
 
 import android.content.Context
+import android.provider.Settings
 import com.android.settingslib.SignalIcon.MobileIconGroup
 import com.android.settingslib.graph.SignalDrawable
 import com.android.settingslib.mobile.MobileIconCarrierIdOverrides
 import com.android.settingslib.mobile.MobileIconCarrierIdOverridesImpl
+import com.android.systemui.alpha.AlphaSettingsTable
+import com.android.systemui.alpha.alphaSwitchFlow
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
@@ -309,12 +312,24 @@ class MobileIconInteractorImpl(
     override val isAllowedDuringAirplaneMode = connectionRepository.isAllowedDuringAirplaneMode
 
     /** Whether or not to show the error state of [SignalDrawable] for cellular connections */
+    // AlphaDroid: Settings > Alpha > Status bar can hide the exclamation mark.
+    private val showDataDisabledIcon: Flow<Boolean> =
+        alphaSwitchFlow(
+            context,
+            AlphaSettingsTable.SYSTEM,
+            Settings.System.DATA_DISABLED_ICON,
+            default = true,
+        )
+
     private val showExclamationMarkForCellular: StateFlow<Boolean> =
-        combine(defaultSubscriptionHasDataEnabled, isDefaultConnectionFailed, isInService) {
-                isDefaultDataEnabled,
+        combine(
+                defaultSubscriptionHasDataEnabled,
                 isDefaultConnectionFailed,
-                isInService ->
-                !isDefaultDataEnabled || isDefaultConnectionFailed || !isInService
+                isInService,
+                showDataDisabledIcon,
+            ) { isDefaultDataEnabled, isDefaultConnectionFailed, isInService, showDataDisabled ->
+                showDataDisabled &&
+                    (!isDefaultDataEnabled || isDefaultConnectionFailed || !isInService)
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(), true)
 

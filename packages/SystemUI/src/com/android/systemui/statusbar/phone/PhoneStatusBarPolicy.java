@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.phone;
 
+
 import static android.app.admin.DevicePolicyResources.Strings.SystemUi.STATUS_BAR_WORK_ICON_ACCESSIBILITY;
 
 import android.annotation.Nullable;
@@ -34,6 +35,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
 import android.Manifest;
+import android.database.ContentObserver;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -45,6 +47,7 @@ import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings.Global;
+import android.provider.Settings;
 import android.service.notification.ZenModeConfig;
 import android.telecom.TelecomManager;
 import android.text.format.DateFormat;
@@ -144,6 +147,8 @@ public class PhoneStatusBarPolicy
 
     private final Context mContext;
     private final Handler mHandler;
+    // AlphaDroid: Settings > Alpha > Status bar can hide the Bluetooth device's battery level.
+    private boolean mShowBluetoothBattery = true;
     private final HotspotController mHotspot;
     private final NextAlarmController mNextAlarmController;
     private final AlarmManager mAlarmManager;
@@ -268,6 +273,20 @@ public class PhoneStatusBarPolicy
 
     /** Initialize the object after construction. */
     public void init() {
+        final ContentObserver bluetoothBatteryObserver = new ContentObserver(mHandler) {
+            @Override
+            public void onChange(boolean selfChange) {
+                mShowBluetoothBattery = Settings.System.getIntForUser(
+                        mContext.getContentResolver(), Settings.System.BLUETOOTH_SHOW_BATTERY, 1,
+                        UserHandle.USER_CURRENT) != 0;
+                updateBluetooth();
+            }
+        };
+        mContext.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(Settings.System.BLUETOOTH_SHOW_BATTERY), false,
+                bluetoothBatteryObserver, UserHandle.USER_ALL);
+        mShowBluetoothBattery = Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.BLUETOOTH_SHOW_BATTERY, 1, UserHandle.USER_CURRENT) != 0;
         // listen for broadcasts
         IntentFilter filter = new IntentFilter();
 
@@ -503,7 +522,7 @@ public class PhoneStatusBarPolicy
             if (mBluetooth.isBluetoothConnected()
                     && (mBluetooth.isBluetoothAudioActive()
                     || !mBluetooth.isBluetoothAudioProfileOnly())) {
-                int batteryLevel = mBluetooth.getBatteryLevel();
+                int batteryLevel = mShowBluetoothBattery ? mBluetooth.getBatteryLevel() : -1;
                 if (batteryLevel == 100) {
                     iconId = R.drawable.stat_sys_data_bluetooth_connected_battery_9;
                 } else if (batteryLevel >= 90) {
