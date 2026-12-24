@@ -212,10 +212,14 @@ constructor(
     /**
      * A flow modeling the active and inactive chips as well as which should be shown in the status
      * bar after accounting for possibly multiple ongoing activities and animation requirements.
+     *
+     * AlphaDroid: the refiners go first. The dynamic island takes its chips there and hides them
+     * from the status bar; squished before, a recording would lose its time as soon as a second
+     * chip came.
      */
-    private val unrefinedChips =
+    private val shownChips =
         combine(
-            incomingChipBundle.map { bundle -> rankChips(bundle) },
+            incomingChipBundle.map { bundle -> refineChips(rankChips(bundle)) },
             displayStateInteractor.isWideScreen,
         ) { rankedChips, isWideScreen ->
             if (
@@ -249,13 +253,14 @@ constructor(
         }
 
     val chips: StateFlow<MultipleOngoingActivityChipsModel> =
-        unrefinedChips
-            .map { unrefinedChips ->
-                chipsRefiners.fold(unrefinedChips) { currentOutput, refiner ->
-                    refiner.transform(currentOutput)
-                }
-            }
-            .stateIn(scope, SharingStarted.Lazily, MultipleOngoingActivityChipsModel())
+        shownChips.stateIn(scope, SharingStarted.Lazily, MultipleOngoingActivityChipsModel())
+
+    private fun refineChips(
+        unrefinedChips: MultipleOngoingActivityChipsModel
+    ): MultipleOngoingActivityChipsModel =
+        chipsRefiners.fold(unrefinedChips) { currentOutput, refiner ->
+            refiner.transform(currentOutput)
+        }
 
     private val activeChips = chips.map { it.active }
 

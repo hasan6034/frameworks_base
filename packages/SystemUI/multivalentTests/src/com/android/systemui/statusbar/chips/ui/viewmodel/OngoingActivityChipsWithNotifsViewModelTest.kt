@@ -1060,6 +1060,25 @@ class OngoingActivityChipsWithNotifsViewModelTest(flags: FlagsParameterization) 
                 .isEqualTo(changeFirstChipIconRefiner.newIconDesc)
         }
 
+    @Test
+    fun chips_refinerHidesChips_getsThemUnsquished() =
+        kosmos.runTest {
+            val refiner = HideAllChipsRefiner()
+            chipsRefinerSet.add(refiner)
+            val latestChips by collectLastValue(underTest.chips)
+
+            screenRecordState.value = ScreenRecordModel.Recording
+            addOngoingCallState(key = "call", isAppVisible = false)
+
+            // Both chips came to the refiner with their timers
+            assertThat(refiner.lastInput!!.active.map { it.content::class })
+                .containsExactly(
+                    OngoingActivityChipModel.Content.Timer::class,
+                    OngoingActivityChipModel.Content.Timer::class,
+                )
+            assertThat(latestChips!!.active.all { it.isHidden }).isTrue()
+        }
+
     companion object {
         @JvmStatic
         @Parameters(name = "{0}")
@@ -1134,6 +1153,17 @@ class OngoingActivityChipsWithNotifsViewModelTest(flags: FlagsParameterization) 
                     overflow = newOverflow,
                     inactive = currentInactive.toList(),
                 )
+            }
+        }
+
+        class HideAllChipsRefiner : OngoingActivityChipsRefiner {
+            var lastInput: MultipleOngoingActivityChipsModel? = null
+
+            override fun transform(
+                input: MultipleOngoingActivityChipsModel
+            ): MultipleOngoingActivityChipsModel {
+                lastInput = input
+                return input.copy(active = input.active.map { it.copy(isHidden = true) })
             }
         }
 
