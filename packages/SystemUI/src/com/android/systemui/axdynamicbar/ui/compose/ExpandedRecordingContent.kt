@@ -67,77 +67,48 @@ internal fun AudioRecordingExpanded(
         }
     }
 
-    ExpandedCardLayout(
-        accentColor = style.accent,
-        icon = { glyph ->
-            when (event.state) {
-                RecordingState.RECORDING -> PulsingDot(color = glyph, size = 14.dp, durationMs = 550, minAlpha = AlphaTrack)
-                else -> style.icon?.let { Icon(it, null, tint = glyph, modifier = Modifier.size(22.dp)) }
-            }
-        },
-        title = {
-            Text(event.appName.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!isSaved) {
-                Text(formatElapsedTime(elapsedMs), color = style.accent, style = MaterialTheme.typography.headlineMedium)
-            } else {
-                Text(stringResource(style.labelRes), color = style.accent, style = MaterialTheme.typography.titleSmall)
-            }
-        },
-        trailing = {
-            when (event.state) {
-                RecordingState.RECORDING -> StatusChip(stringResource(R.string.ax_dynamic_bar_recording), style.accent)
-                RecordingState.PAUSED -> StatusChip(stringResource(R.string.ax_dynamic_bar_paused), SubtleGray)
-                RecordingState.SAVED -> {}
-            }
-        },
-        actions = if (event.actions.isNotEmpty()) {
-            {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceLg),
+    val buttons =
+        event.actions.map {
+            val owner = it.action.actionIntent?.creatorPackage ?: context.packageName
+            it to it.action.classify(context, owner)
+        }
+    val (round, named) = buttons.partition { (_, kind) -> actionIcon(kind) != null }
+    val send: (IslandEvent.NotificationAction) -> Unit = {
+        it.send(context)
+        interactor.collapseIsland()
+    }
+    val runs = event.state == RecordingState.RECORDING
+    HeroCard(
+        accent = style.accent,
+        value =
+            if (isSaved) stringResource(R.string.ax_dynamic_bar_saved)
+            else formatElapsedTime(elapsedMs),
+        counts = !isSaved,
+        dimmed = event.state == RecordingState.PAUSED,
+        leading =
+            if (isSaved) null else ({ LiveDot(style.accent, animated = runs, size = 22.dp) }),
+        actions = {
+            round.forEach { (action, kind) ->
+                val toggles =
+                    kind == NotificationActionType.PAUSE || kind == NotificationActionType.RESUME
+                RoundAction(
+                    actionIcon(kind),
+                    action.label.toString(),
+                    fill =
+                        when (kind) {
+                            NotificationActionType.STOP -> RedAccent
+                            NotificationActionType.RESUME -> GreenAccent
+                            else -> ActionBg
+                        },
+                    playing = if (toggles) kind == NotificationActionType.PAUSE else null,
                 ) {
-                    event.actions.forEach { notifAction ->
-                        val pkg = notifAction.action.actionIntent?.creatorPackage ?: context.packageName
-                        val kind = notifAction.action.classify(context, pkg)
-                        val btnColor =
-                            when (kind) {
-                                NotificationActionType.STOP, NotificationActionType.DELETE -> DestructiveBg
-                                NotificationActionType.RESUME -> GreenAccent
-                                else -> ActionBg
-                            }
-                        val textColor =
-                            when (kind) {
-                                NotificationActionType.STOP, NotificationActionType.DELETE -> OnDestructiveText
-                                NotificationActionType.RESUME -> chipContentColorOn(GreenAccent)
-                                else -> OnActionText
-                            }
-                        val btnIcon =
-                            when (kind) {
-                                NotificationActionType.STOP, NotificationActionType.DELETE -> Icons.Filled.Stop
-                                NotificationActionType.RESUME -> Icons.Filled.PlayArrow
-                                NotificationActionType.PAUSE -> Icons.Filled.Pause
-                                else -> null
-                            }
-                        ActionChip(
-                            label = notifAction.label.toString(),
-                            icon = btnIcon,
-                            color = textColor,
-                            bg = btnColor,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                try {
-                                    notifAction.action.actionIntent?.sendWithBal(context)
-                                } catch (_: Exception) {}
-                                interactor.collapseIsland()
-                            },
-                        )
-                    }
+                    send(action)
                 }
             }
-        } else null,
+        },
+        footer = if (named.isEmpty()) null else ({ NamedActions(named.map { it.first }, send) }),
     )
 }
-
 
 @Composable
 internal fun RowScope.CompactAudioRecordingRow(event: IslandEvent.AudioRecording) {

@@ -1,5 +1,22 @@
 package com.android.systemui.axdynamicbar.ui.compose
 
+import com.android.systemui.axdynamicbar.shared.cardEnter
+import com.android.systemui.axdynamicbar.shared.callRipples
+import com.android.systemui.axdynamicbar.shared.callerNumber
+import com.android.systemui.axdynamicbar.shared.IslandCardPadding
+import com.android.systemui.axdynamicbar.shared.FromStart
+import androidx.compose.ui.res.stringResource
+import com.android.systemui.res.R
+import com.android.systemui.axdynamicbar.shared.ActionChip
+import com.android.systemui.axdynamicbar.shared.CallActions
+import com.android.systemui.axdynamicbar.shared.CallButton
+import com.android.systemui.axdynamicbar.shared.CardTitle
+import com.android.systemui.axdynamicbar.shared.NamedActions
+import com.android.systemui.axdynamicbar.shared.OnCardSecondary
+import com.android.systemui.axdynamicbar.shared.PrimaryPill
+import com.android.systemui.axdynamicbar.shared.RoundAction
+import com.android.systemui.axdynamicbar.shared.callButtonOf
+import com.android.systemui.axdynamicbar.shared.send
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
@@ -228,9 +245,7 @@ fun NotificationAlertCard(
                     )
                 }
                 .pointerInput(Unit) { detectTapGestures {} }
-                .clip(ShapeCard)
-                .background(CardBg)
-                .border(1.dp, CardBorderBrush, ShapeCard),
+                .clip(ShapeCard),
         ) {
             SceneTransitionLayout(state = stlState) {
                 scene(AlertCardScenes.Compact) {
@@ -354,7 +369,6 @@ private fun ContentScope.CompactScene(
             }
             ExpandChip(
                 Icons.Filled.ExpandMore,
-                accent,
                 onExpand,
                 Modifier.element(AlertCardElements.CompactExpand),
             )
@@ -382,7 +396,9 @@ private fun ContentScope.CardScene(
 ) {
     val context = LocalContext.current
     val title = notification.title
-    val body = notification.text
+    // "Incoming call" is what the two buttons say; whose number it is they do not.
+    val body = if (isCall) callerNumber(notification.text) else notification.text
+    val callActions = if (isCall) notification.actions else emptyList()
 
     Column(modifier = Modifier.element(AlertCardElements.CardContent).fillMaxWidth()) {
         Surface(
@@ -396,82 +412,43 @@ private fun ContentScope.CardScene(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(SpaceXxl),
+                modifier = Modifier.fillMaxWidth().padding(IslandCardPadding),
                 verticalArrangement = Arrangement.spacedBy(SpaceLg),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(SpaceSm),
-                ) {
-                    notification.appIcon?.let { icon ->
-                        Image(
-                            bitmap = icon.toScaledBitmap(SizeIconSm),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .element(AlertCardElements.AppIcon)
-                                .size(SizeIconSm)
-                                .clip(ShapeSm),
-                        )
-                    }
-                    Text(
-                        if (notification.isGroupConversation && notification.conversationTitle != null)
-                            "${notification.appName} · ${notification.conversationTitle}"
-                        else
-                            notification.appName.ifEmpty { notification.senderName ?: "" },
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (isCall) {
-                        CallActions(notification, interactor, onDismiss)
-                    }
-                    if (!showReply && !isCall) {
-                        val expandMod = Modifier.element(AlertCardElements.CardExpand)
-                        if (initiallyCompact) {
-                            ExpandChip(Icons.Filled.ExpandLess, accent, onCollapseToCompact, expandMod)
-                        } else if (hasExpandableContent) {
-                            ExpandChip(
-                                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                accent,
-                                onExpandToggle,
-                                expandMod,
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = if (isCall) Alignment.CenterVertically else Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(SpaceLg),
                 ) {
+                    val still = Modifier.element(AlertCardElements.Avatar).cardEnter(0)
                     NotifAvatar(
                         notification,
                         accent,
                         SizeCompactIcon,
-                        Modifier.element(AlertCardElements.Avatar),
+                        if (isCall) still.callRipples(CallRipple) else still,
                     )
 
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).cardEnter(1, FromStart),
                         verticalArrangement = Arrangement.spacedBy(SpaceXs),
                     ) {
-                        val sender = notification.senderName ?: notification.appName
+                        val sender = notification.senderName ?: title ?: notification.appName
+                        // The picture says which app wrote; of a group one wants to know which.
+                        val group =
+                            notification.conversationTitle?.takeIf {
+                                notification.isGroupConversation && it != sender
+                            }
                         Text(
-                            sender,
+                            listOfNotNull(sender, group).joinToString(" · "),
                             color = OnCardText,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = CardTitle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.element(AlertCardElements.SenderName),
                         )
 
                         if (expanded) {
-                            if (hasTitleAndBody) {
+                            if (hasTitleAndBody && !isCall && title != sender) {
                                 Text(
                                     title!!,
                                     color = OnCardText,
@@ -482,30 +459,30 @@ private fun ContentScope.CardScene(
                                 )
                                 Text(
                                     body!!,
-                                    color = SubtleGray,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnCardSecondary,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 8,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             } else {
-                                val preview = body ?: title ?: ""
+                                val preview = body ?: title?.takeIf { it != sender } ?: ""
                                 if (preview.isNotEmpty()) {
                                     Text(
                                         preview,
-                                        color = SubtleGray,
-                                        style = MaterialTheme.typography.bodySmall,
+                                        color = OnCardSecondary,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         maxLines = 10,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
                         } else {
-                            val preview = body ?: title ?: ""
+                            val preview = body ?: title?.takeIf { it != sender } ?: ""
                             if (preview.isNotEmpty()) {
                                 Text(
                                     preview,
-                                    color = SubtleGray,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OnCardSecondary,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -513,14 +490,44 @@ private fun ContentScope.CardScene(
                         }
                     }
 
-                    notification.notificationImage?.let { img ->
+                    if (isCall) {
+                        Box(Modifier.cardEnter(2)) {
+                            CallActions(notification.sbn, callActions) { action ->
+                                action.send(context)
+                                onDismiss()
+                            }
+                        }
+                    }
+                    notification.notificationImage?.takeIf { !isCall }?.let { img ->
                         Image(
                             bitmap = img.toScaledBitmap(ThumbnailSize),
                             contentDescription = null,
-                            modifier = Modifier.size(ThumbnailSize).clip(ShapeSm),
+                            modifier = Modifier.cardEnter(2).size(ThumbnailSize).clip(ShapeSm),
                             contentScale = ContentScale.Crop,
                         )
                     }
+                    if (!isCall && !showReply) {
+                        val expandMod = Modifier.element(AlertCardElements.CardExpand)
+                        if (initiallyCompact) {
+                            ExpandChip(Icons.Filled.ExpandLess, onCollapseToCompact, expandMod)
+                        } else if (hasExpandableContent) {
+                            ExpandChip(
+                                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                onExpandToggle,
+                                expandMod,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isCall && callActions.all { callButtonOf(notification.sbn, it) == CallButton.OTHER }) {
+            // Nothing says which button ends the call, so they keep their names.
+            Box(Modifier.padding(horizontal = IslandCardPadding).padding(bottom = IslandCardPadding)) {
+                NamedActions(callActions.take(2)) { action ->
+                    action.send(context)
+                    onDismiss()
                 }
             }
         }
@@ -530,14 +537,17 @@ private fun ContentScope.CardScene(
         if (!isCall && !showReply && hasActions) {
             Box(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = SpaceXxl)
-                    .padding(bottom = SpaceXxl),
+                    .padding(horizontal = IslandCardPadding)
+                    .padding(bottom = IslandCardPadding)
+                    .cardEnter(3),
             ) {
-                if (expanded) {
-                    ExpandedActions(notification, accent, onDismiss, onShowReply)
-                } else {
-                    CollapsedActions(notification, accent, onDismiss, onShowReply)
-                }
+                val count =
+                    when {
+                        expanded -> MAX_EXPANDED_ACTIONS
+                        hasReply -> 1
+                        else -> 2
+                    }
+                AlertActions(notification, count, onDismiss, onShowReply)
             }
         }
 
@@ -562,9 +572,9 @@ private fun NotifAvatar(
     val icon = notification.senderIcon ?: notification.appIcon
     val isRound = notification.isConversation && notification.senderIcon != null
 
-    if (notification.isConversation && notification.senderIcon != null && notification.appIcon != null) {
+    if (notification.senderIcon != null && notification.appIcon != null) {
         Box(modifier = modifier) {
-            BadgedContactIcon(icon!!, notification.appIcon!!, size, (size.value * 0.44f).dp, true)
+            BadgedContactIcon(icon!!, notification.appIcon!!, size, (size.value * 0.44f).dp, isRound)
         }
     } else if (icon != null) {
         Box(
@@ -588,205 +598,64 @@ private fun NotifAvatar(
     }
 }
 
+/** The first button is the solid one: a reply where there is one, else the app's first. */
 @Composable
-private fun CollapsedActions(
+private fun AlertActions(
     notification: IslandEvent.Notification,
-    accent: Color,
+    count: Int,
     onDismiss: () -> Unit,
     onReplyClick: () -> Unit,
 ) {
     val context = LocalContext.current
-    val hasReply = notification.replyAction != null
-    val visibleActions = notification.actions.take(2)
-    if (visibleActions.isEmpty() && !hasReply) return
+    val reply = notification.replyAction
+    val actions = notification.actions.take(count)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SpaceMd),
     ) {
-        if (hasReply) {
-            ExpressivePillButton(
-                label = notification.replyAction!!.label.toString(),
+        if (reply != null) {
+            PrimaryPill(
+                reply.label.toString(),
+                Modifier.weight(1f),
                 icon = Icons.AutoMirrored.Filled.Reply,
-                contentColor = chipContentColorOn(accent),
-                backgroundColor = accent,
-                modifier = Modifier.weight(1f),
                 onClick = onReplyClick,
             )
         }
-        visibleActions.take(if (hasReply) 1 else 2).forEach { action ->
-            ExpressivePillButton(
-                label = action.label.toString(),
-                contentColor = AlphaColors.onAccentColor,
-                backgroundColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    try { action.action.actionIntent?.sendWithBal(context) }
-                    catch (_: PendingIntent.CanceledException) {}
-                    onDismiss()
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun CallActions(
-    notification: IslandEvent.Notification,
-    interactor: IslandActions,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val extras = notification.sbn.notification?.extras
-    val isIncoming = extras?.containsKey(Notification.EXTRA_ANSWER_INTENT) == true
-    val answerPi = extras?.getParcelable(Notification.EXTRA_ANSWER_INTENT, PendingIntent::class.java)
-    val declinePi = extras?.getParcelable(Notification.EXTRA_DECLINE_INTENT, PendingIntent::class.java)
-    val hangUpPi = extras?.getParcelable(Notification.EXTRA_HANG_UP_INTENT, PendingIntent::class.java)
-
-    Row(horizontalArrangement = Arrangement.spacedBy(SpaceMd)) {
-        if (isIncoming) {
-            val answerAction = notification.actions.firstOrNull { a ->
-                answerPi != null && a.action.actionIntent == answerPi
+        actions.forEachIndexed { index, action ->
+            val label = action.label.toString()
+            val onClick = {
+                action.send(context)
+                onDismiss()
             }
-            val declineAction = notification.actions.firstOrNull { a ->
-                val pi = a.action.actionIntent
-                (declinePi != null && pi == declinePi) || (hangUpPi != null && pi == hangUpPi)
-            }
-            declineAction?.let { action ->
-                ActionCircle(Icons.Filled.CallEnd, RedAccent, chipContentColorOn(RedAccent)) {
-                    try { action.action.actionIntent?.sendWithBal(context) }
-                    catch (_: PendingIntent.CanceledException) {}
-                    onDismiss()
-                }
-            }
-            answerAction?.let { action ->
-                ActionCircle(Icons.Filled.Call, GreenAccent, chipContentColorOn(GreenAccent)) {
-                    try { action.action.actionIntent?.sendWithBal(context) }
-                    catch (_: PendingIntent.CanceledException) {}
-                    onDismiss()
-                }
-            }
-        } else {
-            val endAction = if (hangUpPi != null) {
-                notification.actions.firstOrNull { it.action.actionIntent == hangUpPi }
+            if (reply == null && index == 0) {
+                PrimaryPill(label, Modifier.weight(1f), onClick = onClick)
             } else {
-                notification.actions.firstOrNull { a ->
-                    val semantic = a.action.semanticAction
-                    semantic != Notification.Action.SEMANTIC_ACTION_MUTE &&
-                        semantic != Notification.Action.SEMANTIC_ACTION_UNMUTE
-                }
-            }
-            endAction?.let { action ->
-                val drawable = action.action.getIcon()?.loadDrawable(context)
-                if (drawable != null) {
-                    DrawableActionCircle(drawable, RedAccent, chipContentColorOn(RedAccent)) {
-                        try { action.action.actionIntent?.sendWithBal(context) }
-                        catch (_: PendingIntent.CanceledException) {}
-                        onDismiss()
-                    }
-                } else {
-                    ActionCircle(Icons.Filled.CallEnd, RedAccent, chipContentColorOn(RedAccent)) {
-                        try { action.action.actionIntent?.sendWithBal(context) }
-                        catch (_: PendingIntent.CanceledException) {}
-                        onDismiss()
-                    }
-                }
+                ActionChip(label, modifier = Modifier.weight(1f), onClick = onClick)
             }
         }
     }
 }
 
-@Composable
-private fun ActionCircle(
-    icon: ImageVector,
-    bg: Color,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    Surface(onClick = onClick, shape = CircleShape, color = bg, modifier = Modifier.size(36.dp)) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp)) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
-        }
-    }
-}
+private val CallRipple = Color(0xFF7FA4F7)
 
 @Composable
-private fun ExpandChip(
-    icon: ImageVector,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = accent,
-        modifier = modifier.size(36.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp)) {
-            Icon(icon, contentDescription = null, tint = AlphaColors.onAccentColor, modifier = Modifier.size(18.dp))
-        }
-    }
-}
-
-@Composable
-private fun DrawableActionCircle(
-    drawable: Drawable,
-    bg: Color,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    Surface(onClick = onClick, shape = CircleShape, color = bg, modifier = Modifier.size(36.dp)) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(36.dp)) {
-            Image(
-                bitmap = drawable.toScaledBitmap(18.dp),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                colorFilter = ColorFilter.tint(tint),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExpandedActions(
-    notification: IslandEvent.Notification,
-    accent: Color,
-    onDismiss: () -> Unit,
-    onReplyClick: () -> Unit,
-) {
-    val context = LocalContext.current
-    val hasReply = notification.replyAction != null
-    val visibleActions = notification.actions.take(MAX_EXPANDED_ACTIONS)
-    if (visibleActions.isEmpty() && !hasReply) return
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-    ) {
-        if (hasReply) {
-            ExpressivePillButton(
-                label = notification.replyAction!!.label.toString(),
-                icon = Icons.AutoMirrored.Filled.Reply,
-                contentColor = chipContentColorOn(accent),
-                backgroundColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onReplyClick,
-            )
-        }
-        visibleActions.forEach { action ->
-            ExpressivePillButton(
-                label = action.label.toString(),
-                contentColor = AlphaColors.onAccentColor,
-                backgroundColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    try { action.action.actionIntent?.sendWithBal(context) }
-                    catch (_: PendingIntent.CanceledException) {}
-                    onDismiss()
-                },
-            )
-        }
+private fun ExpandChip(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label =
+        stringResource(
+            if (icon == Icons.Filled.ExpandMore) R.string.ax_dynamic_bar_show_more
+            else R.string.ax_dynamic_bar_show_less
+        )
+    Box(modifier) {
+        RoundAction(
+            icon,
+            label,
+            fill = Color.Transparent,
+            tint = SubtleGray,
+            size = 40.dp,
+            iconSize = 20.dp,
+            onClick = onClick,
+        )
     }
 }
 

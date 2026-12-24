@@ -17,8 +17,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,13 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -60,39 +58,51 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 import com.android.systemui.axdynamicbar.model.IslandEvent
+import com.android.systemui.axdynamicbar.shared.InitialAvatar
 import com.android.systemui.axdynamicbar.shared.IslandDimens
+import com.android.systemui.axdynamicbar.shared.IslandRing
+import com.android.systemui.axdynamicbar.shared.LiveDot
+import com.android.systemui.axdynamicbar.shared.PillDigits
 import com.android.systemui.axdynamicbar.shared.PillPrimary
-import com.android.systemui.axdynamicbar.shared.ShapeXs
 import com.android.systemui.axdynamicbar.shared.SpaceXs
-import com.android.systemui.axdynamicbar.shared.SpaceXxs
 import com.android.systemui.axdynamicbar.shared.TsBadge
+import com.android.systemui.axdynamicbar.shared.batteryLevelColor
 import com.android.systemui.axdynamicbar.shared.chipAccentColorFor
+import com.android.systemui.axdynamicbar.shared.chipProgressFor
 import com.android.systemui.axdynamicbar.shared.iconKeyFor
+import com.android.systemui.axdynamicbar.shared.ringFraction
 import com.android.systemui.axdynamicbar.shared.textKeyFor
 import com.android.systemui.axdynamicbar.shared.toScaledBitmap
+import com.android.systemui.media.ax.ui.compose.MediaChrome
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import kotlin.math.PI
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 /** Text and glyphs on the island's black body. */
 internal val IslandContent = Color.White
 
-private val IslandIconSize = 22.dp
-/** Album art and photos: rounded squares, as on HyperOS. */
-private val IslandArtShape = RoundedCornerShape(5.dp)
+private val IslandIconSize = 24.dp
+private val IslandGlyphSize = 18.dp
+private val IslandRingSize = 20.dp
+/** Album art and app icons: soft squares. */
+private val IslandArtShape = RoundedCornerShape(8.dp)
 /** Between a side's content and the pill's rounded end. */
-private val IslandSidePadding = 9.dp
+private val IslandSidePadding = 8.dp
 private val IslandBars = Color(0xFFB9BEC6)
+private const val ALBUM_BAR_LUMINANCE = 0.42f
+/** A count that stands still. */
+private val IslandDim = Color.White.copy(alpha = 0.6f)
 private const val CALL_ACTIVE = "Phone:active"
 private const val AOSP_CALL_PREFIX = "callChip-"
 private const val AOSP_SCREEN_RECORD_KEY = "ScreenRecord"
 private val IslandRinging = Color(0xFF34C759)
 private val IslandCountdown = Color(0xFFFFC107)
-private val IslandCharging = Color(0xFFFFD60A)
 private val IslandRecording = Color(0xFFFF5252)
 
 /**
@@ -107,11 +117,9 @@ internal fun IslandCompactContent(
     notificationCount: Int,
     wing: Dp,
     gap: Dp,
-    progress: Float?,
     onSideWidth: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val accent = chipAccentColorFor(event)
     val density = LocalDensity.current
     val widths = remember { FloatArray(2) }
     fun report(index: Int, px: Int) {
@@ -120,7 +128,7 @@ internal fun IslandCompactContent(
     }
     val sideMax = (IslandDimens.SIDE_MAX.dp - IslandSidePadding)
     Row(
-        modifier = modifier.fillMaxHeight().islandProgress(progress, accent),
+        modifier = modifier.fillMaxHeight(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -169,42 +177,30 @@ internal fun IslandCompactContent(
 private fun IslandLeading(event: IslandEvent, accent: Color) {
     when {
         event is IslandEvent.Media ->
-            event.albumArt?.let {
-                Image(
-                    bitmap = it.toScaledBitmap(IslandIconSize),
-                    contentDescription = null,
-                    modifier = Modifier.size(IslandIconSize).clip(IslandArtShape),
-                    contentScale = ContentScale.Crop,
-                )
-            } ?: Icon(Icons.Filled.MusicNote, null, tint = accent, modifier = Modifier.size(16.dp))
-        event is IslandEvent.Call && event.callerPhoto != null ->
-            Image(
-                bitmap = event.callerPhoto.toScaledBitmap(IslandIconSize),
-                contentDescription = null,
-                modifier = Modifier.size(IslandIconSize).clip(CircleShape),
-                contentScale = ContentScale.Crop,
-            )
+            event.albumArt?.let { IslandArt(it, IslandArtShape) }
+                ?: IslandGlyph(Icons.Filled.MusicNote, accent)
+        event is IslandEvent.Call ->
+            event.callerPhoto?.let { IslandArt(it, CircleShape) }
+                ?: InitialAvatar(event.callerName, IslandIconSize)
         event is IslandEvent.Notification && event.appIcon != null ->
-            Image(
-                bitmap = event.appIcon.toScaledBitmap(IslandIconSize),
-                contentDescription = null,
-                modifier = Modifier.size(IslandIconSize).clip(ShapeXs),
-                contentScale = ContentScale.Crop,
-            )
+            IslandArt(event.appIcon, IslandArtShape)
         event is IslandEvent.Sports && event.team2Name.isNotEmpty() ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IslandTeamBadge(event.team1Name, event.team1Icon)
                 if (event.score1.isNotEmpty()) {
                     Spacer(Modifier.width(SpaceXs))
-                    Text(event.score1, style = PillPrimary, color = IslandContent, maxLines = 1)
+                    IslandNumber(event.score1)
                 }
             }
-        event is IslandEvent.Charging ->
-            IslandBatteryIcon(
-                level = event.level,
-                fill = if (event.isPowerSave) IslandCountdown else IslandRinging,
-            )
-        else -> PillEventIcon(event, tint = accent, animated = false)
+        event is IslandEvent.Charging -> ChargingBoltIcon(chargeColor(event))
+        event is IslandEvent.Timer -> {
+            val left = ringFraction(timerCount(event), event.originalDurationMs)
+            if (left == null) IslandGlyph(Icons.Filled.Timer, accent)
+            else IslandRing(left, if (event.isPaused) IslandDim else accent, IslandRingSize)
+        }
+        event is IslandEvent.AospChip && event.active.key == AOSP_SCREEN_RECORD_KEY ->
+            LiveDot(if (event.isCountdown) IslandCountdown else IslandRecording, animated = false)
+        else -> PillEventIcon(event, tint = accent, animated = false, size = IslandGlyphSize)
     }
 }
 
@@ -214,30 +210,31 @@ private fun IslandTrailing(event: IslandEvent, notificationCount: Int, accent: C
         val label = Modifier.weight(1f, fill = false)
         when {
             event is IslandEvent.Notification ->
-                if (notificationCount > 1) {
-                    IslandLabel("$notificationCount", label)
-                } else {
-                    IslandLabel(event.title?.takeIf { it.isNotBlank() } ?: event.appName, label)
+                when {
+                    notificationCount > 1 -> IslandNumber("$notificationCount")
+                    event.progress >= 0 -> IslandProgress(chipProgressFor(event) ?: 0f, accent)
+                    else ->
+                        IslandLabel(event.title?.takeIf { it.isNotBlank() } ?: event.appName, label)
                 }
+            // How far a transfer is; a route or a ride says something better in its short text.
+            event is IslandEvent.PromotedOngoing &&
+                event.progress >= 0f &&
+                (event.isTransfer || event.shortText.isEmpty()) ->
+                IslandProgress(event.progress, accent)
             event is IslandEvent.Media ->
-                if (event.isPlaying) PlaybackBars(color = IslandBars)
+                if (event.isPlaying) PlaybackBars(color = albumAccent(event))
             event is IslandEvent.Sports && event.team2Name.isNotEmpty() -> {
                 if (event.score2.isNotEmpty()) {
-                    Text(event.score2, style = PillPrimary, color = IslandContent, maxLines = 1)
+                    IslandNumber(event.score2)
                     Spacer(Modifier.width(SpaceXs))
                 }
                 IslandTeamBadge(event.team2Name, event.team2Icon)
             }
             event is IslandEvent.AppSwitch -> {
-                Icon(Icons.Filled.Layers, null, tint = accent, modifier = Modifier.size(14.dp))
+                IslandGlyph(Icons.Filled.Layers, accent)
                 if (event.recentApps.isNotEmpty()) {
-                    Spacer(Modifier.width(SpaceXxs))
-                    Text(
-                        "${event.recentApps.size}",
-                        style = PillPrimary,
-                        color = IslandContent,
-                        maxLines = 1,
-                    )
+                    Spacer(Modifier.width(SpaceXs))
+                    IslandNumber("${event.recentApps.size}")
                 }
             }
             event is IslandEvent.Call && event.callType != CALL_ACTIVE -> RingingCallIcon()
@@ -248,55 +245,86 @@ private fun IslandTrailing(event: IslandEvent, notificationCount: Int, accent: C
                 PillEventText(
                     event,
                     label,
-                    overrideColor =
-                        if (event.active.content is OngoingActivityChipModel.Content.Countdown) {
-                            IslandCountdown
-                        } else {
-                            IslandRecording
-                        },
+                    overrideColor = if (event.isCountdown) IslandCountdown else IslandContent,
                 )
             event is IslandEvent.NowPlaying -> IslandLabel(event.songTitle, label)
             event is IslandEvent.Bluetooth ->
-                if (event.batteryLevel >= 0) IslandLabel("${event.batteryLevel}%", label)
+                if (event.batteryLevel >= 0) {
+                    IslandProgress(event.batteryLevel / 100f, batteryLevelColor(event.batteryLevel))
+                }
             event is IslandEvent.Hotspot ->
-                if (event.numDevices > 0) IslandLabel("${event.numDevices}", label)
+                if (event.numDevices > 0) IslandNumber("${event.numDevices}")
             event is IslandEvent.Clipboard ->
                 IslandLabel(stringResource(R.string.ax_dynamic_bar_copied), label)
+            event is IslandEvent.Torch && event.supportsLevel ->
+                IslandProgress(event.level.toFloat() / event.maxLevel, accent)
             event is IslandEvent.Vpn -> Unit
             event is IslandEvent.BiometricUnlock -> UnlockingIcon()
-            event is IslandEvent.Charging -> {
-                ChargingBoltIcon()
-                Spacer(Modifier.width(SpaceXxs))
-                IslandLabel("${event.level}%", label)
-            }
+            event is IslandEvent.Charging ->
+                IslandProgress(event.level / 100f, chargeColor(event))
             event is IslandEvent.Alarm && event.label.isNotEmpty() -> IslandLabel(event.label, label)
+            event is IslandEvent.Timer ->
+                PillEventText(
+                    event,
+                    label,
+                    overrideColor = if (event.isPaused) IslandDim else accent,
+                )
+            event is IslandEvent.Stopwatch ->
+                PillEventText(
+                    event,
+                    label,
+                    overrideColor = if (event.isRunning) accent else IslandDim,
+                )
             else -> PillEventText(event, label, overrideColor = IslandContent)
         }
     }
 }
 
-/** A thick landscape battery: a filled body over a faint track, with the terminal on the right. */
+private val IslandEvent.AospChip.isCountdown: Boolean
+    get() = active.content is OngoingActivityChipModel.Content.Countdown
+
 @Composable
-private fun IslandBatteryIcon(level: Int, fill: Color) {
-    val fraction = level.coerceIn(0, 100) / 100f
-    Canvas(Modifier.size(width = 24.dp, height = 13.dp)) {
-        val nubWidth = size.width * 0.08f
-        val gap = size.width * 0.04f
-        val bodyWidth = size.width - nubWidth - gap
-        val radius = CornerRadius(size.height * 0.32f)
-        val track = IslandContent.copy(alpha = 0.3f)
-        drawRoundRect(track, size = Size(bodyWidth, size.height), cornerRadius = radius)
-        clipRect(right = bodyWidth * fraction) {
-            drawRoundRect(fill, size = Size(bodyWidth, size.height), cornerRadius = radius)
-        }
-        val nubHeight = size.height * 0.42f
-        drawRoundRect(
-            if (fraction >= 1f) fill else track,
-            topLeft = Offset(bodyWidth + gap, (size.height - nubHeight) / 2f),
-            size = Size(nubWidth, nubHeight),
-            cornerRadius = CornerRadius(nubWidth / 2f),
-        )
-    }
+private fun chargeColor(event: IslandEvent.Charging): Color =
+    if (event.isPowerSave) IslandCountdown else batteryLevelColor(event.level)
+
+/** The album's colour, bright enough for thin bars on black; grey for a grey cover. */
+@Composable
+private fun albumAccent(event: IslandEvent.Media): Color =
+    remember(event.mediaColor) { barColor(event.mediaColor) }
+
+private fun barColor(mediaColor: Int): Color {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(mediaColor, hsl)
+    return if (mediaColor == 0 || hsl[1] < 0.1f) IslandBars
+    else MediaChrome.accentTint(Color(mediaColor), ALBUM_BAR_LUMINANCE)
+}
+
+@Composable
+private fun IslandArt(art: android.graphics.drawable.Drawable, shape: Shape) {
+    Image(
+        bitmap = art.toScaledBitmap(IslandIconSize),
+        contentDescription = null,
+        modifier = Modifier.size(IslandIconSize).clip(shape),
+        contentScale = ContentScale.Crop,
+    )
+}
+
+@Composable
+private fun IslandGlyph(icon: ImageVector, tint: Color) {
+    Icon(icon, null, tint = tint, modifier = Modifier.size(IslandGlyphSize))
+}
+
+@Composable
+private fun IslandNumber(text: String) {
+    Text(text, style = PillDigits, color = IslandContent, maxLines = 1)
+}
+
+/** A percentage, said by the number and by the ring beside it. */
+@Composable
+private fun IslandProgress(progress: Float, color: Color) {
+    IslandNumber("${(progress * 100).roundToInt()}")
+    Spacer(Modifier.width(5.dp))
+    IslandRing(progress, color, 16.dp)
 }
 
 @Composable
@@ -320,12 +348,17 @@ private fun RingingCallIcon() {
                 ),
             label = "island_ring_angle",
         )
-    Icon(
-        Icons.Filled.Call,
-        null,
-        tint = IslandRinging,
-        modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = angle.value },
-    )
+    Box(
+        Modifier.size(IslandIconSize).clip(CircleShape).background(IslandRinging),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.Call,
+            null,
+            tint = IslandContent,
+            modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = angle.value },
+        )
+    }
 }
 
 @Composable
@@ -356,7 +389,7 @@ private fun UnlockingIcon() {
 
 /** Strikes in with a bounce and a short flicker, then holds. */
 @Composable
-private fun ChargingBoltIcon() {
+private fun ChargingBoltIcon(color: Color) {
     val strike = remember { Animatable(0f) }
     val flicker = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
@@ -377,9 +410,9 @@ private fun ChargingBoltIcon() {
     Icon(
         Icons.Filled.Bolt,
         null,
-        tint = IslandCharging,
+        tint = color,
         modifier =
-            Modifier.size(16.dp).graphicsLayer {
+            Modifier.size(20.dp).graphicsLayer {
                 val p = strike.value
                 val scale = 0.6f + 0.4f * p + 0.2f * sin(p * PI.toFloat())
                 scaleX = scale
@@ -429,15 +462,3 @@ internal fun IslandBubbleContent(event: IslandEvent, modifier: Modifier = Modifi
         }
     }
 }
-
-/** A thin progress line along the pill's bottom edge (downloads, timers). */
-private fun Modifier.islandProgress(progress: Float?, accent: Color): Modifier =
-    if (progress == null) this
-    else
-        drawWithContent {
-            drawContent()
-            val barH = 2.dp.toPx()
-            val y = size.height - barH
-            drawRect(accent.copy(alpha = 0.25f), Offset(0f, y), Size(size.width, barH))
-            drawRect(accent, Offset(0f, y), Size(size.width * progress.coerceIn(0f, 1f), barH))
-        }

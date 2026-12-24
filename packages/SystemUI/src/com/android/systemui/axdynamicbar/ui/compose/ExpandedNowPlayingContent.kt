@@ -16,6 +16,7 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import com.android.systemui.axdynamicbar.shared.CardSubtitle
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -93,10 +94,7 @@ internal fun NowPlayingExpanded(event: IslandEvent.NowPlaying, interactor: Islan
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(accent))
-                .padding(SpaceLg),
+                .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
         ) {
             NowPlayingCover(event, accent)
@@ -184,17 +182,13 @@ private fun NowPlayingCover(event: IslandEvent.NowPlaying, accent: Color) {
 
 @Composable
 private fun NowPlayingBadge(accent: Color) {
-    Surface(shape = ShapeChip, color = accent.copy(alpha = BadgeAlpha)) {
-        Text(
-            stringResource(R.string.ax_dynamic_bar_now_playing).uppercase(),
-            color = accent,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.09.em,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = SpaceMd, vertical = 3.dp),
-        )
-    }
+    Text(
+        stringResource(R.string.ax_dynamic_bar_now_playing),
+        color = accent,
+        style = CardSubtitle,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
@@ -214,8 +208,8 @@ private fun NowPlayingFooter(event: IslandEvent.NowPlaying, interactor: IslandAc
         songInfoIntent(context, event.songTitle, event.artist)
     }
     Row(
-        // Starts where the badge and title do: past the header's own padding and the cover.
-        modifier = Modifier.fillMaxWidth().padding(start = SpaceLg + CoverSize + SpaceLg),
+        // Starts where the badge and title do: past the cover.
+        modifier = Modifier.fillMaxWidth().padding(start = CoverSize + SpaceLg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SpaceMd),
     ) {

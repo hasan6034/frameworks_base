@@ -63,7 +63,7 @@ internal fun BluetoothExpanded(event: IslandEvent.Bluetooth, interactor: IslandA
             } ?: Icon(Icons.Filled.Bluetooth, null, tint = glyph, modifier = Modifier.size(28.dp))
         },
         title = {
-            Text(event.deviceName, color = OnCardText, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(event.deviceName, color = OnCardText, style = CardTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(SpaceMd),
@@ -72,19 +72,25 @@ internal fun BluetoothExpanded(event: IslandEvent.Bluetooth, interactor: IslandA
                     event.deviceTypeLabel.ifEmpty { stringResource(R.string.ax_dynamic_bar_connected) },
                     BlueAccent,
                 )
-                if (event.batteryLevel >= 0) {
-                    val batteryColor = if (event.batteryLevel > 20) GreenAccent else RedAccent
-                    StatusChip("${event.batteryLevel}%", batteryColor)
+            }
+        },
+        trailing = {
+            if (event.batteryLevel >= 0) {
+                Box(contentAlignment = Alignment.Center) {
+                    IslandRing(
+                        event.batteryLevel / 100f,
+                        batteryLevelColor(event.batteryLevel),
+                        size = 48.dp,
+                        stroke = 4.dp,
+                    )
+                    Text("${event.batteryLevel}", color = OnCardText, style = PillDigits)
                 }
             }
         },
-        trailing = { PulsingDot(color = BlueAccent, size = SpaceMd) },
         actions = {
             ActionChip(
                 label = stringResource(R.string.ax_dynamic_bar_disconnect),
                 icon = Icons.Filled.BluetoothDisabled,
-                color = OnDestructiveText,
-                bg = DestructiveBg,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { interactor.disconnectBluetooth(event.address) },
             )
@@ -98,7 +104,7 @@ internal fun HotspotExpanded(event: IslandEvent.Hotspot) {
         accentColor = OrangeAccent,
         icon = { glyph -> Icon(Icons.Filled.Wifi, null, tint = glyph, modifier = Modifier.size(SizeIconMd)) },
         title = {
-            Text(stringResource(R.string.ax_dynamic_bar_hotspot_active), color = OnCardText, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ax_dynamic_bar_hotspot_active), color = OnCardText, style = CardTitle)
             StatusChip(
                 when (event.numDevices) {
                     0 -> stringResource(R.string.ax_dynamic_bar_no_devices)
@@ -108,7 +114,7 @@ internal fun HotspotExpanded(event: IslandEvent.Hotspot) {
                 OrangeAccent,
             )
         },
-        trailing = { PulsingDot(color = OrangeAccent, size = SpaceMd) },
+        trailing = { LiveDot(OrangeAccent, animated = true) },
     )
 }
 
@@ -119,7 +125,7 @@ internal fun RingerModeExpanded(event: IslandEvent.RingerMode, interactor: Islan
         accentColor = style.accent,
         icon = { glyph -> style.icon?.let { Icon(it, null, tint = glyph, modifier = Modifier.size(22.dp)) } },
         title = {
-            Text(stringResource(R.string.ax_dynamic_bar_sound_mode), color = OnCardText, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ax_dynamic_bar_sound_mode), color = OnCardText, style = CardTitle)
             StatusChip(stringResource(style.labelRes), style.accent)
         },
         actions = {
@@ -206,7 +212,7 @@ internal fun VpnExpanded(event: IslandEvent.Vpn) {
             Text(
                 stringResource(style.labelRes),
                 color = OnCardText,
-                style = MaterialTheme.typography.titleMedium,
+                style = CardTitle,
             )
             StatusChip(
                 if (event.isValidated) stringResource(R.string.ax_dynamic_bar_secured)
@@ -215,7 +221,7 @@ internal fun VpnExpanded(event: IslandEvent.Vpn) {
             )
         },
         trailing = {
-            PulsingDot(color = if (event.isValidated) GreenAccent else OrangeAccent, size = SpaceMd)
+            LiveDot(if (event.isValidated) GreenAccent else OrangeAccent, animated = true)
         },
     )
 }

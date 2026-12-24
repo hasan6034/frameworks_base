@@ -1,5 +1,6 @@
 package com.android.systemui.axdynamicbar.ui.compose
 
+import androidx.compose.ui.unit.sp
 import android.app.Notification
 import android.util.Log
 import android.content.Context
@@ -220,7 +221,7 @@ private fun TransferExpanded(
             Text(
                 event.title.ifEmpty { event.appName },
                 color = OnCardText,
-                style = MaterialTheme.typography.titleMedium,
+                style = CardTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -242,8 +243,8 @@ private fun TransferExpanded(
                 {
                     Text(
                         "$percent%",
-                        color = colors.accent,
-                        style = MaterialTheme.typography.titleMedium,
+                        color = OnCardText,
+                        style = HeroDigits.copy(fontSize = 24.sp, lineHeight = 28.sp),
                     )
                 }
             } else null,
@@ -258,14 +259,7 @@ private fun TransferExpanded(
                     gapSize = 0.dp,
                 )
             } else if (hasProgress) {
-                LinearProgressIndicator(
-                    progress = { event.progress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colors.accent,
-                    trackColor = colors.tonal,
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
+                FillBar(event.progress, colors.accent)
             }
             TransferActions(event, interactor, colors)
         },
@@ -307,8 +301,8 @@ private fun TransferActions(
             ExpressivePillButton(
                 label = notifAction.label.toString(),
                 icon = actionIcon(kind),
-                contentColor = if (filled) colors.onAccent else colors.accent,
-                backgroundColor = if (filled) colors.accent else colors.tonal,
+                contentColor = if (filled) glyphOver(OnCardText) else OnActionText,
+                backgroundColor = if (filled) OnCardText else ActionBg,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     // An app rebuilds its action intents every time it re-posts, and a card
@@ -365,7 +359,7 @@ private fun PromotedOngoingFallback(
             } ?: PulsingDot(color = BlueAccent, size = 10.dp)
         },
         title = {
-            Text(event.title.ifEmpty { event.appName }, color = OnCardText, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(event.title.ifEmpty { event.appName }, color = OnCardText, style = CardTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (event.text.isNotEmpty()) {
                 Text(event.text, color = SubtleGray, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -375,14 +369,7 @@ private fun PromotedOngoingFallback(
         },
         actions = {
             if (event.progress >= 0f || event.isIndeterminate) {
-                LinearProgressIndicator(
-                    progress = { if (event.isIndeterminate) 0f else event.progress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = BlueAccent,
-                    trackColor = BlueAccent.copy(alpha = 0.20f),
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
+                FillBar(if (event.isIndeterminate) 0f else event.progress, BlueAccent)
             }
             val usableActions =
                 event.actions.filter { it.label.toString().lowercase() !in COLLAPSE_LABELS }

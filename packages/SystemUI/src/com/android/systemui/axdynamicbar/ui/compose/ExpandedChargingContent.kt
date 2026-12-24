@@ -16,6 +16,21 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.draw.drawBehind
+import android.content.res.Resources
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import java.text.DecimalFormatSymbols
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -61,178 +76,109 @@ import com.android.systemui.axdynamicbar.shared.IslandActions
 import com.android.systemui.axdynamicbar.shared.*
 import com.android.systemui.res.R
 
+/** The battery as one number, one bar, and how long it still takes. */
 @Composable
 internal fun ChargingExpanded(event: IslandEvent.Charging, interactor: IslandActions) {
     val accent = if (event.isPowerSave) OrangeAccent else batteryLevelColor(event.level)
-    // PrimaryCard is dense glass; OnCard* is light-on-glass so both day and night stay legible.
-    val onCard = OnCardText
-    val onCardSecondary = OnCardSecondary
+    val resources = LocalContext.current.resources
+    val separator = DecimalFormatSymbols.getInstance(resources.configuration.locales[0]).decimalSeparator
+    val stats =
+        listOf(event.power, event.current, event.temp).mapNotNull { statText(it, separator) }
 
-    ExpandedCardLayout(
-        accentColor = accent,
-        iconBackground = false,
-        icon = {
-            CPRBatteryIcon(level = event.level, outline = onCard)
-        },
-        title = {
-            // Row 1: Charging Type (VOOC, Charging slowly, etc.)
-            event.chargeType?.let { chargeType ->
-                val displayText = if (event.level == 100) stringResource(R.string.ax_dynamic_bar_fully_charged) else chargeType
-                Text(
-                    displayText,
-                    color = onCard.copy(alpha = 0.9f),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    maxLines = 1,
-                )
-            }
-            // Row 2: Large Battery Percentage
-            Text(
-                "${event.level}%",
-                color = onCard,
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1.0).sp,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false)
-                ),
-            )
-            // Row 3: Time Remaining message
-            event.timeRemaining?.let {
-                Text(
-                    it,
-                    color = onCardSecondary,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                )
-            }
-        },
-        trailing = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                StatLine(label = "Power:", value = event.power ?: "--")
-                StatLine(label = "Current:", value = event.current ?: "--")
-                StatLine(label = "Voltage:", value = event.voltage ?: "--")
-                StatLine(label = "Temp:", value = event.temp ?: "--")
+    val fill by rememberCardFill()
+    HeroCard(
+        accent = accent,
+        value = "${(event.level * fill).roundToInt()}",
+        unit = "%",
+        actions = { if (event.level < 100) TimeToFull(event, resources) },
+        footer = {
+            ChargeBar(event.level / 100f * fill, accent, shines = event.level < 100)
+            if (stats.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    stats.forEach { Text(it, color = SubtleGray, style = CardSubtitle, maxLines = 1) }
+                }
             }
         },
     )
 }
 
 @Composable
-private fun CPRBatteryIcon(
-    level: Int?,
-    outline: Color,
-    modifier: Modifier = Modifier,
-) {
-    val progress = (level ?: 0) / 100f
-    val fillColor =
-        batteryLevelBand(
-            level ?: 0,
-            AlphaColors.DbStackCard.chargeRingLow,
-            AlphaColors.DbStackCard.chargeRingMid,
-            AlphaColors.DbStackCard.chargeRingHigh,
-        )
-
-    val transition = rememberInfiniteTransition(label = "charging_pulse")
-    val pulseMultiplier by transition.animateFloat(
-        initialValue = 0.6f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse",
-    )
-
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            .clip(ShapeCompact),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(width = 24.dp, height = 40.dp)) {
-            val barW = 18.dp.toPx()
-            val barH = 36.dp.toPx()
-            val capW = 8.dp.toPx()
-            val capH = 2.5f.dp.toPx()
-
-            val barLeft = (size.width - barW) / 2f
-            val barTop = (size.height - barH) / 2f + capH / 2f
-
-            // Cap
-            drawRoundRect(
-                color = outline.copy(alpha = 0.31f),
-                topLeft = Offset(barLeft + (barW - capW) / 2f, barTop - capH),
-                size = Size(capW, capH),
-                cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
-                style = Stroke(width = 1.5f.dp.toPx())
+private fun TimeToFull(event: IslandEvent.Charging, resources: Resources) {
+    val minutes = event.minutesToFull
+    if (minutes == null) {
+        // The system's own estimate is a sentence already.
+        event.timeRemaining?.let {
+            Text(
+                it,
+                color = SubtleGray,
+                style = CardSubtitle,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 130.dp),
             )
-            drawRoundRect(
-                color = outline.copy(alpha = 0.08f),
-                topLeft = Offset(barLeft + (barW - capW) / 2f, barTop - capH),
-                size = Size(capW, capH),
-                cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
-            )
-
-            // Body outline
-            drawRoundRect(
-                color = outline.copy(alpha = 0.31f),
-                topLeft = Offset(barLeft, barTop),
-                size = Size(barW, barH),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-                style = Stroke(width = 1.5f.dp.toPx())
-            )
-            // Body subtle fill
-            drawRoundRect(
-                color = outline.copy(alpha = 0.08f),
-                topLeft = Offset(barLeft, barTop),
-                size = Size(barW, barH),
-                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-            )
-            // Body progress fill
-            if (progress > 0) {
-                clipRect(
-                    left = barLeft,
-                    top = barTop + barH - (barH * progress),
-                    right = barLeft + barW,
-                    bottom = barTop + barH
-                ) {
-                    drawRoundRect(
-                        color = fillColor.copy(alpha = if (progress >= 1f) 1f else pulseMultiplier),
-                        topLeft = Offset(barLeft, barTop),
-                        size = Size(barW, barH),
-                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                    )
-                }
-            }
         }
+        return
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        Text(
+            chargeDuration(resources, minutes),
+            color = OnCardText,
+            style = CardTitle.copy(fontFamily = IslandNumbers),
+            maxLines = 1,
+        )
+        Text(
+            stringResource(R.string.ax_dynamic_bar_until_full),
+            color = SubtleGray,
+            style = CardSubtitle,
+            maxLines = 1,
+        )
     }
 }
 
+private val ChargeBarHeight = 16.dp
+
+/** A battery lying down: filled as far as it is charged, a light passing over it as it fills. */
 @Composable
-private fun StatLine(label: String, value: String) {
-    Row(
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically
+private fun ChargeBar(level: Float, accent: Color, shines: Boolean) {
+    val shine = if (shines) rememberShine() else null
+    val fill = Brush.horizontalGradient(listOf(lerp(accent, Color.Black, 0.35f), accent))
+    Box(
+        Modifier.fillMaxWidth()
+            .height(ChargeBarHeight)
+            .clip(CircleShape)
+            .background(accent.copy(alpha = 0.18f)),
     ) {
-        Text(
-            text = label,
-            color = OnCardSecondary,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = value,
-            color = OnCardText,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-            ),
-        )
+        Box(
+            Modifier.fillMaxHeight()
+                .widthIn(min = ChargeBarHeight)
+                .fillMaxWidth(level.coerceIn(0f, 1f))
+                .clip(CircleShape)
+                .background(fill)
+                .drawBehind {
+                    val at = shine?.value ?: return@drawBehind
+                    if (at <= 0f || at >= 1f) return@drawBehind
+                    val band = size.height * 3f
+                    val left = -band + (size.width + band) * at
+                    drawRect(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.38f), Color.Transparent),
+                            startX = left,
+                            endX = left + band,
+                        ),
+                        topLeft = Offset(left, 0f),
+                        size = Size(band, size.height),
+                    )
+                },
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Icon(
+                Icons.Filled.Bolt,
+                contentDescription = null,
+                tint = Color.Black.copy(alpha = 0.75f),
+                modifier = Modifier.padding(end = 3.dp).size(11.dp),
+            )
+        }
     }
 }
 

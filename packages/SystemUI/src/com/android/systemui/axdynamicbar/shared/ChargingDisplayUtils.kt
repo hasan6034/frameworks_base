@@ -5,6 +5,7 @@
 
 package com.android.systemui.axdynamicbar.shared
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.android.systemui.axdynamicbar.model.IslandEvent
@@ -59,5 +60,16 @@ fun IslandEvent.Charging.formatBatteryInfo(): String {
         lvl.isNotEmpty()                          -> lvl
         !time.isNullOrEmpty()                     -> time
         else                                      -> displayMode()
+    }
+}
+
+/** "12 min", "1 h 5 min": how long, in the user's language. */
+internal fun chargeDuration(resources: Resources, minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return when {
+        hours == 0 -> resources.getString(R.string.ax_dynamic_bar_duration_minutes, rest)
+        rest == 0 -> resources.getString(R.string.ax_dynamic_bar_duration_hours, hours)
+        else -> resources.getString(R.string.ax_dynamic_bar_duration_hours_minutes, hours, rest)
     }
 }

@@ -117,6 +117,7 @@ internal val SizeStrokeWidth = 2.dp
 internal val SizeStrokeThin = 1.5f
 internal val SizeCompactIcon = 40.dp
 internal val SizeActionHeight = 48.dp
+internal val SizePillAction = 40.dp
 
 // ── Pill width tokens ──
 internal val StatusBarIconWidth = 14.dp
@@ -194,8 +195,9 @@ internal val SubtleGray: Color
     @Composable get() = AlphaColors.DbStackCard.textSecondary
 internal val CardBg: Color
     @Composable get() = AlphaColors.DbStackCard.body
+/** A row or a field on a card: a veil, so the card's own colour stays under it. */
 internal val DarkCard: Color
-    @Composable get() = AlphaColors.DbStackCard.nestedBody
+    @Composable get() = OnCardText.copy(alpha = 0.08f)
 internal val OnCardText: Color
     @Composable get() = AlphaColors.DbStackCard.text
 internal val OnCardSecondary: Color
@@ -401,6 +403,8 @@ internal fun islandCardChrome(): IslandGlassChrome =
 
 internal val PillPrimary: TextStyle
     @Composable get() = MaterialTheme.typography.labelSmall.copy(
+        fontSize = 12.5.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
@@ -408,12 +412,9 @@ internal val PillPrimary: TextStyle
 internal val PillAccent: TextStyle
     @Composable get() = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
 internal val PillMono: TextStyle
-    @Composable get() = MaterialTheme.typography.labelSmall.copy(
-        fontFamily = FontFamily.Monospace,
-        platformStyle = PlatformTextStyle(includeFontPadding = false),
-    )
+    @Composable get() = PillDigits
 internal val TsMono: TextStyle
-    @Composable get() = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)
+    @Composable get() = PillDigits
 
 internal val ShapeIconLarge = RoundedCornerShape(20.dp)
 internal val ShapeIconMedium = RoundedCornerShape(16.dp)
@@ -632,15 +633,16 @@ private fun rememberPaletteColor(drawable: Drawable): Color? {
     return color
 }
 
+/** A word about the state, in its colour. */
 @Composable
 internal fun StatusChip(text: String, color: Color = SubtleGray) {
-    Box(
-        modifier =
-            Modifier.background(color.copy(alpha = AlphaSubtle), ShapeChip)
-                .padding(horizontal = SpaceXl, vertical = SpaceSm)
-    ) {
-        Text(text.uppercase(), color = color, style = MaterialTheme.typography.labelSmall)
-    }
+    Text(
+        text,
+        color = color,
+        style = CardSubtitle,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -669,7 +671,7 @@ internal fun ExpandedCardLayout(
      * keep whatever tint they hardcode.
      */
     icon: @Composable (Color) -> Unit,
-    iconSize: Dp = 44.dp,
+    iconSize: Dp = 42.dp,
     iconBackground: Boolean = true,
     title: @Composable ColumnScope.() -> Unit,
     trailing: @Composable (() -> Unit)? = null,
@@ -677,17 +679,14 @@ internal fun ExpandedCardLayout(
 ) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpaceLg)) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(accentColor))
-                .padding(SpaceLg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
         ) {
             if (iconBackground) {
                 Box(
                     modifier = Modifier
+                        .cardEnter(0)
                         .size(iconSize)
                         .clip(CircleShape)
                         .background(
@@ -700,17 +699,23 @@ internal fun ExpandedCardLayout(
                 ) { icon(AlphaColors.DbStackCard.iconGlyph) }
             } else {
                 Box(
-                    modifier = Modifier.size(iconSize),
+                    modifier = Modifier.cardEnter(0).size(iconSize),
                     contentAlignment = Alignment.Center,
                 ) { icon(accentColor) }
             }
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).cardEnter(1, FromStart),
                 verticalArrangement = Arrangement.spacedBy(SpaceXs),
             ) { title() }
-            trailing?.invoke()
+            if (trailing != null) Box(Modifier.cardEnter(2)) { trailing() }
         }
-        actions?.invoke(this)
+        if (actions != null) {
+            Column(
+                Modifier.cardEnter(3),
+                verticalArrangement = Arrangement.spacedBy(SpaceLg),
+                content = actions,
+            )
+        }
     }
 }
 
@@ -751,7 +756,7 @@ internal fun ActionChip(
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.height(SizeActionHeight).padding(horizontal = SpacePanel),
+            modifier = Modifier.height(SizePillAction).padding(horizontal = SpaceLg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceMd, Alignment.CenterHorizontally),
         ) {
@@ -763,8 +768,9 @@ internal fun ActionChip(
                 Text(
                     label,
                     color = color,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -872,33 +878,11 @@ internal fun rememberMediaProgress(event: IslandEvent.Media): MediaProgress {
  */
 internal fun TextStyle.tabularFigures(): TextStyle = copy(fontFeatureSettings = "tnum")
 
-internal fun formatElapsedTime(ms: Long): String {
-    val secs = (ms / 1000).coerceAtLeast(0)
-    return "%02d:%02d".format(secs / 60, secs % 60)
-}
+internal fun formatElapsedTime(ms: Long): String = clockText(ms)
 
-internal fun formatCountdownSeconds(secs: Long): String {
-    val s = secs.coerceAtLeast(0)
-    return "%02d:%02d".format(s / 60, s % 60)
-}
+internal fun formatCountdownLong(ms: Long): String = clockText(ms)
 
-internal fun formatCountdownLong(ms: Long): String {
-    val secs = (ms / 1000).coerceAtLeast(0)
-    val mins = secs / 60
-    val hrs = mins / 60
-    return if (hrs > 0) "%02d:%02d:%02d".format(hrs, mins % 60, secs % 60)
-    else "%02d:%02d".format(mins, secs % 60)
-}
-
-internal fun formatStopwatch(ms: Long): String {
-    val totalSecs = (ms / 1000).coerceAtLeast(0)
-    val hrs = totalSecs / 3600
-    val mins = (totalSecs % 3600) / 60
-    val secs = totalSecs % 60
-    val tenths = ((ms % 1000) / 100).coerceIn(0, 9)
-    return if (hrs > 0) "%02d:%02d:%02d.%d".format(hrs, mins, secs, tenths)
-    else "%02d:%02d.%d".format(mins, secs, tenths)
-}
+internal fun formatStopwatch(ms: Long): String = stopwatchFace(ms)
 
 internal fun formatTimeAgo(timestampMs: Long, res: android.content.res.Resources): String {
     val diff = System.currentTimeMillis() - timestampMs

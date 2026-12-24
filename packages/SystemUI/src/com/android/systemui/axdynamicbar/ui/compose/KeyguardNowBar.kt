@@ -5,6 +5,9 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import com.android.systemui.axdynamicbar.shared.IslandNumbers
+import com.android.systemui.axdynamicbar.shared.aurora
+import com.android.systemui.axdynamicbar.shared.auroraTint
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -77,7 +80,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
@@ -132,9 +134,6 @@ private val BarText = Color.White
 private val BarRim = Color.White.copy(alpha = 0.14f)
 private val BarShape = RoundedCornerShape(26.dp)
 
-private const val GLOW_ALPHA = 0.55f
-/** How much of the bar the glow reaches across. */
-private const val GLOW_REACH = 0.62f
 private const val DIM = 0.7f
 
 private val IconShape = RoundedCornerShape(13.dp)
@@ -493,19 +492,7 @@ private fun Card(
 }
 
 private fun Modifier.barBody(accent: Color): Modifier =
-    clip(BarShape)
-        .background(BarBody)
-        .drawWithContent {
-            drawRect(
-                Brush.horizontalGradient(
-                    0f to accent.copy(alpha = GLOW_ALPHA),
-                    1f to accent.copy(alpha = 0f),
-                    endX = size.width * GLOW_REACH,
-                )
-            )
-            drawContent()
-        }
-        .border(1.dp, BarRim, BarShape)
+    clip(BarShape).aurora(auroraTint(accent)).border(1.dp, BarRim, BarShape)
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawProgress(
     progress: Float,
@@ -543,8 +530,9 @@ private fun androidx.compose.foundation.layout.RowScope.EventContent(
     ) { style ->
         PrimaryText(event, style)
     }
-    actions.forEach { action ->
-        ActionButton(action, wide, enabled) { action.perform(viewModel, context) }
+    actions.forEachIndexed { index, action ->
+        if (index > 0) Spacer(Modifier.width(6.dp * wide().coerceIn(0f, 1f)))
+        ActionButton(action, accent, wide, enabled) { action.perform(viewModel, context) }
     }
 }
 
@@ -613,6 +601,7 @@ private fun androidx.compose.foundation.layout.RowScope.Texts(
 @Composable
 private fun barTextStyle(size: androidx.compose.ui.unit.TextUnit, weight: FontWeight): TextStyle =
     MaterialTheme.typography.titleMedium.copy(
+        fontFamily = IslandNumbers,
         fontSize = size,
         lineHeight = size * 1.2f,
         fontWeight = weight,
@@ -743,6 +732,7 @@ private class BarAction(
 @Composable
 private fun ActionButton(
     action: BarAction,
+    accent: Color,
     wide: () -> Float,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -757,6 +747,7 @@ private fun ActionButton(
             .height(size)
             .graphicsLayer { alpha = shown }
             .clip(CircleShape)
+            .background(if (action.main) accent.copy(alpha = 1f) else BarText.copy(alpha = 0.14f * w))
             .then(
                 if (enabled) Modifier.clickable(onClickLabel = action.label, onClick = tap)
                 else Modifier
@@ -768,8 +759,8 @@ private fun ActionButton(
             Icon(
                 action.icon,
                 contentDescription = null,
-                tint = BarText,
-                modifier = Modifier.size(lerp(24.dp, 28.dp, w)),
+                tint = if (action.main) glyphOn(accent) else BarText,
+                modifier = Modifier.size(lerp(20.dp, 26.dp, w)),
             )
         } else {
             Text("+1", style = barTextStyle(17.sp, FontWeight.Bold), maxLines = 1)
@@ -934,10 +925,10 @@ private fun secondaryTextFor(event: IslandEvent): String? =
     when (event) {
         is IslandEvent.Media -> event.artist
         is IslandEvent.AudioRecording -> event.appName
-        is IslandEvent.Timer ->
-            event.label.ifBlank { stringResource(R.string.ax_dynamic_bar_timer) }
+        is IslandEvent.Timer -> chosenName(event.label)
         is IslandEvent.Stopwatch ->
-            event.label.ifBlank { stringResource(R.string.ax_dynamic_bar_stopwatch) }
+            event.lapNumber?.let { stringResource(R.string.ax_dynamic_bar_lap, it) }
+                ?: chosenName(event.label)
         is IslandEvent.Charging -> event.timeRemaining
         is IslandEvent.Bluetooth -> if (event.batteryLevel >= 0) "${event.batteryLevel}%" else null
         is IslandEvent.Hotspot ->

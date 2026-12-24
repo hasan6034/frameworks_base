@@ -35,6 +35,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal fun Modifier.islandGestures(
     viewModel: AxDynamicBarChipViewModel,
     touchSlop: Float,
+    onTap: () -> Unit,
 ): Modifier = this.pointerInput(viewModel) {
     val pass = PointerEventPass.Main
     val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
@@ -56,6 +57,7 @@ internal fun Modifier.islandGestures(
                 if (!change.pressed) {
                     isReleased = true
                     change.consume()
+                    onTap()
                     viewModel.togglePanel()
                     decided = true
                     break

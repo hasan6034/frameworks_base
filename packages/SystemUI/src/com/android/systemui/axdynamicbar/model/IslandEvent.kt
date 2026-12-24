@@ -144,6 +144,8 @@ sealed class IslandEvent(open val priority: Int, val id: String) : Comparable<Is
         val isCharging: Boolean = true,
         val isPowerSave: Boolean = false,
         val timeRemaining: String? = null,
+        /** Our own estimate behind [timeRemaining]; null when that is the system's. */
+        val minutesToFull: Int? = null,
         val power: String? = null,
         val current: String? = null,
         val voltage: String? = null,

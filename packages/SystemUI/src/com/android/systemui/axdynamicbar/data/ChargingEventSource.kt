@@ -16,6 +16,8 @@
 
 package com.android.systemui.axdynamicbar.data
 
+import com.android.systemui.axdynamicbar.shared.chargeDuration
+import com.android.systemui.axdynamicbar.shared.minutesToFull
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -191,18 +193,14 @@ class ChargingEventSource @Inject constructor(
                     // Charging started
                     chargingDismissed = false
                     // Try to compute time remaining if system doesn't provide it
-                    val computedTime = snap.timeEst ?: run {
-                        val rawCurrent = getCurrentInMa(snap.stats.current)
-                        if (rawCurrent > 0f) {
-                            val capacity = getBatteryCapacity()
-                            computeTimeToFull(snap.level, rawCurrent, capacity)
-                        } else null
-                    }
+                    val minutes =
+                        if (snap.timeEst != null) null else estimateMinutes(snap.level, snap.stats)
                     val event = IslandEvent.Charging(
                         level = snap.level,
                         isWireless = batteryController.isWirelessCharging,
                         isPowerSave = snap.isPowerSave,
-                        timeRemaining = computedTime,
+                        timeRemaining = snap.timeEst ?: minutes?.let(::untilFull),
+                        minutesToFull = minutes,
                         power = snap.stats.power,
                         current = snap.stats.current,
                         voltage = snap.stats.voltage,
@@ -224,24 +222,22 @@ class ChargingEventSource @Inject constructor(
                     val oldLevel = _chargingEvent.value?.level ?: 0
                     val existingTime = _chargingEvent.value?.timeRemaining
 
-                    // Prefer system estimate if it's provided and new.
-                    // Otherwise, if level changed, re-compute our internal estimate.
-                    val updateTime = if (snap.timeEst != null && snap.timeEst != _chargingEvent.value?.timeRemaining) {
-                        snap.timeEst
-                    } else if (newLevel != oldLevel || existingTime == null) {
-                        val rawCurrent = getCurrentInMa(snap.stats.current)
-                        if (rawCurrent > 0f) {
-                            val capacity = getBatteryCapacity()
-                            computeTimeToFull(newLevel, rawCurrent, capacity)
-                        } else existingTime
-                    } else {
-                        existingTime
-                    }
+                    val oldMinutes = _chargingEvent.value?.minutesToFull
+
+                    // The system's estimate if it has one, else ours, made again at every level.
+                    val minutes =
+                        when {
+                            snap.timeEst != null -> null
+                            newLevel == oldLevel && existingTime != null -> oldMinutes
+                            else -> estimateMinutes(newLevel, snap.stats) ?: oldMinutes
+                        }
+                    val updateTime = snap.timeEst ?: minutes?.let(::untilFull) ?: existingTime
 
                     _chargingEvent.value = _chargingEvent.value?.copy(
                         level = newLevel,
                         isPowerSave = snap.isPowerSave,
                         timeRemaining = updateTime,
+                        minutesToFull = minutes,
                         power = snap.stats.power,
                         current = snap.stats.current,
                         voltage = snap.stats.voltage,
@@ -272,7 +268,7 @@ class ChargingEventSource @Inject constructor(
                 batteryController.getEstimatedTimeRemainingString { estimate ->
                     if (estimate != null && _chargingEvent.value != null && !chargingDismissed) {
                         val current = _chargingEvent.value ?: return@getEstimatedTimeRemainingString
-                        _chargingEvent.value = current.copy(timeRemaining = estimate)
+                        _chargingEvent.value = current.copy(timeRemaining = estimate, minutesToFull = null)
                         // Once we have an estimate, we can stop the retry loop
                         estimateRetryJob?.cancel()
                     }
@@ -317,49 +313,19 @@ class ChargingEventSource @Inject constructor(
         val stats: HardwareStats,
     )
 
-    /**
-     * Computes an estimated time to full charge based on current charging rate.
-     * Used as a fallback when the system doesn't provide a time estimate.
-     *
-     * @param level Current battery level (0-100)
-     * @param current Charging current in mA (must be > 0)
-     * @param capacity Battery capacity in mAh (must be > 0)
-     * @return Formatted time string like "2h 30m until full" or null if computation isn't possible
-     */
-    private fun computeTimeToFull(level: Int, current: Float, capacity: Int): String? {
-        if (level >= 100 || current <= 0f || capacity <= 0) return null
-        
-        // Charging is not linear - it slows down significantly above 80%
-        // We'll use a simplified model: fast charge up to 80%, then slow charge
-        val fastChargePercent = 80
-        val fastChargeEfficiency = 0.85f // Account for heat loss, etc.
-        val slowChargeEfficiency = 0.5f // Much slower above 80%
-        
-        val remainingFast = (fastChargePercent - level).coerceAtLeast(0)
-        // Slow phase should only cover remaining capacity above 80%.
-        val remainingSlow = (100 - maxOf(level, fastChargePercent)).coerceAtLeast(0)
-        
-        // Current in mA, capacity in mAh -> time in hours
-        val fastChargeTimeHours = (remainingFast.toFloat() / 100f * capacity * fastChargeEfficiency) / current
-        val slowChargeTimeHours = (remainingSlow.toFloat() / 100f * capacity * slowChargeEfficiency) / current
-        
-        val totalMinutes = ((fastChargeTimeHours + slowChargeTimeHours) * 60).toInt()
-        
-        if (totalMinutes <= 0) return null
-        if (totalMinutes > 24 * 60) return null // Don't show if > 24 hours
-        
-        return buildString {
-            val hours = totalMinutes / 60
-            val mins = totalMinutes % 60
-            if (hours > 0) {
-                append("$hours h ")
-            }
-            if (mins > 0 || hours == 0) {
-                append("$mins min")
-            }
-            append(" until full")
-        }
+    /** What the system has learnt from this charge, or a guess from [stats] until it has. */
+    private fun estimateMinutes(level: Int, stats: HardwareStats): Int? {
+        val leftMs =
+            context.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
+        return if (level < 100 && leftMs >= 60_000L) (leftMs / 60_000L).toInt()
+        else minutesToFull(level, getCurrentInMa(stats.current), getBatteryCapacity())
     }
+
+    private fun untilFull(minutes: Int): String =
+        context.getString(
+            R.string.ax_dynamic_bar_time_until_full,
+            chargeDuration(context.resources, minutes),
+        )
 
     /**
      * Tries to get battery capacity in mAh from system resources.

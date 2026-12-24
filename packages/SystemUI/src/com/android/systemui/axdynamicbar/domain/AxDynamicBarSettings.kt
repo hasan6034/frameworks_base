@@ -30,6 +30,7 @@ class AxDynamicBarSettings @Inject constructor(
         const val KEY_EVENTS = "ax_dynamic_bar_events"
         const val KEY_KEYGUARD_ENABLED = "ax_dynamic_bar_keyguard_enabled"
         const val KEY_COMPACT_NOTIFICATIONS = "ax_dynamic_bar_compact_notifications"
+        const val KEY_TOUCH_HAPTIC = "alpha_island_haptic"
         // Island fine-tuning (Settings.System). The keys keep their A16 "ring" names so that a
         // value set on A16 still applies; they now move and size the pill, not a ring.
         const val KEY_RING_SCALE_X_X1000 = "cutout_ring_scale_x_x1000"
@@ -48,6 +49,10 @@ class AxDynamicBarSettings @Inject constructor(
 
     private val _compactNotifications = MutableStateFlow(true)
     val compactNotifications: StateFlow<Boolean> = _compactNotifications.asStateFlow()
+
+    private val _isTouchHapticOn = MutableStateFlow(true)
+    /** A light tick when the pill or the bubble is tapped. */
+    val isTouchHapticOn: StateFlow<Boolean> = _isTouchHapticOn.asStateFlow()
 
     private val _islandScaleX = MutableStateFlow(DEF_RING_SCALE_X1000 / 1000f)
     val islandScaleX: StateFlow<Float> = _islandScaleX.asStateFlow()
@@ -125,6 +130,12 @@ class AxDynamicBarSettings @Inject constructor(
             settingsObserver,
             UserHandle.USER_ALL,
         )
+        secureSettings.registerContentObserverForUserSync(
+            KEY_TOUCH_HAPTIC,
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
         for (key in arrayOf(
             KEY_RING_SCALE_X_X1000, KEY_RING_SCALE_Y_X1000,
             KEY_RING_OFFSET_X_DP10, KEY_RING_OFFSET_Y_DP10,
@@ -161,6 +172,8 @@ class AxDynamicBarSettings @Inject constructor(
             secureSettings.getIntForUser(KEY_KEYGUARD_ENABLED, 1, UserHandle.USER_CURRENT) == 1
         _compactNotifications.value =
             secureSettings.getIntForUser(KEY_COMPACT_NOTIFICATIONS, 1, UserHandle.USER_CURRENT) == 1
+        _isTouchHapticOn.value =
+            secureSettings.getIntForUser(KEY_TOUCH_HAPTIC, 1, UserHandle.USER_CURRENT) == 1
         _islandScaleX.value =
             systemSettings.getIntForUser(KEY_RING_SCALE_X_X1000, DEF_RING_SCALE_X1000, UserHandle.USER_CURRENT) / 1000f
         _islandScaleY.value =

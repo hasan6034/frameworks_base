@@ -34,7 +34,6 @@ import com.android.systemui.axdynamicbar.shared.classifyCutout
 import com.android.systemui.axdynamicbar.shared.stripDisplayEdge
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
-import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.classifier.Classifier
 import com.android.systemui.plugins.FalsingManager
@@ -84,7 +83,6 @@ constructor(
     val settings: AxDynamicBarSettings,
     private val statusBarStateController: StatusBarStateController,
     private val keyguardStateController: KeyguardStateController,
-    val sliderHapticsViewModelFactory: SliderHapticsViewModel.Factory,
     private val activityStarter: ActivityStarter,
     private val falsingManager: FalsingManager,
     private val indicationController: KeyguardIndicationController,

@@ -1,5 +1,6 @@
 package com.android.systemui.axdynamicbar.ui.compose
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,41 +36,24 @@ import com.android.systemui.alpha.theme.AlphaColors
 
 @Composable
 internal fun AlarmExpanded(event: IslandEvent.Alarm, interactor: IslandActions) {
-    ExpandedCardLayout(
-        accentColor = OrangeAccent,
-        iconSize = SizeAlbumSm,
-        icon = { glyph ->
-            if (event.isRinging) {
-                PulsingDot(
-                    color = glyph,
-                    size = 30.dp,
-                    minAlpha = AlphaColors.DbStackCard.pulseMinAlpha,
-                )
-            } else {
-                Icon(Icons.Filled.Alarm, null, tint = glyph, modifier = Modifier.size(26.dp))
-            }
-        },
-        title = {
-            if (event.isRinging) StatusChip(stringResource(R.string.ax_dynamic_bar_ringing), OrangeAccent)
-            Text(event.label.ifEmpty { stringResource(R.string.ax_dynamic_bar_alarm) }, color = OnCardText, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (event.triggerTimeMs > 0L) {
-                Text(
-                    DateFormat.getTimeFormat(LocalContext.current)
-                        .format(Date(event.triggerTimeMs)),
-                    color = SubtleGray,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        },
+    val alarm = stringResource(R.string.ax_dynamic_bar_alarm)
+    val ringing = stringResource(R.string.ax_dynamic_bar_ringing)
+    val name = remember(event.label, alarm) { givenName(event.label, listOf(alarm)) }
+    val hasTime = event.triggerTimeMs > 0L
+    HeroCard(
+        label = name.takeIf { hasTime },
+        accent = OrangeAccent,
+        value =
+            when {
+                hasTime ->
+                    DateFormat.getTimeFormat(LocalContext.current).format(Date(event.triggerTimeMs))
+                else -> name ?: if (event.isRinging) ringing else alarm
+            },
+        leading = { HeroIcon(Icons.Filled.Alarm, OrangeAccent, ringing = event.isRinging) },
         actions = {
-            ActionChip(
-                label = stringResource(R.string.ax_dynamic_bar_dismiss),
-                icon = Icons.Filled.Close,
-                color = AlphaColors.onAccentColor,
-                bg = OrangeAccent,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { interactor.dismissEvent(event) },
-            )
+            RoundAction(Icons.Filled.Close, stringResource(R.string.ax_dynamic_bar_dismiss)) {
+                interactor.dismissEvent(event)
+            }
         },
     )
 }

@@ -169,7 +169,7 @@ private fun ScoreboardSportsLayout(
  * Clean fallback for any sports card we can't prove is a scoreboard.
  *
  * Follows the NowPlayingExpanded visual pattern: (1) league+status header, (2) a tinted
- * sectionSurface Row containing a glyph + primary+secondary text, (3) commentary/big-text
+ * Row containing a glyph + primary+secondary text, (3) commentary/big-text
  * body below. This means the card always reads correctly on both surfaces (DB stack +
  * keyguard chip expansion) even when the provider data is a live-stats snapshot, matchup
  * preview, or raw notification from a 3rd-party app.
@@ -239,9 +239,7 @@ private fun GenericSportsFallback(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(accent))
-                .padding(SpaceLg),
+                .padding(vertical = SpaceXs),
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
             verticalAlignment = Alignment.CenterVertically,
         ) {

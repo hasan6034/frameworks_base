@@ -32,6 +32,7 @@ SOURCES = [
     sysui / "src/com/android/systemui/axdynamicbar/shared/ForegroundApp.kt",
     sysui / "src/com/android/systemui/axdynamicbar/shared/ClockTimer.kt",
     sysui / "src/com/android/systemui/axdynamicbar/shared/NowBar.kt",
+    sysui / "src/com/android/systemui/axdynamicbar/shared/IslandFace.kt",
 ]
 TESTS = sorted(here.glob("*Test.kt"))
 with tempfile.TemporaryDirectory(prefix="alpha-sysui-host-", dir=scratch) as directory:

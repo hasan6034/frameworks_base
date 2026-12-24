@@ -38,15 +38,9 @@ private val AppTileIconSize = 44.dp
 internal fun AppHistoryExpanded(event: IslandEvent.AppSwitch, interactor: IslandActions) {
     if (event.recentApps.isEmpty()) return
 
-    // One tinted pane for the whole card, not a tinted banner over separately tinted tiles: the
-    // header and the grid are the same section, so stacking three plates only drew boxes around
-    // parts of one thing.
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(ShapeLg)
-            .background(AlphaColors.DbStackCard.sectionSurface(BlueAccent))
-            .padding(SpaceXxl),
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SpaceLg),
     ) {
         Row(
@@ -54,7 +48,7 @@ internal fun AppHistoryExpanded(event: IslandEvent.AppSwitch, interactor: Island
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(stringResource(R.string.ax_dynamic_bar_recent_apps), color = OnCardText, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ax_dynamic_bar_recent_apps), color = OnCardText, style = CardTitle)
             Text(stringResource(R.string.ax_dynamic_bar_count_running, event.recentApps.size), color = SubtleGray, style = MaterialTheme.typography.labelMedium)
         }
 

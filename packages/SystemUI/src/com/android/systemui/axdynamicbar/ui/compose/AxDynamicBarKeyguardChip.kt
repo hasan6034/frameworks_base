@@ -72,7 +72,6 @@ fun AxDynamicBarKeyguardChip(
                     allEvents = state?.allEvents ?: emptyList(),
                     interactor = viewModel.interactor,
                     onCollapse = { viewModel.keyguardExpansion.collapse() },
-                    hapticsViewModelFactory = viewModel.interactor.sliderHapticsViewModelFactory,
                     lockscreenMediaStyle = lockscreenMediaStyle,
                 )
             }

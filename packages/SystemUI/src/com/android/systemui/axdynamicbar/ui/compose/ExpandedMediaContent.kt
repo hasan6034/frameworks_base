@@ -1,5 +1,28 @@
 package com.android.systemui.axdynamicbar.ui.compose
 
+import kotlinx.coroutines.launch
+import com.android.systemui.axdynamicbar.model.RecordingState
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.unit.sp
+import com.android.systemui.axdynamicbar.shared.CardSubtitle
+import com.android.systemui.axdynamicbar.shared.CardTitle
+import com.android.systemui.axdynamicbar.shared.FillBar
+import com.android.systemui.axdynamicbar.shared.IslandCardPadding
+import com.android.systemui.axdynamicbar.shared.OnCardSecondary
+import com.android.systemui.axdynamicbar.shared.OrangeAccent
+import com.android.systemui.axdynamicbar.shared.PillDigits
+import com.android.systemui.axdynamicbar.shared.RoundAction
+import com.android.systemui.axdynamicbar.shared.auroraTint
+import com.android.systemui.axdynamicbar.shared.batteryLevelColor
+import com.android.systemui.axdynamicbar.shared.chipAccentColorFor
+import com.android.systemui.axdynamicbar.shared.SpaceSm
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -69,44 +92,63 @@ import com.android.systemui.alpha.theme.AlphaColors
 import com.android.systemui.alpha.theme.AlphaMetrics
 import com.android.systemui.media.ax.ui.compose.MediaChrome
 
-private val AlbumArtSize = 56.dp
-private val AlbumArtShape = RoundedCornerShape(10.dp)
+private val AlbumArtSize = 48.dp
+private val AlbumArtShape = RoundedCornerShape(13.dp)
 private val PlayPauseSize = 44.dp
 private val ControlButtonSize = 36.dp
 private val ControlIconSize = 20.dp
 
-// The island's own card, measured from HyperOS's.
-private val CardControlSize = 48.dp
-private val CardControlIcon = 40.dp
-private val CardControlSpacing = 26.dp
-private val CardOutputSize = 44.dp
-private val CardOutputIcon = 26.dp
-private val CardTimelineInset = 8.dp
-
-/** Relative luminance of the card's lower edge: vivid, and white text on it still reads. */
-private const val CARD_TINT_LUMINANCE = 0.2f
-private val NeutralCardTint = Color(0xFF3A3D44)
+private val CardSkipSize = 44.dp
+private val CardSkipIcon = 26.dp
+private val CardPlaySize = 50.dp
+private val CardPlayIcon = 26.dp
+private val CardControlSpacing = 24.dp
+private val CardOutputSize = 40.dp
+private val CardOutputIcon = 18.dp
+private val CardTrackHeight = 5.dp
+private val CardTrackScrubbedHeight = 9.dp
+private val CardTrackTouchHeight = 24.dp
 
 /**
- * The colour the open card fades to at its bottom: the shown session's album colour, black for
- * everything that is not music. Drawn by the island's surface, so it reaches the card's edges.
+ * The colour glowing at the open card's bottom: the event's own, for music the shown session's
+ * album colour. Drawn by the island's surface, so it reaches the card's edges.
  */
 @Composable
 internal fun openCardTint(event: IslandEvent?, interactor: IslandActions): Color {
-    if (event !is IslandEvent.Media) return Color.Black
-    val sessions by interactor.mediaSessions.collectAsStateWithLifecycle()
-    val selectedKey by interactor.selectedMediaSessionKey.collectAsStateWithLifecycle()
-    val color = (sessions.firstOrNull { it.sessionKey == selectedKey } ?: event).mediaColor
-    return remember(color) {
-        if (color == 0) NeutralCardTint
-        else MediaChrome.accentTint(Color(color), CARD_TINT_LUMINANCE)
+    if (event == null) return Color.Black
+    var isResting =
+        when (event) {
+            is IslandEvent.Timer -> event.isPaused
+            is IslandEvent.Stopwatch -> !event.isRunning
+            is IslandEvent.AudioRecording -> event.state == RecordingState.PAUSED
+            else -> false
+        }
+    val accent =
+        when (event) {
+            is IslandEvent.Media -> {
+                val sessions by interactor.mediaSessions.collectAsStateWithLifecycle()
+                val selectedKey by interactor.selectedMediaSessionKey.collectAsStateWithLifecycle()
+                val session = sessions.firstOrNull { it.sessionKey == selectedKey } ?: event
+                isResting = !session.isPlaying
+                Color(session.mediaColor)
+            }
+            is IslandEvent.Charging ->
+                if (event.isPowerSave) OrangeAccent else batteryLevelColor(event.level)
+            else -> chipAccentColorFor(event)
+        }
+    return remember(accent, isResting) {
+        val tint = auroraTint(accent)
+        if (isResting) lerp(Color.Black, tint, RESTING_GLOW) else tint
     }
 }
 
+/** What is paused still has its colour, but it no longer glows with it. */
+private const val RESTING_GLOW = 0.4f
+
 /**
- * The island's open music card, laid out as on HyperOS: art, title and output switcher, three
- * bare transport buttons, and the timeline at the bottom. The surface behind it, with the album
- * colour, is the island's own ([openCardTint]).
+ * The island's open music card: art, title and output switcher, the timeline, and one white play
+ * button between two bare skips. The surface behind it, with the album colour, is the island's own
+ * ([openCardTint]).
  */
 @Composable
 internal fun MediaCard(
@@ -137,9 +179,8 @@ internal fun MediaCard(
 @Composable
 private fun MediaCardBody(event: IslandEvent.Media, interactor: IslandActions) {
     Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .padding(start = SpaceXxl, end = SpaceSm, top = SpaceXxl, bottom = SpaceLg),
+        modifier = Modifier.fillMaxWidth().padding(IslandCardPadding),
+        verticalArrangement = Arrangement.spacedBy(SpaceSm),
     ) {
         Row(
             modifier =
@@ -153,84 +194,147 @@ private fun MediaCardBody(event: IslandEvent.Media, interactor: IslandActions) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
         ) {
-            MediaArtThumbnail(event, AlbumArtSize)
+            val artScale by
+                animateFloatAsState(
+                    if (event.isPlaying) 1f else 0.9f,
+                    spring(dampingRatio = 0.6f, stiffness = 300f),
+                    label = "card_art",
+                )
+            Box(
+                Modifier.cardEnter(0).graphicsLayer {
+                    scaleX = artScale
+                    scaleY = artScale
+                }
+            ) {
+                MediaArtThumbnail(event, AlbumArtSize)
+            }
 
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).cardEnter(1, FromStart),
                 verticalArrangement = Arrangement.spacedBy(SpaceXxs),
             ) {
                 Text(
                     event.track.ifEmpty { stringResource(R.string.ax_dynamic_bar_now_playing) },
                     color = OnCardText,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = CardTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (event.artist.isNotEmpty()) {
                     Text(
                         event.artist,
-                        color = SubtleGray,
-                        style = MaterialTheme.typography.bodyMedium,
+                        color = OnCardSecondary,
+                        style = CardSubtitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            BareControlButton(
-                onClick = {
-                    interactor.openMediaOutputSwitcher()
-                    interactor.collapseIsland()
-                },
-                size = CardOutputSize,
-            ) {
-                Icon(
+            Box(Modifier.cardEnter(2)) {
+                RoundAction(
                     Icons.Rounded.Cast,
                     stringResource(R.string.ax_dynamic_bar_output),
-                    tint = OnCardText,
-                    modifier = Modifier.size(CardOutputIcon),
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = SpaceLg, end = SpaceMd),
-            horizontalArrangement =
-                Arrangement.spacedBy(CardControlSpacing, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CardControl(Icons.Rounded.SkipPrevious, R.string.ax_dynamic_bar_previous) {
-                interactor.skipPrev()
-            }
-            CardControl(
-                if (event.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                if (event.isPlaying) R.string.ax_dynamic_bar_pause else R.string.ax_dynamic_bar_play,
-            ) {
-                interactor.togglePlayPause()
-            }
-            CardControl(Icons.Rounded.SkipNext, R.string.ax_dynamic_bar_next) {
-                interactor.skipNext()
+                    fill = Color.Transparent,
+                    tint = OnCardSecondary,
+                    size = CardOutputSize,
+                    iconSize = CardOutputIcon,
+                ) {
+                    interactor.openMediaOutputSwitcher()
+                    interactor.collapseIsland()
+                }
             }
         }
 
         if (event.duration > 0L) {
-            // The body's end padding is narrower, for the output button's own inset.
-            Box(Modifier.padding(start = CardTimelineInset, end = CardTimelineInset + SpaceMd)) {
-                MediaTimeline(event, interactor, onAlbumColour = true)
+            Box(Modifier.cardEnter(2)) { MediaTimeline(event, interactor, onAlbumColour = true) }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().cardEnter(3),
+            horizontalArrangement =
+                Arrangement.spacedBy(CardControlSpacing, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CardSkip(Icons.Rounded.SkipPrevious, R.string.ax_dynamic_bar_previous, -1) {
+                interactor.skipPrev()
             }
+            RoundAction(
+                null,
+                stringResource(
+                    if (event.isPlaying) R.string.ax_dynamic_bar_pause
+                    else R.string.ax_dynamic_bar_play
+                ),
+                fill = Color.White,
+                size = CardPlaySize,
+                iconSize = CardPlayIcon,
+                playing = event.isPlaying,
+            ) {
+                interactor.togglePlayPause()
+            }
+            CardSkip(Icons.Rounded.SkipNext, R.string.ax_dynamic_bar_next, 1) { interactor.skipNext() }
         }
     }
 }
 
+/** A skip gives a little to its side ([towards] -1 or 1) when pressed. */
 @Composable
-private fun CardControl(icon: ImageVector, description: Int, onClick: () -> Unit) {
-    BareControlButton(onClick = onClick, size = CardControlSize) {
-        Icon(
+private fun CardSkip(icon: ImageVector, description: Int, towards: Int, onClick: () -> Unit) {
+    val nudge = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    Box(Modifier.graphicsLayer { translationX = nudge.value * towards * SkipNudge.toPx() }) {
+        RoundAction(
             icon,
             stringResource(description),
+            fill = Color.Transparent,
             tint = OnCardText,
-            modifier = Modifier.size(CardControlIcon),
+            size = CardSkipSize,
+            iconSize = CardSkipIcon,
+        ) {
+            scope.launch {
+                nudge.animateTo(1f, tween(90))
+                nudge.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 500f))
+            }
+            onClick()
+        }
+    }
+}
+
+private val SkipNudge = 8.dp
+
+/**
+ * The open card's timeline: a thick bar that grows under the finger, what has played and what is
+ * left below it.
+ */
+@Composable
+private fun CardTimeline(
+    fraction: Float,
+    durationMs: Long,
+    isScrubbing: Boolean,
+    gesture: Modifier,
+) {
+    val height by
+        animateDpAsState(
+            if (isScrubbing) CardTrackScrubbedHeight else CardTrackHeight,
+            label = "card_track",
         )
+    val fill by rememberCardFill()
+    val playedMs = (fraction * durationMs).toLong()
+    Column(Modifier.fillMaxWidth()) {
+        Box(
+            Modifier.fillMaxWidth().height(CardTrackTouchHeight).then(gesture),
+            contentAlignment = Alignment.Center,
+        ) {
+            FillBar(if (isScrubbing) fraction else fraction * fill, Color.White, height = height)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            val style = PillDigits.copy(fontSize = 11.5.sp, lineHeight = 14.sp)
+            Text(formatElapsedTime(playedMs), color = OnCardSecondary, style = style)
+            Text(
+                "\u2212" + formatElapsedTime(durationMs - playedMs),
+                color = OnCardSecondary,
+                style = style,
+            )
+        }
     }
 }
 
@@ -408,7 +512,7 @@ private fun BareControlButton(
 private fun MediaTimeline(
     event: IslandEvent.Media,
     interactor: IslandActions,
-    /** On the open card's album colour: solid white, where a fading trail and grey would drown. */
+    /** The open card's own, on the album colour: see [CardTimeline]. */
     onAlbumColour: Boolean = false,
 ) {
     val mediaProgress = rememberMediaProgress(event)
@@ -443,12 +547,30 @@ private fun MediaTimeline(
     }
 
     val displayMs = (displayFraction * durationMs).toLong()
+    val scrub: @Composable (Dp) -> Modifier = { inset ->
+        Modifier.mediaScrubGesture(
+            durationMs = durationMs,
+            inset = inset,
+            onScrub = { fraction ->
+                isScrubbing = true
+                displayFraction = fraction
+            },
+            onFinished = { fraction ->
+                displayFraction = fraction
+                interactorRef.value.seekTo((fraction * durationMs).toLong())
+                isScrubbing = false
+            },
+            onCancel = { isScrubbing = false },
+        )
+    }
+    if (onAlbumColour) {
+        CardTimeline(displayFraction, durationMs, isScrubbing, scrub(0.dp))
+        return
+    }
     // Captured in composition — the Canvas draw scope is not @Composable.
-    val trackColor =
-        if (onAlbumColour) Color.White.copy(alpha = 0.25f) else AlphaColors.DbStackCard.progressTrack
-    val thumbColor = if (onAlbumColour) Color.White else AlphaColors.DbStackCard.progressThumb
-    val timeColor =
-        if (onAlbumColour) Color.White.copy(alpha = 0.8f) else AlphaColors.DbStackCard.textHint
+    val trackColor = AlphaColors.DbStackCard.progressTrack
+    val thumbColor = AlphaColors.DbStackCard.progressThumb
+    val timeColor = AlphaColors.DbStackCard.textHint
     val progressTip = AlphaColors.DbStackCard.progressTrail
     val thumbRadiusDp = AlphaMetrics.mediaTimelineThumbRadius
     val trackWidthDp = AlphaMetrics.mediaTimelineTrackWidth
@@ -469,20 +591,7 @@ private fun MediaTimeline(
             modifier =
                 Modifier.weight(1f)
                     .fillMaxHeight()
-                    .mediaScrubGesture(
-                        durationMs = durationMs,
-                        inset = thumbRadiusDp,
-                        onScrub = { fraction ->
-                            isScrubbing = true
-                            displayFraction = fraction
-                        },
-                        onFinished = { fraction ->
-                            displayFraction = fraction
-                            interactorRef.value.seekTo((fraction * durationMs).toLong())
-                            isScrubbing = false
-                        },
-                        onCancel = { isScrubbing = false },
-                    ),
+                    .then(scrub(thumbRadiusDp)),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -503,8 +612,7 @@ private fun MediaTimeline(
                 if (playedX > thumbRadius) {
                     drawLine(
                         brush =
-                            if (onAlbumColour) SolidColor(thumbColor)
-                            else MediaChrome.lockscreenProgressTrail(playedX, progressTip),
+                            MediaChrome.lockscreenProgressTrail(playedX, progressTip),
                         start = Offset(thumbRadius, centreY),
                         end = Offset(playedX, centreY),
                         strokeWidth = stroke,

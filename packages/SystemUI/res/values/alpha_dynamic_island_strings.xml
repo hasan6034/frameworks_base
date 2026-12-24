@@ -71,6 +71,8 @@
     <string name="ax_dynamic_bar_sports_live_event">Live event</string>
     <string name="ax_dynamic_bar_sports_upcoming">Upcoming</string>
     <string name="ax_dynamic_bar_sports_vs">vs</string>
+    <!-- Beside a running stopwatch: which lap it is on. [CHAR LIMIT=12] -->
+    <string name="ax_dynamic_bar_lap">Lap <xliff:g id="number" example="2">%1$d</xliff:g></string>
     <string name="ax_dynamic_bar_stopwatch">Stopwatch</string>
     <string name="ax_dynamic_bar_timer">Timer</string>
     <string name="ax_dynamic_bar_trust">Trust</string>
@@ -81,4 +83,11 @@
     <string name="ax_dynamic_bar_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>w ago</string>
     <string name="ax_dynamic_bar_wireless">Wireless</string>
     <string name="ax_dynamic_bar_wireless_charging">Wireless Charging</string>
+    <string name="ax_dynamic_bar_until_full">until full</string>
+    <!-- How long until the battery is full: "12 min until full" -->
+    <string name="ax_dynamic_bar_time_until_full"><xliff:g id="duration" example="12 min">%1$s</xliff:g> until full</string>
+    <string name="ax_dynamic_bar_duration_minutes"><xliff:g id="minutes" example="12">%1$d</xliff:g> min</string>
+    <string name="ax_dynamic_bar_duration_hours"><xliff:g id="hours" example="2">%1$d</xliff:g> h</string>
+    <string name="ax_dynamic_bar_duration_hours_minutes"><xliff:g id="hours" example="1">%1$d</xliff:g> h <xliff:g id="minutes" example="5">%2$d</xliff:g> min</string>
+    <string name="ax_dynamic_bar_turn_off">Turn off</string>
 </resources>

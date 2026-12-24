@@ -55,22 +55,32 @@ import com.android.systemui.alpha.theme.AlphaColors
 @Composable
 internal fun ClipboardExpanded(event: IslandEvent.Clipboard, interactor: IslandActions) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SpaceLg)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(IndigoAccent))
-                .padding(SpaceXxl),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.ContentCopy, null, tint = IndigoAccent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(SpaceLg))
-            Text(
-                stringResource(if (event.isImage) R.string.ax_dynamic_bar_image_copied else R.string.ax_dynamic_bar_copied),
-                color = OnCardText,
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
+        ExpandedCardLayout(
+            accentColor = IndigoAccent,
+            icon = { glyph ->
+                Icon(Icons.Filled.ContentCopy, null, tint = glyph, modifier = Modifier.size(24.dp))
+            },
+            title = {
+                Text(
+                    stringResource(
+                        if (event.isImage) R.string.ax_dynamic_bar_image_copied
+                        else R.string.ax_dynamic_bar_copied
+                    ),
+                    color = OnCardText,
+                    style = CardTitle,
+                )
+            },
+            trailing = {
+                RoundAction(
+                    Icons.Filled.Close,
+                    stringResource(R.string.ax_dynamic_bar_dismiss),
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                ) {
+                    interactor.dismissEvent(event)
+                }
+            },
+        )
 
         if (event.items.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceMd)) {
@@ -82,30 +92,15 @@ internal fun ClipboardExpanded(event: IslandEvent.Clipboard, interactor: IslandA
             ClipboardSingleItem(event, interactor)
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-        ) {
-            if (event.items.isNotEmpty()) {
-                ActionChip(
-                    label = stringResource(R.string.ax_dynamic_bar_clear_all),
-                    icon = Icons.Filled.DeleteSweep,
-                    color = AlphaColors.onAccentColor,
-                    bg = IndigoAccent,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        event.items.forEach { interactor.removeClipboardItem(it.id) }
-                        interactor.dismissEvent(event)
-                    },
-                )
-            }
+        if (event.items.isNotEmpty()) {
             ActionChip(
-                label = stringResource(R.string.ax_dynamic_bar_dismiss),
-                icon = Icons.Filled.Close,
-                color = AlphaColors.onAccentColor,
-                bg = IndigoAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { interactor.dismissEvent(event) },
+                label = stringResource(R.string.ax_dynamic_bar_clear_all),
+                icon = Icons.Filled.DeleteSweep,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    event.items.forEach { interactor.removeClipboardItem(it.id) }
+                    interactor.dismissEvent(event)
+                },
             )
         }
     }

@@ -103,7 +103,6 @@ import com.android.systemui.res.R
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.model.RecordingState
 import com.android.systemui.axdynamicbar.shared.*
-import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.media.ax.ui.compose.AxWaveform
 import com.android.systemui.media.ax.ui.compose.MediaChrome
 import com.android.systemui.media.ax.ui.compose.rememberAudioWaveformSource
@@ -136,7 +135,6 @@ internal fun KeyguardExpandedContent(
     allEvents: List<IslandEvent>,
     interactor: IslandActions,
     onCollapse: () -> Unit,
-    hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     lockscreenMediaStyle: AxLockscreenMediaStyle = AxLockscreenMediaStyle.DEFAULT,
 ) {
     if (event is IslandEvent.AppSwitch) {
@@ -161,7 +159,7 @@ internal fun KeyguardExpandedContent(
                 is IslandEvent.Stopwatch -> KeyguardStopwatchPanel(event, interactor, onCollapse)
                 is IslandEvent.AudioRecording ->
                     KeyguardAudioRecordingPanel(event, interactor, onCollapse)
-                else -> KeyguardGenericPanel(event, interactor, hapticsViewModelFactory)
+                else -> KeyguardGenericPanel(event, interactor)
             }
         }
     }
@@ -984,11 +982,9 @@ private fun KeyguardTimerPanel(
             ) {
                 eventStyleFor(event).icon?.let { Icon(it, null, tint = AlphaColors.DbKeyguardCard.playGlyph, modifier = Modifier.size(18.dp)) }
             }
-            Text(
-                event.label.ifEmpty { stringResource(R.string.ax_dynamic_bar_timer) }.uppercase(),
-                color = colors.accent,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            chosenName(event.label)?.let {
+                Text(it, color = colors.accent, style = MaterialTheme.typography.labelMedium)
+            }
         }
 
         Box(
@@ -1003,8 +999,7 @@ private fun KeyguardTimerPanel(
             )
             RingClock(
                 timerText(count),
-                MaterialTheme.typography.displayMedium
-                    .tabularFigures()
+                HeroDigits
                     .copy(color = AlphaColors.DbKeyguardCard.text),
             )
         }
@@ -1056,15 +1051,12 @@ private fun KeyguardStopwatchPanel(
             ) {
                 Icon(Icons.Filled.AvTimer, null, tint = AlphaColors.DbKeyguardCard.playGlyph, modifier = Modifier.size(18.dp))
             }
-            Text(
-                event.label.ifEmpty { stringResource(R.string.ax_dynamic_bar_stopwatch) }.uppercase(),
-                color = colors.accent,
-                style = MaterialTheme.typography.labelMedium,
-            )
+            chosenName(event.label)?.let {
+                Text(it, color = colors.accent, style = MaterialTheme.typography.labelMedium)
+            }
         }
 
-        val clockStyle = MaterialTheme.typography.displayMedium
-            .tabularFigures()
+        val clockStyle = HeroDigits
             .copy(color = AlphaColors.DbKeyguardCard.text)
         val lapStyle = MaterialTheme.typography.headlineSmall
         // Half of each line box plus a gap: the count clears the clock at any font scale.
@@ -1149,7 +1141,7 @@ private fun KeyguardAudioRecordingPanel(
                     RecordingState.RECORDING -> stringResource(R.string.ax_dynamic_bar_recording)
                     RecordingState.PAUSED -> stringResource(R.string.ax_dynamic_bar_paused)
                     RecordingState.SAVED -> stringResource(R.string.ax_dynamic_bar_saved)
-                }.uppercase(),
+                },
                 color = colors.accent,
                 style = MaterialTheme.typography.labelMedium,
             )
@@ -1158,7 +1150,7 @@ private fun KeyguardAudioRecordingPanel(
         Text(
             formatElapsedTime(elapsedMs),
             color = AlphaColors.DbKeyguardCard.text,
-            style = MaterialTheme.typography.displayLarge.tabularFigures(),
+            style = HeroDigits.copy(fontSize = 60.sp, lineHeight = 64.sp),
         )
 
         if (isRecording) {
@@ -1342,8 +1334,8 @@ internal fun KeyguardBatteryPanel(
                         ExpressivePillButton(
                             label = stringResource(R.string.ax_dynamic_bar_battery_usage),
                             icon = Icons.Filled.BarChart,
-                            contentColor = BlueAccent,
-                            backgroundColor = tonalOf(BlueAccent),
+                            contentColor = OnActionText,
+                            backgroundColor = ActionBg,
                             modifier = Modifier.weight(1f),
                             // Settings waits on the bouncer either way; closing is what tells you
                             // the tap landed, since the card would otherwise cover the whole answer.
@@ -1358,8 +1350,8 @@ internal fun KeyguardBatteryPanel(
                         ExpressivePillButton(
                             label = stringResource(R.string.ax_dynamic_bar_dismiss),
                             icon = Icons.Filled.Close,
-                            contentColor = RedAccent,
-                            backgroundColor = tonalOf(RedAccent),
+                            contentColor = OnActionText,
+                            backgroundColor = ActionBg,
                             modifier = Modifier.weight(1f),
                             onClick = onDismiss,
                         )
@@ -1374,7 +1366,6 @@ internal fun KeyguardBatteryPanel(
 private fun KeyguardGenericPanel(
     event: IslandEvent,
     interactor: IslandActions,
-    hapticsViewModelFactory: SliderHapticsViewModel.Factory,
 ) {
     val colors = rememberIslandColors(event)
     KeyguardPanelSurface { Column(
@@ -1383,7 +1374,7 @@ private fun KeyguardGenericPanel(
             .padding(SpaceSection),
         verticalArrangement = Arrangement.spacedBy(SpaceXxl),
     ) {
-        ExpandedEventContent(event, interactor, hapticsViewModelFactory)
+        ExpandedEventContent(event, interactor)
 
         ExpressivePillButton(
             label = stringResource(R.string.ax_dynamic_bar_dismiss),

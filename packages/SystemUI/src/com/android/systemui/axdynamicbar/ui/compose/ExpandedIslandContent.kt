@@ -1,5 +1,6 @@
 package com.android.systemui.axdynamicbar.ui.compose
 
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -53,7 +54,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.systemui.axdynamicbar.shared.IslandActions
-import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import kotlinx.coroutines.delay
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.shared.*
@@ -75,7 +75,6 @@ fun IslandEventCard(
      * on — a pinned card is one the user asked to keep.
      */
     mediaDismissable: Boolean = false,
-    hapticsViewModelFactory: SliderHapticsViewModel.Factory,
     modifier: Modifier = Modifier,
 ) {
     val notifId = (event as? IslandEvent.Notification)?.id
@@ -100,7 +99,7 @@ fun IslandEventCard(
                         contentKey = { it::class.simpleName + it.id },
                         label = "expanded_card",
                     ) { animatedEvent ->
-                        ExpandedEventContent(animatedEvent, interactor, hapticsViewModelFactory)
+                        ExpandedEventContent(animatedEvent, interactor)
                     }
                 }
             }
@@ -175,7 +174,6 @@ fun NotificationGroupList(
 internal fun ExpandedEventContent(
     event: IslandEvent,
     interactor: IslandActions,
-    hapticsViewModelFactory: SliderHapticsViewModel.Factory,
 ) {
     when (event) {
         is IslandEvent.AudioRecording -> AudioRecordingExpanded(event, interactor)
@@ -195,7 +193,7 @@ internal fun ExpandedEventContent(
         is IslandEvent.Call -> CallExpanded(event, interactor)
         is IslandEvent.Notification -> NotificationExpanded(event, interactor)
         is IslandEvent.AppSwitch -> AppHistoryExpanded(event, interactor)
-        is IslandEvent.Torch -> TorchExpanded(event, interactor, hapticsViewModelFactory)
+        is IslandEvent.Torch -> TorchExpanded(event, interactor)
         is IslandEvent.BiometricUnlock -> BiometricUnlockExpanded(event)
         // Indications are lane state, not stack events. Kept for sealed exhaustiveness.
         is IslandEvent.KeyguardIndication -> {}
@@ -209,8 +207,8 @@ internal fun BiometricUnlockExpanded(event: IslandEvent.BiometricUnlock) {
         accentColor = GreenAccent,
         icon = { glyph -> Icon(Icons.Filled.Check, null, tint = glyph, modifier = Modifier.size(26.dp)) },
         title = {
-            Text(stringResource(R.string.ax_dynamic_bar_device_unlocked), color = OnCardText, style = MaterialTheme.typography.titleMedium)
-            Text(event.sourceName, color = SubtleGray, style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.ax_dynamic_bar_device_unlocked), color = OnCardText, style = CardTitle)
+            StatusChip(event.sourceName)
         },
     )
 }
@@ -219,104 +217,80 @@ internal fun BiometricUnlockExpanded(event: IslandEvent.BiometricUnlock) {
 internal fun CallExpanded(event: IslandEvent.Call, interactor: IslandActions) {
     val context = LocalContext.current
     val isIncoming = event.callType.contains("incoming", ignoreCase = true)
-    val accent = if (isIncoming) GreenAccent else BlueAccent
+    val accent = chipAccentColorFor(event)
+    val name = event.callerName ?: event.number ?: stringResource(R.string.ax_dynamic_bar_call)
+    val send: (IslandEvent.NotificationAction) -> Unit = {
+        it.send(context)
+        interactor.collapseIsland()
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
+            .clickable(interactionSource = null, indication = null) {
                 try { event.sbn.notification?.contentIntent?.sendWithBal(context) }
                 catch (_: Exception) {}
                 interactor.collapseIsland()
             },
-        verticalArrangement = Arrangement.spacedBy(SpaceLg),
+        verticalArrangement = Arrangement.spacedBy(SpaceXl),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(accent))
-                .padding(SpaceLg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
         ) {
-            // Caller photo or app icon
-            val photo = event.callerPhoto ?: event.appIcon
-            if (photo != null) {
-                Image(
-                    bitmap = photo.toScaledBitmap(SizeCompactIcon),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(SizeCompactIcon)
-                        .clip(CircleShape),
-                )
+            val photo = event.callerPhoto
+            val still = Modifier.cardEnter(0)
+            Box(if (isIncoming) still.callRipples(CallRipple) else still) {
+                if (photo != null) {
+                    Image(
+                        bitmap = photo.toScaledBitmap(CallerPhotoSize),
+                        contentDescription = null,
+                        modifier = Modifier.size(CallerPhotoSize).clip(CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    InitialAvatar(event.callerName, CallerPhotoSize)
+                }
             }
 
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).cardEnter(1, FromStart),
                 verticalArrangement = Arrangement.spacedBy(SpaceXxs),
             ) {
                 Text(
-                    if (isIncoming) stringResource(R.string.ax_dynamic_bar_incoming_call)
-                    else stringResource(R.string.ax_dynamic_bar_call),
-                    color = SubtleGray,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Text(
-                    event.callerName ?: event.number ?: "",
+                    name,
                     color = OnCardText,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = CardTitle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-
-            // Call timer for active calls
-            if (!isIncoming && event.callStartTimeMs > 0L) {
-                CallElapsedTimer(event.callStartTimeMs, accent)
-            }
-        }
-
-        // Number subtitle if caller name is present
-        if (event.callerName != null && event.number != null) {
-            Text(
-                event.number,
-                color = SubtleGray,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        // Action buttons
-        if (event.actions.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SpaceLg),
-            ) {
-                event.actions.forEach { action ->
-                    val isDestructive = action.label.toString().lowercase().let {
-                        it.contains("decline") || it.contains("reject") || it.contains("hang up")
-                    }
-                    val isAnswer = action.label.toString().lowercase().let {
-                        it.contains("answer") || it.contains("accept")
-                    }
-                    ExpressivePillButton(
-                        label = action.label.toString(),
-                        contentColor = AlphaColors.onAccentColor,
-                        backgroundColor = if (isDestructive) RedAccent
-                            else if (isAnswer) GreenAccent
-                            else accent,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            try { action.action.actionIntent?.sendWithBal(context) }
-                            catch (_: Exception) {}
-                            interactor.collapseIsland()
-                        },
+                if (!isIncoming && event.callStartTimeMs > 0L) {
+                    CallElapsedTimer(event.callStartTimeMs, accent)
+                }
+                if (event.number != null && event.number != name) {
+                    Text(
+                        event.number,
+                        color = OnCardSecondary,
+                        style = CardSubtitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+
+            Box(Modifier.cardEnter(2)) { CallActions(event.sbn, event.actions, send) }
         }
+
+        NamedActions(
+            event.actions.filter { callButtonOf(event.sbn, it) == CallButton.OTHER },
+            send,
+        )
     }
 }
+
+private val CallRipple = Color(0xFF7FA4F7)
+private val CallerPhotoSize = 46.dp
 
 @Composable
 private fun CallElapsedTimer(startTimeMs: Long, color: Color) {
@@ -329,11 +303,7 @@ private fun CallElapsedTimer(startTimeMs: Long, color: Color) {
             elapsedMs = (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L)
         }
     }
-    Text(
-        formatElapsedTime(elapsedMs),
-        color = color,
-        style = MaterialTheme.typography.labelMedium,
-    )
+    RollingDigits(formatElapsedTime(elapsedMs), PillDigits.copy(color = color))
 }
 
 @Composable
@@ -346,7 +316,7 @@ internal fun PrimaryCard(content: @Composable () -> Unit) {
                 .background(chrome.body)
                 .border(1.dp, chrome.border, ShapeCard)
                 .pointerInput(Unit) { detectTapGestures {} }
-                .padding(SpaceXxl)
+                .padding(IslandCardPadding)
     ) {
         content()
     }

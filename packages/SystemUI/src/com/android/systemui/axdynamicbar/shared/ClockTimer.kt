@@ -61,6 +61,3 @@ fun heldTimer(shownEndMs: Long?, shownPaused: Boolean, runningEndMs: Long?): Hel
  */
 fun pausedCount(postedMs: Long?, shownMs: Long?, measuredMs: Long): Long? =
     postedMs ?: shownMs ?: measuredMs.takeIf { it > 0L }
-
-/** Whether Clock's own [label] ("Timer paused") already has the word [paused] in it. */
-fun saysPaused(label: String, paused: String): Boolean = label.contains(paused, ignoreCase = true)

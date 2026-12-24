@@ -16,6 +16,9 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -80,8 +83,10 @@ internal fun AospChipExpanded(
 ) {
     when (event.active.key) {
         "ScreenRecord" -> ScreenRecordChipExpanded(event, interactor)
-        "CastToOtherDevice" -> CastChipExpanded(event, interactor)
-        "ShareToApp" -> ShareToAppChipExpanded(event, interactor)
+        "CastToOtherDevice" ->
+            ProjectionChipExpanded(event, Icons.Filled.Cast, BlueAccent, interactor)
+        "ShareToApp" ->
+            ProjectionChipExpanded(event, Icons.Filled.ScreenShare, OrangeAccent, interactor)
         else -> {
             if (event.active.key.startsWith("callChip-")) {
                 CallChipExpanded(event, interactor)
@@ -117,171 +122,62 @@ private fun ScreenRecordChipExpanded(
         }
     }
 
-    ExpandedCardLayout(
-        accentColor = accent,
-        icon = { glyph ->
-            if (isCountdown) {
-                val seconds = (content as OngoingActivityChipModel.Content.Countdown).secondsUntilStarted
-                Text(
-                    "$seconds",
-                    color = glyph,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            } else {
-                PulsingDot(color = glyph, size = 14.dp, durationMs = 550, minAlpha = AlphaTrack)
-            }
-        },
-        title = {
-            Text(
-                stringResource(R.string.ax_dynamic_bar_screen_recording),
-                color = SubtleGray,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (isCountdown) {
-                Text(
-                    stringResource(R.string.screenrecord_continue),
-                    color = accent,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            } else {
-                Text(
-                    formatElapsedTime(elapsedMs),
-                    color = accent,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            }
-        },
-        trailing = {
+    HeroCard(
+        accent = accent,
+        value =
+            if (content is OngoingActivityChipModel.Content.Countdown) "${content.secondsUntilStarted}"
+            else formatElapsedTime(elapsedMs),
+        counts = true,
+        leading = if (isCountdown) null else ({ LiveDot(accent, animated = true, size = 22.dp) }),
+        actions = {
             if (!isCountdown) {
-                StatusChip(stringResource(R.string.ax_dynamic_bar_recording), accent)
-            }
-        },
-        actions = if (!isCountdown) {
-            {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceLg),
+                RoundAction(
+                    Icons.Filled.Stop,
+                    stringResource(R.string.screenrecord_stop_label),
+                    fill = accent,
+                    iconSize = 26.dp,
                 ) {
-                    ActionChip(
-                        label = stringResource(R.string.screenrecord_stop_label),
-                        icon = Icons.Filled.Stop,
-                        color = OnDestructiveText,
-                        bg = DestructiveBg,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            interactor.stopScreenRecording()
-                            interactor.collapseIsland()
-                        },
-                    )
+                    interactor.stopScreenRecording()
+                    interactor.collapseIsland()
                 }
             }
-        } else null,
-    )
-}
-
-@Composable
-private fun CastChipExpanded(
-    event: IslandEvent.AospChip,
-    interactor: IslandActions,
-) {
-    val accent = BlueAccent
-    val text = (event.active.content as? OngoingActivityChipModel.Content.Text)?.text ?: ""
-
-    ExpandedCardLayout(
-        accentColor = accent,
-        icon = { glyph -> Icon(Icons.Filled.Cast, null, tint = glyph, modifier = Modifier.size(26.dp)) },
-        title = {
-            Text(
-                stringResource(R.string.quick_settings_cast_title),
-                color = SubtleGray,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (text.isNotEmpty()) {
-                Text(
-                    text,
-                    color = OnCardText,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-        actions = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SpaceLg),
-            ) {
-                ActionChip(
-                    label = stringResource(R.string.screenrecord_stop_label),
-                    icon = Icons.Filled.Stop,
-                    color = OnDestructiveText,
-                    bg = DestructiveBg,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val behavior = event.active.clickBehavior
-                        if (behavior is OngoingActivityChipModel.ClickBehavior.ExpandAction) {
-                            behavior.onClick(NoOpExpandable)
-                        }
-                        interactor.collapseIsland()
-                    },
-                )
-            }
         },
     )
 }
 
+/** The screen going somewhere else: to another device, or into an app. */
 @Composable
-private fun ShareToAppChipExpanded(
+private fun ProjectionChipExpanded(
     event: IslandEvent.AospChip,
+    icon: ImageVector,
+    accent: Color,
     interactor: IslandActions,
 ) {
-    val accent = OrangeAccent
     val text = (event.active.content as? OngoingActivityChipModel.Content.Text)?.text ?: ""
-
     ExpandedCardLayout(
         accentColor = accent,
-        icon = { glyph -> Icon(Icons.Filled.ScreenShare, null, tint = glyph, modifier = Modifier.size(26.dp)) },
+        icon = { glyph -> Icon(icon, null, tint = glyph, modifier = Modifier.size(22.dp)) },
         title = {
             Text(
                 stringResource(R.string.quick_settings_cast_title),
-                color = SubtleGray,
-                style = MaterialTheme.typography.labelMedium,
+                color = OnCardText,
+                style = CardTitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (text.isNotEmpty()) {
-                Text(
-                    text,
-                    color = OnCardText,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            if (text.isNotEmpty()) StatusChip(text)
         },
-        actions = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SpaceLg),
+        trailing = {
+            RoundAction(
+                Icons.Filled.Stop,
+                stringResource(R.string.screenrecord_stop_label),
+                fill = RedAccent,
             ) {
-                ActionChip(
-                    label = stringResource(R.string.screenrecord_stop_label),
-                    icon = Icons.Filled.Stop,
-                    color = OnDestructiveText,
-                    bg = DestructiveBg,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val behavior = event.active.clickBehavior
-                        if (behavior is OngoingActivityChipModel.ClickBehavior.ExpandAction) {
-                            behavior.onClick(NoOpExpandable)
-                        }
-                        interactor.collapseIsland()
-                    },
-                )
+                val behavior = event.active.clickBehavior
+                if (behavior is OngoingActivityChipModel.ClickBehavior.ExpandAction) {
+                    behavior.onClick(NoOpExpandable)
+                }
+                interactor.collapseIsland()
             }
         },
     )
@@ -313,45 +209,25 @@ private fun CallChipExpanded(
     }
 
     val text = (content as? OngoingActivityChipModel.Content.Text)?.text ?: ""
+    val call = stringResource(R.string.ax_dynamic_bar_call)
 
-    ExpandedCardLayout(
-        accentColor = accent,
-        icon = { glyph ->
-            Icon(
-                imageVector = Icons.Filled.Cast, // phone icon handled by PillIslandContent
-                contentDescription = null,
-                tint = glyph,
-                modifier = Modifier.size(26.dp),
-            )
-        },
-        title = {
-            Text(
-                stringResource(R.string.ax_dynamic_bar_call),
-                color = SubtleGray,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (timerContent != null) {
-                Text(
-                    formatElapsedTime(elapsedMs),
-                    color = accent,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            } else if (text.isNotEmpty()) {
-                Text(
-                    text,
-                    color = OnCardText,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        },
-        trailing = {
-            if (timerContent != null) {
-                StatusChip(stringResource(R.string.ax_dynamic_bar_call), accent)
-            }
-        },
-    )
+    if (timerContent != null) {
+        HeroCard(
+            accent = accent,
+            value = formatElapsedTime(elapsedMs),
+            counts = true,
+            leading = { HeroIcon(Icons.Filled.Call, accent) },
+        )
+    } else {
+        ExpandedCardLayout(
+            accentColor = accent,
+            icon = { glyph ->
+                Icon(Icons.Filled.Call, null, tint = glyph, modifier = Modifier.size(22.dp))
+            },
+            title = {
+                Text(call, color = OnCardText, style = CardTitle, maxLines = 1)
+                if (text.isNotEmpty()) StatusChip(text)
+            },
+        )
+    }
 }

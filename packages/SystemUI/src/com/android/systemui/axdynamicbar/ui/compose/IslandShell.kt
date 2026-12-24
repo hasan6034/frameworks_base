@@ -5,7 +5,13 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
+import com.android.systemui.axdynamicbar.shared.rememberAuroraMotion
+import com.android.systemui.axdynamicbar.shared.LocalCardEntrance
+import com.android.systemui.axdynamicbar.shared.CardEntrance
+import com.android.systemui.axdynamicbar.model.RecordingState
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -14,7 +20,6 @@ import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -50,15 +55,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,9 +74,9 @@ import com.android.systemui.axdynamicbar.shared.IslandMode
 import com.android.systemui.axdynamicbar.shared.IslandRect
 import com.android.systemui.axdynamicbar.shared.LocalFlatIslandCard
 import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
+import com.android.systemui.axdynamicbar.shared.aurora
 import com.android.systemui.axdynamicbar.shared.bubbleSeed
 import com.android.systemui.axdynamicbar.shared.cameraSeed
-import com.android.systemui.axdynamicbar.shared.chipProgressFor
 import com.android.systemui.axdynamicbar.shared.compactBubble
 import com.android.systemui.axdynamicbar.shared.compactPill
 import com.android.systemui.axdynamicbar.shared.cornerOf
@@ -91,24 +95,15 @@ import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val CARD_CORNER = 28f
+private const val CARD_CORNER = 30f
 /** Below a grown alert's content, inside the black. */
-private val AlertBottomPad = 12.dp
+private val AlertBottomPad = 4.dp
 private val NotificationListMaxHeight = 480.dp
 
 /** At most this much of the pill's height for the content of a pill that is still landing. */
 private const val LANDING_CONTENT_HEIGHT = 1.6f
 
 private const val TINT_MS = 250
-
-/** Near black behind the title, the full [tint] at the bottom edge; all black for black. */
-private fun surfaceBrush(tint: Color): Brush =
-    Brush.verticalGradient(
-        0f to lerp(Color.Black, tint, 0.12f),
-        0.4f to lerp(Color.Black, tint, 0.25f),
-        0.75f to lerp(Color.Black, tint, 0.75f),
-        1f to tint,
-    )
 
 private const val CONTENT_FADE_MS = 130
 /** By then a shape whose event has gone is back inside the camera. */
@@ -151,6 +146,19 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     val compactNotifs by viewModel.interactor.settings.compactNotifications.collectAsStateWithLifecycle()
     val isMediaPinned by viewModel.interactor.settings.isMediaPinned.collectAsStateWithLifecycle()
     val touchSlop = LocalViewConfiguration.current.touchSlop
+    val view = LocalView.current
+    val isTouchHapticOn by
+        viewModel.interactor.settings.isTouchHapticOn.collectAsStateWithLifecycle()
+    // One instance for good: the gesture detectors keep the first they are given.
+    val touchTick =
+        remember(view) {
+            {
+                if (isTouchHapticOn) {
+                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                }
+                Unit
+            }
+        }
 
     val cutout =
         cutoutPx?.let {
@@ -220,7 +228,15 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     val hasBubble = parts.any { it.role == IslandRole.BUBBLE }
     // Not taken from the shape's own target: that is the pill's as soon as a card closes, while
     // the card's content is still fading out.
-    val alertWidth = expandedCard(pill, screenWidth, 0f, alertBubble.takeIf { hasBubble }).width
+    val alertWidth =
+        expandedCard(
+                pill,
+                screenWidth,
+                0f,
+                alertBubble.takeIf { hasBubble },
+                margin = IslandDimens.OPEN_MARGIN,
+            )
+            .width
 
     // Outside its shapes the overlay passes touches through; an open card takes the whole
     // window instead, so a tap beside it closes it.
@@ -287,33 +303,52 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                             IslandRole.ALERT ->
                                 // Until its content has been measured an alert keeps the pill's
                                 // height: a guess, corrected later, would make it jump.
-                                if (contentHeight <= 0f) expandedCard(pill, screenWidth, pill.height, null)
+                                if (contentHeight <= 0f)
+                                    expandedCard(
+                                        pill,
+                                        screenWidth,
+                                        pill.height,
+                                        null,
+                                        margin = IslandDimens.OPEN_MARGIN,
+                                    )
                                 else
                                     expandedCard(
                                         pill,
                                         screenWidth,
                                         contentHeight + AlertBottomPad.value,
                                         alertBubble.takeIf { hasBubble },
+                                        margin = IslandDimens.OPEN_MARGIN,
                                     )
                         }
                     },
                     onTarget = { if (part.role == IslandRole.ALERT) alertRect = it },
                     landing = landing.takeIf { part.role == IslandRole.PILL && !gone },
                     tint =
-                        if (part.role == IslandRole.CARD && !gone)
-                            openCardTint(part.event, viewModel.interactor)
-                        else Color.Black,
+                        when {
+                            gone -> Color.Black
+                            part.role == IslandRole.ALERT ->
+                                openCardTint(lastAlert.value, viewModel.interactor)
+                            part.role != IslandRole.CARD -> Color.Black
+                            // Several apps' notifications have no one colour.
+                            part.key == NOTIFICATION_GROUP_ID &&
+                                uiState.notificationEvents.distinctBy { it.sbn.packageName }.size > 1 ->
+                                Color.Black
+                            else -> openCardTint(part.event, viewModel.interactor)
+                        },
                     modifier =
                         when {
                             gone -> Modifier
                             part.role == IslandRole.CARD ->
                                 Modifier.collapseOnSwipeUp(orTap = false) { viewModel.collapsePanel() }
                             part.role == IslandRole.PILL && mode == IslandMode.COMPACT ->
-                                Modifier.islandGestures(viewModel, touchSlop)
+                                Modifier.islandGestures(viewModel, touchSlop, touchTick)
                             // The bubble, and the pill above an open card: straight to its card.
                             part.role != IslandRole.ALERT ->
                                 Modifier.pointerInput(part.key) {
-                                    detectTapGestures { viewModel.openCard(part.key) }
+                                    detectTapGestures {
+                                        touchTick()
+                                        viewModel.openCard(part.key)
+                                    }
                                 }
                             else -> Modifier
                         },
@@ -331,8 +366,6 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                     wing = ((pill.width - gap) / 2f).dp,
                                     gap = (gap + landingWidth - pill.width).coerceAtLeast(0f).dp,
                                     onSideWidth = { side -> if (part.role == IslandRole.PILL && !gone) sideWidth = side },
-                                    // The music pill has no progress line, as on HyperOS.
-                                    progress = if (it is IslandEvent.Media) null else chipProgressFor(it),
                                     modifier =
                                         Modifier.requiredWidth(landingWidth.dp)
                                             .height(
@@ -360,8 +393,6 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                             event = it,
                                             interactor = viewModel.interactor,
                                             mediaDismissable = !isMediaPinned,
-                                            hapticsViewModelFactory =
-                                                viewModel.interactor.sliderHapticsViewModelFactory,
                                         )
                                     }
                                 }
@@ -372,7 +403,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                 Spacer(
                                     Modifier.fillMaxWidth()
                                         .height(pill.height.dp)
-                                        .islandGestures(viewModel, touchSlop)
+                                        .islandGestures(viewModel, touchSlop, touchTick)
                                 )
                                 lastAlert.value?.let { alert ->
                                     NotificationAlertCard(
@@ -380,7 +411,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                                         interactor = viewModel.interactor,
                                         onDismiss = { viewModel.interactor.dismissNotificationAlert() },
                                         initiallyCompact = compactNotifs,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }
@@ -444,6 +475,12 @@ private fun IslandShape(
         if (landing != null) cornerOf(rect.width, rect.height)
         else min(min(rect.width, rect.height) / 2f, CARD_CORNER)
     val surface by animateColorAsState(tint, tween(TINT_MS), label = "island_tint")
+    val motion =
+        rememberAuroraMotion(
+            lit = tint != Color.Black,
+            moves = part.role == IslandRole.CARD,
+            breathes = isLive(part.event),
+        )
     val contentAlpha by animateFloatAsState(if (gone) 0f else 1f, tween(CONTENT_FADE_MS), label = "island_gone")
 
     Box(
@@ -452,7 +489,7 @@ private fun IslandShape(
                 .size(rect.width.coerceAtLeast(0f).dp, rect.height.coerceAtLeast(0f).dp)
                 .graphicsLayer { alpha = shapeAlpha }
                 .clip(RoundedCornerShape(corner.coerceAtLeast(0f).dp))
-                .background(remember(surface) { surfaceBrush(surface) })
+                .aurora(surface, motion)
                 .then(modifier),
     ) {
         Crossfade(
@@ -469,6 +506,16 @@ private fun IslandShape(
     }
 }
 
+/** Whether something is being recorded right now; its card breathes with the live dot. */
+private fun isLive(event: IslandEvent?): Boolean =
+    when (event) {
+        is IslandEvent.AudioRecording -> event.state == RecordingState.RECORDING
+        is IslandEvent.AospChip ->
+            event.active.key == "ScreenRecord" &&
+                event.active.content is OngoingActivityChipModel.Content.Timer
+        else -> false
+    }
+
 /** A card's content, [width] dp wide whatever the shape around it, reporting its height in dp. */
 @Composable
 private fun IslandCardColumn(
@@ -477,7 +524,11 @@ private fun IslandCardColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalFlatIslandCard provides true) {
+    val entrance = remember { CardEntrance() }
+    CompositionLocalProvider(
+        LocalFlatIslandCard provides true,
+        LocalCardEntrance provides entrance,
+    ) {
         Column(
             Modifier.requiredWidth(width.dp)
                 .wrapContentHeight(align = Alignment.Top, unbounded = true)

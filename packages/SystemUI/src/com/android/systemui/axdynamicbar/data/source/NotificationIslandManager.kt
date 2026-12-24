@@ -1,5 +1,6 @@
 package com.android.systemui.axdynamicbar.data.source
 
+import com.android.systemui.axdynamicbar.shared.callerNumber
 import com.android.systemui.axdynamicbar.shared.CLOCK_PACKAGES
 import com.android.systemui.axdynamicbar.shared.HeldTimer
 import com.android.systemui.axdynamicbar.shared.heldTimer
@@ -1148,7 +1149,7 @@ constructor(
 
     private fun handleCallNotification(sbn: StatusBarNotification, extras: Bundle) {
         val callerName = extras.getCharSequence("android.title")?.toString()
-        val number = extras.getCharSequence("android.text")?.toString()
+        val number = callerNumber(extras.getCharSequence("android.text")?.toString())
         val callerPhoto =
             try {
                 sbn.notification?.getLargeIcon()?.loadDrawable(context)

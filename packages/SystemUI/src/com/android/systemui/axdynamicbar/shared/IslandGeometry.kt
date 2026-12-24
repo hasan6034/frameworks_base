@@ -47,7 +47,7 @@ object IslandDimens {
     /** Nearest the island comes to a screen edge. */
     const val MARGIN = 8f
     /** The open card's distance from either screen edge, and from the pill above it. */
-    const val OPEN_MARGIN = 20f
+    const val OPEN_MARGIN = 26f
     const val OPEN_GAP = 10f
 }
 

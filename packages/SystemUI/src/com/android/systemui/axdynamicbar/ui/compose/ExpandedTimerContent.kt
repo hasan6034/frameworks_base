@@ -16,6 +16,15 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalConfiguration
+import android.icu.util.MeasureUnit
+import android.icu.util.Measure
+import android.icu.text.MeasureFormat.FormatWidth
+import android.icu.text.MeasureFormat
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -96,96 +105,93 @@ internal fun timerText(count: Long?): String =
 internal fun stopwatchText(count: Long?): String =
     count?.let { formatStopwatch(it) } ?: stringResource(R.string.ax_dynamic_bar_paused)
 
-/** Marks a paused count, unless Clock's own [label] above it already says so. */
+/** The name someone gave this timer or stopwatch; null for Clock's own ("5dk Zamanlayıcı"). */
 @Composable
-private fun PausedChip(label: String) {
-    val paused = stringResource(R.string.ax_dynamic_bar_paused)
-    if (!saysPaused(label, paused)) StatusChip(paused, SubtleGray)
+internal fun chosenName(label: String): String? {
+    val locale = LocalConfiguration.current.locales[0]
+    val words =
+        listOf(
+            stringResource(R.string.ax_dynamic_bar_timer),
+            stringResource(R.string.ax_dynamic_bar_stopwatch),
+            stringResource(R.string.ax_dynamic_bar_paused),
+            stringResource(R.string.ax_dynamic_bar_running),
+        )
+    return remember(label, locale, words) { givenName(label, words + durationWords(locale)) }
+}
+
+/** How [locale] writes hours, minutes and seconds, short and long. */
+private fun durationWords(locale: java.util.Locale): List<String> =
+    listOf(FormatWidth.WIDE, FormatWidth.SHORT, FormatWidth.NARROW).flatMap { width ->
+        val format = MeasureFormat.getInstance(locale, width)
+        listOf(MeasureUnit.HOUR, MeasureUnit.MINUTE, MeasureUnit.SECOND).flatMap { unit ->
+            listOf(1, 5).map { format.formatMeasures(Measure(it, unit)) }
+        }
+    }
+
+/**
+ * Clock's buttons, the one that starts and pauses last, at the thumb. A lone button resets every
+ * timer there is, so it says so in words below instead: see [clockButton].
+ */
+@Composable
+private fun RowScope.ClockActions(
+    actions: List<IslandEvent.NotificationAction>,
+    isPaused: Boolean,
+    isTimer: Boolean,
+    accent: Color,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    if (actions.isEmpty()) {
+        RoundAction(Icons.Filled.Close, stringResource(R.string.ax_dynamic_bar_dismiss), onClick = onDismiss)
+    }
+    if (actions.size < 2) return
+    actions.indices.reversed().forEach { index ->
+        val action = actions[index]
+        val label = action.label.toString()
+        val kind = clockButton(index, actions.size, isPaused, isTimer)
+        val runs = kind == ClockButton.PAUSE
+        // One button, whichever of the two it is now: it turns from one into the other.
+        key(if (runs || kind == ClockButton.RESUME) ClockButton.PAUSE else kind) {
+            when (kind) {
+                ClockButton.PAUSE,
+                ClockButton.RESUME ->
+                    RoundAction(null, label, fill = accent, playing = runs) { action.send(context) }
+                ClockButton.RESET ->
+                    RoundAction(Icons.Filled.RestartAlt, label) { action.send(context) }
+                ClockButton.LAP -> RoundAction(Icons.Filled.Flag, label) { action.send(context) }
+                ClockButton.ADD_MINUTE ->
+                    RoundAction(null, label, text = "+1") { action.send(context) }
+            }
+        }
+    }
 }
 
 @Composable
 internal fun TimerExpanded(event: IslandEvent.Timer, interactor: IslandActions) {
     val context = LocalContext.current
     val style = eventStyleFor(event)
-    val totalMs = event.originalDurationMs.takeIf { it > 0L } ?: 1L
     val count = timerCount(event)
-    val progress = (count ?: 0L).toFloat() / totalMs
+    val hasTime = event.endTimeMs > 0L || event.pausedMs != null
 
-    ExpandedCardLayout(
-        accentColor = style.accent,
-        icon = { glyph ->
-            // Ring and glyph both ride the plate, so they take its content colour: the accent that
-            // used to draw them is now the fill underneath and would be invisible against itself.
-            Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(44.dp)) {
-                    drawArc(
-                        color = glyph.copy(alpha = AlphaTrack),
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                        topLeft = Offset.Zero,
-                        size = Size(size.width, size.height),
-                    )
-                    drawArc(
-                        color = glyph,
-                        startAngle = -90f,
-                        sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                        useCenter = false,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-                        topLeft = Offset.Zero,
-                        size = Size(size.width, size.height),
-                    )
-                }
-                style.icon?.let { Icon(it, null, tint = glyph, modifier = Modifier.size(22.dp)) }
-            }
-        },
-        title = {
-            Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (event.endTimeMs > 0L || event.pausedMs != null) {
-                Text(
-                    timerText(count),
-                    color = if (event.isPaused) SubtleGray else style.accent,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            } else {
-                Text(
-                    stringResource(if (event.isPaused) R.string.ax_dynamic_bar_paused else R.string.ax_dynamic_bar_running),
-                    color = if (event.isPaused) SubtleGray else style.accent,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
-        },
-        trailing = { if (event.isPaused && count != null) PausedChip(event.label) },
+    HeroCard(
+        label = chosenName(event.label),
+        accent = style.accent,
+        value =
+            when {
+                hasTime -> timerText(count)
+                event.isPaused -> stringResource(R.string.ax_dynamic_bar_paused)
+                else -> stringResource(R.string.ax_dynamic_bar_running)
+            },
+        counts = hasTime && count != null,
+        dimmed = event.isPaused,
         actions = {
-            if (event.actions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-                ) {
-                    event.actions.forEach { notifAction ->
-                        ActionChip(
-                            label = notifAction.label.toString(),
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                try {
-                                    notifAction.action.actionIntent?.sendWithBal(context)
-                                } catch (_: Exception) {}
-                            },
-                        )
-                    }
-                }
-            } else {
-                ActionChip(
-                    label = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    icon = Icons.Filled.Close,
-                    color = AlphaColors.onAccentColor,
-                    bg = style.accent,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { interactor.dismissEvent(event) },
-                )
+            ClockActions(event.actions, event.isPaused, isTimer = true, style.accent) {
+                interactor.dismissEvent(event)
             }
         },
+        footer =
+            if (event.actions.size != 1) null
+            else ({ NamedActions(event.actions) { it.send(context) } }),
     )
 }
 
@@ -194,58 +200,25 @@ internal fun StopwatchExpanded(event: IslandEvent.Stopwatch, interactor: IslandA
     val context = LocalContext.current
     val style = eventStyleFor(event)
     val count = stopwatchCount(event, tickMs = 100L)
-
-    ExpandedCardLayout(
-        accentColor = style.accent,
-        icon = { glyph ->
-            if (event.isRunning) {
-                PulsingDot(
-                    color = glyph,
-                    size = 28.dp,
-                    minAlpha = AlphaColors.DbStackCard.pulseMinAlpha,
-                )
-            } else {
-                style.icon?.let { Icon(it, null, tint = glyph, modifier = Modifier.size(22.dp)) }
-            }
-        },
-        title = {
-            Text(event.label.ifEmpty { stringResource(style.labelRes) }, color = SubtleGray, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                stopwatchText(count),
-                color = if (event.isRunning) style.accent else SubtleGray,
-                style = MaterialTheme.typography.headlineMedium,
-            )
-        },
-        trailing = { if (!event.isRunning && count != null) PausedChip(event.label) },
+    // Clock names a running stopwatch after its lap, which belongs beside the time.
+    val name = chosenName(event.label)
+    val lapWord = stringResource(R.string.ax_dynamic_bar_lap, event.lapNumber ?: 1)
+    val isLap = name != null && givenName(name, listOf(lapWord)) == null
+    HeroCard(
+        label = name.takeUnless { isLap },
+        accent = style.accent,
+        value = stopwatchText(count),
+        counts = count != null,
+        aside = lapWord.takeIf { event.lapNumber != null } ?: name.takeIf { isLap },
+        dimmed = !event.isRunning,
         actions = {
-            if (event.actions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-                ) {
-                    event.actions.forEach { notifAction ->
-                        ActionChip(
-                            label = notifAction.label.toString(),
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                try {
-                                    notifAction.action.actionIntent?.sendWithBal(context)
-                                } catch (_: Exception) {}
-                            },
-                        )
-                    }
-                }
-            } else {
-                ActionChip(
-                    label = stringResource(R.string.ax_dynamic_bar_dismiss),
-                    icon = Icons.Filled.Close,
-                    color = AlphaColors.onAccentColor,
-                    bg = style.accent,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { interactor.dismissEvent(event) },
-                )
+            ClockActions(event.actions, !event.isRunning, isTimer = false, style.accent) {
+                interactor.dismissEvent(event)
             }
         },
+        footer =
+            if (event.actions.size != 1) null
+            else ({ NamedActions(event.actions) { it.send(context) } }),
     )
 }
 

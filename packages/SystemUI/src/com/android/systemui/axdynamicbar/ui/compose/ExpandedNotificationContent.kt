@@ -88,7 +88,6 @@ internal fun NotificationExpanded(
     interactor: IslandActions,
 ) {
     val context = LocalContext.current
-    val accent = BlueAccent
     val hasProgress = event.progress >= 0 || event.isProgressIndeterminate
     val hasCustomContent =
         event.sbn.isOngoing &&
@@ -96,7 +95,7 @@ internal fun NotificationExpanded(
                 event.sbn.notification.contentView != null)
 
     Column(
-        modifier = Modifier.fillMaxWidth().clickable {
+        modifier = Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null) {
             try { event.sbn.notification?.contentIntent?.sendWithBal(context) }
             catch (_: Exception) {}
             interactor.collapseIsland()
@@ -104,65 +103,53 @@ internal fun NotificationExpanded(
         verticalArrangement = Arrangement.spacedBy(SpaceLg),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(accent))
-                .padding(SpaceLg),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
         ) {
-            NotifExpandedAvatar(event, SizeCompactIcon)
+            NotifExpandedAvatar(event, NotificationIconSize)
 
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(SpaceXxs),
             ) {
-                if (event.isConversation && event.senderName != null) {
-                    val subtitle = if (event.isGroupConversation && event.conversationTitle != null)
-                        "${event.appName} · ${event.conversationTitle}"
-                    else
-                        "${event.appName} · ${event.senderName}"
-                    Text(
-                        subtitle,
-                        color = SubtleGray,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        if (event.isGroupConversation) event.senderName
-                        else event.title ?: event.senderName,
-                        color = OnCardText,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    if (event.appName.isNotEmpty()) {
-                        Text(
-                            event.appName,
-                            color = SubtleGray,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                val app = event.appName.ifEmpty { event.sbn.packageName.substringAfterLast('.') }
+                val name =
+                    when {
+                        !event.isConversation || event.senderName == null -> event.title ?: app
+                        event.isGroupConversation -> event.senderName
+                        else -> event.title ?: event.senderName
                     }
-                    Text(
-                        event.title ?: event.appName.ifEmpty { event.sbn.packageName.substringAfterLast('.') },
-                        color = OnCardText,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    name,
+                    color = OnCardText,
+                    style = CardTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(
+                            app.takeIf { it != name },
+                            event.conversationTitle.takeIf { event.isGroupConversation },
+                            formatTimeAgo(event.sbn.postTime, context.resources),
+                        )
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    color = OnCardSecondary,
+                    style = CardSubtitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
-            event.appIcon?.let {
-                Image(
-                    bitmap = it.toScaledBitmap(SizeIconSm),
-                    contentDescription = null,
-                    modifier = Modifier.size(SizeIconSm).clip(ShapeSm),
-                )
+            RoundAction(
+                Icons.Filled.Close,
+                stringResource(R.string.ax_dynamic_bar_dismiss),
+                size = 40.dp,
+                iconSize = 20.dp,
+            ) {
+                interactor.onNotificationInteraction(event.id)
+                interactor.dismissEvent(event)
             }
         }
 
@@ -174,14 +161,14 @@ internal fun NotificationExpanded(
                         NotificationProgressFallback(event)
                     } else {
                         event.text?.let {
-                            Text(it, color = SubtleGray, style = MaterialTheme.typography.bodySmall, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            Text(it, color = OnCardSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },
             )
         } else {
             event.text?.let {
-                Text(it, color = SubtleGray, style = MaterialTheme.typography.bodySmall, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Text(it, color = OnCardSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -197,43 +184,24 @@ internal fun NotificationExpanded(
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SpaceMd),
-        ) {
-            ActionChip(
-                label = stringResource(R.string.ax_dynamic_bar_dismiss),
-                icon = Icons.Filled.Close,
-                color = AlphaColors.onAccentColor,
-                bg = accent,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    interactor.onNotificationInteraction(event.id)
-                    interactor.dismissEvent(event)
-                },
-            )
-
-            event.actions
-                .filter { a ->
-                    val l = a.label?.toString()?.lowercase() ?: ""
-                    l != "collapse" && l != "expand" && l != "minimize"
+        val actions = event.actions.filterNot(::isExpander).take(2)
+        if (actions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceMd),
+            ) {
+                actions.forEachIndexed { index, action ->
+                    val onClick = {
+                        interactor.onNotificationInteraction(event.id)
+                        action.send(context)
+                        interactor.dismissEvent(event)
+                        interactor.collapseIsland()
+                    }
+                    val label = action.label.toString()
+                    if (index == 0) PrimaryPill(label, Modifier.weight(1f), onClick = onClick)
+                    else ActionChip(label, modifier = Modifier.weight(1f), onClick = onClick)
                 }
-                .take(2)
-                .forEach { notifAction ->
-                    ActionChip(
-                        label = notifAction.label.toString(),
-                        color = OnActionText,
-                        bg = ActionBg,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            interactor.onNotificationInteraction(event.id)
-                            try { notifAction.action.actionIntent?.sendWithBal(context) }
-                            catch (_: Exception) {}
-                            interactor.dismissEvent(event)
-                            interactor.collapseIsland()
-                        },
-                    )
-                }
+            }
         }
 
         event.replyAction?.let { reply ->
@@ -246,6 +214,12 @@ internal fun NotificationExpanded(
         }
     }
 }
+
+private val NotificationIconSize = 46.dp
+
+/** The buttons that only open and close the notification in the shade. */
+private fun isExpander(action: IslandEvent.NotificationAction): Boolean =
+    action.label?.toString()?.lowercase() in setOf("collapse", "expand", "minimize")
 
 @Composable
 private fun NotifExpandedAvatar(event: IslandEvent.Notification, size: Dp) {
@@ -390,8 +364,8 @@ private fun NotificationReplyField(
     Row(
         modifier =
             Modifier.fillMaxWidth()
-                .height(40.dp)
-                .clip(ShapeLg)
+                .height(44.dp)
+                .clip(ShapeChip)
                 .background(DarkCard),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -468,10 +442,7 @@ internal fun NotificationGroupCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(ShapeLg)
-                .background(AlphaColors.DbStackCard.sectionSurface(accent))
-                .clickable { onToggleExpand() }
-                .padding(SpaceLg),
+                .clickable(interactionSource = null, indication = null) { onToggleExpand() },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SpaceLg),
         ) {
@@ -641,10 +612,7 @@ private fun GroupedNotificationRow(
                     )
 
                     event.actions
-                        .filter { a ->
-                            val l = a.label?.toString()?.lowercase() ?: ""
-                            l != "collapse" && l != "expand" && l != "minimize"
-                        }
+                        .filterNot(::isExpander)
                         .take(2)
                         .forEach { notifAction ->
                             ActionChip(

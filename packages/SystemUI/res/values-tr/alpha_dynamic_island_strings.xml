@@ -37,7 +37,7 @@
     <string name="ax_dynamic_bar_one_device">1 cihaz</string>
     <string name="ax_dynamic_bar_one_device_connected">1 cihaz bağlandı</string>
     <string name="ax_dynamic_bar_open">Aç</string>
-    <string name="ax_dynamic_bar_output">Çıkış</string>
+    <string name="ax_dynamic_bar_output">Ses çıkışı</string>
     <string name="ax_dynamic_bar_pause">Duraklat</string>
     <string name="ax_dynamic_bar_paused">Duraklatıldı</string>
     <string name="ax_dynamic_bar_play">Oynat</string>
@@ -62,6 +62,7 @@
     <string name="ax_dynamic_bar_sports_live">CANLI</string>
     <string name="ax_dynamic_bar_sports_upcoming">Yaklaşan</string>
     <string name="ax_dynamic_bar_sports_vs">vs</string>
+    <string name="ax_dynamic_bar_lap"><xliff:g id="number" example="2">%1$d</xliff:g>. tur</string>
     <string name="ax_dynamic_bar_stopwatch">Kronometre</string>
     <string name="ax_dynamic_bar_timer">Zamanlayıcı</string>
     <string name="ax_dynamic_bar_trust">Güvenilirlik</string>
@@ -81,4 +82,10 @@
     <string name="ax_dynamic_bar_now_playing_info">Bilgi</string>
     <string name="ax_dynamic_bar_now_playing_play">Oynat</string>
     <string name="ax_dynamic_bar_sports_live_event">Canlı etkinlik</string>
+    <string name="ax_dynamic_bar_until_full">sonra dolu</string>
+    <string name="ax_dynamic_bar_time_until_full"><xliff:g id="duration" example="12 dk">%1$s</xliff:g> sonra dolu</string>
+    <string name="ax_dynamic_bar_duration_minutes"><xliff:g id="minutes" example="12">%1$d</xliff:g> dk</string>
+    <string name="ax_dynamic_bar_duration_hours"><xliff:g id="hours" example="2">%1$d</xliff:g> sa</string>
+    <string name="ax_dynamic_bar_duration_hours_minutes"><xliff:g id="hours" example="1">%1$d</xliff:g> sa <xliff:g id="minutes" example="5">%2$d</xliff:g> dk</string>
+    <string name="ax_dynamic_bar_turn_off">Kapat</string>
 </resources>

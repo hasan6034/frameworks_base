@@ -56,7 +56,7 @@ fun main() {
     // The open card, as on HyperOS: its own surface below the camera and the status bar.
     val open = openCard(pill, statusBarHeight = 33f, screenWidth = 411f, contentHeight = 167f)
     check(open.top == pill.bottom + 10f && open.height == 167f) { "open card hangs below the pill" }
-    check(open.left == 20f && open.right == 391f) { "20 dp from either edge" }
+    check(open.left == 26f && open.right == 385f) { "26 dp from either edge" }
     check(openCard(pill, 50f, 411f, 167f).top == 60f) { "a taller status bar stays visible too" }
     // Shapes come out of the camera, or for the bubble out of the pill's end, and go back there.
     val seed = cameraSeed(pill, cam)

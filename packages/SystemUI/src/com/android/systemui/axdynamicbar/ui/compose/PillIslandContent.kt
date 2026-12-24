@@ -124,9 +124,11 @@ internal fun PillEventIcon(
     event: IslandEvent,
     tint: Color? = null,
     animated: Boolean = true,
+    /** The still glyph's size; the animated ones are drawn for [SizeBadge]. */
+    size: Dp = SizeBadge,
 ) {
     if (!animated) {
-        StaticPillEventIcon(event, tint)
+        StaticPillEventIcon(event, tint, size)
         return
     }
     when (event) {
@@ -220,17 +222,18 @@ private fun hasSmallIcon(sbn: StatusBarNotification?): Boolean =
     }
 
 @Composable
-private fun StaticPillEventIcon(event: IslandEvent, tint: Color? = null) {
+private fun StaticPillEventIcon(event: IslandEvent, tint: Color?, size: Dp) {
     when (event) {
         is IslandEvent.Media -> MediaPillIcon(event, animated = false)
         is IslandEvent.Notification -> NotificationPillIcon(event)
         is IslandEvent.AppSwitch -> AppSwitchPillIcon(event, tint)
-        is IslandEvent.AospChip -> AospChipPillIcon(event, tint, animated = false)
+        is IslandEvent.AospChip -> AospChipPillIcon(event, tint, animated = false, size = size)
         is IslandEvent.PromotedOngoing ->
             if (event.appIcon != null) {
                 PillBitmapIcon(
                     drawable = event.appIcon,
                     round = false,
+                    size = size,
                     tint = tint.takeIf { pillIconIsTemplate(event) },
                 )
             } else {
@@ -238,7 +241,7 @@ private fun StaticPillEventIcon(event: IslandEvent, tint: Color? = null) {
                     Icons.Filled.Notifications,
                     null,
                     tint = tint ?: BlueAccent,
-                    modifier = Modifier.size(SizeBadge),
+                    modifier = Modifier.size(size),
                 )
             }
         else -> {
@@ -248,7 +251,7 @@ private fun StaticPillEventIcon(event: IslandEvent, tint: Color? = null) {
                     it,
                     null,
                     tint = tint ?: style.accent,
-                    modifier = Modifier.size(SizeBadge),
+                    modifier = Modifier.size(size),
                 )
             }
         }
@@ -260,6 +263,7 @@ private fun AospChipPillIcon(
     event: IslandEvent.AospChip,
     tint: Color? = null,
     animated: Boolean = true,
+    size: Dp = SizeBadge,
 ) {
     val color = tint ?: aospChipAccent(event.active)
     val context = LocalContext.current
@@ -284,7 +288,7 @@ private fun AospChipPillIcon(
                 SysUIIcon(
                     icon = renderIcon.impl,
                     tint = color,
-                    modifier = Modifier.size(SizeBadge),
+                    modifier = Modifier.size(size),
                 )
             }
             is OngoingActivityChipModel.ChipIcon.StatusBarNotificationIcon -> {
@@ -295,7 +299,7 @@ private fun AospChipPillIcon(
                 }
                 if (drawable != null) {
                     // A launcher icon, not the chip's glyph: masked and sized like every other one.
-                    PillBitmapIcon(drawable = drawable, round = false)
+                    PillBitmapIcon(drawable = drawable, round = false, size = size + 2.dp)
                 }
             }
         }
