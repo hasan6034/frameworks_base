@@ -12,6 +12,7 @@ import com.android.systemui.axdynamicbar.data.source.SystemIslandManager
 import com.android.systemui.axdynamicbar.data.source.TorchIslandManager
 import com.android.systemui.axdynamicbar.domain.AxDynamicBarSettings
 import com.android.systemui.axdynamicbar.model.IslandEvent
+import com.android.systemui.axdynamicbar.shared.isChipOfCall
 import com.android.systemui.dagger.SysUISingleton
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -222,7 +223,8 @@ constructor(
             promotedGroup,
             aospChip.aospChipEvents,
         ) { high, transient, promoted, aosp ->
-            high + transient + promoted + aosp
+            val calls = high.filterIsInstance<IslandEvent.Call>().map { it.sbn.key }.toSet()
+            high + transient + promoted + aosp.filterNot { isChipOfCall(it.active.key, calls) }
         }
 
         return allEvents.map { events ->

@@ -114,3 +114,11 @@ fun nextMode(current: IslandMode, input: IslandInput): ModeStep =
                 }
             )
     }
+
+/** The status bar's call chips are named after the call's notification. */
+const val CALL_CHIP_PREFIX = "callChip-"
+
+/** Whether the status bar chip [chipKey] is only the timer of a call the island shows itself. */
+fun isChipOfCall(chipKey: String, callNotificationKeys: Set<String>): Boolean =
+    chipKey.startsWith(CALL_CHIP_PREFIX) &&
+        chipKey.removePrefix(CALL_CHIP_PREFIX) in callNotificationKeys

@@ -8,6 +8,7 @@ import com.android.systemui.axdynamicbar.shared.IslandSelection
 import com.android.systemui.axdynamicbar.shared.OpenIsland
 import com.android.systemui.axdynamicbar.shared.ModeStep
 import com.android.systemui.axdynamicbar.shared.cycle
+import com.android.systemui.axdynamicbar.shared.isChipOfCall
 import com.android.systemui.axdynamicbar.shared.nextMode
 import com.android.systemui.axdynamicbar.shared.openIsland
 import com.android.systemui.axdynamicbar.shared.pinned
@@ -64,5 +65,10 @@ fun main() {
         "alert survives empty list"
     }
     check(nextMode(IslandMode.HIDDEN, IslandInput.EventsChanged(2)).mode == IslandMode.COMPACT) { "appears" }
-    println("IslandSelection: priority, open, manual, new event, ended, cycle, modes passed")
+    val calls = setOf("0|dialer|1|null|10")
+    check(isChipOfCall("callChip-0|dialer|1|null|10", calls)) { "the status bar's timer of a call shown" }
+    check(!isChipOfCall("callChip-0|other|1|null|11", calls)) { "another app's call stays" }
+    check(!isChipOfCall("callChip-0|dialer|1|null|10", emptySet())) { "the only sign of a call stays" }
+    check(!isChipOfCall("ScreenRecord", calls)) { "not a call" }
+    println("IslandSelection: priority, open, manual, new event, ended, cycle, modes, call chip passed")
 }
