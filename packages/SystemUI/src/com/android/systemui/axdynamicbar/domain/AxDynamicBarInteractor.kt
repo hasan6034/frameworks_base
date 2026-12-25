@@ -190,6 +190,19 @@ constructor(
         return repository.notification.wouldConsumeAsNotificationAlert(entry.sbn)
     }
 
+    /** Whether the user has heads-ups on. The island's alerts do not depend on it. */
+    val isHeadsUpEnabled: Boolean
+        get() = settings.isHeadsUpEnabled.value
+
+    /**
+     * Whether a group whose summary would peek alerts in the island instead, with the newest of
+     * its notifications: a summary has nothing of its own to show there.
+     */
+    fun shouldRedirectGroupPeekToDynamicBar(summary: NotificationEntry): Boolean =
+        summary.sbn.notification.isGroupSummary &&
+            settings.isNotificationEventsActive() &&
+            canRenderNotificationAlert()
+
     /**
      * Pipeline has suppressed the AOSP peek for [entry] and spent the interrupt. Build and show
      * the island card from the SBN itself so island-side dedup cannot drop it.
@@ -503,15 +516,6 @@ constructor(
             settings.disabledEventTypes.collect { disabled ->
                 repository.refreshListeners()
                 if ("notification" in disabled) {
-                    pendingRedirectKeys.clear()
-                    dismissNotificationAlert()
-                }
-            }
-        }
-
-        applicationScope.launch {
-            settings.isHeadsUpEnabled.collect { enabled ->
-                if (!enabled) {
                     pendingRedirectKeys.clear()
                     dismissNotificationAlert()
                 }

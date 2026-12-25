@@ -162,7 +162,15 @@ constructor(
     override fun start() {
         check(!started)
 
-        addCondition(PeekDisabledSuppressor(globalSettings, headsUpManager, logger, mainHandler))
+        addFilter(
+            PeekDisabledSuppressor(
+                globalSettings,
+                headsUpManager,
+                logger,
+                mainHandler,
+                axDynamicBarInteractor,
+            )
+        )
         addCondition(PulseDisabledSuppressor(ambientDisplayConfiguration, userTracker))
         addCondition(PulseBatterySaverSuppressor(batteryController))
         addFilter(PeekPackageSnoozedSuppressor(headsUpManager))

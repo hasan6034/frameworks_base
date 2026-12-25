@@ -76,10 +76,16 @@ class PeekDisabledSuppressor(
     private val headsUpManager: HeadsUpManager,
     private val logger: VisualInterruptionDecisionLogger,
     @Main private val mainHandler: Handler,
-) : VisualInterruptionCondition(types = setOf(PEEK), reason = "peek disabled by global setting") {
+    private val dynamicBarInteractor: AxDynamicBarInteractor,
+) : VisualInterruptionFilter(types = setOf(PEEK), reason = "peek disabled by global setting") {
     private var isEnabled = false
 
-    override fun shouldSuppress(): Boolean = !isEnabled
+    // The Dynamic Bar has a setting of its own for the alerts it shows instead of a heads-up.
+    // [HeadsUpCoordinator] sees to it that none of what passes here for it becomes a heads-up.
+    override fun shouldSuppress(entry: NotificationEntry): Boolean =
+        !isEnabled &&
+            !dynamicBarInteractor.shouldRedirectPeekToDynamicBar(entry) &&
+            !dynamicBarInteractor.shouldRedirectGroupPeekToDynamicBar(entry)
 
     override fun start() {
         val observer =

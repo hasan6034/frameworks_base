@@ -259,6 +259,29 @@ constructor(
                     return@forEach
                 }
 
+                // AlphaDroid: the island shows the newest notification of the group instead.
+                if (
+                    logicalSummary.key in mPostedEntries &&
+                        axDynamicBarInteractor.shouldRedirectGroupPeekToDynamicBar(logicalSummary)
+                ) {
+                    val newest =
+                        findBestTransferChild(logicalMembers, groupLocationsByKey::getLocation)
+                            ?.takeIf {
+                                !isDisqualifiedChild(it) &&
+                                    axDynamicBarInteractor.shouldRedirectPeekToDynamicBar(it)
+                            }
+                    // With heads-ups off, the summary only got here for the island's sake.
+                    if (newest != null || !axDynamicBarInteractor.isHeadsUpEnabled) {
+                        postedEntries.forEach {
+                            if (it.shouldHeadsUpEver) it.entry.setInterruption()
+                            it.shouldHeadsUpEver = false
+                            handlePostedEntry(it, hunMutator, scenario = "group-to-dynamic-bar")
+                        }
+                        newest?.let(::redirectToDynamicBar)
+                        return@forEach
+                    }
+                }
+
                 // The group is heads up! Overall goals:
                 //  - Maybe transfer its heads up to a child
                 //  - Also let any/all newly heads up children still heads up
@@ -489,15 +512,21 @@ constructor(
         }
     }
 
+    private fun redirectToDynamicBar(entry: NotificationEntry) {
+        mLogger.logPeekRedirectedToDynamicBar(entry.key)
+        entry.setInterruption()
+        axDynamicBarInteractor.onPeekRedirected(entry)
+    }
+
     private fun handlePostedEntry(posted: PostedEntry, hunMutator: HunMutator, scenario: String) {
         // AlphaDroid: the island shows this alert instead of a heads-up.
         if (
             posted.shouldHeadsUpEver &&
                 axDynamicBarInteractor.shouldRedirectPeekToDynamicBar(posted.entry)
         ) {
-            mLogger.logPeekRedirectedToDynamicBar(posted.key)
             posted.shouldHeadsUpEver = false
-            axDynamicBarInteractor.onPeekRedirected(posted.entry)
+            // An update that asked to alert only once is not news.
+            if (posted.wasAdded || posted.shouldHeadsUpAgain) redirectToDynamicBar(posted.entry)
         }
 
         mLogger.logPostedEntryWillEvaluate(posted, scenario)
