@@ -8651,26 +8651,37 @@ public class WindowManagerService extends IWindowManager.Stub
             synchronized (mGlobalLock) {
                 final InputTarget imeInputTarget = getInputTargetFromWindowTokenLocked(windowToken);
                 if (imeInputTarget != null) {
-                    imeInputTarget.getDisplayContent()
-                            .updateImeInputAndControlTarget(imeInputTarget);
-
+                    final DisplayContent targetDisplay = imeInputTarget.getDisplayContent();
                     // In case of a virtual display that may not show the IME, reset the
-                    // inputTarget of all other displays
+                    // inputTarget of all other displays. This comes first and only once: it takes
+                    // back the IME request of the default display, which is where the IME of the
+                    // new target is requested below.
+                    final boolean[] wasReset = new boolean[1];
                     WindowState imeInputTargetWindow = imeInputTarget.getWindowState();
                     if (imeInputTargetWindow != null) {
-                        final InsetsControlTarget fallback = imeInputTarget.getDisplayContent()
-                                .getImeHost(imeInputTargetWindow);
+                        final InsetsControlTarget fallback =
+                                targetDisplay.getImeHost(imeInputTargetWindow);
                         if (imeInputTargetWindow != fallback) {
                             // fallback should be the RemoteInsetsControlTarget of the
                             // default display
-                            final int currentDisplayId = imeInputTarget.getDisplayContent()
-                                    .getDisplayId();
                             mRoot.forAllDisplays(display -> {
-                                if (display.getDisplayId() != currentDisplayId) {
+                                if (display != targetDisplay
+                                        && display.getImeInputTarget() != null) {
                                     display.setImeInputTarget(null /* target */);
+                                    wasReset[0] = true;
                                 }
                             });
                         }
+                    }
+
+                    final boolean isSameTarget =
+                            targetDisplay.getImeInputTarget() == imeInputTarget;
+                    targetDisplay.updateImeInputAndControlTarget(imeInputTarget);
+                    if (wasReset[0] && isSameTarget
+                            && imeInputTarget.isRequestedVisible(WindowInsets.Type.ime())) {
+                        // It has not changed, so its request has to be passed on again.
+                        targetDisplay.getInsetsStateController().getImeSourceProvider()
+                                .onImeInputTargetChanged(imeInputTarget);
                     }
                 }
             }
