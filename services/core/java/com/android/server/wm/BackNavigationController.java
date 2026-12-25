@@ -330,12 +330,15 @@ class BackNavigationController {
             // - The IME is opened, and we just need to close it.
             // - The home activity is the focused activity & it's not TYPE_BASE_APPLICATION
             // - The current activity will do shared element transition when exiting.
+            // - It is in a freeform window, whose display has nothing behind it to go back to: the
+            //   animation would never get ready, and the gesture wait for its timeout.
             if (backType == BackNavigationInfo.TYPE_CALLBACK
                     || currentActivity == null
                     || currentTask == null
                     || (currentActivity.isActivityTypeHome()
                             && window.mAttrs.type == TYPE_BASE_APPLICATION)
-                    || currentActivity.mHasSceneTransition) {
+                    || currentActivity.mHasSceneTransition
+                    || window.getDisplayContent().isFreeformDisplay()) {
                 infoBuilder.setType(BackNavigationInfo.TYPE_CALLBACK);
                 infoBuilder.setOnBackNavigationDone(new RemoteCallback(result ->
                         onBackNavigationDone(result, BackNavigationInfo.TYPE_CALLBACK)));

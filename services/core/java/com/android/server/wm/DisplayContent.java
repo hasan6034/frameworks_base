@@ -3397,6 +3397,11 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
         updateSystemGestureExclusionLimit();
     }
 
+    /** Whether this is the display of an app in a LMOFreeform window. */
+    boolean isFreeformDisplay() {
+        return isFreeformDisplay;
+    }
+
     void updateSystemGestureExclusionLimit() {
         mSystemGestureExclusionLimit = mWmService.mConstants.mSystemGestureExclusionLimitDp
                 * mDisplayMetrics.densityDpi / DENSITY_DEFAULT;
