@@ -1,6 +1,8 @@
 package com.android.systemui.axdynamicbar.model
 
 import android.app.Notification
+import android.app.PendingIntent
+import android.service.notification.StatusBarNotification
 import com.android.systemui.axdynamicbar.shared.CLOCK_PACKAGES
 import com.android.systemui.axdynamicbar.shared.IslandSelection
 import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
@@ -99,6 +101,45 @@ val IslandEvent.ownerPackages: Set<String>
             is IslandEvent.AudioRecording -> setOfNotNull(contentIntent?.creatorPackage)
             else -> emptySet()
         }
+
+/**
+ * What a window opened from the event's card shows: [intent], or else the first installed app of
+ * [packages] as it was left. [userId] is negative for the current user.
+ */
+data class WindowTarget(
+    val packages: List<String>,
+    val userId: Int = -1,
+    val intent: PendingIntent? = null,
+)
+
+/** Null for an event that is not some app's, e.g. the torch. */
+val IslandEvent.windowTarget: WindowTarget?
+    get() =
+        when (this) {
+            is IslandEvent.Media ->
+                packageName.takeIf { it.isNotEmpty() }?.let { WindowTarget(listOf(it)) }
+            is IslandEvent.Notification -> sbn.windowTarget()
+            is IslandEvent.PromotedOngoing -> sbn.windowTarget()
+            is IslandEvent.Call -> sbn.windowTarget()
+            is IslandEvent.Sports -> sbn?.windowTarget()
+            is IslandEvent.Timer -> clockTarget(contentIntent)
+            is IslandEvent.Stopwatch -> clockTarget(contentIntent)
+            is IslandEvent.Alarm -> clockTarget(null)
+            is IslandEvent.AudioRecording ->
+                contentIntent?.creatorPackage?.let { WindowTarget(listOf(it), intent = contentIntent.ifActivity()) }
+            else -> null
+        }
+
+private fun StatusBarNotification.windowTarget() =
+    WindowTarget(listOf(packageName), user.identifier, notification?.contentIntent.ifActivity())
+
+private fun clockTarget(intent: PendingIntent?): WindowTarget {
+    val opens = intent.ifActivity()
+    return WindowTarget(listOfNotNull(opens?.creatorPackage) + CLOCK_PACKAGES, intent = opens)
+}
+
+/** Only an activity can be told which display to open on. */
+private fun PendingIntent?.ifActivity(): PendingIntent? = this?.takeIf { it.isActivity }
 
 /**
  * Whether the event's app closes into the island even where it would shrink into a

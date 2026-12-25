@@ -5,11 +5,6 @@
 
 package com.android.systemui.axdynamicbar.ui.compose
 
-import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
-import com.android.systemui.axdynamicbar.shared.rememberAuroraMotion
-import com.android.systemui.axdynamicbar.shared.LocalCardEntrance
-import com.android.systemui.axdynamicbar.shared.CardEntrance
-import com.android.systemui.axdynamicbar.model.RecordingState
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.Crossfade
@@ -20,6 +15,7 @@ import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -37,6 +33,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -55,8 +53,12 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -64,14 +66,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.axdynamicbar.model.IslandEvent
+import com.android.systemui.axdynamicbar.model.RecordingState
 import com.android.systemui.axdynamicbar.model.islandKey
+import com.android.systemui.axdynamicbar.shared.CardEntrance
 import com.android.systemui.axdynamicbar.shared.IslandDimens
 import com.android.systemui.axdynamicbar.shared.IslandLanding
 import com.android.systemui.axdynamicbar.shared.IslandMode
 import com.android.systemui.axdynamicbar.shared.IslandRect
+import com.android.systemui.axdynamicbar.shared.LocalCardEntrance
 import com.android.systemui.axdynamicbar.shared.LocalFlatIslandCard
 import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
 import com.android.systemui.axdynamicbar.shared.aurora
@@ -85,13 +91,18 @@ import com.android.systemui.axdynamicbar.shared.expandedCard
 import com.android.systemui.axdynamicbar.shared.lensGap
 import com.android.systemui.axdynamicbar.shared.openCard
 import com.android.systemui.axdynamicbar.shared.openIsland
+import com.android.systemui.axdynamicbar.shared.opensWindow
 import com.android.systemui.axdynamicbar.shared.pillAlphaAt
+import com.android.systemui.axdynamicbar.shared.pulledCard
 import com.android.systemui.axdynamicbar.shared.rectAt
+import com.android.systemui.axdynamicbar.shared.rememberAuroraMotion
 import com.android.systemui.axdynamicbar.shared.scaledBy
 import com.android.systemui.axdynamicbar.shared.topCutoutOrNull
 import com.android.systemui.axdynamicbar.ui.AxDynamicBarChipViewModel
+import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
 import kotlin.math.abs
 import kotlin.math.min
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,6 +122,11 @@ private const val GONE_AFTER_MS = 350L
 /** After the last change the shapes are at rest. */
 private const val CALM_AFTER_MS = 800L
 
+/** Tells that the card can be pulled down into a window. */
+private val GripColor = Color.White.copy(alpha = 0.42f)
+
+/** A card growing into its app's window. */
+private val WindowSpring = spring<IslandRect>(dampingRatio = 0.8f, stiffness = 260f, ShapeThreshold)
 /** HyperOS's card is open, and closed, in about a quarter of a second. */
 private val ShapeSpring = spring<IslandRect>(dampingRatio = 0.85f, stiffness = 480f, ShapeThreshold)
 private val ShapeThreshold
@@ -171,7 +187,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     val statusBar = with(density) { statusBarHeightPx.toDp().value }.takeIf { it > 0f } ?: Float.MAX_VALUE
     val hole = topCutoutOrNull(cutout, screenWidth, statusBar)
     val event = chip?.event
-    if (hole == null || mode == IslandMode.HIDDEN || (event == null && mode != IslandMode.ALERT)) {
+    val cardWindow by viewModel.cardWindow.collectAsStateWithLifecycle()
+    val isEmpty = mode == IslandMode.HIDDEN || (event == null && mode != IslandMode.ALERT)
+    if (hole == null || (isEmpty && cardWindow == null)) {
         LaunchedEffect(Unit) { viewModel.updatePillTouchBounds(null) }
         return
     }
@@ -189,7 +207,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
         remember(landingPx, density) { landingPx?.scaledBy(1f / density.density) }
             .takeIf { mode == IslandMode.COMPACT }
 
-    val parts =
+    val current =
         when (mode) {
             IslandMode.EXPANDED ->
                 (openKey?.let { openIsland(uiState.orderedIds, it) })?.let { open ->
@@ -210,12 +228,22 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                     islandPart(chip?.secondEvent, IslandRole.BUBBLE),
                 )
         }
+    // A card on its way to a window stays a card, whatever becomes of its event meanwhile.
+    val parts =
+        cardWindow?.let { window ->
+            current.filter { it.key != window.key } +
+                IslandPart(window.key, IslandRole.CARD, window.event)
+        } ?: current
     // Shapes whose event has gone stay until they have shrunk away. Plain memory, not state: it
     // only ever follows [parts], and [forgotten] recomposes when a shape is done.
     val held = remember { LinkedHashMap<String, IslandPart>() }
     var forgotten by remember { mutableIntStateOf(0) }
+    val lastWindow = remember { mutableStateOf<String?>(null) }
     val drawn =
-        remember(parts, forgotten) {
+        remember(parts, forgotten, cardWindow == null) {
+            // Once the window shows, the card that covered it has nothing left to shrink back from.
+            if (cardWindow == null) lastWindow.value?.let { held.remove(it) }
+            lastWindow.value = cardWindow?.key
             parts.forEach { held[it.key] = it }
             held.values.map { part -> part to parts.none { it.key == part.key } }
                 .sortedBy { (part, _) -> part.role }
@@ -245,8 +273,12 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
             IslandMode.ALERT -> listOfNotNull(alertRect ?: pill, alertBubble.takeIf { hasBubble })
             else -> listOfNotNull(pill, bubble.takeIf { hasBubble })
         }
-    LaunchedEffect(touchable, mode) {
+    LaunchedEffect(touchable, mode, isEmpty) {
         if (mode == IslandMode.EXPANDED) return@LaunchedEffect
+        if (isEmpty) {
+            viewModel.updatePillTouchBounds(null)
+            return@LaunchedEffect
+        }
         with(density) {
             viewModel.updatePillTouchBounds(
                 android.graphics.Rect(
@@ -262,7 +294,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     // The window is only as tall as the pill while nothing moves, and never resized during an
     // animation: that would stutter, or cut the shape off.
     var calm by remember { mutableStateOf(false) }
-    val isCompact = mode == IslandMode.COMPACT && landing == null
+    val isCompact = mode == IslandMode.COMPACT && landing == null && cardWindow == null
     LaunchedEffect(isCompact) {
         if (isCompact) delay(CALM_AFTER_MS)
         calm = isCompact
@@ -271,15 +303,34 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
         if (isCompact && calm) Modifier.fillMaxWidth().height(pill.bottom.dp + 16.dp)
         else Modifier.fillMaxSize()
 
+    val canOpenWindows by viewModel.canOpenWindows.collectAsStateWithLifecycle()
+
     Box(windowModifier) {
         if (mode == IslandMode.EXPANDED) {
             Box(Modifier.fillMaxSize().collapseOnSwipeUp(orTap = true) { viewModel.collapsePanel() })
         }
         drawn.forEach { (part, gone) ->
             key(part.key) {
+                val window = cardWindow?.takeIf { it.key == part.key }
+                val windowEvent =
+                    remember(part, canOpenWindows, uiState.notificationEvents) {
+                        if (part.role != IslandRole.CARD || !canOpenWindows) null
+                        else viewModel.windowEvent(part.key, part.event)
+                    }
+                val pull = rememberCardPull()
+                val opensWindow by rememberUpdatedState(windowEvent)
                 IslandShape(
                     part = part,
                     gone = gone,
+                    pull = pull,
+                    opensWindow = windowEvent != null,
+                    window =
+                        remember(window?.place, window?.isUncovering, density) {
+                            window?.let {
+                                ShapeWindow(it.place.bounds.scaledBy(1f / density.density),
+                                    it.place.corner / density.density, it.isUncovering)
+                            }
+                        },
                     onGone = {
                         if (part.key !in currentKeys) {
                             held.remove(part.key)
@@ -325,7 +376,7 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                     landing = landing.takeIf { part.role == IslandRole.PILL && !gone },
                     tint =
                         when {
-                            gone -> Color.Black
+                            gone || window != null -> Color.Black
                             part.role == IslandRole.ALERT ->
                                 openCardTint(lastAlert.value, viewModel.interactor)
                             part.role != IslandRole.CARD -> Color.Black
@@ -337,9 +388,15 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                         },
                     modifier =
                         when {
-                            gone -> Modifier
+                            gone || window != null -> Modifier
                             part.role == IslandRole.CARD ->
                                 Modifier.collapseOnSwipeUp(orTap = false) { viewModel.collapsePanel() }
+                                    .pullDown(pull, opens = { opensWindow != null }) {
+                                        opensWindow?.let {
+                                            touchTick()
+                                            viewModel.openWindow(part.key, it)
+                                        }
+                                    }
                             part.role == IslandRole.PILL && mode == IslandMode.COMPACT ->
                                 Modifier.islandGestures(viewModel, touchSlop, touchTick)
                             // The bubble, and the pill above an open card: straight to its card.
@@ -422,6 +479,9 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
     }
 }
 
+/** The window a card is turning into, dp. */
+private data class ShapeWindow(val bounds: IslandRect, val corner: Float, val isUncovering: Boolean)
+
 /** What one of the island's black shapes is; drawn in this order, the last on top. */
 private enum class IslandRole { CARD, ALERT, PILL, BUBBLE }
 
@@ -444,6 +504,9 @@ private fun IslandShape(
     target: (contentHeight: Float) -> IslandRect,
     onTarget: (IslandRect) -> Unit,
     landing: IslandLanding?,
+    pull: CardPull,
+    opensWindow: Boolean,
+    window: ShapeWindow?,
     tint: Color,
     modifier: Modifier,
     content: @Composable (IslandRole, IslandRect, onHeight: (Float) -> Unit) -> Unit,
@@ -451,12 +514,12 @@ private fun IslandShape(
     // Measured afresh for every role: an alert must not start from the last card's height.
     var contentHeight by remember(part.role) { mutableFloatStateOf(0f) }
     val goal = target(contentHeight)
-    val aim = if (gone) seed else goal
-    val currentAim by rememberUpdatedState(aim)
+    val aim = window?.bounds ?: if (gone) seed else goal
+    val currentAim by rememberUpdatedState(aim to if (window != null) WindowSpring else ShapeSpring)
     val spring = remember { Animatable(seed, IslandRectConverter, ShapeThreshold) }
     LaunchedEffect(Unit) {
         // Started over each other rather than after a cancel, so a new aim keeps the speed.
-        snapshotFlow { currentAim }.collect { launch { spring.animateTo(it, ShapeSpring) } }
+        snapshotFlow { currentAim }.collect { (to, by) -> launch { spring.animateTo(to, by) } }
     }
     val finished by rememberUpdatedState(onGone)
     LaunchedEffect(gone) {
@@ -469,11 +532,19 @@ private fun IslandShape(
 
     // An app closing into the pill: its path replaces the spring, which goes to the pill.
     val seconds = landing?.let { rememberLandingSeconds(it) } ?: 0f
-    val rect = landing?.rectAt(goal, seconds) ?: spring.value
-    val shapeAlpha = landing?.pillAlphaAt(seconds) ?: 1f
+    val rect = landing?.rectAt(goal, seconds)
+            ?: pulledCard(spring.value, pull.distance, opens = opensWindow || window != null)
+    val cover by
+        animateFloatAsState(
+            if (window?.isUncovering == true) 0f else 1f,
+            tween(AxDynamicBarChipViewModel.UNCOVER_MS),
+            label = "island_cover",
+        )
+    val shapeAlpha = landing?.pillAlphaAt(seconds) ?: cover
+    val cardCorner by animateFloatAsState(window?.corner ?: CARD_CORNER, label = "island_corner")
     val corner =
         if (landing != null) cornerOf(rect.width, rect.height)
-        else min(min(rect.width, rect.height) / 2f, CARD_CORNER)
+        else min(min(rect.width, rect.height) / 2f, cardCorner)
     val surface by animateColorAsState(tint, tween(TINT_MS), label = "island_tint")
     val motion =
         rememberAuroraMotion(
@@ -481,7 +552,7 @@ private fun IslandShape(
             moves = part.role == IslandRole.CARD,
             breathes = isLive(part.event),
         )
-    val contentAlpha by animateFloatAsState(if (gone) 0f else 1f, tween(CONTENT_FADE_MS), label = "island_gone")
+    val contentAlpha by animateFloatAsState(if (gone || window != null) 0f else 1f, tween(CONTENT_FADE_MS), label = "island_gone")
 
     Box(
         modifier =
@@ -502,6 +573,21 @@ private fun IslandShape(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 content(role, rect) { if (role == part.role) contentHeight = it }
             }
+        }
+        val grip by
+            animateFloatAsState(
+                if (opensWindow && !gone && window == null) 1f else 0f,
+                tween(CONTENT_FADE_MS),
+                label = "island_grip",
+            )
+        if (grip > 0f) {
+            Box(
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = 5.dp)
+                    .size(38.dp, 4.dp)
+                    .graphicsLayer { alpha = grip }
+                    .background(GripColor, CircleShape)
+            )
         }
     }
 }
@@ -546,6 +632,107 @@ private fun rememberLandingSeconds(landing: IslandLanding): Float {
         while (true) withFrameNanos { nowMs = it / 1_000_000L }
     }
     return landing.secondsAt(nowMs)
+}
+
+/** How far a card is pulled down, dp. */
+private class CardPull(private val scope: CoroutineScope) {
+    private val value = Animatable(0f)
+    val distance: Float
+        get() = value.value
+
+    fun follow(to: Float) {
+        scope.launch { value.snapTo(to) }
+    }
+
+    fun release() {
+        scope.launch { value.animateTo(0f, spring(dampingRatio = 0.76f, stiffness = 340f)) }
+    }
+}
+
+@Composable
+private fun rememberCardPull(): CardPull {
+    val scope = rememberCoroutineScope()
+    return remember { CardPull(scope) }
+}
+
+/**
+ * Pulls the card down with the finger. Past the point where it [opens], [onOpen] is called and the
+ * finger no longer matters. A drag some child wants (the timeline, the torch's level) is left to
+ * it, and of a list only what is beyond its top end.
+ */
+@Composable
+private fun Modifier.pullDown(pull: CardPull, opens: () -> Boolean, onOpen: () -> Unit): Modifier {
+    val density = LocalDensity.current.density
+    val open by rememberUpdatedState(onOpen)
+    val canOpen by rememberUpdatedState(opens)
+    /** Whether the card is done with this finger. */
+    fun pullTo(distance: Float): Boolean {
+        pull.follow(distance)
+        if (!opensWindow(distance, canOpen())) return false
+        open()
+        // The shape goes on from where the finger has it.
+        pull.release()
+        return true
+    }
+    val list =
+        remember(pull) {
+            object : NestedScrollConnection {
+                var distance = 0f
+
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (distance <= 0f || available.y >= 0f) return Offset.Zero
+                    val back = maxOf(available.y / density, -distance)
+                    distance += back
+                    pull.follow(distance)
+                    return Offset(0f, back * density)
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+                    if (distance.isFinite()) {
+                        distance += available.y / density
+                        // Not again before the finger is up.
+                        if (pullTo(distance)) distance = Float.NEGATIVE_INFINITY
+                    }
+                    return Offset(0f, available.y)
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    val wasPulled = distance > 0f
+                    distance = 0f
+                    if (!wasPulled) return Velocity.Zero
+                    pull.release()
+                    return available
+                }
+            }
+        }
+    return nestedScroll(list).pointerInput(pull) {
+        val slop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var isPulling = false
+            while (true) {
+                val change =
+                    awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed || (!isPulling && change.isConsumed)) break
+                val dx = change.position.x - down.position.x
+                val dy = change.position.y - down.position.y
+                if (!isPulling) {
+                    if (abs(dx) > slop && abs(dx) >= abs(dy)) break
+                    if (dy < -slop) break
+                    if (dy <= slop) continue
+                    isPulling = true
+                }
+                change.consume()
+                if (pullTo((dy - slop) / density)) return@awaitEachGesture
+            }
+            if (isPulling) pull.release()
+        }
+    }
 }
 
 /**

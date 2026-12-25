@@ -119,14 +119,17 @@ constructor(
             )
 
         combine(
-            viewModel.mode,
+            // A card turning into a window is still drawn once the island has nothing else to show.
+            combine(viewModel.mode, viewModel.cardWindow) { mode, window ->
+                mode != IslandMode.HIDDEN || window != null
+            },
             viewModel.isOnKeyguard,
             viewModel.interactor.isCutoutDisplayEnabled,
             viewModel.interactor.legacyShadeExpansion.map { it > 0f }.distinctUntilChanged(),
             viewModel.interactor.qsExpansion.map { it > 0f }.distinctUntilChanged(),
-        ) { mode, onKeyguard, cutoutMode, shadeOpen, qsOpen ->
+        ) { isShown, onKeyguard, cutoutMode, shadeOpen, qsOpen ->
             // The island steps aside while the notification shade or quick settings is pulled.
-            !onKeyguard && cutoutMode && mode != IslandMode.HIDDEN && !shadeOpen && !qsOpen
+            !onKeyguard && cutoutMode && isShown && !shadeOpen && !qsOpen
         }
             .onEach { needed ->
                 hideOverlayJob?.cancel()

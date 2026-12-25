@@ -30,7 +30,8 @@ import kotlinx.coroutines.flow.onEach
 
 /**
  * Between the island and Launcher, for apps closing into the pill: Launcher is told which apps do
- * and where the pill is, and tells back when one starts closing (Launcher's IslandLanding).
+ * and where the pill is, and tells back when one starts closing (Launcher's IslandLanding). The
+ * same goes for freeform windows and the system server.
  */
 @SysUISingleton
 class IslandLauncherBridge
@@ -40,6 +41,7 @@ constructor(
     @Application private val applicationScope: CoroutineScope,
     private val launcherProxy: LauncherProxyService,
     private val viewModel: AxDynamicBarChipViewModel,
+    private val windows: IslandWindowBridge,
 ) {
     private data class Dock(val apps: LandingApps = LandingApps(), val pill: Rect = Rect())
 
@@ -81,10 +83,24 @@ constructor(
             .onEach {
                 dock = it
                 send()
+                windows.setDock(it.apps.packages, it.pill)
             }
             .launchIn(applicationScope)
         launcherProxy.addCallback(listener)
+        windows.init(windowListener, viewModel.mode)
     }
+
+    private val windowListener =
+        object : IslandWindowBridge.Listener {
+            override fun onWindowShown(packageName: String) = viewModel.onWindowShown(packageName)
+
+            override fun onWindowFailed(packageName: String) = viewModel.onWindowFailed(packageName)
+
+            override fun onWindowsChanged(packages: Set<String>) =
+                viewModel.interactor.onWindowsChanged(packages)
+
+            override fun onLanding(landing: Bundle) = this@IslandLauncherBridge.onLanding(landing)
+        }
 
     private fun send() =
         launcherProxy.onIslandDockChanged(

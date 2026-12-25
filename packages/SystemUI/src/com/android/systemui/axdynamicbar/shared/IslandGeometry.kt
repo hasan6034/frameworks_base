@@ -27,6 +27,9 @@ data class IslandRect(val left: Float, val top: Float, val right: Float, val bot
         get() = (left + right) / 2f
 }
 
+fun IslandRect.scaledBy(factor: Float): IslandRect =
+    IslandRect(left * factor, top * factor, right * factor, bottom * factor)
+
 /** Sizes in dp. The compact pill follows Evolution X's island (crDroid's AxDynamicBar). */
 object IslandDimens {
     /** Black either side of the lens. */

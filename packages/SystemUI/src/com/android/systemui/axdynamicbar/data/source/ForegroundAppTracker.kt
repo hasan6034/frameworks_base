@@ -84,7 +84,7 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
             try {
                 ActivityTaskManager.getInstance()
                     .getTasks(MAX_TASKS)
-                    .firstOrNull { !it.isPip() }
+                    .firstOrNull { it.displayId == Display.DEFAULT_DISPLAY && !it.isPip() }
                     ?.packageOnTop()
             } catch (e: Exception) {
                 Log.w(TAG, "Could not read the top task", e)
@@ -121,7 +121,7 @@ class ForegroundAppTracker @Inject constructor(@Main private val mainHandler: Ha
         const val TAG = "AxForegroundApp"
         /** Longer than a swipe up; past it, home is taken to be on screen. */
         const val HOLD_TIMEOUT_MS = 2500L
-        /** Enough to look past a picture-in-picture window. */
-        const val MAX_TASKS = 3
+        /** Enough to look past a picture-in-picture window and the freeform ones. */
+        const val MAX_TASKS = 8
     }
 }

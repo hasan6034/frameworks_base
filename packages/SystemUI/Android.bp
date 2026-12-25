@@ -478,6 +478,7 @@ android_library {
         "src/**/*.kt",
         "src/**/*.java",
         "src/**/I*.aidl",
+        ":lmofreeform_island_aidl",
         "compose/features/src/**/*.kt",
         "compose/facade/enabled/src/**/*.kt",
     ] + select(product_variable("debuggable"), {

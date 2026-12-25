@@ -547,12 +547,14 @@ constructor(
                 repository.events,
                 settings.disabledEventTypes,
                 _isOnKeyguard,
-                foregroundApp.packageName,
-            ) { raw, _, kg, foreground ->
+                combine(foregroundApp.packageName, _windowedApps) { foreground, windowed ->
+                    if (foreground == null) windowed else windowed + foreground
+                },
+            ) { raw, _, kg, onScreen ->
                 val enabled = raw.filter { settings.isEventEnabled(it) }
                 // HyperOS-style: an event steps aside while its own app is on screen.
                 val shown =
-                    enabled.filter { kg || foreground == null || foreground !in it.ownerPackages }
+                    enabled.filter { event -> kg || event.ownerPackages.none { it in onScreen } }
                 Triple(enabled, shown, kg)
             }.collect { (enabledEvents, rawEvents, onKeyguard) ->
                 if (!settings.isEnabled.value) return@collect
@@ -660,6 +662,22 @@ constructor(
             }
         }
         foregroundApp.onAppClosing(packageName)
+    }
+
+    private val _windowedApps = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The apps in a freeform window, which are on screen as well. */
+    fun onWindowsChanged(packages: Set<String>) {
+        _windowedApps.value = packages
+    }
+
+    /** [packageName] is about to get a window. */
+    fun onWindowOpening(packageName: String) {
+        _windowedApps.value += packageName
+    }
+
+    fun onWindowFailed(packageName: String) {
+        _windowedApps.value -= packageName
     }
 
     private fun IslandEvent.landsFrom(packageName: String): Boolean =

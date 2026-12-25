@@ -1,20 +1,29 @@
 package com.android.systemui.axdynamicbar.ui
 
+import android.graphics.Path
+import android.graphics.Rect
 import com.android.systemui.animation.Expandable
 import com.android.systemui.axdynamicbar.data.ChargingEventSource
 import com.android.systemui.axdynamicbar.domain.AxDynamicBarInteractor
+import com.android.systemui.axdynamicbar.model.CutoutPlacementHint
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import com.android.systemui.axdynamicbar.model.islandKey
-import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
+import com.android.systemui.axdynamicbar.shared.CutoutKind
+import com.android.systemui.axdynamicbar.shared.IslandInput
+import com.android.systemui.axdynamicbar.shared.IslandLanding
+import com.android.systemui.axdynamicbar.shared.IslandMode
+import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
+import com.android.systemui.axdynamicbar.shared.nextMode
 import com.android.systemui.biometrics.AuthController
 import com.android.systemui.biometrics.domain.interactor.UdfpsOverlayInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
-import com.android.systemui.statusbar.KeyguardIndicationController
-import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
-import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.media.ax.ui.model.AxLockscreenMediaStyle
 import com.android.systemui.qs.ax.data.repository.AxMediaSettingsRepository
+import com.android.systemui.statusbar.KeyguardIndicationController
+import com.android.systemui.statusbar.chips.ui.model.OngoingActivityChipModel
+import com.android.systemui.statusbar.pipeline.battery.domain.interactor.BatteryInteractor
+import com.android.systemui.statusbar.policy.BatteryController
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -27,20 +36,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import android.graphics.Path
-import android.graphics.Rect
-import com.android.systemui.axdynamicbar.model.CutoutPlacementHint
-import com.android.systemui.axdynamicbar.shared.CutoutKind
-import com.android.systemui.axdynamicbar.shared.IslandInput
-import com.android.systemui.axdynamicbar.shared.IslandLanding
-import com.android.systemui.axdynamicbar.shared.IslandMode
-import com.android.systemui.axdynamicbar.shared.NOTIFICATION_GROUP_ID
-import com.android.systemui.axdynamicbar.shared.nextMode
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class AxDynamicBarChipState(
     val event: IslandEvent,
@@ -78,6 +80,7 @@ constructor(
     private val keyguardIndicationController: KeyguardIndicationController,
     chargingEventSource: ChargingEventSource,
     mediaSettingsRepository: AxMediaSettingsRepository,
+    private val windows: IslandWindowBridge,
 ) {
     // Declared first: init blocks below run collectors on the main thread while the object is
     // still being constructed, and those reach onInput(), which reads this.
@@ -379,6 +382,73 @@ constructor(
             }
     }
 
+    /**
+     * A card that has been pulled into a window: it covers the window, black, until that shows
+     * its app, and then [isUncovering]. Lengths are px.
+     */
+    data class CardWindow(
+        val key: String,
+        val event: IslandEvent,
+        val packageName: String,
+        val place: IslandWindowBridge.Place,
+        val isUncovering: Boolean = false,
+    )
+
+    private val _cardWindow = MutableStateFlow<CardWindow?>(null)
+    val cardWindow: StateFlow<CardWindow?> = _cardWindow.asStateFlow()
+
+    private val shownWindow = MutableStateFlow<String?>(null)
+    private var cardWindowJob: Job? = null
+
+    /** The event a pulled card opens a window for; the notifications' if they are all one app's. */
+    fun windowEvent(key: String, event: IslandEvent?): IslandEvent? {
+        val opened =
+            if (key != NOTIFICATION_GROUP_ID) event
+            else {
+                val all = interactor.uiState.value.notificationEvents
+                all.firstOrNull().takeIf { all.distinctBy { it.sbn.packageName }.size == 1 }
+            }
+        return opened?.takeIf { windows.targetOf(it) != null }
+    }
+
+    /** Turns the open card of [key] into a window of its app. */
+    fun openWindow(key: String, event: IslandEvent) {
+        val target = windows.targetOf(event) ?: return
+        val place = windows.place.value ?: return
+        val packageName = target.packages.first()
+        shownWindow.value = null
+        _cardWindow.value = CardWindow(key, event, packageName, place)
+        interactor.onWindowOpening(packageName)
+        collapsePanel()
+        windows.open(target)
+        cardWindowJob?.cancel()
+        cardWindowJob =
+            applicationScope.launch {
+                delay(CARD_TO_WINDOW_MS)
+                withTimeoutOrNull(WINDOW_TIMEOUT_MS) { shownWindow.first { it == packageName } }
+                _cardWindow.value = _cardWindow.value?.copy(isUncovering = true)
+                delay(UNCOVER_MS.toLong())
+                _cardWindow.value = null
+            }
+    }
+
+    fun onWindowShown(packageName: String) {
+        shownWindow.value = packageName
+    }
+
+    /** There will be no window: the card's shape goes back to the pill. */
+    fun onWindowFailed(packageName: String) {
+        interactor.onWindowFailed(packageName)
+        if (_cardWindow.value?.packageName != packageName) return
+        cardWindowJob?.cancel()
+        _cardWindow.value = null
+    }
+
+    val canOpenWindows: StateFlow<Boolean> =
+        windows.place
+            .map { it != null }
+            .stateIn(applicationScope, SharingStarted.Eagerly, false)
+
     /** An app that has something in the island is closing some other way. */
     fun onAppClosing(packageName: String) =
         interactor.onAppClosing(packageName, intoIsland = false)
@@ -505,6 +575,11 @@ constructor(
 
     companion object {
         private const val LOW_UDFPS_THRESHOLD = 0.93f
+        /** By then a pulled card has the window's place, to the pixel. */
+        private const val CARD_TO_WINDOW_MS = 400L
+        /** The window itself gives up waiting for its app before this. */
+        private const val WINDOW_TIMEOUT_MS = 3000L
+        const val UNCOVER_MS = 180
     }
 
     private fun formatChargingString(text: String?): String {

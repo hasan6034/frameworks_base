@@ -88,8 +88,7 @@ fun cornerOf(width: Float, height: Float): Float =
 
 fun IslandLanding.scaledBy(factor: Float): IslandLanding =
     copy(
-        from =
-            IslandRect(from.left * factor, from.top * factor, from.right * factor, from.bottom * factor),
+        from = from.scaledBy(factor),
         velocityX = velocityX * factor,
         velocityY = velocityY * factor,
     )

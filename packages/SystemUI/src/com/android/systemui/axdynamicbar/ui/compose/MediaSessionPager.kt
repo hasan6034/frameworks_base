@@ -35,6 +35,7 @@ import com.android.compose.gesture.overscrollToDismiss
 import com.android.internal.logging.InstanceId
 import com.android.systemui.axdynamicbar.model.IslandEvent
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
 
 /**
  * Same carousel as QS / lockscreen B: the pager owns dead-zone swipes, the track consumes its
@@ -197,10 +198,18 @@ internal fun Modifier.mediaScrubGesture(
             var fraction = scrubFraction(down.position.x, size.width, insetPx)
             scrub.value(fraction)
             val pointerId = down.id
+            var isMine = false
             try {
                 while (true) {
                     val event = awaitPointerEvent(PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                    if (!isMine && change.pressed) {
+                        // Until it goes sideways the drag may as well be meant for the card.
+                        val moved = change.position - down.position
+                        if (abs(moved.y) > viewConfiguration.touchSlop && abs(moved.y) > abs(moved.x)) break
+                        if (abs(moved.x) <= viewConfiguration.touchSlop) continue
+                        isMine = true
+                    }
                     change.consume()
                     fraction = scrubFraction(change.position.x, size.width, insetPx)
                     scrub.value(fraction)
