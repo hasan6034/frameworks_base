@@ -92,7 +92,9 @@ fun nextMode(current: IslandMode, input: IslandInput): ModeStep =
         IslandInput.Tap ->
             ModeStep(
                 when (current) {
-                    IslandMode.COMPACT, IslandMode.ALERT -> IslandMode.EXPANDED
+                    IslandMode.COMPACT -> IslandMode.EXPANDED
+                    // The alert opens its own app, and leaves by itself.
+                    IslandMode.ALERT -> IslandMode.ALERT
                     IslandMode.EXPANDED -> IslandMode.COMPACT
                     IslandMode.HIDDEN -> IslandMode.HIDDEN
                 }

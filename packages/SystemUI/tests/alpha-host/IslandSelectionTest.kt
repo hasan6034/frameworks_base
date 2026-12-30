@@ -54,7 +54,7 @@ fun main() {
         "second alert restarts timer"
     }
     check(nextMode(IslandMode.ALERT, IslandInput.AlertTimeout).mode == IslandMode.COMPACT) { "alert shrinks back" }
-    check(nextMode(IslandMode.ALERT, IslandInput.Tap).mode == IslandMode.EXPANDED) { "tap alert opens card" }
+    check(nextMode(IslandMode.ALERT, IslandInput.Tap).mode == IslandMode.ALERT) { "a tap on an alert is for its message, not for another card" }
     check(nextMode(IslandMode.EXPANDED, IslandInput.AlertArrived).mode == IslandMode.EXPANDED) {
         "open card ignores alerts"
     }

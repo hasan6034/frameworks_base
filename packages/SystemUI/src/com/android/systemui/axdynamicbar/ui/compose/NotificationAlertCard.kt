@@ -20,6 +20,7 @@ import com.android.systemui.axdynamicbar.shared.send
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -166,6 +167,11 @@ private val alertCardTransitions = transitions {
     }
 }
 
+private fun IslandEvent.Notification.open(context: Context) {
+    try { sbn.notification?.contentIntent?.sendWithBal(context) }
+    catch (_: PendingIntent.CanceledException) {}
+}
+
 private suspend fun PointerInputScope.detectInteractionGesture(
     onStart: () -> Unit,
     onEnd: () -> Unit,
@@ -190,8 +196,11 @@ fun NotificationAlertCard(
     interactor: IslandActions,
     onDismiss: () -> Unit,
     initiallyCompact: Boolean = false,
+    /** Room for the camera above the text; as much a part of the card as the rest. */
+    cameraRow: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val extras = notification.sbn.notification?.extras
     val isCall = extras?.let {
         it.containsKey(Notification.EXTRA_ANSWER_INTENT) ||
@@ -247,6 +256,15 @@ fun NotificationAlertCard(
                 .pointerInput(Unit) { detectTapGestures {} }
                 .clip(ShapeCard),
         ) {
+            Spacer(
+                Modifier.fillMaxWidth().height(cameraRow).pointerInput(notification, isCall) {
+                    detectTapGestures {
+                        notification.open(context)
+                        interactor.onFocusableRequested?.invoke(false)
+                        if (!isCall) onDismiss()
+                    }
+                }
+            )
             SceneTransitionLayout(state = stlState) {
                 scene(AlertCardScenes.Compact) {
                     CompactScene(
@@ -403,8 +421,7 @@ private fun ContentScope.CardScene(
     Column(modifier = Modifier.element(AlertCardElements.CardContent).fillMaxWidth()) {
         Surface(
             onClick = {
-                try { notification.sbn.notification?.contentIntent?.sendWithBal(context) }
-                catch (_: PendingIntent.CanceledException) {}
+                notification.open(context)
                 if (showReply) interactor.onFocusableRequested?.invoke(false)
                 if (!isCall) onDismiss()
             },

@@ -347,15 +347,11 @@ constructor(
             step = step.copy(mode = before)
         }
         if (step.mode == IslandMode.EXPANDED && before != IslandMode.EXPANDED) {
-            val ui = interactor.uiState.value
-            val alerted = NOTIFICATION_GROUP_ID.takeIf { before == IslandMode.ALERT && it in ui.orderedIds }
-            _openKey.value = alerted ?: ui.mainEvent?.islandKey
+            _openKey.value = interactor.uiState.value.mainEvent?.islandKey
         }
         _mode.value = step.mode
         if (step.mode == before) return
         if (step.mode == IslandMode.EXPANDED) {
-            // The card now shows the notifications; the alert has done its job.
-            interactor.dismissNotificationAlert()
             statusBarExpansion.expand()
         } else if (before == IslandMode.EXPANDED) {
             statusBarExpansion.collapse()
@@ -456,6 +452,11 @@ constructor(
     /** Opens the card of the event [key], or moves the open card over to it. */
     fun openCard(key: String) {
         if (key !in interactor.uiState.value.orderedIds) return
+        if (_mode.value == IslandMode.ALERT) {
+            // The bubble next to an alert was tapped.
+            interactor.dismissNotificationAlert()
+            onInput(IslandInput.AlertTimeout)
+        }
         if (_mode.value != IslandMode.EXPANDED) onInput(IslandInput.Tap)
         if (_mode.value == IslandMode.EXPANDED) _openKey.value = key
     }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -456,18 +455,13 @@ fun IslandShell(viewModel: AxDynamicBarChipViewModel, statusBarHeightPx: Int) {
                             }
                         IslandRole.ALERT ->
                             IslandCardColumn(alertWidth, onHeight) {
-                                // The camera's row: tap or swipe here like on the pill.
-                                Spacer(
-                                    Modifier.fillMaxWidth()
-                                        .height(pill.height.dp)
-                                        .islandGestures(viewModel, touchSlop, touchTick)
-                                )
                                 lastAlert.value?.let { alert ->
                                     NotificationAlertCard(
                                         notification = alert,
                                         interactor = viewModel.interactor,
                                         onDismiss = { viewModel.interactor.dismissNotificationAlert() },
                                         initiallyCompact = compactNotifs,
+                                        cameraRow = pill.height.dp,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
